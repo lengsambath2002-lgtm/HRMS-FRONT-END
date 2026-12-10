@@ -1,0 +1,63 @@
+// import axios, {
+//   AxiosError,
+//   AxiosResponse,
+//   InternalAxiosRequestConfig
+// } from 'axios';
+// export const API_URL = process.env.apiUrl;
+
+// let token: any;
+// if (typeof window !== 'undefined') {
+//   token = localStorage.getItem('tid');
+// }
+// const ihttp = axios.create({
+//   baseURL: API_URL
+// });
+
+// export const api = axios.create({
+//   baseURL: API_URL
+// });
+
+// async function requestInterceptor(config: InternalAxiosRequestConfig) {
+//   if (!token) {
+//     return Promise.reject('missing access token');
+//   }
+//   config.headers['Authorization'] = `Bearer ${token}`;
+//   config.headers['Content-Type'] = 'application/json';
+//   return config;
+// }
+// async function requestInterceptorFormData(config: InternalAxiosRequestConfig) {
+//   if (!token) {
+//     return Promise.reject('missing access token');
+//   }
+//   config.headers['Authorization'] = `Bearer ${token}`;
+//   config.headers['Content-Type'] = 'multipart/form-data';
+//   return config;
+// }
+
+// async function responseInterceptor(value: AxiosResponse<any, any>) {
+//   return value;
+// }
+
+// async function responseErrorInterceptor({ status, code, ...err }: AxiosError) {
+//   const isNotWorkError = code == 'ERR_NETWORK';
+//   if (isNotWorkError) {
+//     try {
+//       //
+//       window.location.pathname = '/error';
+//     } catch {}
+//   }
+//   return Promise.reject({ ...err, status, code });
+// }
+
+// ihttp.interceptors.request.use(requestInterceptor);
+// ihttp.interceptors.response.use(responseInterceptor, responseErrorInterceptor);
+
+// export const ihttpFormData = axios.create({
+//   baseURL: API_URL
+// });
+// ihttpFormData.interceptors.request.use(requestInterceptorFormData);
+// ihttpFormData.interceptors.response.use(
+//   responseInterceptor,
+//   responseErrorInterceptor
+// );
+// export default ihttp;

@@ -1,0 +1,234 @@
+import React, { useState } from 'react';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import {
+  Popover,
+  PopoverTrigger,
+  PopoverContent
+} from '@/components/ui/popover';
+import { useRouter } from 'next/navigation';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+
+// Helper function to pluralize 'time' based on count
+const pluralize = (count: number, singular: string, plural: string) =>
+  count === 1 ? singular : plural;
+
+const AttendanceCard = ({
+  title,
+  type,
+  entitlement,
+  remaining,
+  takenValue,
+  icon,
+  since,
+  policiesContent,
+  currentMonth: propCurrentMonth,
+  onMonthChange,
+  year,
+  onYearChange,
+  attendancePenalty
+}: any) => {
+  const router = useRouter();
+  const [currentMonth, setCurrentMonth] = useState(
+    propCurrentMonth || new Date()
+  );
+  const [currentYear, setCurrentYear] = useState(
+    year ?? new Date().getFullYear()
+  );
+  // Parent `year` is shared across carousel cards; prefer it so all slides stay in sync.
+  const displayYear = year ?? currentYear;
+  // Use provided handlers if available, otherwise use local state
+  const month = propCurrentMonth || currentMonth;
+  const updateMonth = onMonthChange || setCurrentMonth;
+
+  // Month navigation functions
+  const goToPreviousMonth = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    updateMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1));
+  };
+
+  const goToNextMonth = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    updateMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1));
+  };
+
+  const getMonthYearString = () => {
+    return month.toLocaleString('default', { month: 'long', year: 'numeric' });
+  };
+
+  // This function now it hold
+  const detailSummary = () => {
+    if (type === 'total') {
+      router.push('/summary/attendance');
+    } else if (
+      type === 'annual_leave' ||
+      type === 'special_leave' ||
+      type === 'sick_leave'
+    ) {
+      router.push(`/summary/leave`);
+    } else if (type === 'total_overtime') {
+      router.push(`/summary/overtime`);
+    } else {
+      router.push(`/summary/details/${type}`);
+    }
+  };
+
+  // === Year navigation functions ===
+  const handlePrevYear = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const newYear = displayYear - 1;
+    setCurrentYear(newYear);
+    onYearChange?.(newYear);
+  };
+
+  const handleNextYear = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const newYear = displayYear + 1;
+    setCurrentYear(newYear);
+    onYearChange?.(newYear);
+  };
+
+  const getLeaveSummaryText = (
+    year: number,
+    taken?: number,
+    leaveName?: string
+  ) => {
+    if (!taken || taken === 0) {
+      return `In ${year}, You haven’t taken ${leaveName}.`;
+    }
+
+    const dayLabel = taken === 1 ? 'day' : 'days';
+    return `In ${year}, you have taken ${taken} ${dayLabel} of ${leaveName}.`;
+  };
+  // Only show the new design for leave types
+  const isLeaveType = ['annual_leave', 'special_leave', 'sick_leave'].includes(
+    type
+  );
+
+  if (isLeaveType) {
+    return (
+      <Card
+        className="cursor-pointer rounded-xl border-0 bg-white/80 shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition-shadow hover:bg-white hover:shadow-md dark:border dark:bg-transparent"
+        onClick={detailSummary}
+      >
+        <CardHeader className="pb-1.5 pt-4">
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-lg font-medium text-gray-800 dark:text-gray-100">
+              {title}
+            </CardTitle>
+            {/* Year navigation */}
+            <div className="flex items-center justify-end">
+              <button
+                onClick={handlePrevYear}
+                className="rounded-full p-1 hover:bg-gray-200 dark:hover:bg-gray-700"
+              >
+                <ChevronLeft className="h-5 w-5 text-gray-600 dark:text-gray-400" />
+              </button>
+              <span className="w-24 text-center text-xs font-medium text-gray-500 dark:text-gray-400">
+                {displayYear}
+              </span>
+              <button
+                onClick={handleNextYear}
+                className="rounded-full p-1 hover:bg-gray-200 dark:hover:bg-gray-700"
+              >
+                <ChevronRight className="h-5 w-5 text-gray-600 dark:text-gray-400" />
+              </button>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-3 pb-4">
+          <div className="flex items-end justify-between gap-4 px-5">
+            <div className="space-y-0.5">
+              <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500">
+                Total
+              </p>
+              <p className="text-lg font-semibold tabular-nums text-[#596AF4] dark:text-[#7B8CF7]">
+                {entitlement ?? 0} DAYS
+              </p>
+            </div>
+            <div className="space-y-0.5 text-right">
+              <p className="text-[11px] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500">
+                Remaining
+              </p>
+              <p className="text-lg font-semibold tabular-nums text-[#596AF4] dark:text-[#7B8CF7]">
+                {remaining ?? 0} DAYS
+              </p>
+            </div>
+          </div>
+          <div className="h-px bg-gray-200 dark:bg-gray-700" />
+          <p className="text-xs text-gray-600 dark:text-gray-400">
+            {getLeaveSummaryText(displayYear, takenValue, title.toLowerCase())}
+          </p>
+          <p className="text-xs text-red-600 dark:text-gray-400">
+            penalty: - {attendancePenalty ?? 0}{' '}
+            {attendancePenalty < 1 || attendancePenalty === 1 ? 'day' : 'days'}
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="" onClick={detailSummary}>
+      <CardHeader className="pb-1.5 pt-4">
+        <div className="flex items-center justify-between">
+          <CardTitle className="text-lg font-medium text-gray-800 dark:text-gray-100">
+            {title}
+          </CardTitle>
+          {type === 'total_overtime' && (
+            <div className="flex items-center gap-2">
+              <button
+                onClick={goToPreviousMonth}
+                className="rounded-full p-1 hover:bg-gray-200 dark:hover:bg-gray-700"
+                title="Previous month"
+              >
+                <ChevronLeft className="h-5 w-5 text-gray-600 dark:text-gray-400" />
+              </button>
+              <span className="w-24 text-center text-xs font-medium text-gray-500 dark:text-gray-400">
+                {getMonthYearString()}
+              </span>
+              <button
+                onClick={goToNextMonth}
+                className="rounded-full p-1 hover:bg-gray-200 dark:hover:bg-gray-700"
+                title="Next month"
+              >
+                <ChevronRight className="h-5 w-5 text-gray-600 dark:text-gray-400" />
+              </button>
+            </div>
+          )}
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-3 pb-4">
+        <div className="flex items-end justify-between gap-4 px-5">
+          <div className="space-y-0.5">
+            <p className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500">
+              Hours accumulated
+            </p>
+            <p className="whitespace-nowrap text-lg font-semibold tabular-nums text-[#596AF4] dark:text-[#7B8CF7]">
+              {entitlement ?? 0} HOURS
+            </p>
+          </div>
+          <div className="space-y-0.5 text-right">
+            <p className="text-[11px] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500">
+              Remaining
+            </p>
+            <p className="whitespace-nowrap text-lg font-semibold uppercase tabular-nums text-[#596AF4] dark:text-[#7B8CF7]">
+              {remaining ?? 0}
+            </p>
+          </div>
+        </div>
+        <div className="h-px bg-gray-200 dark:bg-gray-700" />
+        {takenValue !== undefined && (
+          <p className="text-xs text-gray-600 dark:text-gray-400">
+            Used{' '}
+            <span className="font-bold text-amber-600 dark:text-amber-400">
+              {takenValue ?? 0}
+            </span>{' '}
+            {pluralize(takenValue ?? 0, 'time', 'times')}
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  );
+};
+
+export default AttendanceCard;

@@ -1,0 +1,1046 @@
+'use client';
+import React, { useState, useEffect, useRef } from 'react';
+import Image from 'next/image';
+import {
+  Input,
+  Button,
+  Checkbox,
+  Card,
+  CardBody,
+  CardHeader,
+  Modal,
+  ModalContent,
+  ModalBody
+} from '@nextui-org/react';
+import { HStack, PinInput, PinInputField } from '@chakra-ui/react';
+import { useUserSession } from '@/backend/BizWeb/UserSession';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { useDispatch } from 'react-redux';
+import { Eye, EyeOffIcon, Loader2 } from 'lucide-react';
+import { get_session } from '@/app/service/Redux/userDataSlice';
+import {
+  credentials,
+  login,
+  detailUser,
+  isAccountSync,
+  authorized,
+  forgotPassword,
+  otpConfirm,
+  resetPassword
+} from '@/backend/BizWeb/signin';
+import toast from 'react-hot-toast';
+import { getSession } from '@/backend/ihttp';
+import kosignLogo from '@/public/logo/kosign.png';
+import { sessionReq } from '@/backend/BizWeb/session';
+import { showToast } from '@/backend/leaveManage';
+
+const Signin = () => {
+  const { t } = useI18n();
+  const [showPassword, setShowPassword] = useState(false);
+  const [loadingBtn, setLoadingBtn] = useState(false);
+  const [id, setId] = useState('');
+  const [password, setPassword] = useState('');
+  const { userSessionCustom, setUserSession } = useUserSession();
+  const router = useRouter();
+  const [rememberMe, setRememberMe] = useState(false);
+  const [showOtpTab, setShowOtpTab] = useState(false);
+  const [signInLoading, setSignInLoading] = useState(false);
+  const [otpPopUp, setOtpPopUp] = useState(false);
+  const [pinValues, setPinValues] = useState(['', '', '', '', '', '']);
+  const previousPinValuesRef = useRef(['', '', '', '', '', '']);
+  const [pinInputKey, setPinInputKey] = useState(0);
+  const currentInputRef = useRef(['', '', '', '', '', '']);
+  const [attempt, setAttempt] = useState(0);
+  const [mloading, setMLoading] = useState(false);
+  const [isOtpVerifying, setIsOtpVerifying] = useState(false);
+  const [lastOtpSubmitted, setLastOtpSubmitted] = useState('');
+  const debounceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const isVerificationBlocked = useRef(false);
+  const isFromPaste = useRef(false);
+  const isButtonDisabled = !id || !password || loadingBtn;
+  const [forgotPasswordModalOpen, setForgotPasswordModalOpen] = useState(false);
+  const [forgotResendLoading, setForgotResendLoading] = useState(false);
+  const [isForgotPasswordOtpFlow, setIsForgotPasswordOtpFlow] = useState(false);
+  const [newPasswordModalOpen, setNewPasswordModalOpen] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [newPasswordError, setNewPasswordError] = useState('');
+  const [isNewPasswordVisible, setIsNewPasswordVisible] = useState(false);
+  const [isConfirmPasswordVisible, setIsConfirmPasswordVisible] =
+    useState(false);
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [confirmPasswordError, setConfirmPasswordError] = useState('');
+  const [isButtonNewPasswordDisable, setIsButtonNewPasswordDisable] =
+    useState(true);
+  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
+  // True when the user signed in with a temporary password and must choose a new one
+  const [isForcedPasswordChange, setIsForcedPasswordChange] = useState(false);
+  const dispatch = useDispatch();
+
+  const togglePasswordVisibility = () => {
+    setShowPassword(!showPassword);
+  };
+  // Requesting Session
+  const sessionFunc = (data: any) => {
+    const headers = {
+      Authorization: `Bearer ${data.token}`
+    };
+    sessionReq(
+      {
+        userId: data.userId,
+        use_intt_id: data.use_intt_id,
+        token: data.token,
+        eml: data.eml,
+        flnm: data.flnm,
+        dvsn_CD: data.dvsn_CD,
+        jbcl_NM: data.jbcl_NM,
+        dvsn_NM: data.dvsn_NM,
+        clph_NO: data.clph_NO,
+        prfl_PHTG: data.prfl_PHTG
+      },
+      headers
+    );
+  };
+
+  const onChangeRemember = (isSelected: boolean) => {
+    setRememberMe(isSelected);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('isSave', isSelected.toString());
+    }
+  };
+
+  const handleUserId = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setId(e.target.value);
+  };
+
+  const handleBizplayIdClick = () => {
+    setShowOtpTab(!showOtpTab);
+  };
+
+  const sendOtpCode = async () => {
+    if (!id || id.trim() === '') {
+      toast.error(t('signin.idRequired'));
+      return;
+    }
+
+    setLoadingBtn(true);
+
+    try {
+      const isSync = await isAccountSync(id.trim(), 'UTLZ_590');
+      if (!isSync.data) {
+        setLoadingBtn(false);
+        toast.error('Account is not synchronized');
+        return;
+      }
+
+      const res = await login({ userId: id.trim(), useInttId: 'UTLZ_590' });
+
+      if (res.status === 200) {
+        const user = await detailUser(id.trim(), 'UTLZ_590');
+        let maskedEmail = user.data.payload.eml.replace(
+          /(?<=.{4})(.*)(?=\d{2}@)/,
+          (match: string) => '*'.repeat(match.length)
+        );
+        toast.success(
+          t('signin.otpSentTo', { email: maskedEmail })
+        );
+        setOtpPopUp(true);
+        setLoadingBtn(false);
+      } else {
+        toast.error('Internal Server Error.');
+        setLoadingBtn(false);
+      }
+    } catch (error) {
+      setLoadingBtn(false);
+      toast.error('This user is not registered yet.');
+    }
+  };
+
+  // Handle OTP Verification
+  const handleOtpVerify = async (otp: string) => {
+    // Prevent duplicate API calls
+    if (isOtpVerifying) {
+      return;
+    }
+
+    // Prevent submitting the same OTP multiple times
+    if (lastOtpSubmitted === otp) {
+      return;
+    }
+
+    if (!id || id.trim() === '') {
+      toast.error(t('signin.idRequired'));
+      return;
+    }
+    setIsOtpVerifying(true);
+    isVerificationBlocked.current = true;
+    setLastOtpSubmitted(otp);
+    try {
+      if (isForgotPasswordOtpFlow) {
+        // Forgot password: use otp-confirm API (step 2)
+        const response = await otpConfirm({
+          userId: id.trim(),
+          useInttId: 'UTLZ_590',
+          otpCode: otp
+        });
+        const resData = (response as any)?.data;
+        if (response.status === 200 && resData !== false) {
+          setIsForgotPasswordOtpFlow(false);
+          setOtpPopUp(false);
+          setIsOtpVerifying(false);
+          setNewPasswordModalOpen(true);
+          setNewPassword('');
+          setNewPasswordError('');
+          setConfirmPassword('');
+          setConfirmPasswordError('');
+          setIsNewPasswordVisible(false);
+          setIsConfirmPasswordVisible(false);
+          setIsButtonNewPasswordDisable(true);
+          toast.success('OTP verified. Enter your new password.');
+        } else {
+          setIsOtpVerifying(false);
+          isVerificationBlocked.current = false;
+          setLastOtpSubmitted('');
+          toast.error(resData?.message || 'OTP verification failed.');
+        }
+        return;
+      }
+
+      // Login: use verify (authorized) API
+      const response = await authorized({
+        userId: id.trim(),
+        useInttId: 'UTLZ_590',
+        optCode: otp
+        // redirect: true
+      });
+
+      if (response.status === 200 && response.data?.payload) {
+        const sessionData = response.data.payload;
+        setUserSession(sessionData);
+        dispatch(get_session(sessionData));
+        const status = localStorage.getItem('isSave') || 'false';
+        if (status === 'true') {
+          localStorage.setItem('access', JSON.stringify(sessionData));
+        } else {
+          sessionStorage.setItem('access', JSON.stringify(sessionData));
+        }
+        localStorage.setItem('access', JSON.stringify(sessionData));
+        localStorage.setItem('tid', sessionData.token);
+        if (typeof window !== 'undefined') {
+          sessionStorage.setItem('justLoggedIn', 'true');
+        }
+        sessionFunc(response.data.payload);
+        toast.success(response.data.message);
+        setOtpPopUp(false);
+        setIsOtpVerifying(false);
+        router.push('/');
+      } else {
+        setIsOtpVerifying(false);
+        toast.error(response.data.message);
+      }
+    } catch (error: any) {
+      setIsOtpVerifying(false);
+      isVerificationBlocked.current = false;
+      setLastOtpSubmitted(''); // Reset to allow re-submission after error
+      toast.error(
+        `${error.response?.data?.message || 'OTP verification failed'}`
+      );
+
+      // Clear fields only if OTP came from paste, keep fields if typed
+      if (isFromPaste.current) {
+        setPinValues(['', '', '', '', '', '']);
+        previousPinValuesRef.current = ['', '', '', '', '', ''];
+        currentInputRef.current = ['', '', '', '', '', ''];
+      }
+    }
+  };
+
+  // Handle OTP Input Change
+  const handlePinChange = (index: number, value: string) => {
+    // If user is clearing a field, reset the verification state to allow new input
+    if (value === '') {
+      setIsOtpVerifying(false);
+      isVerificationBlocked.current = false;
+    }
+
+    // Don't allow input changes while OTP verification is in progress
+    if (isOtpVerifying || isVerificationBlocked.current) {
+      return;
+    }
+
+    // Only allow single digits
+    if (value && !/^\d$/.test(value)) {
+      return;
+    }
+
+    // Update pin values
+    const newPinValues = [...pinValues];
+    newPinValues[index] = value;
+    setPinValues(newPinValues);
+    // Update refs
+    previousPinValuesRef.current = [...newPinValues];
+    currentInputRef.current = [...newPinValues];
+    // Mark that this OTP came from typing (not paste)
+    isFromPaste.current = false;
+    // Check if all 6 digits are filled and valid
+    const allFilled = newPinValues.every((pin) => pin !== '');
+    const allDigits = newPinValues.every((pin) => /^\d$/.test(pin));
+    if (allFilled && allDigits && newPinValues.length === 6) {
+      const otp = newPinValues.join('');
+      if (/^\d{6}$/.test(otp)) {
+        // Clear any existing timeout
+        if (debounceTimeoutRef.current) {
+          clearTimeout(debounceTimeoutRef.current);
+        }
+        // Set a new timeout to debounce rapid changes
+        debounceTimeoutRef.current = setTimeout(() => {
+          handleOtpVerify(otp);
+        }, 300);
+      }
+    }
+  };
+  // Handle paste event for PIN input
+  const handlePinPaste = (e: React.ClipboardEvent) => {
+    e.preventDefault();
+
+    // Don't allow paste while OTP verification is in progress
+    if (isOtpVerifying || isVerificationBlocked.current) {
+      return;
+    }
+
+    const pastedData = e.clipboardData.getData('text').replace(/\D/g, ''); // Remove non-digits
+    if (pastedData.length >= 6) {
+      // Take only first 6 digits
+      const otpDigits = pastedData.substring(0, 6).split('');
+      setPinValues(otpDigits);
+      previousPinValuesRef.current = [...otpDigits];
+      currentInputRef.current = [...otpDigits];
+
+      // Mark that this OTP came from paste
+      isFromPaste.current = true;
+      // Clear any existing timeout
+      if (debounceTimeoutRef.current) {
+        clearTimeout(debounceTimeoutRef.current);
+      }
+      // Set a new timeout to debounce rapid changes
+      debounceTimeoutRef.current = setTimeout(() => {
+        handleOtpVerify(otpDigits.join(''));
+      }, 300);
+    } else if (pastedData.length > 0) {
+      // Handle partial paste
+      const newPinValues = [...pinValues];
+      for (let i = 0; i < Math.min(pastedData.length, 6); i++) {
+        newPinValues[i] = pastedData[i];
+      }
+      setPinValues(newPinValues);
+      previousPinValuesRef.current = [...newPinValues];
+      currentInputRef.current = [...newPinValues];
+    }
+  };
+  const resendOtp = () => {
+    if (!id) {
+      toast.error(t('signin.idRequired'));
+      return;
+    }
+    // Clear any pending timeouts
+    if (debounceTimeoutRef.current) {
+      clearTimeout(debounceTimeoutRef.current);
+      debounceTimeoutRef.current = null;
+    }
+    // Clear OTP fields when resending
+    setPinValues(['', '', '', '', '', '']);
+    previousPinValuesRef.current = ['', '', '', '', '', ''];
+    currentInputRef.current = ['', '', '', '', '', ''];
+    setLastOtpSubmitted(''); // Reset last submitted OTP
+    setPinInputKey((prev) => prev + 1);
+    setIsOtpVerifying(false); // Reset verification state
+    isVerificationBlocked.current = false; // Unblock input
+    isFromPaste.current = false; // Reset paste flag
+
+    setMLoading(true);
+
+    const sendRequest = isForgotPasswordOtpFlow
+      ? forgotPassword({ userId: id.trim(), useInttId: 'UTLZ_590' })
+      : login({ userId: id.trim(), useInttId: 'UTLZ_590' });
+
+    sendRequest
+      .then((res: any) => {
+        const success =
+          res.status === 200 &&
+          (!isForgotPasswordOtpFlow || res.data !== false);
+        if (success) {
+          toast.success(
+            isForgotPasswordOtpFlow
+              ? 'OTP has been sent to your registered email. Please check your inbox and use the code to reset your password.'
+              : 'Your OTP code is on its way. Check your messages!'
+          );
+          setOtpPopUp(true);
+          setMLoading(false);
+        } else {
+          toast.error(
+            res?.data?.message ||
+              (isForgotPasswordOtpFlow
+                ? 'Failed to send OTP.'
+                : 'Internal Server Error.')
+          );
+          setOtpPopUp(false);
+          setMLoading(false);
+        }
+      })
+      .catch((error: any) => {
+        setOtpPopUp(false);
+        setMLoading(false);
+        toast.error(
+          error?.response?.data?.message ||
+            (isForgotPasswordOtpFlow
+              ? 'Failed to resend OTP.'
+              : 'This user is not registered yet.')
+        );
+      });
+  };
+
+  // Store the session returned by the backend and go to the dashboard
+  const completeLogin = (sessionData: any) => {
+    sessionFunc(sessionData);
+    setUserSession(sessionData);
+    dispatch(get_session(sessionData));
+    const status = localStorage.getItem('isSave') || 'false';
+    if (status === 'true') {
+      localStorage.setItem('access', JSON.stringify(sessionData));
+    } else {
+      sessionStorage.setItem('access', JSON.stringify(sessionData));
+    }
+    localStorage.setItem('access', JSON.stringify(sessionData));
+    localStorage.setItem('tid', sessionData.token);
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem('justLoggedIn', 'true');
+    }
+    router.push('/');
+  };
+
+  const loginWithCredential = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (rememberMe) {
+      localStorage.setItem('rememberMe', 'true');
+      localStorage.setItem('user_id', id);
+      localStorage.setItem('user_pwd', password);
+    } else {
+      localStorage.removeItem('rememberMe');
+      localStorage.removeItem('user_id');
+      localStorage.removeItem('user+pwd');
+    }
+    setLoadingBtn(true);
+
+    try {
+      const response = await credentials({
+        userId: id.trim(),
+        password: password.trim(),
+        useInttId: 'UTLZ_590'
+      });
+
+      if (response?.status === 200 && response?.data?.payload?.mustChangePassword) {
+        // Signed in with a temporary password: a new password is required first
+        setIsForcedPasswordChange(true);
+        setNewPassword('');
+        setNewPasswordError('');
+        setConfirmPassword('');
+        setConfirmPasswordError('');
+        setIsButtonNewPasswordDisable(true);
+        setNewPasswordModalOpen(true);
+        toast(response.data.message || 'Please set a new password.');
+      } else if (response?.status === 200 && response?.data?.payload) {
+        completeLogin(response.data.payload);
+      } else {
+        toast.error(response?.data?.message);
+      }
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message);
+    } finally {
+      setLoadingBtn(false);
+    }
+  };
+
+  // Password validation (same as header)
+  const validatePasswordConditions = (password: string) => {
+    if (password.length < 6) {
+      return 'Password must be at least 6 characters.';
+    }
+    if (!/[a-z]/.test(password)) {
+      return 'Must include at least one lowercase letter.';
+    }
+    if (!/[A-Z]/.test(password)) {
+      return 'Must include at least one uppercase letter.';
+    }
+    if (!/\d/.test(password)) {
+      return 'Must include at least one number.';
+    }
+    if (!/[!@#$%^&*]/.test(password)) {
+      return 'Must include at least one special character (!@#$%^&*).';
+    }
+    return '';
+  };
+
+  const handleNewPasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    setNewPassword(value);
+    if (!value.trim()) {
+      setNewPasswordError('');
+      setIsButtonNewPasswordDisable(true);
+      setConfirmPasswordError('');
+      return;
+    }
+    const error = validatePasswordConditions(value);
+    setNewPasswordError(error);
+    setIsButtonNewPasswordDisable(!!error);
+    if (confirmPassword) {
+      setConfirmPasswordError(
+        value !== confirmPassword ? t('common.passwordsMismatch') : ''
+      );
+    }
+  };
+
+  const handleConfirmPasswordChange = (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const value = e.target.value;
+    setConfirmPassword(value);
+    if (!value.trim()) {
+      setConfirmPasswordError('');
+      return;
+    }
+    setConfirmPasswordError(
+      value !== newPassword ? t('common.passwordsMismatch') : ''
+    );
+  };
+
+  const handleSubmitNewPassword = async () => {
+    if (!id?.trim()) {
+      toast.error('Session expired. Please start again.');
+      return;
+    }
+    const error = validatePasswordConditions(newPassword);
+    if (error) {
+      setNewPasswordError(error);
+      return;
+    }
+    if (confirmPassword !== newPassword) {
+      setConfirmPasswordError(t('common.passwordsMismatch'));
+      toast.error(t('common.passwordsMismatch'));
+      return;
+    }
+    setIsUpdatingPassword(true);
+    try {
+      await resetPassword({
+        userId: id.trim(),
+        useInttId: 'UTLZ_590',
+        newPassword
+      });
+      setNewPasswordModalOpen(false);
+      if (isForcedPasswordChange) {
+        // Continue signing in with the new password
+        setIsForcedPasswordChange(false);
+        if (localStorage.getItem('rememberMe') === 'true') {
+          localStorage.setItem('user_pwd', newPassword);
+        }
+        setPassword(newPassword);
+        const loginRes = await credentials({
+          userId: id.trim(),
+          password: newPassword,
+          useInttId: 'UTLZ_590'
+        });
+        toast.success(t('signin.passwordChanged'));
+        if (loginRes?.data?.payload?.token) {
+          completeLogin(loginRes.data.payload);
+        }
+      } else {
+        toast.success(t('signin.passwordReset'));
+      }
+      setNewPassword('');
+      setNewPasswordError('');
+      setConfirmPassword('');
+      setConfirmPasswordError('');
+      setIsNewPasswordVisible(false);
+      setIsConfirmPasswordVisible(false);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Failed to update password.');
+    } finally {
+      setIsUpdatingPassword(false);
+    }
+  };
+
+  //forgot password
+  const handleForgotPassword = () => {
+    setForgotPasswordModalOpen(true);
+  };
+  const handleContinueForgotPassword = () => {
+    if (!id || id.trim() === '') {
+      toast.error(t('signin.idRequired'));
+      return;
+    }
+    setForgotResendLoading(true);
+    forgotPassword({ userId: id.trim(), useInttId: 'UTLZ_590' })
+      .then((res: any) => {
+        if (res.status === 200 && res.data !== false) {
+          toast.success(t('signin.otpSent'));
+          setForgotPasswordModalOpen(false);
+          setIsForgotPasswordOtpFlow(true);
+          setPinValues(['', '', '', '', '', '']);
+          previousPinValuesRef.current = ['', '', '', '', '', ''];
+          currentInputRef.current = ['', '', '', '', '', ''];
+          setPinInputKey((prev) => prev + 1);
+          setLastOtpSubmitted('');
+          setIsOtpVerifying(false);
+          isVerificationBlocked.current = false;
+          setOtpPopUp(true);
+        } else {
+          toast.error(res?.data?.message);
+        }
+      })
+      .catch((error: any) => {
+        toast.error(error?.response?.data?.message);
+      })
+      .finally(() => {
+        setForgotResendLoading(false);
+      });
+  };
+
+  useEffect(() => {
+    const checkSession = async () => {
+      const remember = localStorage.getItem('rememberMe');
+      if (remember == 'true') {
+        const savedId = localStorage.getItem('user_id');
+        const savedPassword = localStorage.getItem('user_pwd');
+        if (savedId) setId(savedId);
+        if (savedPassword) setPassword(savedPassword);
+        setRememberMe(true);
+      }
+      if (userSessionCustom) {
+        router.push('/');
+      }
+    };
+    checkSession();
+  }, [router]);
+
+  return (
+    <>
+      <section className="relative z-10 flex min-h-screen items-center justify-center overflow-hidden pb-16 pt-16 md:pb-20 lg:pb-[100px] lg:pt-[80px]">
+        <Card className="shadow-three w-full max-w-md rounded-3xl dark:bg-background">
+          <CardHeader className="flex-col items-center px-4 pb-0 pt-4">
+            <p className="text-center text-2xl font-extrabold text-gray-800 dark:text-white">
+              {t('signin.title')} <span className="text-blue-600">WEHR</span>
+            </p>
+            <p className="mt-1 text-sm text-gray-500">
+              {t('signin.subtitle')}
+            </p>
+          </CardHeader>
+          <CardBody className="px-6 py-6">
+            {!showOtpTab ? (
+              // Password Login Form
+              <form
+                className="flex flex-col gap-4"
+                onSubmit={loginWithCredential}
+              >
+                <Input
+                  label={t('signin.idOrEmail')}
+                  value={id}
+                  onChange={handleUserId}
+                  type="text"
+                  size="md"
+                  required
+                  className="rounded-medium focus:ring-2 focus:ring-blue-500 dark:border dark:bg-background"
+                  onKeyDown={(e: any) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      if (!isButtonDisabled) {
+                        loginWithCredential(e);
+                      }
+                    }
+                  }}
+                />
+                <div className="relative">
+                  <Input
+                    label={t('signin.password')}
+                    size="md"
+                    type={showPassword ? 'text' : 'password'}
+                    fullWidth
+                    required
+                    className="rounded-medium focus:ring-2 focus:ring-blue-500 dark:border dark:bg-background"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    onKeyDown={(e: any) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        if (!isButtonDisabled) {
+                          loginWithCredential(e);
+                        }
+                      }
+                    }}
+                  />
+                  <div
+                    className="absolute inset-y-0 right-0 flex cursor-pointer items-center pr-3"
+                    onClick={togglePasswordVisibility}
+                  >
+                    {showPassword ? (
+                      <EyeOffIcon className="h-5 w-5 text-gray-500" />
+                    ) : (
+                      <Eye className="h-5 w-5 text-gray-500" />
+                    )}
+                  </div>
+                </div>
+
+                {/* Remember me checkbox */}
+                <div className="flex items-center justify-between">
+                  <Checkbox
+                    size="sm"
+                    isSelected={rememberMe}
+                    onValueChange={onChangeRemember}
+                    className="text-blue-600"
+                  >
+                    {t('signin.rememberMe')}
+                  </Checkbox>
+                  <p
+                    className="cursor-pointer text-sm text-blue-600"
+                    onClick={handleForgotPassword}
+                  >
+                    {t('signin.forgot')}
+                  </p>
+                </div>
+
+                <Button
+                  type="submit"
+                  color="primary"
+                  size="lg"
+                  // isLoading={loadingBtn}
+                  disabled={isButtonDisabled}
+                  className={`w-full rounded-lg py-3 font-semibold ${
+                    isButtonDisabled
+                      ? 'cursor-not-allowed bg-gray-300 text-gray-500 dark:border dark:bg-transparent'
+                      : 'bg-blue-600 text-white hover:bg-blue-700 dark:border dark:bg-transparent'
+                  }`}
+                  startContent={
+                    loadingBtn ? (
+                      <Loader2
+                        className="h-5 w-5 shrink-0 animate-spin"
+                        aria-hidden
+                      />
+                    ) : undefined
+                  }
+                >
+                  {loadingBtn ? t('signin.signingIn') : t('signin.signIn')}
+                </Button>
+              </form>
+            ) : (
+              // OTP Login Form
+              <form className="flex flex-col gap-4">
+                <Input
+                  label={t('signin.idOrEmail')}
+                  value={id}
+                  onChange={handleUserId}
+                  type="text"
+                  size="md"
+                  required
+                  className="rounded-medium focus:ring-2 focus:ring-blue-500 dark:border dark:bg-background"
+                />
+
+                {/* Remember me checkbox */}
+                <div className="flex items-center justify-between">
+                  <Checkbox
+                    size="sm"
+                    isSelected={rememberMe}
+                    onValueChange={onChangeRemember}
+                    className="text-blue-600"
+                  >
+                    {t('signin.rememberMe')}
+                  </Checkbox>
+                </div>
+
+                <Button
+                  fullWidth
+                  color="primary"
+                  size="md"
+                  className={`mt-4 rounded-lg transition-colors duration-300 ${
+                    !id || loadingBtn
+                      ? 'cursor-not-allowed bg-gray-300 text-gray-500 dark:border dark:bg-transparent'
+                      : 'bg-blue-500 text-white hover:bg-blue-600 dark:border dark:bg-transparent'
+                  }`}
+                  disabled={!id || loadingBtn}
+                  onClick={sendOtpCode}
+                  startContent={
+                    loadingBtn ? (
+                      <Loader2
+                        className="h-5 w-5 shrink-0 animate-spin"
+                        aria-hidden
+                      />
+                    ) : undefined
+                  }
+                >
+                  {loadingBtn ? t('signin.sending') : t('signin.sendCode')}
+                </Button>
+              </form>
+            )}
+
+            {/* OTP Code Link */}
+            <button
+              type="button"
+              onClick={handleBizplayIdClick}
+              className="mt-4 w-full text-center text-sm text-blue-500 transition-colors duration-300 hover:text-blue-600"
+            >
+              {showOtpTab ? t('signin.withAccount') : t('signin.withOtp')}
+            </button>
+            <p className="mt-4 text-center text-sm text-gray-500">
+              {t('signin.noAccount')}{' '}
+              <Link href="/signup" className="text-blue-600 hover:underline">
+                {t('signin.createAccount')}
+              </Link>
+            </p>
+          </CardBody>
+        </Card>
+      </section>
+
+      {/* OTP Modal */}
+      <Modal
+        backdrop="blur"
+        size="2xl"
+        isOpen={otpPopUp}
+        onOpenChange={setOtpPopUp}
+        hideCloseButton
+        className="w-[450px]"
+      >
+        <ModalContent>
+          {(onClose: any) => (
+            <>
+              <ModalBody>
+                <div className="flex flex-col items-center justify-center gap-4 p-4">
+                  <Image
+                    src={kosignLogo}
+                    alt="logo"
+                    width={200}
+                    height={200}
+                    className="w-[16%] dark:hidden"
+                  />
+                  <p className="text-black dark:text-white">{t('signin.otpTitle')}</p>
+                  <HStack>
+                    <PinInput key={pinInputKey}>
+                      {pinValues.map((value, index) => (
+                        <PinInputField
+                          key={index}
+                          value={value}
+                          onChange={(e: any) =>
+                            handlePinChange(index, e.target.value)
+                          }
+                          onPaste={handlePinPaste}
+                          style={{
+                            width: '40px',
+                            height: '40px',
+                            textAlign: 'center',
+                            fontSize: '20px',
+                            margin: '5px',
+                            borderRadius: '5px',
+                            border: '1px solid #ccc'
+                          }}
+                        />
+                      ))}
+                    </PinInput>
+                  </HStack>
+                  <p className="flex items-center justify-center text-[14px] text-black dark:text-white">
+                    {t('signin.notReceived')}
+                    {attempt <= 0 ? (
+                      <div
+                        className="ml-2 cursor-pointer text-primary underline"
+                        onClick={resendOtp}
+                      >
+                        {t('signin.resend')}
+                      </div>
+                    ) : (
+                      <span
+                        onClick={resendOtp}
+                        className="ml-2 cursor-pointer text-primary underline"
+                      >
+                        {mloading ? (
+                          <span className="flex items-center gap-2">
+                            <Loader2
+                              className="h-4 w-4 shrink-0 animate-spin text-blue-600"
+                              aria-hidden
+                            />
+                            {t('common.loading')}
+                          </span>
+                        ) : (
+                          t('signin.resend')
+                        )}
+                      </span>
+                    )}
+                  </p>
+                </div>
+              </ModalBody>
+            </>
+          )}
+        </ModalContent>
+      </Modal>
+
+      {/* Forgot Password Modal */}
+      <Modal
+        backdrop="blur"
+        size="2xl"
+        isOpen={forgotPasswordModalOpen}
+        onOpenChange={setForgotPasswordModalOpen}
+        hideCloseButton
+        className="w-[450px]"
+      >
+        <ModalContent>
+          {(onClose: any) => (
+            <>
+              <ModalBody>
+                <div className="flex flex-col items-center justify-center gap-4">
+                  <p className="text-lg font-bold text-black dark:text-white">
+                    {t('signin.forgotTitle')}
+                  </p>
+                </div>
+                <div className="flex flex-col items-center justify-center gap-4">
+                  <p className="font-lg text-[14px] text-black dark:text-white">
+                    {t('signin.forgotHint')}
+                  </p>
+                </div>
+                <Input
+                  label={t('signin.idOrEmail')}
+                  value={id}
+                  onChange={handleUserId}
+                  type="text"
+                  size="md"
+                  required
+                  className="rounded-medium focus:ring-2 focus:ring-blue-500 dark:border dark:bg-background"
+                />
+                <Button
+                  color="primary"
+                  size="lg"
+                  className="mb-4 h-10 w-full rounded-lg py-3 font-semibold"
+                  onClick={handleContinueForgotPassword}
+                >
+                  {forgotResendLoading ? (
+                    <div
+                      className="h-4 w-4 animate-spin rounded-full border-b-2 border-blue-600"
+                      aria-hidden
+                    />
+                  ) : (
+                    t('common.continue')
+                  )}
+                </Button>
+              </ModalBody>
+            </>
+          )}
+        </ModalContent>
+      </Modal>
+
+      {/* Enter new password modal (after OTP verified in forgot flow) */}
+      <Modal
+        backdrop="blur"
+        size="2xl"
+        isOpen={newPasswordModalOpen}
+        onOpenChange={setNewPasswordModalOpen}
+        className="w-[450px]"
+      >
+        <ModalContent>
+          {(onClose: any) => (
+            <>
+              <ModalBody className="gap-4 pb-6">
+                <p className="text-center text-lg font-bold text-black dark:text-white">
+                  {t('signin.changeTitle')}
+                </p>
+                <p className="font-lg flex items-center justify-center text-[14px] text-black dark:text-white">
+                  {isForcedPasswordChange
+                    ? t('signin.forcedHint')
+                    : t('signin.updateHint')}
+                </p>
+                <div className="relative">
+                  <Input
+                    label={t('signin.newPassword')}
+                    size="md"
+                    type={isNewPasswordVisible ? 'text' : 'password'}
+                    fullWidth
+                    required
+                    className="rounded-medium focus:ring-2 focus:ring-blue-500 dark:border dark:bg-background"
+                    value={newPassword}
+                    onChange={handleNewPasswordChange}
+                    isInvalid={!!newPasswordError}
+                  />
+                  <div
+                    className="absolute inset-y-0 right-0 flex cursor-pointer items-center pr-3"
+                    onClick={() =>
+                      setIsNewPasswordVisible(!isNewPasswordVisible)
+                    }
+                  >
+                    {isNewPasswordVisible ? (
+                      <EyeOffIcon className="h-5 w-5 text-gray-500" />
+                    ) : (
+                      <Eye className="h-5 w-5 text-gray-500" />
+                    )}
+                  </div>
+                </div>
+                {/* confirm password */}
+                <div className="relative">
+                  <Input
+                    label={t('signin.confirmPassword')}
+                    size="md"
+                    type={isConfirmPasswordVisible ? 'text' : 'password'}
+                    fullWidth
+                    required
+                    className="rounded-medium focus:ring-2 focus:ring-blue-500 dark:border dark:bg-background"
+                    value={confirmPassword}
+                    onChange={handleConfirmPasswordChange}
+                    isInvalid={!!confirmPasswordError}
+                  />
+                  <div
+                    className="absolute inset-y-0 right-0 flex cursor-pointer items-center pr-3"
+                    onClick={() =>
+                      setIsConfirmPasswordVisible(!isConfirmPasswordVisible)
+                    }
+                  >
+                    {isConfirmPasswordVisible ? (
+                      <EyeOffIcon className="h-5 w-5 text-gray-500" />
+                    ) : (
+                      <Eye className="h-5 w-5 text-gray-500" />
+                    )}
+                  </div>
+                </div>
+                {confirmPasswordError && (
+                  <p className="text-[12px] text-[#f31260]">
+                    {confirmPasswordError}
+                  </p>
+                )}
+                {newPasswordError && (
+                  <p className="text-[12px] text-[#f31260]">
+                    {newPasswordError}
+                  </p>
+                )}
+                <Button
+                  color="primary"
+                  size="lg"
+                  className="h-10 w-full rounded-lg py-3 font-semibold"
+                  isDisabled={
+                    !newPassword.trim() ||
+                    !!newPasswordError ||
+                    !confirmPassword.trim() ||
+                    !!confirmPasswordError ||
+                    isUpdatingPassword
+                  }
+                  onClick={handleSubmitNewPassword}
+                >
+                  {isUpdatingPassword ? (
+                    <Loader2
+                      className="h-4 w-4 shrink-0 animate-spin"
+                      aria-hidden
+                    />
+                  ) : (
+                    t('signin.saveNewPassword')
+                  )}
+                </Button>
+              </ModalBody>
+            </>
+          )}
+        </ModalContent>
+      </Modal>
+    </>
+  );
+};
+
+export default Signin;
