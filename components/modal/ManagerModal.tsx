@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n/tableKm';
 import { listAllUsers } from '@/backend/listsAllUsers';
 import {
   Modal,
@@ -28,7 +29,7 @@ export interface User {
   profilePhoto: string;
   department: any;
   email: string;
-  bizplayId: string;
+  loginId: string;
   koreanName?: string;
   flnm?: string;
   eml?: string;
@@ -65,7 +66,7 @@ export const ListManagerModal = ({
     if (!latestSelection) return;
 
     const exists = selectedManagers.find(
-      (u) => u.bizplayId === latestSelection.bizplayId
+      (u) => u.loginId === latestSelection.loginId
     );
 
     const result = exists
@@ -117,10 +118,10 @@ export const ListManagerModal = ({
         <>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <ModalHeader>Manager List</ModalHeader>
+              <ModalHeader>{tx('Manager List')}</ModalHeader>
               {/* Search */}
               <Input
-                aria-label="Search"
+                aria-label={tx('Search')}
                 variant="bordered"
                 isClearable
                 size="md"
@@ -129,7 +130,7 @@ export const ListManagerModal = ({
                   inputWrapper: 'border-1 rounded-lg'
                 }}
                 className={`w-[300px]`}
-                placeholder="Search..."
+                placeholder={tx('Search...')}
                 startContent={<SearchIcon />}
                 value={searchQuery}
                 onValueChange={setSearchQuery}
@@ -152,27 +153,29 @@ export const ListManagerModal = ({
                   alt="No results"
                   src={no_data}
                 />
-                <p className="text-sm text-default-500">No results found</p>
+                <p className="text-sm text-default-500">
+                  {tx('No results found')}
+                </p>
               </div>
             ) : (
               <>
-                <Table aria-label="Manager list">
+                <Table aria-label={tx('Manager list')}>
                   <TableHeader>
-                    <TableColumn>SELECT</TableColumn>
-                    <TableColumn>PROFILE</TableColumn>
+                    <TableColumn>{tx('SELECT')}</TableColumn>
+                    <TableColumn>{tx('PROFILE')}</TableColumn>
                     <TableColumn>NAME</TableColumn>
                     <TableColumn>DEPARTMENT</TableColumn>
-                    <TableColumn>EMAIL</TableColumn>
+                    <TableColumn>{tx('EMAIL')}</TableColumn>
                   </TableHeader>
 
                   <TableBody>
                     {currentUsers.map((user) => {
                       const isSelected =
-                        latestSelection?.bizplayId === user.bizplayId;
+                        latestSelection?.loginId === user.loginId;
 
                       return (
                         <TableRow
-                          key={user.bizplayId}
+                          key={user.loginId}
                           className={`cursor-pointer ${
                             isSelected ? 'bg-gray-200 dark:bg-gray-600' : ''
                           }`}
@@ -231,7 +234,7 @@ export const ListManagerModal = ({
               onPress={closeModal}
               className="h-8 rounded-lg border"
             >
-              Cancel
+              {tx('Cancel')}
             </Button>
             <Button
               color="primary"
@@ -239,7 +242,7 @@ export const ListManagerModal = ({
               className="h-8 rounded-lg bg-[#596AF4] text-white"
               isDisabled={!latestSelection}
             >
-              Confirm
+              {tx('Confirm')}
             </Button>
           </ModalFooter>
         </>

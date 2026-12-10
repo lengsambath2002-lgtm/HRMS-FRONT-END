@@ -1,4 +1,5 @@
 'use client';
+import { useI18n } from '@/lib/i18n/LanguageProvider';
 import '../../app/globals.css';
 import React, { useEffect, useRef, useState } from 'react';
 import { getApprover } from '@/backend/managerapproved';
@@ -44,6 +45,7 @@ const AddOverTime = ({
   setIsOpen: any;
   setIsReload: React.Dispatch<React.SetStateAction<boolean>>;
 }) => {
+  const { t } = useI18n();
   const [currentDate, setCurrentDate] = useState('');
   const [OTselectedDate, setSelectedDate] = useState<Date | undefined>(
     undefined
@@ -53,12 +55,14 @@ const AddOverTime = ({
   const [referancedata, setreference] = useState<any>('');
   const [loading, setLoading] = useState(false);
   const [selectedApprovers, setSelectedApprovers] = useState<string[]>([]);
+  // no manager above this person: requests would be refused, so say so before they fill the form
+  const [noApprover, setNoApprover] = useState(false);
   const [isShowDuration, setIsShowDuration] = useState(false);
   const [selectedValue, setSelectedValue] = useState('WEEK_DAY');
   const dayOptions = [
-    { value: 'WEEK_DAY', label: 'Weekday' },
-    { value: 'HOLIDAY', label: 'Holiday' },
-    { value: 'WEEKEND', label: 'Weekend' }
+    { value: 'WEEK_DAY', label: t('rf.weekday') },
+    { value: 'HOLIDAY', label: t('rf.holiday') },
+    { value: 'WEEKEND', label: t('rf.weekend') }
   ];
 
   const [startTimePickerOpen, setStartTimePickerOpen] = useState(false);
@@ -81,11 +85,11 @@ const AddOverTime = ({
       try {
         const response = await getApprover('OVERTIME');
         const payload = response.data.payload;
-        const referrenceId = payload.referrerBizplayId.bizplayId;
+        const referrenceId = payload.referrerLoginId.loginId;
         const mappedManagers = payload?.managers?.map((manager: any) => ({
           managerId: manager.managerId,
           managerName: manager.managerName,
-          bizplayId: manager.bizplayId,
+          loginId: manager.loginId,
           relationshipType: manager.relationshipType,
           fullName: '',
           position: '',
@@ -95,8 +99,9 @@ const AddOverTime = ({
         const newPayload = [...(mappedManagers || [])];
         setData(newPayload);
         setreference(referrenceId);
-        const existingManagerIds = mappedManagers.map((m: any) => m.bizplayId);
+        const existingManagerIds = mappedManagers.map((m: any) => m.loginId);
         setSelectedApprovers(existingManagerIds);
+        setNoApprover(existingManagerIds.length === 0);
       } catch (error) {
         // console.error('Error fetching manager approver:', error);
       } finally {
@@ -214,22 +219,22 @@ const AddOverTime = ({
 
     // Check if overtime date is selected
     if (!OTselectedDate) {
-      errors.overtimeDate = 'Please select an overtime date';
+      errors.overtimeDate = t('rf.errOtDate');
     }
 
     // Check if reason is provided and not empty
     if (!textValue || textValue.trim().length === 0) {
-      errors.reason = 'Please provide a reason for overtime';
+      errors.reason = t('rf.errOtReason');
     }
 
     // Check if start time is provided
     if (!startTime) {
-      errors.startTime = 'Please select a start time';
+      errors.startTime = t('rf.errStartTime');
     }
 
     // Check if end time is provided
     if (!endTime) {
-      errors.endTime = 'Please select an end time';
+      errors.endTime = t('rf.errEndTime');
     } else if (startTime) {
       const [sh, sm] = startTime.split(':').map(Number);
       const [eh, em] = endTime.split(':').map(Number);
@@ -238,7 +243,7 @@ const AddOverTime = ({
       const endD = new Date();
       endD.setHours(eh, em, 0, 0);
       if (endD <= startD) {
-        errors.endTime = 'End time must be after start time';
+        errors.endTime = t('rf.errEndAfter');
       }
     }
 
@@ -354,7 +359,7 @@ const AddOverTime = ({
       if (endDate <= startDate) {
         setValidationErrors((prev) => ({
           ...prev,
-          endTime: 'End time must be after start time'
+          endTime: t('rf.errEndAfter')
         }));
         // Keep the selected time in state so user can reopen picker and change it
         setEndTime(newValue);
@@ -386,8 +391,8 @@ const AddOverTime = ({
       overtimeDate: formatDate(OTselectedDate),
       reason: textValue,
       overTimeType: selectedValue,
-      approverBizplayId: selectedApprovers,
-      referrerBizplayIds: referancedata,
+      approverLoginId: selectedApprovers,
+      referrerLoginIds: referancedata,
       start_time: {
         hour: startHour,
         minute: startMin
@@ -400,7 +405,7 @@ const AddOverTime = ({
     setLoading(true);
     let approverIds: Array<number> = [];
     approvedata.map((item: any) => {
-      if (item.bizplayId == selectedApprovers) {
+      if (item.loginId == selectedApprovers) {
         console.log({ item });
         approverIds.push(item.managerId);
       }
@@ -413,7 +418,7 @@ const AddOverTime = ({
       toast.success('Overtime request submitted successfully.');
       // if (approverIds.length > 0) {
       //   await sendWebPushNotification({
-      //     title: 'Request Overtime',
+      //     title: t('rf.requestOvertime'),
       //     body: 'You have a new Request Overtime',
 
       //     icon: '/logo/kosign.png',
@@ -449,12 +454,14 @@ const AddOverTime = ({
           {/* <DialogHeader className="w-full rounded-t-lg bg-[#F4F4F5] py-[16px] text-[16px] dark:bg-[#222222]">
             <div className="flex items-center justify-center">
               <DialogTitle className="text-center text-[16px]">
-                Request Overtime
+                {t('rf.requestOvertime')}
               </DialogTitle>
             </div>
           </DialogHeader> */}
           <div className="flex items-center gap-2 px-4 py-5">
-            <DialogTitle className="text-[18px]">Request Overtime</DialogTitle>
+            <DialogTitle className="text-[18px]">
+              {t('rf.requestOvertime')}
+            </DialogTitle>
 
             <Popover open={isShowDuration} onOpenChange={setIsShowDuration}>
               <PopoverTrigger
@@ -490,7 +497,7 @@ const AddOverTime = ({
             {/* Overtime Type Section */}
             <div className="flex items-start">
               <label className="min-w-[100px] pt-2 text-sm text-black dark:text-white">
-                Overtime Type
+                {t('rf.overtimeType')}
               </label>
               <div className="flex-1">
                 <Select
@@ -498,7 +505,7 @@ const AddOverTime = ({
                   onValueChange={(value) => setSelectedValue(value)}
                 >
                   <SelectTrigger className="w-full rounded-lg border border-gray-200 focus:ring-0">
-                    <SelectValue placeholder="Select Overtime Type" />
+                    <SelectValue placeholder={t('rf.selectOvertimeType')} />
                   </SelectTrigger>
                   <SelectContent
                     position="popper"
@@ -520,7 +527,7 @@ const AddOverTime = ({
             {/* Date Section */}
             <div className="flex items-start">
               <label className="min-w-[100px] pt-2 text-sm text-black dark:text-white">
-                Select Date <span className="text-red-500">*</span>
+                {t('rf.selectDate')} <span className="text-red-500">*</span>
               </label>
               <div className="flex-1">
                 {/* <DatePickerDemo
@@ -540,7 +547,7 @@ const AddOverTime = ({
                         className="h-4 w-4 dark:invert"
                       />
                       <span className="text-sm text-gray-500 dark:text-white">
-                        {date ? format(date, 'MMM d, yyyy') : 'Pick a date'}
+                        {date ? format(date, 'MMM d, yyyy') : t('rf.pickDate')}
                       </span>
                     </div>
                   )}
@@ -563,7 +570,7 @@ const AddOverTime = ({
             {/* Select Time Section */}
             <div className="mb-2 flex items-start">
               <label className="min-w-[100px] pt-2 text-sm text-black dark:text-white">
-                Select Time <span className="text-red-500">*</span>
+                {t('rf.selectTime')} <span className="text-red-500">*</span>
               </label>
               <div className="flex-1">
                 <div className="flex items-center justify-between">
@@ -592,7 +599,7 @@ const AddOverTime = ({
                       </div>
 
                       <span className="w-[165px] py-1.5 text-end text-sm text-gray-500 dark:text-white">
-                        {startTime || 'Select time'}
+                        {startTime || t('rf.pickTime')}
                       </span>
                     </div>
                     <TimePicker
@@ -632,7 +639,7 @@ const AddOverTime = ({
                       </div>
 
                       <span className="w-[165px] py-1.5 text-end text-sm text-gray-500 dark:text-white">
-                        {endTime || 'Select time'}
+                        {endTime || t('rf.pickTime')}
                       </span>
                     </div>
                     <TimePicker
@@ -666,7 +673,7 @@ const AddOverTime = ({
             {/* Duration Section */}
             <div className="flex items-start">
               <label className="min-w-[100px] pt-2 text-sm text-black dark:text-white">
-                Duration
+                {t('rf.duration')}
               </label>
               <div className="mb-1 flex-1">
                 <div className="flex items-center gap-4">
@@ -729,7 +736,7 @@ const AddOverTime = ({
             {/* Approver Section */}
             <div className="flex items-start">
               <label className="min-w-[100px] pt-2 text-sm text-black dark:text-white">
-                Approver
+                {t('rf.approver')}
               </label>
               <div className="flex-1">
                 <div className="relative rounded-lg border dark:bg-background">
@@ -739,7 +746,7 @@ const AddOverTime = ({
                         <>
                           {selectedApprovers.map((approverId, index) => {
                             const approver = approvedata.find(
-                              (a: any) => a.bizplayId === approverId
+                              (a: any) => a.loginId === approverId
                             );
                             return (
                               <div
@@ -780,11 +787,11 @@ const AddOverTime = ({
             {/* Reason Section */}
             <div className="flex items-start">
               <label className="min-w-[100px] pt-2 text-sm text-black dark:text-white">
-                Reason <span className="text-red-500">*</span>
+                {t('rf.reason')} <span className="text-red-500">*</span>
               </label>
               <div className="flex-1">
                 <Textarea
-                  placeholder="Reason for overtime"
+                  placeholder={t('rf.reasonOtPh')}
                   onChange={handleTextChange}
                   className={`flex-0 min-h-[80px] resize-y border border focus-visible:ring-0 focus-visible:ring-gray-200 dark:border dark:bg-background ${
                     validationErrors.reason
@@ -814,16 +821,21 @@ const AddOverTime = ({
               onClick={closeModal}
               className="rounded-[8px] border border-[#E4E4E7] bg-transparent px-4 py-2 text-black hover:bg-[#E4E4E7] focus:bg-[#E4E4E7] dark:text-white"
             >
-              Cancel
+              {t('rf.cancel')}
             </Button>
             <Button
               onClick={handleAddSubmit}
               disabled={loading}
               className="hover:bg-primary-dark rounded-[8px] border border-[#E4E4E7] text-white hover:bg-[#E4E4E7] focus:bg-[#E4E4E7] disabled:cursor-not-allowed disabled:opacity-50 dark:text-black"
             >
-              {loading ? 'Submitting...' : 'Apply Overtime'}
+              {loading ? t('rf.submitting') : t('rf.applyOvertime')}
             </Button>
           </DialogFooter> */}
+          {noApprover && (
+            <div className="mx-4 mb-1 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+              {t('rf.noApproverOt')}
+            </div>
+          )}
           <div className="sticky bottom-0 z-10 flex items-center justify-end gap-2 px-4 py-5 backdrop-blur-md dark:bg-background">
             <Button
               type="button"
@@ -831,11 +843,11 @@ const AddOverTime = ({
               onClick={closeModal}
               className="h-8 rounded-lg"
             >
-              Cancel
+              {t('rf.cancel')}
             </Button>
             <Button
               onClick={handleAddSubmit}
-              disabled={loading}
+              disabled={loading || noApprover}
               className="
                 h-8
                 rounded-lg
@@ -853,7 +865,7 @@ const AddOverTime = ({
                   aria-hidden
                 />
               ) : (
-                'Apply Overtime'
+                t('rf.applyOvertime')
               )}
             </Button>
           </div>

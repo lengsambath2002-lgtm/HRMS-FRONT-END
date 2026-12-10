@@ -17,7 +17,7 @@ interface ManagerResponseType {
   RSPT_NM: string; // Respective name
   USER_DVSN_CD: string; // User division code
   USER_ID: string; // User ID
-  bizplayId: string; // Bizplay ID
+  loginId: string; // login ID
   STATUS: string; // status
   REMARK: string; // remark
 }

@@ -18,9 +18,21 @@ import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { useEffect, useState } from 'react';
 import CalendarListComponent from '@/components/calendarList/CalendarListComponent';
 import HRAnnouncements from '@/components/announcements/HRAnnouncements';
+import TodayCheckIn from '@/components/summary/TodayCheckIn';
+import { useI18n } from '@/lib/i18n/LanguageProvider';
 import toast from 'react-hot-toast';
 
 const Page = () => {
+  const { t } = useI18n();
+  // "2 hours 30 minutes" in the selected language (the API's own text is English only)
+  const fmtHours = (hours: any, fallback?: string) => {
+    const n = Number(hours);
+    if (hours == null || !isFinite(n)) return fallback ?? 0;
+    const total = Math.round(n * 60);
+    return `${Math.floor(total / 60)} ${t('sumc.hours')} ${total % 60} ${t(
+      'sumc.minutes'
+    )}`;
+  };
   // Show success message on first load after login
   useEffect(() => {
     // Check if user just logged in by checking if there's a fresh login session
@@ -131,6 +143,7 @@ const Page = () => {
         <div className="mx-auto max-w-7xl gap-6 p-4 sm:p-6 lg:p-8">
           <Tabs defaultValue="overview">
             <TabsContent value="overview" className="mt-0">
+              <TodayCheckIn />
               {/* 2x2 grid: same width for all four cards */}
               <div className="grid min-w-0 grid-cols-1 gap-2 lg:grid-cols-2">
                 {/* Row 1 left: Leave balance */}
@@ -143,7 +156,7 @@ const Page = () => {
                       <CarouselContent className="-ml-1 sm:-ml-2">
                         <CarouselItem className="pl-1 sm:pl-2">
                           <AttendanceCard
-                            title="Annual Leave"
+                            title={t('sumc.annual')}
                             type="annual_leave"
                             entitlement={
                               (totalAnnualLeave ?? 0) +
@@ -160,7 +173,7 @@ const Page = () => {
                         </CarouselItem>
                         <CarouselItem className="pl-1 sm:pl-2">
                           <AttendanceCard
-                            title="Special Leave"
+                            title={t('sumc.special')}
                             type="special_leave"
                             entitlement={
                               (totalSpecial ?? 0) + (totalSpecialTaken ?? 0)
@@ -176,7 +189,7 @@ const Page = () => {
                         </CarouselItem>
                         <CarouselItem className="pl-1 sm:pl-2">
                           <AttendanceCard
-                            title="Sick Leave"
+                            title={t('sumc.sick')}
                             type="sick_leave"
                             entitlement={
                               (totalSickLeave ?? 0) + (totalSickLeaveTaken ?? 0)
@@ -200,12 +213,18 @@ const Page = () => {
                 {/* Total Overtimes */}
                 <div className="flex min-w-0 cursor-pointer flex-col rounded-2xl bg-white shadow-md dark:border dark:bg-transparent">
                   <AttendanceCard
-                    title="Total Overtimes"
+                    title={t('sumc.overtime')}
                     type="total_overtime"
                     entitlement={overtimeBalance?.monthlyLimitHours ?? 0}
-                    remaining={overtimeBalance?.remainingHoursFormatted ?? 0}
+                    remaining={fmtHours(
+                      overtimeBalance?.remainingHours,
+                      overtimeBalance?.remainingHoursFormatted
+                    )}
                     icon={undefined}
-                    takenValue={overtimeBalance?.hoursUsedFormatted ?? 0}
+                    takenValue={fmtHours(
+                      overtimeBalance?.hoursUsed,
+                      overtimeBalance?.hoursUsedFormatted
+                    )}
                     since={undefined}
                     currentMonth={currentMonth}
                     onMonthChange={setCurrentMonth}

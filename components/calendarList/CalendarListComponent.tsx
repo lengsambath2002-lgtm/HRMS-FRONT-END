@@ -1,4 +1,5 @@
 'use client';
+import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { calendarOfDepartment } from '@/backend/leave';
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import {
@@ -17,7 +18,7 @@ import {
 } from 'date-fns';
 import React from 'react';
 import { Pagination } from '../pagination/Pagination';
-import { useUserSession } from '@/backend/BizWeb/UserSession';
+import { useUserSession } from '@/backend/auth/UserSession';
 import { DateValue, parseDate } from '@internationalized/date';
 import { RangeValue } from '@react-types/shared';
 import Image from 'next/image';
@@ -68,6 +69,7 @@ const formatShift = (shift?: string) => {
 
 type DateFilterType = 'today' | 'thisWeek' | 'lastWeek' | 'manual';
 export default function CalendarListComponent() {
+  const { t } = useI18n();
   const [leaveList, setLeaveList] = useState<LeaveItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -307,7 +309,7 @@ export default function CalendarListComponent() {
     () => (
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-3 dark:border-gray-800">
         <h2 className="text-sm font-semibold text-gray-800 dark:text-gray-100">
-          {dvsn_CD ? `${dvsn_CD} · Leave` : 'Leave'}
+          {dvsn_CD ? `${dvsn_CD} · ${t('sump.leave')}` : t('sump.leave')}
         </h2>
         <div className="flex items-center gap-3">
           <Select
@@ -324,9 +326,9 @@ export default function CalendarListComponent() {
             }}
             variant="bordered"
           >
-            <SelectItem key="today">Today</SelectItem>
-            <SelectItem key="thisWeek">This Week</SelectItem>
-            <SelectItem key="lastWeek">Last Week</SelectItem>
+            <SelectItem key="today">{t('sump.today')}</SelectItem>
+            <SelectItem key="thisWeek">{t('sump.thisWeek')}</SelectItem>
+            <SelectItem key="lastWeek">{t('sump.lastWeek')}</SelectItem>
           </Select>
           <DateRangePicker
             className="relative w-[20px] bg-transparent text-center text-sm dark:text-white"
@@ -380,7 +382,7 @@ export default function CalendarListComponent() {
             className="opacity-70"
           />
           <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">
-            No leave records for this period
+            {t('sump.noLeave')}
           </p>
         </div>
       </div>

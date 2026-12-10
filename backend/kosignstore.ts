@@ -1,7 +1,7 @@
 import axios from 'axios';
 
-const KOSIGNSTORE_BASE =
-  'https://kosignstore.wecambodia.com:8080/kosignstore_v4';
+// App-version store for the mobile app (NEXT_PUBLIC_APP_STORE_URL)
+const KOSIGNSTORE_BASE = process.env.NEXT_PUBLIC_APP_STORE_URL || '';
 
 export interface AppVersionRealDevelop {
   version_id: number;

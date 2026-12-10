@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n/tableKm';
 import { Input, Textarea } from '@nextui-org/react';
 import React, { useEffect, useState } from 'react';
 import { Button } from '@nextui-org/react';
@@ -137,12 +138,12 @@ export default function HandleModify({ param, type }: any) {
           <div className="grid grid-cols-3 gap-6 p-6">
             {/* Labels Section */}
             <div className="flex flex-col space-y-6 text-small font-medium text-foreground/70">
-              <p>Date Request</p>
-              <p>Date OverTime</p>
-              <p>Time Request</p>
-              <p>OverTime Type</p>
-              <p>Duration</p>
-              <p>Reason</p>
+              <p>{tx('Date Request')}</p>
+              <p>{tx('Date OverTime')}</p>
+              <p>{tx('Time Request')}</p>
+              <p>{tx('OverTime Type')}</p>
+              <p>{tx('Duration')}</p>
+              <p>{tx('Reason')}</p>
             </div>
 
             {/* Inputs Section */}
@@ -197,7 +198,7 @@ export default function HandleModify({ param, type }: any) {
               onClick={handleCancel}
               className="rounded-md border border-gray-300 px-4 py-2 hover:bg-gray-200"
             >
-              Cancel
+              {tx('Cancel')}
             </Button>
           </div>
         </div>

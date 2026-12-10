@@ -1,4 +1,5 @@
 'use client';
+import { confirmAction } from '@/components/ui/confirm';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Button,
@@ -24,6 +25,7 @@ import {
 import toast from 'react-hot-toast';
 import { Buildings2, Edit2, SearchNormal1 } from 'iconsax-react';
 import PageHeader, { StatusPill } from '@/components/management/PageHeader';
+import PlatformAdmins from '@/components/platform/PlatformAdmins';
 import {
   Company,
   approveCompany,
@@ -31,12 +33,19 @@ import {
   getCompanyStats,
   listCompanies,
   reactivateCompany,
+  resetCompanyUserPassword,
   rejectCompany,
   suspendCompany,
   updateCompany
 } from '@/backend/management';
 
-type Stats = { active: number; pending: number; suspended: number; rejected: number; employees: number };
+type Stats = {
+  active: number;
+  pending: number;
+  suspended: number;
+  rejected: number;
+  employees: number;
+};
 
 const fmt = (d?: string) => (d ? new Date(d).toLocaleDateString() : '-');
 
@@ -50,8 +59,17 @@ export default function CompaniesPage() {
   const [forbidden, setForbidden] = useState(false);
 
   const [editing, setEditing] = useState<Company | null>(null);
-  const [form, setForm] = useState({ name: '', code: '', contactEmail: '', contactPhone: '', address: '' });
-  const [reasonFor, setReasonFor] = useState<{ company: Company; action: 'reject' | 'suspend' } | null>(null);
+  const [form, setForm] = useState({
+    name: '',
+    code: '',
+    contactEmail: '',
+    contactPhone: '',
+    address: ''
+  });
+  const [reasonFor, setReasonFor] = useState<{
+    company: Company;
+    action: 'reject' | 'suspend';
+  } | null>(null);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -120,33 +138,65 @@ export default function CompaniesPage() {
   }
 
   const cards = [
-    { key: 'PENDING', label: 'Waiting approval', value: stats?.pending, color: 'text-amber-600' },
-    { key: 'ACTIVE', label: 'Active companies', value: stats?.active, color: 'text-green-600' },
-    { key: 'SUSPENDED', label: 'Suspended', value: stats?.suspended, color: 'text-red-600' },
-    { key: 'ALL', label: 'Employees in total', value: stats?.employees, color: 'text-[#596AF4]' }
+    {
+      key: 'PENDING',
+      label: 'Waiting approval',
+      value: stats?.pending,
+      color: 'text-amber-600'
+    },
+    {
+      key: 'ACTIVE',
+      label: 'Active companies',
+      value: stats?.active,
+      color: 'text-green-600'
+    },
+    {
+      key: 'SUSPENDED',
+      label: 'Suspended',
+      value: stats?.suspended,
+      color: 'text-red-600'
+    },
+    {
+      key: 'ALL',
+      label: 'Employees in total',
+      value: stats?.employees,
+      color: 'text-[#596AF4]'
+    }
   ];
 
   return (
     <div className="h-full overflow-y-auto px-5 py-5">
       <PageHeader
         icon={<Buildings2 size="24" variant="Bold" color="#596AF4" />}
-        title="Organization Management"
-        subtitle="Every company on WEHR. Approve new sign-ups, edit details, suspend access."
+        title="Companies"
+        subtitle="Every company on CO-HR. Approve new sign-ups, edit details, suspend access."
       />
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {cards.map((c) => (
-          <Card key={c.key} isPressable onPress={() => setTab(c.key)} className="rounded-2xl shadow-sm">
+          <Card
+            key={c.key}
+            isPressable
+            onPress={() => setTab(c.key)}
+            className="rounded-2xl shadow-sm"
+          >
             <CardBody className="p-4">
               <p className="text-xs text-gray-500">{c.label}</p>
-              <p className={`mt-1 text-2xl font-bold ${c.color}`}>{c.value ?? '-'}</p>
+              <p className={`mt-1 text-2xl font-bold ${c.color}`}>
+                {c.value ?? '-'}
+              </p>
             </CardBody>
           </Card>
         ))}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Tabs selectedKey={tab} onSelectionChange={(k) => setTab(String(k))} variant="underlined" color="primary">
+        <Tabs
+          selectedKey={tab}
+          onSelectionChange={(k) => setTab(String(k))}
+          variant="underlined"
+          color="primary"
+        >
           <Tab key="PENDING" title="Pending" />
           <Tab key="ACTIVE" title="Active" />
           <Tab key="SUSPENDED" title="Suspended" />
@@ -176,54 +226,130 @@ export default function CompaniesPage() {
         <TableBody
           isLoading={loading}
           loadingContent={<Spinner />}
-          emptyContent={loading ? ' ' : tab === 'PENDING' ? 'No companies are waiting for approval.' : 'No companies.'}
+          emptyContent={
+            loading
+              ? ' '
+              : tab === 'PENDING'
+              ? 'No companies are waiting for approval.'
+              : 'No companies.'
+          }
         >
           {visible.map((c) => (
             <TableRow key={c.id}>
               <TableCell>
                 <div className="font-medium">{c.name}</div>
                 <div className="text-xs text-gray-500">
-                  {[c.contactPhone, c.address].filter(Boolean).join(' · ') || c.id}
+                  {[c.contactPhone, c.address].filter(Boolean).join(' · ') ||
+                    c.id}
                 </div>
               </TableCell>
               <TableCell className="font-mono text-xs">{c.code}</TableCell>
               <TableCell>
                 <div>{c.adminName || '-'}</div>
-                <div className="text-xs text-gray-500">{c.adminEmail || c.contactEmail}</div>
+                <div className="text-xs text-gray-500">
+                  {c.adminEmail || c.contactEmail}
+                </div>
               </TableCell>
               <TableCell>{c.employeeCount}</TableCell>
               <TableCell>{fmt(c.createdAt)}</TableCell>
               <TableCell>
                 <StatusPill kind="company" status={c.status} />
-                {c.reason && <div className="mt-1 max-w-[180px] truncate text-xs text-gray-500" title={c.reason}>{c.reason}</div>}
+                {c.reason && (
+                  <div
+                    className="mt-1 max-w-[180px] truncate text-xs text-gray-500"
+                    title={c.reason}
+                  >
+                    {c.reason}
+                  </div>
+                )}
               </TableCell>
               <TableCell>
                 <div className="flex justify-end gap-1">
                   {(c.status === 'PENDING' || c.status === 'REJECTED') && (
-                    <Button size="sm" color="success" variant="flat" isDisabled={busy}
-                      onPress={() => act(() => approveCompany(c.id), `${c.name} approved`)}>
+                    <Button
+                      size="sm"
+                      color="success"
+                      variant="flat"
+                      isDisabled={busy}
+                      onPress={() =>
+                        act(() => approveCompany(c.id), `${c.name} approved`)
+                      }
+                    >
                       Approve
                     </Button>
                   )}
                   {c.status === 'PENDING' && (
-                    <Button size="sm" color="danger" variant="light" isDisabled={busy}
-                      onPress={() => { setReason(''); setReasonFor({ company: c, action: 'reject' }); }}>
+                    <Button
+                      size="sm"
+                      color="danger"
+                      variant="light"
+                      isDisabled={busy}
+                      onPress={() => {
+                        setReason('');
+                        setReasonFor({ company: c, action: 'reject' });
+                      }}
+                    >
                       Reject
                     </Button>
                   )}
                   {c.status === 'ACTIVE' && (
-                    <Button size="sm" color="danger" variant="light" isDisabled={busy}
-                      onPress={() => { setReason(''); setReasonFor({ company: c, action: 'suspend' }); }}>
+                    <Button
+                      size="sm"
+                      color="danger"
+                      variant="light"
+                      isDisabled={busy}
+                      onPress={() => {
+                        setReason('');
+                        setReasonFor({ company: c, action: 'suspend' });
+                      }}
+                    >
                       Suspend
                     </Button>
                   )}
                   {c.status === 'SUSPENDED' && (
-                    <Button size="sm" color="primary" variant="flat" isDisabled={busy}
-                      onPress={() => act(() => reactivateCompany(c.id), `${c.name} reactivated`)}>
+                    <Button
+                      size="sm"
+                      color="primary"
+                      variant="flat"
+                      isDisabled={busy}
+                      onPress={() =>
+                        act(
+                          () => reactivateCompany(c.id),
+                          `${c.name} reactivated`
+                        )
+                      }
+                    >
                       Reactivate
                     </Button>
                   )}
-                  <Button isIconOnly size="sm" variant="light" aria-label="Edit" onPress={() => openEdit(c)}>
+                  {c.status === 'ACTIVE' && c.adminId && (
+                    <Button
+                      size="sm"
+                      variant="light"
+                      isDisabled={busy}
+                      onPress={async () =>
+                        (await confirmAction(
+                          `Email a temporary password to ${
+                            c.adminName || c.adminId
+                          }?`,
+                          { danger: false }
+                        )) &&
+                        act(
+                          () => resetCompanyUserPassword(c.id, c.adminId!),
+                          'Temporary password emailed'
+                        )
+                      }
+                    >
+                      Reset admin password
+                    </Button>
+                  )}
+                  <Button
+                    isIconOnly
+                    size="sm"
+                    variant="light"
+                    aria-label="Edit"
+                    onPress={() => openEdit(c)}
+                  >
                     <Edit2 size="16" color="#596AF4" />
                   </Button>
                 </div>
@@ -233,30 +359,88 @@ export default function CompaniesPage() {
         </TableBody>
       </Table>
 
+      <div className="mt-10">
+        <h2 className="text-lg font-semibold">Platform admins</h2>
+        <p className="mb-3 text-sm text-gray-500">
+          People who can manage every company. Add someone by their company and
+          login ID; there is always at least one.
+        </p>
+        <PlatformAdmins companies={companies} />
+      </div>
+
       {/* Edit company */}
-      <Modal isOpen={!!editing} onOpenChange={(o) => !o && setEditing(null)} size="lg">
+      <Modal
+        isOpen={!!editing}
+        onOpenChange={(o) => !o && setEditing(null)}
+        size="lg"
+      >
         <ModalContent>
           {(onClose) => (
             <>
               <ModalHeader>Edit {editing?.name}</ModalHeader>
               <ModalBody>
-                <Input isRequired label="Company name" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
+                <Input
+                  isRequired
+                  label="Company name"
+                  value={form.name}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, name: e.target.value }))
+                  }
+                />
                 <Input
                   label="Company code"
                   description="Employees use it to sign up. Changing it stops the old code from working."
                   value={form.code}
-                  onChange={(e) => setForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      code: e.target.value.toUpperCase()
+                    }))
+                  }
                 />
-                <Input type="email" label="Contact email" value={form.contactEmail} onChange={(e) => setForm((f) => ({ ...f, contactEmail: e.target.value }))} />
-                <Input type="tel" label="Contact phone" value={form.contactPhone} onChange={(e) => setForm((f) => ({ ...f, contactPhone: e.target.value }))} />
-                <Input label="Address" value={form.address} onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))} />
+                <Input
+                  type="email"
+                  label="Contact email"
+                  value={form.contactEmail}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, contactEmail: e.target.value }))
+                  }
+                />
+                <Input
+                  type="tel"
+                  label="Contact phone"
+                  value={form.contactPhone}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, contactPhone: e.target.value }))
+                  }
+                />
+                <Input
+                  label="Address"
+                  value={form.address}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, address: e.target.value }))
+                  }
+                />
               </ModalBody>
               <ModalFooter>
-                <Button variant="light" onPress={onClose}>Cancel</Button>
-                <Button color="primary" isLoading={busy} isDisabled={!form.name.trim()}
+                <Button variant="light" onPress={onClose}>
+                  Cancel
+                </Button>
+                <Button
+                  color="primary"
+                  isLoading={busy}
+                  isDisabled={!form.name.trim()}
                   onPress={async () => {
-                    if (editing && (await act(() => updateCompany(editing.id, form), 'Company updated'))) setEditing(null);
-                  }}>
+                    if (
+                      editing &&
+                      (await act(
+                        () => updateCompany(editing.id, form),
+                        'Company updated'
+                      ))
+                    )
+                      setEditing(null);
+                  }}
+                >
                   Save
                 </Button>
               </ModalFooter>
@@ -266,12 +450,16 @@ export default function CompaniesPage() {
       </Modal>
 
       {/* Reject / suspend with a reason */}
-      <Modal isOpen={!!reasonFor} onOpenChange={(o) => !o && setReasonFor(null)}>
+      <Modal
+        isOpen={!!reasonFor}
+        onOpenChange={(o) => !o && setReasonFor(null)}
+      >
         <ModalContent>
           {(onClose) => (
             <>
               <ModalHeader>
-                {reasonFor?.action === 'reject' ? 'Reject' : 'Suspend'} {reasonFor?.company.name}
+                {reasonFor?.action === 'reject' ? 'Reject' : 'Suspend'}{' '}
+                {reasonFor?.company.name}
               </ModalHeader>
               <ModalBody>
                 <p className="text-sm text-gray-600">
@@ -279,20 +467,34 @@ export default function CompaniesPage() {
                     ? 'The company admin is emailed that the registration was not approved.'
                     : 'Nobody in this company can sign in until you reactivate it. The admin is emailed.'}
                 </p>
-                <Textarea label="Reason (included in the email)" value={reason} onChange={(e) => setReason(e.target.value)} />
+                <Textarea
+                  label="Reason (included in the email)"
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                />
               </ModalBody>
               <ModalFooter>
-                <Button variant="light" onPress={onClose}>Cancel</Button>
-                <Button color="danger" isLoading={busy}
+                <Button variant="light" onPress={onClose}>
+                  Cancel
+                </Button>
+                <Button
+                  color="danger"
+                  isLoading={busy}
                   onPress={async () => {
                     if (!reasonFor) return;
                     const { company, action } = reasonFor;
                     const ok = await act(
-                      () => (action === 'reject' ? rejectCompany(company.id, reason) : suspendCompany(company.id, reason)),
-                      `${company.name} ${action === 'reject' ? 'rejected' : 'suspended'}`
+                      () =>
+                        action === 'reject'
+                          ? rejectCompany(company.id, reason)
+                          : suspendCompany(company.id, reason),
+                      `${company.name} ${
+                        action === 'reject' ? 'rejected' : 'suspended'
+                      }`
                     );
                     if (ok) setReasonFor(null);
-                  }}>
+                  }}
+                >
                   {reasonFor?.action === 'reject' ? 'Reject' : 'Suspend'}
                 </Button>
               </ModalFooter>

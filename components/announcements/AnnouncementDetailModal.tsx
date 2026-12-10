@@ -173,7 +173,7 @@ export interface AnnouncementDetailData {
   title: string;
   content: string;
   createdBy?: string;
-  createdByBizplayId?: string;
+  createdByLoginId?: string;
   createdAt?: string;
   updatedAt?: string;
   attachmentsFileUrl?:
@@ -571,7 +571,7 @@ export default function AnnouncementDetailModal({
   const authorName =
     data?.createdBy ?? data?.author?.name ?? data?.author?.fullName ?? '—';
   const authorAvatarRaw =
-    data?.createdByBizplayId ??
+    data?.createdByLoginId ??
     data?.author?.avatar ??
     data?.author?.profileImage;
   const authorAvatar =

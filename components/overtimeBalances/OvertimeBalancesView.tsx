@@ -1,4 +1,5 @@
 'use client';
+import { confirmAction } from '@/components/ui/confirm';
 
 import React, { useEffect, useState, useMemo } from 'react';
 import {
@@ -19,14 +20,34 @@ import {
   ModalFooter
 } from '@nextui-org/react';
 import { Pagination } from '@/components/pagination/Pagination';
+import { errorMessage } from '@/backend/management';
+import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { JobType, listJobTypes } from '@/backend/jobTypes';
 import toast from 'react-hot-toast';
 import {
   getAllUsersOvertimeBalances,
   updateOvertimeBalance,
-  initializeOvertimeBalance
+  initializeOvertimeBalance,
+  missingOvertimePeople,
+  deleteOvertimeMonth
 } from '@/backend/overtimeBalances';
 import Image from 'next/image';
 import { EditIcon, Loader2 } from 'lucide-react';
+
+const MONTH_NAMES_FOR_DELETE = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December'
+];
 
 const MONTH_NAMES = [
   'January',
@@ -53,9 +74,11 @@ const YEARS = ((): number[] => {
 })();
 
 export interface OvertimeBalanceRecord {
-  bizplayId?: string;
+  loginId?: string;
   userId?: string;
   fullName?: string;
+  validFrom?: string;
+  validUntil?: string;
   subordinateName?: string;
   departmentName?: string;
   monthlyLimitHours?: number;
@@ -101,6 +124,7 @@ export default function OvertimeBalancesView({
   searchQueryProp,
   setSearchQueryProp
 }: OvertimeBalancesViewProps = {}) {
+  const { t } = useI18n();
   const now = new Date();
   const [internalMonth, setInternalMonth] = useState(now.getMonth() + 1);
   const [internalYear, setInternalYear] = useState(now.getFullYear());
@@ -122,10 +146,45 @@ export default function OvertimeBalancesView({
   const [editRow, setEditRow] = useState<OvertimeBalanceRecord | null>(null);
   const [editLimitHours, setEditLimitHours] = useState<string>('');
   const [saving, setSaving] = useState(false);
-  const [initMonth, setInitMonth] = useState(now.getMonth() + 1);
-  const [initYear, setInitYear] = useState(now.getFullYear());
-  const [swLimit, setSwLimit] = useState<string>('40');
-  const [nonSwLimit, setNonSwLimit] = useState<string>('40');
+  // the period to generate: start date and end date (each month inside it gets its own limit)
+  const iso = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+      d.getDate()
+    ).padStart(2, '0')}`;
+  const [initFrom, setInitFrom] = useState(
+    iso(new Date(now.getFullYear(), now.getMonth(), 1))
+  );
+  const [initUntil, setInitUntil] = useState(
+    iso(new Date(now.getFullYear(), now.getMonth() + 1, 0))
+  );
+  const initMonth = selectedMonth;
+  const initYear = selectedYear;
+  const fmtDay = (d?: string) =>
+    d
+      ? new Date(d + 'T00:00:00').toLocaleDateString(undefined, {
+          day: 'numeric',
+          month: 'short'
+        })
+      : '';
+  const today = iso(now);
+  // Job types of the company and the limit each gets in the month being started
+  const [jobTypes, setJobTypes] = useState<JobType[]>([]);
+  const [limits, setLimits] = useState<Record<string, string>>({});
+  useEffect(() => {
+    listJobTypes()
+      .then((r) => setJobTypes(r.data.payload || []))
+      .catch(() => setJobTypes([]));
+  }, [initModalOpen]);
+  useEffect(() => {
+    if (initModalOpen)
+      setLimits(
+        Object.fromEntries(
+          jobTypes.map((j) => [j.code, String(j.monthlyLimitHours)])
+        )
+      );
+  }, [initModalOpen, jobTypes]);
+  const jobTypeName = (code?: string | null) =>
+    jobTypes.find((j) => j.code === code)?.name ?? code ?? '-';
   const [initializing, setInitializing] = useState(false);
 
   const fetchData = async (month: number, year: number) => {
@@ -142,8 +201,40 @@ export default function OvertimeBalancesView({
     }
   };
 
+  // People who joined after the month was started (or were missed) and have no record yet
+  const [missing, setMissing] = useState<string[]>([]);
+  const [adding, setAdding] = useState(false);
+  const loadMissing = (month: number, year: number) =>
+    missingOvertimePeople(year, month)
+      .then((r) => setMissing(r?.missing || []))
+      .catch(() => setMissing([]));
+  const addMissing = async () => {
+    setAdding(true);
+    try {
+      // starting a month again only adds the people who have no record, each with their job type's limit
+      await initializeOvertimeBalance({
+        year: selectedYear,
+        month: selectedMonth,
+        limitsByJobType: {}
+      });
+      toast.success(
+        missing.length === 1
+          ? t('obal.addedOne')
+          : t('obal.added', { n: missing.length })
+      );
+      fetchData(selectedMonth, selectedYear);
+      loadMissing(selectedMonth, selectedYear);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setAdding(false);
+    }
+  };
+
   useEffect(() => {
     fetchData(selectedMonth, selectedYear);
+    if (canManage) loadMissing(selectedMonth, selectedYear);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedMonth, selectedYear]);
 
   const filteredList = useMemo(() => {
@@ -153,7 +244,7 @@ export default function OvertimeBalancesView({
       (row) =>
         (row.fullName ?? row.subordinateName ?? '').toLowerCase().includes(q) ||
         (row.departmentName ?? '').toLowerCase().includes(q) ||
-        (row.bizplayId ?? row.userId ?? '').toLowerCase().includes(q)
+        (row.loginId ?? row.userId ?? '').toLowerCase().includes(q)
     );
   }, [list, search]);
 
@@ -182,8 +273,8 @@ export default function OvertimeBalancesView({
 
   const handleSaveEdit = async () => {
     if (!editRow) return;
-    const bizplayId = editRow.bizplayId ?? editRow.userId;
-    if (!bizplayId) {
+    const loginId = editRow.loginId ?? editRow.userId;
+    if (!loginId) {
       toast.error('User id not found');
       return;
     }
@@ -194,7 +285,7 @@ export default function OvertimeBalancesView({
     }
     setSaving(true);
     try {
-      const response = await updateOvertimeBalance(bizplayId, {
+      const response = await updateOvertimeBalance(loginId, {
         month: selectedMonth,
         year: selectedYear,
         monthlyLimitHours: hours
@@ -211,31 +302,56 @@ export default function OvertimeBalancesView({
   };
 
   const handleInitialize = async () => {
-    const sw = Number(swLimit);
-    const nonSw = Number(nonSwLimit);
-    if (Number.isNaN(sw) || sw < 0 || Number.isNaN(nonSw) || nonSw < 0) {
-      toast.error('Enter valid hours for SW and Non-SW limits');
+    const parsed = Object.fromEntries(
+      Object.entries(limits).map(([k, v]) => [k, Number(v)])
+    );
+    if (Object.values(parsed).some((n) => Number.isNaN(n) || n < 0)) {
+      toast.error('Enter a valid number of hours for every job type');
       return;
     }
+    if (!initFrom || !initUntil) return toast.error(t('obal.pickDates'));
+    if (initUntil < initFrom) return toast.error(t('obal.untilBeforeFrom'));
     setInitializing(true);
     try {
       await initializeOvertimeBalance({
-        year: initYear,
-        month: initMonth,
-        swMonthlyLimitHours: sw,
-        nonSwMonthlyLimitHours: nonSw
+        startDate: initFrom,
+        endDate: initUntil,
+        limitsByJobType: parsed
       });
-      toast.success('Overtime balance initialized');
+      toast.success(t('obal.generated'));
       setInitModalOpen(false);
       fetchData(selectedMonth, selectedYear);
     } catch (e: any) {
-      toast.error(e?.message || 'Failed to initialize');
+      toast.error(errorMessage(e, 'Failed to initialize'));
     } finally {
       setInitializing(false);
     }
   };
 
-  const displayName = (row: OvertimeBalanceRecord) => row.bizplayId ?? '-';
+  const [deletingMonth, setDeletingMonth] = useState(false);
+  const handleDeleteMonth = async () => {
+    const label = `${MONTH_NAMES_FOR_DELETE[initMonth - 1]} ${initYear}`;
+    if (
+      !(await confirmAction(
+        `Delete every overtime balance for ${label}? Overtime requests stay.`
+      ))
+    )
+      return;
+    setDeletingMonth(true);
+    try {
+      await deleteOvertimeMonth(initYear, initMonth);
+      toast.success(`Overtime balances for ${label} deleted.`);
+      setInitModalOpen(false);
+      fetchData(selectedMonth, selectedYear);
+    } catch (e: any) {
+      toast.error(errorMessage(e, 'Could not delete'));
+    } finally {
+      setDeletingMonth(false);
+    }
+  };
+
+  const displayName = (row: OvertimeBalanceRecord) =>
+    (row as any).fullName || row.loginId || '-';
   const displayLimit = (row: OvertimeBalanceRecord) =>
     row.monthlyLimitHours != null ? String(row.monthlyLimitHours) : '-';
   const displayUsed = (row: OvertimeBalanceRecord) =>
@@ -259,6 +375,31 @@ export default function OvertimeBalancesView({
         />
       </div> */}
 
+      {canManage && missing.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          <span>
+            {missing.length === 1
+              ? t('obal.missingOne', { name: missing[0] })
+              : t('obal.missing', {
+                  names: missing.slice(0, 3).join(', '),
+                  n: missing.length,
+                  more:
+                    missing.length > 3
+                      ? t('obal.andMore', { n: missing.length - 3 })
+                      : ''
+                })}
+          </span>
+          <Button
+            size="sm"
+            color="warning"
+            variant="flat"
+            isLoading={adding}
+            onPress={addMissing}
+          >
+            {missing.length === 1 ? t('obal.addOne') : t('obal.addThem')}
+          </Button>
+        </div>
+      )}
       <div className="custom-scroll sticky-header-table rounded-lg border shadow-sm">
         {loading ? (
           <div className="flex justify-center py-12">
@@ -280,6 +421,8 @@ export default function OvertimeBalancesView({
           >
             <TableHeader>
               <TableColumn>NAME</TableColumn>
+              <TableColumn>JOB TYPE</TableColumn>
+              <TableColumn>PERIOD</TableColumn>
               <TableColumn>MONTHLY LIMIT</TableColumn>
               <TableColumn>USED</TableColumn>
               <TableColumn>REMAINING</TableColumn>
@@ -299,10 +442,21 @@ export default function OvertimeBalancesView({
               {(row) => (
                 <TableRow
                   key={
-                    row.bizplayId ?? row.userId ?? row.fullName ?? Math.random()
+                    row.loginId ?? row.userId ?? row.fullName ?? Math.random()
                   }
                 >
                   <TableCell>{displayName(row)}</TableCell>
+                  <TableCell>{jobTypeName((row as any).jobType)}</TableCell>
+                  <TableCell>
+                    <span className="whitespace-nowrap text-sm">
+                      {fmtDay(row.validFrom)} – {fmtDay(row.validUntil)}
+                    </span>
+                    {row.validUntil && row.validUntil < today && (
+                      <span className="ml-2 rounded-full bg-gray-100 px-2 py-0.5 text-[11px] text-gray-500">
+                        {t('obal.ended')}
+                      </span>
+                    )}
+                  </TableCell>
                   <TableCell>{displayLimit(row)}</TableCell>
                   <TableCell>{displayUsed(row)}</TableCell>
                   <TableCell>{displayRemaining(row)}</TableCell>
@@ -337,62 +491,66 @@ export default function OvertimeBalancesView({
       {/* Initialize modal */}
       <Modal isOpen={initModalOpen} onOpenChange={setInitModalOpen} size="sm">
         <ModalContent>
-          <ModalHeader>Initialize Overtime Balance</ModalHeader>
+          <ModalHeader>{t('obal.generateTitle')}</ModalHeader>
           <ModalBody>
             <div className="flex flex-col gap-4">
-              <Select
-                label="Month"
-                size="sm"
-                selectedKeys={new Set([String(initMonth)])}
-                onSelectionChange={(keys) => {
-                  const k = Array.from(keys)[0];
-                  if (k) setInitMonth(Number(k));
-                }}
-                variant="bordered"
-              >
-                {MONTH_NAMES.map((name, i) => (
-                  <SelectItem key={String(i + 1)} textValue={name}>
-                    <p className="text-sm font-medium">{name}</p>
-                  </SelectItem>
-                ))}
-              </Select>
-              <Select
-                label="Year"
-                size="sm"
-                selectedKeys={new Set([String(initYear)])}
-                onSelectionChange={(keys) => {
-                  const k = Array.from(keys)[0];
-                  if (k) setInitYear(Number(k));
-                }}
-                variant="bordered"
-              >
-                {YEARS.map((y) => (
-                  <SelectItem key={String(y)} textValue={String(y)}>
-                    {y}
-                  </SelectItem>
-                ))}
-              </Select>
-              <Input
-                type="number"
-                label="SW monthly limit (hours)"
-                size="sm"
-                variant="bordered"
-                value={swLimit}
-                onValueChange={setSwLimit}
-                min={0}
-              />
-              <Input
-                type="number"
-                label="Non-SW monthly limit (hours)"
-                size="sm"
-                variant="bordered"
-                value={nonSwLimit}
-                onValueChange={setNonSwLimit}
-                min={0}
-              />
+              <p className="text-sm text-gray-600">{t('obal.periodHint')}</p>
+              <div className="grid grid-cols-2 gap-3">
+                <Input
+                  type="date"
+                  size="sm"
+                  variant="bordered"
+                  label={t('obal.startDate')}
+                  value={initFrom}
+                  onValueChange={setInitFrom}
+                />
+                <Input
+                  type="date"
+                  size="sm"
+                  variant="bordered"
+                  label={t('obal.endDate')}
+                  value={initUntil}
+                  min={initFrom}
+                  onValueChange={setInitUntil}
+                />
+              </div>
+              <p className="text-xs font-medium text-gray-500">
+                {t('obal.limitPerMonth')}
+              </p>
+              {jobTypes.map((j) => (
+                <Input
+                  key={j.code}
+                  type="number"
+                  label={j.name}
+                  size="sm"
+                  variant="bordered"
+                  value={limits[j.code] ?? ''}
+                  onValueChange={(v) =>
+                    setLimits((l) => ({ ...l, [j.code]: v }))
+                  }
+                  min={0}
+                  endContent={<span className="text-xs text-gray-400">h</span>}
+                />
+              ))}
+              <p className="rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-500">
+                {t('obal.lawNote')}
+              </p>
             </div>
           </ModalBody>
           <ModalFooter>
+            <Button
+              color="danger"
+              variant="flat"
+              className="mr-auto h-8 rounded-lg"
+              isLoading={deletingMonth}
+              onPress={handleDeleteMonth}
+            >
+              {t('obal.deleteMonth', {
+                month: `${
+                  MONTH_NAMES_FOR_DELETE[selectedMonth - 1]
+                } ${selectedYear}`
+              })}
+            </Button>
             <Button
               variant="light"
               onPress={() => setInitModalOpen(false)}
@@ -408,7 +566,7 @@ export default function OvertimeBalancesView({
               {initializing ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
-                'Initialize'
+                t('obal.generate')
               )}
             </Button>
           </ModalFooter>

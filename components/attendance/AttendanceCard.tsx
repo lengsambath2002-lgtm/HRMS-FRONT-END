@@ -6,6 +6,8 @@ import {
   PopoverContent
 } from '@/components/ui/popover';
 import { useRouter } from 'next/navigation';
+import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { KM_MONTHS } from '@/lib/i18n/tableKm';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 // Helper function to pluralize 'time' based on count
@@ -28,6 +30,7 @@ const AttendanceCard = ({
   attendancePenalty
 }: any) => {
   const router = useRouter();
+  const { t, lang } = useI18n();
   const [currentMonth, setCurrentMonth] = useState(
     propCurrentMonth || new Date()
   );
@@ -52,7 +55,9 @@ const AttendanceCard = ({
   };
 
   const getMonthYearString = () => {
-    return month.toLocaleString('default', { month: 'long', year: 'numeric' });
+    if (lang === 'km')
+      return `${KM_MONTHS[month.getMonth()]} ${month.getFullYear()}`;
+    return month.toLocaleString('en-US', { month: 'long', year: 'numeric' });
   };
 
   // This function now it hold
@@ -92,12 +97,13 @@ const AttendanceCard = ({
     taken?: number,
     leaveName?: string
   ) => {
-    if (!taken || taken === 0) {
-      return `In ${year}, You haven’t taken ${leaveName}.`;
-    }
-
-    const dayLabel = taken === 1 ? 'day' : 'days';
-    return `In ${year}, you have taken ${taken} ${dayLabel} of ${leaveName}.`;
+    if (!taken || taken === 0)
+      return t('sumc.notTaken', { year, name: leaveName || '' });
+    return t(taken === 1 ? 'sumc.takenOne' : 'sumc.taken', {
+      year,
+      n: taken,
+      name: leaveName || ''
+    });
   };
   // Only show the new design for leave types
   const isLeaveType = ['annual_leave', 'special_leave', 'sick_leave'].includes(
@@ -139,29 +145,40 @@ const AttendanceCard = ({
           <div className="flex items-end justify-between gap-4 px-5">
             <div className="space-y-0.5">
               <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500">
-                Total
+                {t('sumc.total')}
               </p>
-              <p className="text-lg font-semibold tabular-nums text-[#596AF4] dark:text-[#7B8CF7]">
-                {entitlement ?? 0} DAYS
+              <p className="text-lg font-semibold uppercase tabular-nums text-[#596AF4] dark:text-[#7B8CF7]">
+                {entitlement ?? 0} {t('sumc.days')}
               </p>
             </div>
             <div className="space-y-0.5 text-right">
               <p className="text-[11px] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500">
-                Remaining
+                {t('sumc.remaining')}
               </p>
-              <p className="text-lg font-semibold tabular-nums text-[#596AF4] dark:text-[#7B8CF7]">
-                {remaining ?? 0} DAYS
+              <p className="text-lg font-semibold uppercase tabular-nums text-[#596AF4] dark:text-[#7B8CF7]">
+                {remaining ?? 0} {t('sumc.days')}
               </p>
             </div>
           </div>
           <div className="h-px bg-gray-200 dark:bg-gray-700" />
           <p className="text-xs text-gray-600 dark:text-gray-400">
-            {getLeaveSummaryText(displayYear, takenValue, title.toLowerCase())}
+            {getLeaveSummaryText(
+              displayYear,
+              takenValue,
+              lang === 'km' ? title : title.toLowerCase()
+            )}
           </p>
-          <p className="text-xs text-red-600 dark:text-gray-400">
-            penalty: - {attendancePenalty ?? 0}{' '}
-            {attendancePenalty < 1 || attendancePenalty === 1 ? 'day' : 'days'}
-          </p>
+          {/* only when there is one, and say where it comes from */}
+          {!!attendancePenalty && attendancePenalty > 0 && (
+            <p
+              className="text-xs text-red-600 dark:text-red-400"
+              title={t('sumc.penaltyHint')}
+            >
+              {t(attendancePenalty === 1 ? 'sumc.penaltyOne' : 'sumc.penalty', {
+                n: attendancePenalty
+              })}
+            </p>
+          )}
         </CardContent>
       </Card>
     );
@@ -201,15 +218,15 @@ const AttendanceCard = ({
         <div className="flex items-end justify-between gap-4 px-5">
           <div className="space-y-0.5">
             <p className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500">
-              Hours accumulated
+              {t('sumc.hoursAccumulated')}
             </p>
-            <p className="whitespace-nowrap text-lg font-semibold tabular-nums text-[#596AF4] dark:text-[#7B8CF7]">
-              {entitlement ?? 0} HOURS
+            <p className="whitespace-nowrap text-lg font-semibold uppercase tabular-nums text-[#596AF4] dark:text-[#7B8CF7]">
+              {entitlement ?? 0} {t('sumc.hours')}
             </p>
           </div>
           <div className="space-y-0.5 text-right">
             <p className="text-[11px] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500">
-              Remaining
+              {t('sumc.remaining')}
             </p>
             <p className="whitespace-nowrap text-lg font-semibold uppercase tabular-nums text-[#596AF4] dark:text-[#7B8CF7]">
               {remaining ?? 0}
@@ -219,11 +236,14 @@ const AttendanceCard = ({
         <div className="h-px bg-gray-200 dark:bg-gray-700" />
         {takenValue !== undefined && (
           <p className="text-xs text-gray-600 dark:text-gray-400">
-            Used{' '}
+            {t('sumc.used')}{' '}
             <span className="font-bold text-amber-600 dark:text-amber-400">
               {takenValue ?? 0}
-            </span>{' '}
-            {pluralize(takenValue ?? 0, 'time', 'times')}
+            </span>
+            {/* a duration ("2 hours 30 minutes") needs no "times" after it */}
+            {typeof takenValue === 'number'
+              ? ` ${t(takenValue === 1 ? 'sumc.time' : 'sumc.times')}`
+              : ''}
           </p>
         )}
       </CardContent>

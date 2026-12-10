@@ -4,14 +4,14 @@ import {
   checkOutAttendance,
   attendancesByUser
 } from '@/backend/attendances';
-import { login } from '@/backend/BizWeb/signin';
+import { login } from '@/backend/auth/signin';
 import { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
-import { useUserSession } from '@/backend/BizWeb/UserSession';
+import { useUserSession } from '@/backend/auth/UserSession';
 import { updateToken } from '@/backend/ihttp';
 import { Modal, ModalContent, ModalBody } from '@nextui-org/react';
 import { HStack, PinInput, PinInputField } from '@chakra-ui/react';
-import kosignLogo from '@/public/logo/kosign.png';
+import AppLogo from '@/components/brand/AppLogo';
 import { toast } from 'react-hot-toast';
 import { getAssetPath } from '@/lib/utils';
 interface AttendanceScanProps {
@@ -116,7 +116,7 @@ export default function AttendanceScan({
     try {
       const response = await login({
         userId: userSessionCustom.userId,
-        useInttId: userSessionCustom.useInttId || 'UTLZ_590'
+        useInttId: userSessionCustom.useInttId || userSessionCustom.use_intt_id
       });
 
       if (response?.status === 200) {
@@ -172,7 +172,7 @@ export default function AttendanceScan({
     try {
       const request = {
         userId: userSessionCustom.userId,
-        useInttId: userSessionCustom.useInttId || 'UTLZ_590',
+        useInttId: userSessionCustom.useInttId || userSessionCustom.use_intt_id,
         otpCode: otp
       };
 
@@ -510,13 +510,7 @@ export default function AttendanceScan({
               {(onClose) => (
                 <ModalBody>
                   <div className="flex flex-col items-center justify-center gap-4 p-4">
-                    <Image
-                      src={kosignLogo}
-                      alt="logo"
-                      width={200}
-                      height={200}
-                      className="w-[16%] dark:hidden"
-                    />
+                    <AppLogo size={56} />
                     <p className="text-black dark:text-white">
                       One-Time Password
                     </p>

@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n/tableKm';
 import React, { useEffect, useState } from 'react';
 import {
   Button,
@@ -113,7 +114,7 @@ export default function DeleteOverTime(
           <ModalContent>
             <>
               <ModalHeader className="flex flex-col gap-1">
-                Are you sure you want to delete this
+                {tx('Are you sure you want to delete this')}
               </ModalHeader>
               <ModalBody>
                 <p
@@ -125,7 +126,7 @@ export default function DeleteOverTime(
                   }}
                 >
                   This action will delete.<br></br>
-                  You can not undo this action.
+                  {tx('You can not undo this action.')}
                 </p>
               </ModalBody>
               <ModalFooter>
@@ -134,7 +135,7 @@ export default function DeleteOverTime(
                   // style={{ width: '155px' }}
                 >
                   <Button size="sm" onClick={handleClose}>
-                    No
+                    {tx('No')}
                   </Button>
                   <Button
                     size="sm"
@@ -144,7 +145,7 @@ export default function DeleteOverTime(
                     onClick={() => handleDeleteOverTime()}
                     isLoading={isLoading}
                   >
-                    Yes
+                    {tx('Yes')}
                   </Button>
                 </div>
               </ModalFooter>

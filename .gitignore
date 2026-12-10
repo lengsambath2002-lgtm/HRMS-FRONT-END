@@ -49,3 +49,6 @@ deployment.tar.gz
 # local logs
 *.log
 public/__shot.html
+e2e/.auth/
+e2e-results/
+e2e-report/

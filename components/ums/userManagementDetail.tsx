@@ -1,4 +1,6 @@
 'use client';
+import { tx } from '@/lib/i18n/tableKm';
+import { confirmAction } from '@/components/ui/confirm';
 import Image from 'next/image';
 import { Button, Spinner } from '@nextui-org/react';
 import React, { useEffect, useState } from 'react';
@@ -75,6 +77,7 @@ export default function UserManagementDetail({ param: { id, userType } }: any) {
   interface NewUserData {
     id?: string;
     userId?: string;
+    companyName?: string; // signed-in company's display name
     flnm?: string; // full name
     eml?: string; // email
     clph_NO?: string; // phone
@@ -89,7 +92,7 @@ export default function UserManagementDetail({ param: { id, userType } }: any) {
 
   interface UserApprovalData {
     id?: string;
-    bizplayId?: string;
+    loginId?: string;
     fullName?: string;
     email?: string;
     phone?: string;
@@ -208,7 +211,7 @@ export default function UserManagementDetail({ param: { id, userType } }: any) {
           name: user.dvsn_NM || '',
           organization: {
             id: user.use_INTT_ID || '',
-            name: user.use_INTT_ID ? 'KOSIGN' : ''
+            name: user.companyName || ''
           }
         },
         default_work_hour: {
@@ -235,7 +238,7 @@ export default function UserManagementDetail({ param: { id, userType } }: any) {
         : `0${user.phone}`;
       return {
         id: user.id || '',
-        userId: user.bizplayId || '',
+        userId: user.loginId || '',
         fullName: user.fullName || '',
         email: user.email || '',
         phone: formattedPhoneNumber || '',
@@ -476,18 +479,17 @@ export default function UserManagementDetail({ param: { id, userType } }: any) {
   const handleResetPasswordClick = async () => {
     if (!userInfo?.userId) return;
     if (
-      !window.confirm(
-        `Issue a new temporary password for ${userInfo.fullName || userInfo.userId}? Their current password will stop working.`
-      )
+      !(await confirmAction(
+        `Issue a new temporary password for ${
+          userInfo.fullName || userInfo.userId
+        }? Their current password will stop working.`
+      ))
     ) {
       return;
     }
     setIsResettingPassword(true);
     try {
-      const res = await resetUserPassword(
-        userInfo.userId,
-        userInfo.department?.organization?.id || 'UTLZ_590'
-      );
+      const res = await resetUserPassword(userInfo.userId);
       notifyTemporaryPassword(res.data?.payload, userInfo.fullName);
     } catch (error: any) {
       toast.error(
@@ -556,7 +558,7 @@ export default function UserManagementDetail({ param: { id, userType } }: any) {
                     className="flex items-center space-x-2 rounded-lg bg-green-500 px-4 py-2 text-white"
                     onClick={handleApproveClick}
                   >
-                    <span>Approve</span>
+                    <span>{tx('Approve')}</span>
                     <Image
                       src="/tick.svg"
                       alt="approve"
@@ -644,7 +646,7 @@ export default function UserManagementDetail({ param: { id, userType } }: any) {
                     className="flex h-8 items-center space-x-2 rounded-lg bg-blue-500 px-3 py-2 text-white dark:bg-white dark:text-black"
                     onClick={handleUpdateClick}
                   >
-                    <span className="text-sm">Update</span>
+                    <span className="text-sm">{tx('Update')}</span>
                   </button>
                 ) : (
                   <></>
@@ -663,7 +665,7 @@ export default function UserManagementDetail({ param: { id, userType } }: any) {
                       className="flex items-center space-x-2 rounded-lg bg-green-500 px-4 py-2 text-white"
                       onClick={handleApproveClick}
                     >
-                      <span>Approve</span>
+                      <span>{tx('Approve')}</span>
                       <Image
                         src={getAssetPath('/tick.svg')}
                         alt="approve"
@@ -698,12 +700,12 @@ export default function UserManagementDetail({ param: { id, userType } }: any) {
             <Card className="rounded-lg p-8 shadow-lg dark:border">
               <div className="grid grid-cols-1 gap-x-8 md:grid-cols-3">
                 <div>
-                  <InfoRow label="Full Name" value={userInfo.fullName} />
-                  <InfoRow label="Email Address" value={userInfo.email} />
-                  <InfoRow label="Phone Number" value={userInfo.phone} />
+                  <InfoRow label={tx('Full Name')} value={userInfo.fullName} />
+                  <InfoRow label={tx('Email Address')} value={userInfo.email} />
+                  <InfoRow label={tx('Phone Number')} value={userInfo.phone} />
                   <InfoRow
                     key="roles"
-                    label="Role"
+                    label={tx('Role')}
                     value={
                       listAllRole
                         ?.map(
@@ -713,14 +715,14 @@ export default function UserManagementDetail({ param: { id, userType } }: any) {
                     }
                   />
                   <InfoRow
-                    label="Date hired/started"
+                    label={tx('Date hired/started')}
                     value={formatDate(userInfo.hiredDate) || ''}
                   />
                 </div>
                 <div>
-                  <InfoRow label="Position" value={userInfo.position} />
+                  <InfoRow label={tx('Position')} value={userInfo.position} />
                   <InfoRow
-                    label="Department"
+                    label={tx('Department')}
                     value={userInfo.department?.name}
                   />
                   <InfoRow
@@ -755,7 +757,7 @@ export default function UserManagementDetail({ param: { id, userType } }: any) {
                         />
                       ))}
                   {/* <InfoRow
-                    label="Second Manager"
+                    label={tx('Second Manager')}
                     value={manager[1]?.managerName || ''}
                   /> */}
                   {/* {manager.map((m, index) => (
@@ -766,22 +768,22 @@ export default function UserManagementDetail({ param: { id, userType } }: any) {
                     />
                   ))} */}
                   <InfoRow
-                    label="Annual Leave available"
+                    label={tx('Annual Leave available')}
                     value={leaveBalance?.annual_leave_available || ''}
                   />
                 </div>
                 <div>
                   <InfoRow
-                    label="Korean Name"
+                    label={tx('Korean Name')}
                     value={userInfo.koreanName || ''}
                   />
                   <InfoRow
-                    label="Khmer Name"
+                    label={tx('Khmer Name')}
                     value={userInfo.khmerName || ''}
                   />
-                  <InfoRow label="Gender" value={userInfo.gender || ''} />
+                  <InfoRow label={tx('Gender')} value={userInfo.gender || ''} />
                   <InfoRow
-                    label="Date of birth"
+                    label={tx('Date of birth')}
                     value={formatDate(userInfo.dateOfBirth) || ''}
                   />
                 </div>
@@ -789,31 +791,31 @@ export default function UserManagementDetail({ param: { id, userType } }: any) {
 
               <div className="mb-8 flex items-center gap-3">
                 <h2 className="whitespace-nowrap text-2xl font-medium">
-                  Additional Information
+                  {tx('Additional Information')}
                 </h2>
                 <Separator className="flex-1" />
               </div>
               <div className="grid grid-cols-1 gap-x-8 md:grid-cols-12">
                 <div className="md:col-span-4">
                   <InfoRow
-                    label="Contract"
+                    label={tx('Contract')}
                     value={userInfo.contract?.name || ''}
                   />
                   <InfoRow
-                    label="Internal/Company ID"
+                    label={tx('Internal/Company ID')}
                     value={userInfo?.internalId || ''}
                   />
                   <InfoRow
-                    label="Work Hour"
+                    label={tx('Work Hour')}
                     value={
                       userInfo?.default_work_hour
                         ? `${userInfo.default_work_hour.startWorkTime}-${userInfo.default_work_hour.endWorkTime}`
                         : ''
                     }
                   />
-                  <InfoRow label="Education" value={userInfo.edu || ''} />
+                  <InfoRow label={tx('Education')} value={userInfo.edu || ''} />
                   <InfoRow
-                    label="Topik Level"
+                    label={tx('Topik Level')}
                     value={userInfo?.topikLevel || ''}
                   />
                 </div>
@@ -822,7 +824,7 @@ export default function UserManagementDetail({ param: { id, userType } }: any) {
                   <div className="mb-6">
                     {/* <div className="mb-4 flex items-center gap-2">
                       <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                        Attendance Exception
+                        {tx('Attendance Exception')}
                       </h3>
                     </div> */}
 
@@ -833,13 +835,13 @@ export default function UserManagementDetail({ param: { id, userType } }: any) {
                           <TableHeader>
                             <TableRow>
                               <TableHead className="text-xs tracking-wide">
-                                Start Date
+                                {tx('Start Date')}
                               </TableHead>
                               <TableHead className="text-xs tracking-wide">
-                                End Date
+                                {tx('End Date')}
                               </TableHead>
                               <TableHead className="text-xs tracking-wide">
-                                Attendance Exception Reason
+                                {tx('Attendance Exception Reason')}
                               </TableHead>
                             </TableRow>
                           </TableHeader>
@@ -868,13 +870,13 @@ export default function UserManagementDetail({ param: { id, userType } }: any) {
                           <TableHeader>
                             <TableRow>
                               <TableHead className="text-xs uppercase tracking-wide">
-                                Start Date
+                                {tx('Start Date')}
                               </TableHead>
                               <TableHead className="text-xs uppercase tracking-wide">
-                                End Date
+                                {tx('End Date')}
                               </TableHead>
                               <TableHead className="text-xs uppercase tracking-wide">
-                                Attendance Exception Reason
+                                {tx('Attendance Exception Reason')}
                               </TableHead>
                             </TableRow>
                           </TableHeader>
@@ -889,7 +891,7 @@ export default function UserManagementDetail({ param: { id, userType } }: any) {
                                     height={100}
                                   />
                                   <p className="text-sm text-gray-500">
-                                    No attendance exceptions found
+                                    {tx('No attendance exceptions found')}
                                   </p>
                                 </div>
                               </TableCell>
@@ -909,7 +911,7 @@ export default function UserManagementDetail({ param: { id, userType } }: any) {
 
           {/* Leave Balances */}
           {/* <div className="mt-6 rounded-lg border p-6 shadow-lg">
-            <h3 className="mb-4 text-lg font-semibold">Leave Balances</h3>
+            <h3 className="mb-4 text-lg font-semibold">{tx('Leave Balances')}</h3>
             <div className="grid grid-cols-2 gap-6">
               <p className="text-black-200 font-regular">
                 Annual Leave Available: {leaveBalance?.annual_leave_available}

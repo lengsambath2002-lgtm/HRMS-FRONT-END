@@ -95,6 +95,13 @@ export default function NotificationPanel() {
   const [isLoadingMore, setIsLoadingMore] = useState(false);
 
   // State for LeaveDetail popup
+  // Escape closes the panel (clicking outside already does)
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setIsOpen(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen]);
   const [isOpenViewModel, setIsOpenViewModel] = useState(false);
   const [isOpenleaveModel, setIsOpenleaveViewModel] = useState(false);
 
@@ -132,6 +139,13 @@ export default function NotificationPanel() {
       // Mark as read if unread
       if (!notification.isRead) {
         await markAsRead(notification.notificationId);
+      }
+
+      // Check-in / check-out reminders open the Check in page
+      if ((notification.type || '').startsWith('REMINDER_')) {
+        setIsOpen(false);
+        router.push('/checkin');
+        return;
       }
 
       // Fetch full notification details
@@ -303,6 +317,13 @@ export default function NotificationPanel() {
             height={20}
           />
         );
+      case 'REMINDER_CHECK_IN':
+      case 'REMINDER_CHECK_OUT':
+        return (
+          <span className="text-base leading-none" aria-hidden>
+            ⏰
+          </span>
+        );
     }
   };
   const getBgColor = (type?: string) => {
@@ -329,6 +350,9 @@ export default function NotificationPanel() {
       case 'HOLIDAY':
       case 'Holiday':
         return 'bg-[#CCFBF1]';
+      case 'REMINDER_CHECK_IN':
+      case 'REMINDER_CHECK_OUT':
+        return 'bg-amber-50';
       default:
         return 'bg-gray-100';
     }
@@ -352,6 +376,10 @@ export default function NotificationPanel() {
         return 'Weekend';
       case 'HOLIDAY':
         return 'Holiday';
+      case 'REMINDER_CHECK_IN':
+        return 'Check-in reminder';
+      case 'REMINDER_CHECK_OUT':
+        return 'Check-out reminder';
       default:
         return type;
     }
@@ -730,6 +758,8 @@ export default function NotificationPanel() {
       <button
         ref={bellButtonRef}
         onClick={() => setIsOpen(!isOpen)}
+        aria-label="Notifications"
+        aria-expanded={isOpen}
         className="relative z-10 p-2 text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
       >
         <svg
@@ -759,6 +789,8 @@ export default function NotificationPanel() {
           ></div>
           <div
             ref={panelRef}
+            role="dialog"
+            aria-label="Notifications"
             className="border-top fixed right-0 top-10 z-[9999] mt-6 flex h-[calc(100vh-4rem)] w-[450px] flex-col border-1 border-gray-200 bg-white shadow-lg transition-transform duration-300 dark:border-gray-700 dark:bg-background dark:text-white"
             onClick={(e) => e.stopPropagation()}
           >
@@ -768,6 +800,7 @@ export default function NotificationPanel() {
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => setIsOpen(false)}
+                  aria-label="Close notifications"
                   className="rounded-full p-1 hover:bg-gray-100 dark:hover:bg-gray-700"
                 >
                   <X className="h-4 w-4" />

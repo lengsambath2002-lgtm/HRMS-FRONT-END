@@ -45,7 +45,7 @@ export const deleteLeaveRequest = async (leaveId: number[]) => {
 export const updateMyLeave = async (id: any, requestBody: any) => {
   try {
     const response = await ihttps.put(
-      `leave/updateleaveRequest/${id}?leaveTypeId=${requestBody.leaveTypeId}&startDate=${requestBody.startDate}&endDate=${requestBody.endDate}&reason=${requestBody.reason}&startShift=${requestBody.startShift}&endShift=${requestBody.endShift}&approverBizplayId=${requestBody.approverBizplayId}&referrerBizplayIds=${requestBody.referrerBizplayIds}`
+      `leave/updateleaveRequest/${id}?leaveTypeId=${requestBody.leaveTypeId}&startDate=${requestBody.startDate}&endDate=${requestBody.endDate}&reason=${requestBody.reason}&startShift=${requestBody.startShift}&endShift=${requestBody.endShift}&approverLoginId=${requestBody.approverLoginId}&referrerLoginIds=${requestBody.referrerLoginIds}`
     );
     return response;
   } catch (error) {

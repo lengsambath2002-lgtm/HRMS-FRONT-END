@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n/tableKm';
 import {
   Modal,
   ModalContent,
@@ -97,20 +98,20 @@ export const SetAnnualLeaveModal = ({
 
     setIsLoading(true);
     try {
-      let bizplayIds: string[] = [];
+      let loginIds: string[] = [];
       // Handle single user
       if (user) {
-        const bizplayId = user?.id?.bizplayId;
-        if (!bizplayId) {
+        const loginId = user?.id?.loginId;
+        if (!loginId) {
           showToast('User ID not found');
           return;
         }
-        bizplayIds = [bizplayId];
+        loginIds = [loginId];
       }
       // Handle multiple users
       else if (users && users.length > 0) {
-        bizplayIds = users.map((u) => u?.id?.bizplayId).filter(Boolean);
-        if (bizplayIds.length === 0) {
+        loginIds = users.map((u) => u?.id?.loginId).filter(Boolean);
+        if (loginIds.length === 0) {
           showToast('No valid user IDs found');
           return;
         }
@@ -119,9 +120,9 @@ export const SetAnnualLeaveModal = ({
         return;
       }
 
-      // Make a single API call with all bizplay_ids
+      // Make a single API call with all login_ids
       const response = await updateAnnualLeaveBalanceMultiple({
-        bizplay_id: bizplayIds,
+        login_id: loginIds,
         annual_leave_balance: annualLeaveDays
       });
       if (response) {
@@ -143,14 +144,16 @@ export const SetAnnualLeaveModal = ({
         {(onClose) => (
           <>
             <ModalHeader className="flex flex-col gap-1">
-              <h3 className="text-lg font-semibold">Set Annual Leave</h3>
+              <h3 className="text-lg font-semibold">
+                {tx('Set Annual Leave')}
+              </h3>
               <p className="text-sm text-gray-500">
                 {user
                   ? `Set annual leave days for ${
-                      user?.id.bizplayId || 'this user'
+                      user?.id.loginId || 'this user'
                     }`
                   : `Set annual leave days for ${
-                      users?.map((u) => u?.id.bizplayId).join(', ') || 0
+                      users?.map((u) => u?.id.loginId).join(', ') || 0
                     }`}
               </p>
             </ModalHeader>
@@ -159,9 +162,9 @@ export const SetAnnualLeaveModal = ({
                 {/* Left side - Label */}
                 <div className="flex flex-col">
                   <span className="text-lg font-semibold text-gray-900 dark:text-white">
-                    Annual Leave
+                    {tx('Annual Leave')}
                   </span>
-                  <span className="text-sm text-gray-500">Days</span>
+                  <span className="text-sm text-gray-500">{tx('Days')}</span>
                 </div>
 
                 {/* Right side - Quantity Selector */}
@@ -199,7 +202,7 @@ export const SetAnnualLeaveModal = ({
                 className="h-8 rounded-lg border"
                 disabled={isLoading}
               >
-                Cancel
+                {tx('Cancel')}
               </Button>
               <Button
                 color="primary"

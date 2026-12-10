@@ -257,7 +257,7 @@ export default function Page() {
   // Function map api
   function mapApiResponseToCustomFormat(apiResponse: any) {
     const {
-      bizplayId,
+      loginId,
       fullName,
       internalId,
       departmentName,
@@ -288,7 +288,7 @@ export default function Page() {
     } = apiResponse;
     return {
       id: {
-        bizplayId,
+        loginId,
         fullName,
         name: fullName,
         profilePhoto
@@ -320,8 +320,44 @@ export default function Page() {
       totEarlyOutOver_60,
       totEarlyOutTimeOver_60,
       totMissOut,
-      totPenalty
+      totPenalty,
+      // combined columns shown by default; the per-range columns stay available in "Columns"
+      totLate: summarize(
+        [totLateIn1_5, totLateIn5_15, totLateIn15_60, totLateInOver_60],
+        [totLateTime1_5, totLateTime5_15, totLateTime15_60, totLateTimeOver_60]
+      ),
+      totEarly: summarize(
+        [totEarlyOut1_5, totEarlyOut5_15, totEarlyOut15_60, totEarlyOutOver_60],
+        [
+          totEarlyOutTime1_5,
+          totEarlyOutTime5_15,
+          totEarlyOutTime15_60,
+          totEarlyOutTimeOver_60
+        ]
+      )
     };
+  }
+
+  /** "3 · 1h 05m" from bucket counts and Postgres interval texts ("01:02:03", "1 day 02:00:00"). */
+  function summarize(counts: any[], times: any[]) {
+    const n = counts.reduce((a, c) => a + (Number(c) || 0), 0);
+    if (!n) return '-';
+    const seconds = times.reduce((a, t) => {
+      const m = String(t || '').match(/(?:(\d+) days? )?(\d+):(\d+):(\d+)/);
+      return m
+        ? a +
+            (Number(m[1] || 0) * 86400 +
+              Number(m[2]) * 3600 +
+              Number(m[3]) * 60 +
+              Number(m[4]))
+        : a;
+    }, 0);
+    const h = Math.floor(seconds / 3600);
+    const min = Math.round((seconds % 3600) / 60);
+    return `${n} · ${h ? `${h}h ` : ''}${String(min).padStart(
+      h ? 2 : 1,
+      '0'
+    )}m`;
   }
 
   return (

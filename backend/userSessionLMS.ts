@@ -2,7 +2,7 @@
 
 // useSession.ts
 import { useEffect } from 'react';
-import { useUserSession } from '@/backend/BizWeb/UserSession';
+import { useUserSession } from '@/backend/auth/UserSession';
 import { getSession } from './ihttp'; // Import your getSession function
 
 export const useSessionManagement = () => {

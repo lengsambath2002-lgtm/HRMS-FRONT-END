@@ -1,6 +1,6 @@
 import axios from 'axios';
 import ihttps from './ihttp';
-import ihttp, { api } from './BizWeb/inteceptor';
+import ihttp, { api } from './auth/inteceptor';
 
 // User login
 export const authenticateUser = (

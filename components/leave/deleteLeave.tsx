@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n/tableKm';
 import { deleteMyLeave } from '@/backend/leave';
 import {
   Button,
@@ -54,15 +55,15 @@ const DeleteLeave = ({
           <>
             <ModalBody className="flex flex-col items-center justify-center py-6 text-center">
               <p className="text-lg font-semibold">
-                Are you sure you want to delete this?
+                {tx('Are you sure you want to delete this?')}
               </p>
             </ModalBody>
             <ModalFooter className="flex justify-end gap-4 p-4">
               <Button color="danger" variant="light" onPress={closeModal}>
-                Cancel
+                {tx('Cancel')}
               </Button>
               <Button color="danger" onClick={handleDelete}>
-                Delete
+                {tx('Delete')}
               </Button>
             </ModalFooter>
           </>

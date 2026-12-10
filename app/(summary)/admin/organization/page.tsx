@@ -6,16 +6,18 @@ import { Hierarchy2 } from 'iconsax-react';
 import PageHeader from '@/components/management/PageHeader';
 import { getMyAccess } from '@/backend/management';
 import OrgOverview from '@/components/org/OrgOverview';
-import OrgStructure from '@/components/org/OrgStructure';
 import OrgChart from '@/components/org/OrgChart';
-import JobCatalog from '@/components/org/JobCatalog';
 import ReportingView from '@/components/org/ReportingView';
-import WorkflowsView from '@/components/org/WorkflowsView';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 
-const TABS = ['overview', 'structure', 'chart', 'jobs', 'reporting', 'workflows'];
+const TABS = ['overview', 'chart', 'reporting'];
+/** Editing tabs that moved to Settings → Organization structure. */
+const SETUP_TABS = ['structure', 'jobs', 'workflows'];
 
-/** The company's organization: units, people, org chart, jobs, reporting lines and approval workflows. */
+/**
+ * Looking at the company's organization: overview, org chart and reporting lines. Units, jobs and approval
+ * workflows are edited in Settings → Organization structure.
+ */
 export default function OrganizationPage() {
   return (
     <Suspense fallback={null}>
@@ -28,7 +30,15 @@ function Organization() {
   const { t } = useI18n();
   const router = useRouter();
   const params = useSearchParams();
-  const [tab, setTab] = useState(params.get('tab') || 'overview');
+  const asked = params.get('tab');
+  const [tab, setTab] = useState(
+    asked && TABS.includes(asked) ? asked : 'overview'
+  );
+  // Old links to the editing tabs open them in Settings.
+  useEffect(() => {
+    if (asked && SETUP_TABS.includes(asked))
+      router.replace(`/admin/snp?tab=org&sub=${asked}`);
+  }, [asked, router]);
   const [perms, setPerms] = useState<Set<string>>(new Set());
   const [hr, setHr] = useState(false);
 
@@ -41,7 +51,12 @@ function Organization() {
         setHr(p.baseRole === 'HR_ADMIN');
         const editor =
           p.baseRole === 'HR_ADMIN' ||
-          ['departments.manage', 'employees.manage', 'jobs.manage', 'workflows.manage'].some((k) => list.includes(k));
+          [
+            'departments.manage',
+            'employees.manage',
+            'jobs.manage',
+            'workflows.manage'
+          ].some((k) => list.includes(k));
         // people who only look start on the chart
         if (!editor && !params.get('tab')) setTab('chart');
       })
@@ -50,7 +65,20 @@ function Organization() {
   }, []);
 
   const can = (p: string) => hr || perms.has(p);
+  const editor =
+    hr ||
+    [
+      'departments.manage',
+      'employees.manage',
+      'jobs.manage',
+      'workflows.manage'
+    ].some((k) => perms.has(k));
   const go = (key: string) => {
+    if (SETUP_TABS.includes(key)) {
+      // the overview's cards point at units and jobs: editors go to Settings, others to the chart
+      if (editor) return router.push(`/admin/snp?tab=org&sub=${key}`);
+      key = 'chart';
+    }
     setTab(key);
     router.replace(`?tab=${key}`, { scroll: false });
   };
@@ -74,13 +102,13 @@ function Organization() {
         ))}
       </Tabs>
       {tab === 'overview' && <OrgOverview goTo={go} />}
-      {tab === 'structure' && (
-        <OrgStructure canEdit={can('departments.manage')} canMovePeople={can('employees.manage')} />
+      {tab === 'chart' && (
+        <OrgChart
+          canEdit={can('departments.manage')}
+          canMovePeople={can('employees.manage')}
+        />
       )}
-      {tab === 'chart' && <OrgChart />}
-      {tab === 'jobs' && <JobCatalog canEdit={can('jobs.manage')} />}
       {tab === 'reporting' && <ReportingView />}
-      {tab === 'workflows' && <WorkflowsView canEdit={can('workflows.manage')} />}
     </div>
   );
 }

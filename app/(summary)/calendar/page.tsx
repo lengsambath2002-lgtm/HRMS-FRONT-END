@@ -1,0 +1,606 @@
+'use client';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Button,
+  Modal,
+  ModalBody,
+  ModalContent,
+  ModalFooter,
+  ModalHeader,
+  Select,
+  SelectItem,
+  Spinner
+} from '@nextui-org/react';
+import {
+  Add,
+  ArrowLeft2,
+  ArrowRight2,
+  Calendar,
+  Refresh2,
+  Video
+} from 'iconsax-react';
+import toast from 'react-hot-toast';
+import PageHeader from '@/components/management/PageHeader';
+import EventDialog from '@/components/calendar/EventDialog';
+import {
+  calendarDirectory,
+  CalendarEvent,
+  calendarEvents,
+  Directory,
+  EVENT_COLORS
+} from '@/backend/calendar';
+import { getAllHolidays, syncPublicHoliday } from '@/backend/publicHoliday';
+import { calendarOfDepartment } from '@/backend/leave';
+import { errorMessage } from '@/backend/management';
+import { useI18n } from '@/lib/i18n/LanguageProvider';
+
+type Layer = 'MEETING' | 'EVENT' | 'HOLIDAY' | 'LEAVE';
+const LAYERS: Layer[] = ['MEETING', 'EVENT', 'HOLIDAY', 'LEAVE'];
+
+/** One thing drawn on the grid: a company calendar event, a public holiday or someone's leave. */
+type Item = {
+  key: string;
+  layer: Layer;
+  title: string;
+  /** first and last day, yyyy-MM-dd */
+  first: string;
+  last: string;
+  time?: string;
+  color: { bg: string; fg: string; dot: string };
+  event?: CalendarEvent;
+  sub?: string;
+};
+
+const pad = (n: number) => String(n).padStart(2, '0');
+const ymd = (d: Date) =>
+  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const hm = (iso: string) => iso.slice(11, 16);
+const dayBefore = (iso: string) => {
+  const d = new Date(`${iso.slice(0, 10)}T00:00`);
+  d.setDate(d.getDate() - 1);
+  return ymd(d);
+};
+
+/**
+ * The company calendar for everyone: meetings, company events, company and public holidays, and who
+ * is on leave. HR (calendar permission) also adds company events and holidays and syncs public ones.
+ */
+export default function CalendarPage() {
+  const { t, lang } = useI18n() as any;
+  const locale = lang === 'km' ? 'km-KH' : 'en-GB';
+  const today = ymd(new Date());
+  const [month, setMonth] = useState(() => {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), 1);
+  });
+  const [items, setItems] = useState<Item[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [shown, setShown] = useState<Set<Layer>>(new Set(LAYERS));
+  const [directory, setDirectory] = useState<Directory | null>(null);
+  const [dialog, setDialog] = useState<{
+    open: boolean;
+    event: CalendarEvent | null;
+    day: string;
+  }>({ open: false, event: null, day: today });
+  const [syncOpen, setSyncOpen] = useState(false);
+  const [syncYear, setSyncYear] = useState(String(new Date().getFullYear()));
+  const [syncing, setSyncing] = useState(false);
+
+  // 6 weeks starting on the Monday on or before the 1st
+  const days = useMemo(() => {
+    const start = new Date(month);
+    start.setDate(1 - ((start.getDay() + 6) % 7));
+    return Array.from({ length: 42 }, (_, i) => {
+      const d = new Date(start);
+      d.setDate(start.getDate() + i);
+      return d;
+    });
+  }, [month]);
+  const from = ymd(days[0]);
+  const lastShown = ymd(days[41]);
+  const to = (() => {
+    const d = new Date(days[41]);
+    d.setDate(d.getDate() + 1);
+    return ymd(d);
+  })();
+
+  useEffect(() => {
+    calendarDirectory()
+      .then((r) => setDirectory(r.data?.payload || null))
+      .catch(() => setDirectory(null));
+  }, []);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    const [ev, hol, leave] = await Promise.allSettled([
+      calendarEvents(from, to),
+      getAllHolidays(from, lastShown),
+      calendarOfDepartment({ startDate: from, endDate: lastShown })
+    ]);
+    const out: Item[] = [];
+    if (ev.status === 'fulfilled') {
+      for (const e of (ev.value.data?.payload || []) as CalendarEvent[]) {
+        out.push({
+          key: `e${e.id}`,
+          layer: e.type,
+          title: e.title,
+          first: e.start.slice(0, 10),
+          last: e.allDay ? dayBefore(e.end) : e.end.slice(0, 10),
+          time: e.allDay ? undefined : hm(e.start),
+          color: EVENT_COLORS[e.type],
+          event: e
+        });
+      }
+    } else {
+      toast.error(errorMessage(ev.reason, t('cal.loadFailed')));
+    }
+    if (hol.status === 'fulfilled') {
+      for (const h of (hol.value.data?.payload || []) as any[]) {
+        const date = String(h.date ?? h.start_date ?? '').slice(0, 10);
+        if (!date) continue;
+        out.push({
+          key: `h${h.id ?? date}`,
+          layer: 'HOLIDAY',
+          title: h.name || h.description || t('cal.publicHoliday'),
+          first: date,
+          last: date,
+          color: EVENT_COLORS.PUBLIC_HOLIDAY,
+          sub: t('cal.publicHoliday')
+        });
+      }
+    }
+    if (leave.status === 'fulfilled') {
+      for (const l of (leave.value.data?.payload || []) as any[]) {
+        if (!l?.startDate) continue;
+        out.push({
+          key: `l${l.id ?? `${l.user?.id}-${l.startDate}`}`,
+          layer: 'LEAVE',
+          title: l.user?.fullName || l.user?.name || t('cal.type.LEAVE'),
+          first: String(l.startDate).slice(0, 10),
+          last: String(l.endDate || l.startDate).slice(0, 10),
+          color: EVENT_COLORS.LEAVE,
+          sub: [l.leaveType?.name || l.leaveTypeName, l.status]
+            .filter(Boolean)
+            .join(' · ')
+        });
+      }
+    }
+    out.sort(
+      (a, b) =>
+        (a.time ? 1 : 0) - (b.time ? 1 : 0) ||
+        (a.time || '').localeCompare(b.time || '') ||
+        a.title.localeCompare(b.title)
+    );
+    setItems(out);
+    setLoading(false);
+  }, [from, to, lastShown, t]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const visible = items.filter((i) => shown.has(i.layer));
+  const onDay = (d: string) =>
+    visible.filter((i) => i.first <= d && d <= i.last);
+  const counts = LAYERS.reduce(
+    (m, l) => ({ ...m, [l]: items.filter((i) => i.layer === l).length }),
+    {} as Record<Layer, number>
+  );
+
+  const upcoming = useMemo(() => {
+    const end = new Date();
+    end.setDate(end.getDate() + 14);
+    const until = ymd(end);
+    return items
+      .filter(
+        (i) =>
+          i.event &&
+          i.last >= today &&
+          i.first <= until &&
+          (i.layer === 'MEETING' || i.layer === 'EVENT')
+      )
+      .sort(
+        (a, b) =>
+          a.first.localeCompare(b.first) ||
+          (a.time || '').localeCompare(b.time || '')
+      )
+      .slice(0, 8);
+  }, [items, today]);
+
+  const toggle = (l: Layer) =>
+    setShown((s) => {
+      const n = new Set(s);
+      n.has(l) ? n.delete(l) : n.add(l);
+      return n;
+    });
+
+  const open = (item: Item) => {
+    if (item.event)
+      setDialog({ open: true, event: item.event, day: item.first });
+  };
+  const shiftMonth = (n: number) =>
+    setMonth((m) => new Date(m.getFullYear(), m.getMonth() + n, 1));
+
+  const sync = async () => {
+    setSyncing(true);
+    try {
+      const r = await syncPublicHoliday(Number(syncYear));
+      toast.success(r?.data?.message || t('cal.saved'));
+      setSyncOpen(false);
+      setMonth(new Date(Number(syncYear), month.getMonth(), 1));
+      load();
+    } catch (e) {
+      toast.error(errorMessage(e, t('cal.syncFailed')));
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const weekdays = Array.from({ length: 7 }, (_, i) =>
+    new Date(2024, 0, 1 + i).toLocaleDateString(locale, { weekday: 'short' })
+  );
+  const canManage = !!directory?.canManage;
+
+  return (
+    <div className="h-full overflow-y-auto px-5 py-5">
+      <PageHeader
+        icon={<Calendar size="24" variant="Bold" color="#596AF4" />}
+        title={t('cal.pageTitle')}
+        subtitle={t('cal.pageSubtitle')}
+        actions={
+          <>
+            {canManage && (
+              <Button
+                size="sm"
+                variant="flat"
+                startContent={<Refresh2 size={16} color="currentColor" />}
+                onPress={() => setSyncOpen(true)}
+              >
+                {t('cal.syncHolidays')}
+              </Button>
+            )}
+            <Button
+              size="sm"
+              color="primary"
+              className="bg-indigo-600"
+              startContent={<Add size={18} color="currentColor" />}
+              onPress={() => setDialog({ open: true, event: null, day: today })}
+            >
+              {canManage ? t('cal.new') : t('cal.newMeeting')}
+            </Button>
+          </>
+        }
+      />
+
+      <div className="grid gap-4 xl:grid-cols-[260px_minmax(0,1fr)]">
+        {/* side panel */}
+        <aside className="space-y-4">
+          <section className="rounded-2xl border border-gray-100 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
+            <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
+              {t('cal.show')}
+            </h2>
+            <div className="space-y-1">
+              {LAYERS.map((l) => {
+                const c = l === 'LEAVE' ? EVENT_COLORS.LEAVE : EVENT_COLORS[l];
+                const on = shown.has(l);
+                return (
+                  <button
+                    key={l}
+                    type="button"
+                    onClick={() => toggle(l)}
+                    aria-pressed={on}
+                    className="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-gray-50 dark:hover:bg-gray-800"
+                  >
+                    <span
+                      className="flex h-4 w-4 items-center justify-center rounded"
+                      style={{
+                        background: on ? c.dot : 'transparent',
+                        boxShadow: `inset 0 0 0 2px ${c.dot}`
+                      }}
+                    >
+                      {on && (
+                        <span className="text-[10px] font-bold leading-none text-white">
+                          ✓
+                        </span>
+                      )}
+                    </span>
+                    <span className={on ? '' : 'text-gray-400'}>
+                      {t(`cal.layer.${l}`)}
+                    </span>
+                    <span className="ml-auto text-xs text-gray-400">
+                      {counts[l] || 0}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-gray-100 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
+            <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
+              {t('cal.upcoming')}
+            </h2>
+            {upcoming.length === 0 ? (
+              <p className="text-sm text-gray-400">{t('cal.nothingSoon')}</p>
+            ) : (
+              <ul className="space-y-2">
+                {upcoming.map((i) => (
+                  <li key={i.key}>
+                    <button
+                      type="button"
+                      onClick={() => open(i)}
+                      className="flex w-full gap-3 rounded-lg p-1.5 text-left hover:bg-gray-50 dark:hover:bg-gray-800"
+                    >
+                      <span
+                        className="flex w-10 shrink-0 flex-col items-center rounded-lg py-1"
+                        style={{ background: i.color.bg, color: i.color.fg }}
+                      >
+                        <span className="text-[9px] font-semibold uppercase">
+                          {new Date(`${i.first}T00:00`).toLocaleDateString(
+                            locale,
+                            { month: 'short' }
+                          )}
+                        </span>
+                        <span className="text-sm font-bold leading-none">
+                          {Number(i.first.slice(8))}
+                        </span>
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium">
+                          {i.title}
+                        </span>
+                        <span className="flex items-center gap-1 text-xs text-gray-500">
+                          {i.time || t('cal.allDay')}
+                          {i.event?.meetingLink && (
+                            <Video size={12} color="currentColor" />
+                          )}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </aside>
+
+        {/* month */}
+        <section className="overflow-hidden rounded-2xl border border-gray-100 bg-white dark:border-gray-800 dark:bg-gray-900">
+          <div className="flex flex-wrap items-center gap-2 border-b border-gray-100 px-4 py-3 dark:border-gray-800">
+            <h2 className="mr-2 text-lg font-semibold capitalize">
+              {month.toLocaleDateString(locale, {
+                month: 'long',
+                year: 'numeric'
+              })}
+            </h2>
+            <Button
+              isIconOnly
+              size="sm"
+              variant="light"
+              aria-label={t('cal.prev')}
+              onPress={() => shiftMonth(-1)}
+            >
+              <ArrowLeft2 size={16} color="currentColor" />
+            </Button>
+            <Button
+              isIconOnly
+              size="sm"
+              variant="light"
+              aria-label={t('cal.next')}
+              onPress={() => shiftMonth(1)}
+            >
+              <ArrowRight2 size={16} color="currentColor" />
+            </Button>
+            <Button
+              size="sm"
+              variant="flat"
+              onPress={() =>
+                setMonth(
+                  new Date(new Date().getFullYear(), new Date().getMonth(), 1)
+                )
+              }
+            >
+              {t('cal.today')}
+            </Button>
+            {loading && <Spinner size="sm" className="ml-2" />}
+          </div>
+          <div className="grid grid-cols-7 border-b border-gray-100 text-center text-[11px] font-semibold uppercase text-gray-500 dark:border-gray-800">
+            {weekdays.map((w) => (
+              <div key={w} className="py-2">
+                {w}
+              </div>
+            ))}
+          </div>
+          <div className="grid grid-cols-7">
+            {days.map((d, idx) => {
+              const key = ymd(d);
+              const inMonth = d.getMonth() === month.getMonth();
+              const weekend = d.getDay() === 0 || d.getDay() === 6;
+              const list = onDay(key);
+              const holiday = list.some((i) => i.layer === 'HOLIDAY');
+              return (
+                <div
+                  key={key}
+                  className={`group relative min-h-[112px] border-gray-100 p-1.5 dark:border-gray-800 ${
+                    idx % 7 ? 'border-l' : ''
+                  } ${idx >= 7 ? 'border-t' : ''} ${
+                    holiday
+                      ? 'bg-red-50/40 dark:bg-red-500/5'
+                      : weekend
+                      ? 'bg-gray-50/70 dark:bg-gray-800/30'
+                      : ''
+                  }`}
+                >
+                  <div className="mb-1 flex items-center justify-between">
+                    <span
+                      className={`flex h-6 min-w-[24px] items-center justify-center rounded-full px-1 text-xs ${
+                        key === today
+                          ? 'bg-indigo-600 font-semibold text-white'
+                          : inMonth
+                          ? 'text-gray-700 dark:text-gray-200'
+                          : 'text-gray-300 dark:text-gray-600'
+                      }`}
+                    >
+                      {d.getDate()}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={t('cal.addOn', { date: key })}
+                      onClick={() =>
+                        setDialog({ open: true, event: null, day: key })
+                      }
+                      className="rounded p-0.5 text-gray-400 opacity-0 transition hover:bg-gray-100 hover:text-indigo-600 focus:opacity-100 group-hover:opacity-100 dark:hover:bg-gray-800"
+                    >
+                      <Add size={14} color="currentColor" />
+                    </button>
+                  </div>
+                  <div className="space-y-0.5">
+                    {list.slice(0, 3).map((i) => (
+                      <button
+                        key={i.key}
+                        type="button"
+                        onClick={() => open(i)}
+                        title={[i.title, i.sub].filter(Boolean).join(' — ')}
+                        className={`flex w-full items-center gap-1 truncate rounded px-1.5 py-0.5 text-left text-[11px] font-medium ${
+                          i.event
+                            ? 'cursor-pointer hover:brightness-95'
+                            : 'cursor-default'
+                        }`}
+                        style={{ background: i.color.bg, color: i.color.fg }}
+                      >
+                        {i.time && (
+                          <span className="shrink-0 opacity-70">{i.time}</span>
+                        )}
+                        <span className="truncate">{i.title}</span>
+                      </button>
+                    ))}
+                    {list.length > 3 && (
+                      <DayMore
+                        items={list}
+                        date={d}
+                        locale={locale}
+                        onOpen={open}
+                        label={t('cal.more', { n: list.length - 3 })}
+                      />
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      </div>
+
+      <EventDialog
+        open={dialog.open}
+        event={dialog.event}
+        day={dialog.day}
+        directory={directory}
+        onClose={() => setDialog((s) => ({ ...s, open: false }))}
+        onSaved={load}
+      />
+
+      <Modal isOpen={syncOpen} onClose={() => setSyncOpen(false)} size="sm">
+        <ModalContent>
+          <ModalHeader>{t('cal.syncHolidays')}</ModalHeader>
+          <ModalBody>
+            <p className="text-sm text-gray-500">{t('cal.syncHint')}</p>
+            <Select
+              label={t('cal.year')}
+              selectedKeys={new Set([syncYear])}
+              onSelectionChange={(k) => {
+                const v = Array.from(k)[0];
+                if (v) setSyncYear(String(v));
+              }}
+            >
+              {[-1, 0, 1, 2].map((n) => {
+                const y = String(new Date().getFullYear() + n);
+                return <SelectItem key={y}>{y}</SelectItem>;
+              })}
+            </Select>
+          </ModalBody>
+          <ModalFooter>
+            <Button variant="light" onPress={() => setSyncOpen(false)}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              color="primary"
+              className="bg-indigo-600"
+              isLoading={syncing}
+              onPress={sync}
+            >
+              {t('cal.sync')}
+            </Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
+    </div>
+  );
+}
+
+/** "+N more" that lists the whole day. */
+function DayMore({
+  items,
+  date,
+  locale,
+  onOpen,
+  label
+}: {
+  items: Item[];
+  date: Date;
+  locale: string;
+  onOpen: (i: Item) => void;
+  label: string;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="w-full rounded px-1.5 text-left text-[11px] font-medium text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
+      >
+        {label}
+      </button>
+      <Modal
+        isOpen={open}
+        onClose={() => setOpen(false)}
+        size="sm"
+        scrollBehavior="inside"
+      >
+        <ModalContent>
+          <ModalHeader>
+            {date.toLocaleDateString(locale, {
+              weekday: 'long',
+              day: 'numeric',
+              month: 'long'
+            })}
+          </ModalHeader>
+          <ModalBody className="pb-5">
+            {items.map((i) => (
+              <button
+                key={i.key}
+                type="button"
+                onClick={() => {
+                  if (!i.event) return;
+                  setOpen(false);
+                  onOpen(i);
+                }}
+                className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm"
+                style={{ background: i.color.bg, color: i.color.fg }}
+              >
+                {i.time && <span className="text-xs opacity-70">{i.time}</span>}
+                <span className="truncate font-medium">{i.title}</span>
+                {i.sub && (
+                  <span className="ml-auto shrink-0 text-[11px] opacity-70">
+                    {i.sub}
+                  </span>
+                )}
+              </button>
+            ))}
+          </ModalBody>
+        </ModalContent>
+      </Modal>
+    </>
+  );
+}

@@ -1,4 +1,5 @@
 'use client';
+import { useI18n } from '@/lib/i18n/LanguageProvider';
 import {
   addleave,
   getHolidays,
@@ -48,6 +49,7 @@ const AddLeave = ({
   setIsOpen: any;
   setIsReload: React.Dispatch<React.SetStateAction<boolean>>;
 }) => {
+  const { t } = useI18n();
   const [approvedata, setData] = useState<any>([]);
   const [referancedata, setreference] = useState<any>('');
   const [loading, setLoading] = useState(false); // Track button loading state
@@ -61,6 +63,8 @@ const AddLeave = ({
   const [leaveType, setLeaveType] = useState<any[]>([]);
   const [leaveTypeVal, setleaveType] = useState('ANNUAL_LEAVE');
   const [selectedApprovers, setSelectedApprovers] = useState<string[]>([]);
+  // no manager above this person: requests would be refused, so say so before they fill the form
+  const [noApprover, setNoApprover] = useState(false);
   const [approverDropdownOpen, setApproverDropdownOpen] = useState(false);
   const [approverSearchTerm, setApproverSearchTerm] = useState('');
   const approverDropdownRef = useRef<HTMLDivElement>(null);
@@ -149,14 +153,14 @@ const AddLeave = ({
           showToast('No manager approver data available');
           return;
         }
-        // Safely access referrerBizplayId with null check
-        const referrenceId = payload.referrerBizplayId.bizplayId || '';
+        // Safely access referrerLoginId with null check
+        const referrenceId = payload.referrerLoginId.loginId || '';
         // Safely map managers with null check
         const mappedManagers =
           payload?.managers?.map((manager: any) => ({
             managerId: manager.managerId,
             managerName: manager.managerName,
-            bizplayId: manager.bizplayId,
+            loginId: manager.loginId,
             relationshipType: manager.relationshipType,
             fullName: '',
             position: '',
@@ -165,8 +169,9 @@ const AddLeave = ({
         const newPayload = [...(mappedManagers || [])];
         setData(newPayload);
         setreference(referrenceId);
-        const existingManagerIds = mappedManagers.map((m: any) => m.bizplayId);
+        const existingManagerIds = mappedManagers.map((m: any) => m.loginId);
         setSelectedApprovers(existingManagerIds);
+        setNoApprover(existingManagerIds.length === 0);
       } catch (error) {
         showToast(`Error fetching manager approver: ${error}`);
         // console.error('Error fetching manager approver:', error);
@@ -180,8 +185,8 @@ const AddLeave = ({
 
   useEffect(() => {
     if (approvedata && approvedata.length > 0) {
-      const bizplayIds = approvedata.map((data: any) => data.bizplayId);
-      setapprovedmanager(bizplayIds);
+      const loginIds = approvedata.map((data: any) => data.loginId);
+      setapprovedmanager(loginIds);
     }
   }, [approvedata]);
 
@@ -229,6 +234,9 @@ const AddLeave = ({
   /* ----- Start date -----*/
   const handleStartDateChange = (date: Date | undefined) => {
     setSelectedStartDate(date);
+    // keep the end date on or after the new start date
+    if (date && selectedEndDate && selectedEndDate < date)
+      setselectedEndDate(date);
     // Clear validation error when user selects a date
     if (date && validationErrors.startDate) {
       setValidationErrors((prev) => ({ ...prev, startDate: undefined }));
@@ -381,14 +389,14 @@ const AddLeave = ({
       reason: reasonValue,
       startShift: selectedStartShift,
       endShift: selectedEndShift,
-      approverBizplayId: selectedApprovers,
-      referrerBizplayIds: referancedata,
+      approverLoginId: selectedApprovers,
+      referrerLoginIds: referancedata,
       file: fileId || null // Send file ID/name or null if no file
     };
 
     let approverIds: Array<number> = [];
     approvedata.map((item: any) => {
-      if (item.bizplayId == selectedApprovers) {
+      if (item.loginId == selectedApprovers) {
         console.log({ item });
         approverIds.push(item.managerId);
       }
@@ -410,7 +418,7 @@ const AddLeave = ({
 
       // if (approverIds.length > 0) {
       //   await sendWebPushNotification({
-      //     title: 'Request Leave',
+      //     title: t('rf.requestLeave'),
       //     body: 'You have a new Request Leave',
 
       //     icon: '/logo/kosign.png',
@@ -500,7 +508,9 @@ const AddLeave = ({
     if (start.getTime() === end.getTime()) {
       if (!isWorkingDay(start)) {
         setDuration(
-          isPublicHoliday(start) ? 'Holiday not allowed' : 'Weekend not allowed'
+          isPublicHoliday(start)
+            ? t('rf.holidayNotAllowed')
+            : t('rf.weekendNotAllowed')
         );
         return;
       }
@@ -569,12 +579,12 @@ const AddLeave = ({
 
     // Check if start date is selected
     if (!selectedStartDate) {
-      errors.startDate = 'Please select a start date';
+      errors.startDate = t('rf.errStart');
     }
 
     // Check if end date is selected
     if (!selectedEndDate) {
-      errors.endDate = 'Please select an end date';
+      errors.endDate = t('rf.errEnd');
     }
 
     // Check if end date is after or equal to start date
@@ -591,7 +601,7 @@ const AddLeave = ({
 
     // Check if reason is provided and not empty
     if (!reasonValue || reasonValue.trim().length === 0) {
-      errors.reason = 'Please provide a reason for leave';
+      errors.reason = t('rf.errReason');
     }
 
     // Check if attachment is required (for SICK_LEAVE and SPECIAL_LEAVE)
@@ -600,7 +610,7 @@ const AddLeave = ({
       !selectedFile &&
       !uploadedFileId
     ) {
-      errors.attachment = 'Please provide an attachment file';
+      errors.attachment = t('rf.errAttachment');
     }
 
     setValidationErrors(errors);
@@ -620,13 +630,13 @@ const AddLeave = ({
           {/* <DialogHeader className="relative w-full rounded-t-lg bg-[#F4F4F5] py-[16px] text-[16px] dark:bg-[#222222]">
             <div className="flex items-center justify-center">
               <DialogTitle className="text-center text-[16px]">
-                Request Leave
+                {t('rf.requestLeave')}
               </DialogTitle>
             </div>
           </DialogHeader> */}
           <div className="flex items-center justify-start px-4 py-3">
             <DialogTitle className="text-center text-[18px]">
-              Request Leave
+              {t('rf.requestLeave')}
             </DialogTitle>
           </div>
 
@@ -635,7 +645,7 @@ const AddLeave = ({
             {/* Leave Type Section */}
             <div className="flex items-start">
               <label className="min-w-[100px] pt-2 text-sm text-black dark:text-white">
-                Leave type
+                {t('rf.leaveType')}
               </label>
               <div className="flex w-full gap-4">
                 <div className="flex items-center gap-4">
@@ -653,7 +663,7 @@ const AddLeave = ({
                     }}
                   >
                     <SelectTrigger className="w-[170px] rounded-lg border border-gray-200 px-2 focus:ring-0">
-                      <SelectValue placeholder="Select leave type" />
+                      <SelectValue placeholder={t('rf.selectLeaveType')} />
                     </SelectTrigger>
 
                     <SelectContent
@@ -688,7 +698,7 @@ const AddLeave = ({
             {/* Start Date Section */}
             <div className="flex items-start">
               <label className="min-w-[100px] pt-2 text-sm text-black dark:text-white">
-                Start Date <span className="text-red-500">*</span>
+                {t('rf.startDate')} <span className="text-red-500">*</span>
               </label>
               <div className="flex-1">
                 <div className="flex items-center gap-4">
@@ -708,7 +718,7 @@ const AddLeave = ({
                           className="h-4 w-4 dark:invert"
                         />
                         <span className="w-[120px] truncate text-sm text-gray-500 dark:text-white">
-                          {date ? format(date, 'MMM d, yyyy') : 'Pick a date'}
+                          {date ? format(date, 'MMM d, yyyy') : t('rf.pickDate')}
                         </span>
                       </div>
                     )}
@@ -730,7 +740,7 @@ const AddLeave = ({
                       htmlFor="start-morning"
                       className="text-sm leading-none text-black peer-disabled:cursor-not-allowed peer-disabled:opacity-70 dark:text-white"
                     >
-                      Morning
+                      {t('rf.morning')}
                     </label>
                   </div>
 
@@ -747,7 +757,7 @@ const AddLeave = ({
                       htmlFor="start-afternoon"
                       className="text-sm leading-none text-black peer-disabled:cursor-not-allowed peer-disabled:opacity-70 dark:text-white"
                     >
-                      Afternoon
+                      {t('rf.afternoon')}
                     </label>
                   </div>
                 </div>
@@ -764,7 +774,7 @@ const AddLeave = ({
             {/* End Date Section */}
             <div className="flex items-start">
               <label className="min-w-[100px] pt-2 text-sm text-black dark:text-white">
-                End Date <span className="text-red-500">*</span>
+                {t('rf.endDate')} <span className="text-red-500">*</span>
               </label>
               <div className="flex-1">
                 <div className="flex items-center gap-4">
@@ -784,7 +794,7 @@ const AddLeave = ({
                           className="h-4 w-4 dark:invert"
                         />
                         <span className="w-[120px] truncate text-sm text-gray-500 dark:text-white">
-                          {date ? format(date, 'MMM d, yyyy') : 'Pick a date'}
+                          {date ? format(date, 'MMM d, yyyy') : t('rf.pickDate')}
                         </span>
                       </div>
                     )}
@@ -792,6 +802,7 @@ const AddLeave = ({
                   <DatePickerInput
                     value={selectedEndDate}
                     onValueChange={handleEndDateChange}
+                    minDate={selectedStartDate}
                   />
                   <div className="flex items-center space-x-2">
                     <Checkbox
@@ -804,7 +815,7 @@ const AddLeave = ({
                       htmlFor="end-morning"
                       className="text-sm leading-none text-black peer-disabled:cursor-not-allowed peer-disabled:opacity-70 dark:text-white"
                     >
-                      Morning
+                      {t('rf.morning')}
                     </label>
                   </div>
 
@@ -819,7 +830,7 @@ const AddLeave = ({
                       htmlFor="end-afternoon"
                       className="text-sm leading-none text-black peer-disabled:cursor-not-allowed peer-disabled:opacity-70 dark:text-white"
                     >
-                      Afternoon
+                      {t('rf.afternoon')}
                     </label>
                   </div>
                 </div>
@@ -836,7 +847,7 @@ const AddLeave = ({
             {/* Duration Section */}
             <div className="flex items-start">
               <label className="min-w-[100px] pt-2 text-sm text-black dark:text-white">
-                Duration
+                {t('rf.duration')}
               </label>
               <div className="flex-1">
                 <div className="flex max-w-[170px] cursor-default items-center justify-between rounded-lg border px-[10px] py-1.5 dark:bg-background">
@@ -852,7 +863,7 @@ const AddLeave = ({
                     selectedStartDate &&
                     selectedEndDate ? (
                       <span className="text-gray-400 dark:text-gray-500">
-                        Calculating...
+                        {t('rf.calculating')}
                       </span>
                     ) : typeof duration === 'string' ? (
                       <span className="text-black dark:text-white">
@@ -881,7 +892,7 @@ const AddLeave = ({
             {/* Approver Section */}
             <div className="flex items-start">
               <label className="min-w-[100px] pt-2 text-sm text-black dark:text-white">
-                Approver
+                {t('rf.approver')}
               </label>
               <div className="flex-1">
                 <div className="relative rounded-lg border dark:bg-background">
@@ -891,7 +902,7 @@ const AddLeave = ({
                         <>
                           {selectedApprovers.map((approverId, index) => {
                             const approver = approvedata.find(
-                              (a: any) => a.bizplayId === approverId
+                              (a: any) => a.loginId === approverId
                             );
                             return (
                               <div
@@ -932,11 +943,11 @@ const AddLeave = ({
             {/* Reason Section */}
             <div className="flex items-start">
               <label className="min-w-[100px] pt-2 text-sm text-black dark:text-white">
-                Reason <span className="text-red-500">*</span>
+                {t('rf.reason')} <span className="text-red-500">*</span>
               </label>
               <div className="mb-1 flex-1">
                 <Textarea
-                  placeholder="Enter the reason for leave"
+                  placeholder={t('rf.reasonLeavePh')}
                   onChange={handleTextChange}
                   className={`min-h-[80px] resize-y focus-visible:ring-0 focus-visible:ring-gray-200 dark:bg-background ${
                     validationErrors.reason ? 'border-red-500 bg-red-50' : ''
@@ -959,7 +970,7 @@ const AddLeave = ({
               leaveTypeVal === 'SPECIAL_LEAVE') && (
               <div className="flex items-start">
                 <label className="min-w-[100px] pt-2 text-sm text-black dark:text-white">
-                  Attachment <span className="text-red-500">*</span>
+                  {t('rf.attachment')} <span className="text-red-500">*</span>
                 </label>
                 <div className="flex-1 space-y-2">
                   {!selectedFile && !uploadedFileId ? (
@@ -999,7 +1010,7 @@ const AddLeave = ({
                         <span>
                           {selectedFile?.name ||
                             uploadedFileId ||
-                            'No file selected'}
+                            t('rf.noFile')}
                         </span>
                       </div>
                       <input
@@ -1031,6 +1042,11 @@ const AddLeave = ({
             )}
           </div>
 
+          {noApprover && (
+            <div className="mx-4 mb-1 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+              {t('rf.noApproverLeave')}
+            </div>
+          )}
           {/* Footer */}
           <div className="sticky bottom-0 z-10 flex items-center justify-end gap-2 px-4 py-4 backdrop-blur-md dark:bg-background">
             <Button
@@ -1039,11 +1055,11 @@ const AddLeave = ({
               onClick={closeModal}
               className="h-8 rounded-lg"
             >
-              Cancel
+              {t('rf.cancel')}
             </Button>
             <Button
               onClick={handleAddLeaveSubmit}
-              disabled={loading}
+              disabled={loading || noApprover}
               className="
                 h-8
                 rounded-lg
@@ -1061,7 +1077,7 @@ const AddLeave = ({
                   aria-hidden
                 />
               ) : (
-                'Apply Leave'
+                t('rf.applyLeave')
               )}
             </Button>
           </div>

@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n/tableKm';
 import React, { useState, useEffect } from 'react';
 import {
   Modal,
@@ -405,7 +406,7 @@ export default function UpdateWorkHoursModal({
     >
       <ModalContent>
         <ModalHeader className="flex flex-col gap-1">
-          <h3 className="text-lg font-semibold">Update Work Hours</h3>
+          <h3 className="text-lg font-semibold">{tx('Update Work Hours')}</h3>
           {attendanceData && (
             <p className="text-sm text-gray-600 dark:text-gray-400">
               {attendanceData.fullName} - {attendanceData.date}
@@ -425,7 +426,7 @@ export default function UpdateWorkHoursModal({
               {/* Hour Set Selection */}
               <div>
                 <label className="mb-2 block text-sm font-medium">
-                  Select Work Hour Set
+                  {tx('Select Work Hour Set')}
                 </label>
                 <div className="relative">
                   <Select
@@ -498,7 +499,7 @@ export default function UpdateWorkHoursModal({
                           d="M12 4v16m8-8H4"
                         />
                       </svg>
-                      Add Custom Work Hour
+                      {tx('Add Custom Work Hour')}
                     </Button>
                   </div>
 
@@ -567,7 +568,7 @@ export default function UpdateWorkHoursModal({
                         {/* Work Type Dropdown */}
                         <div className="mb-3">
                           <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                            Work Type
+                            {tx('Work Type')}
                           </label>
                           {isLoadingWorkTypes ? (
                             <div className="flex justify-center py-2">
@@ -579,7 +580,7 @@ export default function UpdateWorkHoursModal({
                           ) : (
                             <Select
                               items={workTypes}
-                              placeholder="Select work type"
+                              placeholder={tx('Select work type')}
                               selectedKeys={
                                 selectedWorkType ? [selectedWorkType] : []
                               }
@@ -617,7 +618,7 @@ export default function UpdateWorkHoursModal({
                             onPress={handleCancelCustomHour}
                             className="h-8 min-w-[60px] rounded-lg border"
                           >
-                            Cancel
+                            {tx('Cancel')}
                           </Button>
                           <Button
                             size="sm"
@@ -649,7 +650,7 @@ export default function UpdateWorkHoursModal({
                     {/* Check-in Time */}
                     <div>
                       <label className="mb-2 block text-sm font-medium text-gray-600 dark:text-gray-400">
-                        Check-in Time
+                        {tx('Check-in Time')}
                       </label>
                       <div className="checkin-time-picker relative">
                         <div
@@ -682,7 +683,7 @@ export default function UpdateWorkHoursModal({
                     {/* Check-out Time */}
                     <div>
                       <label className="mb-2 block text-sm font-medium text-gray-600 dark:text-gray-400">
-                        Check-out Time
+                        {tx('Check-out Time')}
                       </label>
                       <div className="checkout-time-picker relative">
                         <div
@@ -724,7 +725,7 @@ export default function UpdateWorkHoursModal({
             isDisabled={isLoading}
             className="h-8 rounded-lg border"
           >
-            Cancel
+            {tx('Cancel')}
           </Button>
           <Button
             onPress={handleSubmit}

@@ -1,11 +1,10 @@
-// ** BizWeb-Portal API
+// ** HRMS backend API clients (auth, session, sign-up and LMS endpoints)
 import axios, {
   AxiosError,
   AxiosResponse,
   InternalAxiosRequestConfig
 } from 'axios';
 export const API_URL = process.env.apiUrl;
-export const API_ADM_URL = process.env.apiAdmUrl;
 // Always use IP address for local API (attendance check-in/check-out)
 export const LOCAL_API_URL = process.env.LOCAL_API_URL;
 let token: any;
@@ -20,9 +19,6 @@ export const api = axios.create({
   baseURL: API_URL
 });
 
-export const api_adm = axios.create({
-  baseURL: API_ADM_URL
-});
 export const api_local = axios.create({
   baseURL: LOCAL_API_URL
 });

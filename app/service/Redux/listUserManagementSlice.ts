@@ -29,7 +29,7 @@ interface User {
   position: string;
   profilePhoto: string;
   roles: string;
-  bizplayId: string;
+  loginId: string;
   default_work_hour: DefaultWorkHour;
   department: Department;
 }

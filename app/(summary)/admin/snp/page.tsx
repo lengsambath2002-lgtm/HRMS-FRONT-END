@@ -1,155 +1,292 @@
 'use client';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Setting4 } from 'iconsax-react';
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Spinner } from '@nextui-org/react';
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select';
-import { Button } from '@/components/ui/button';
-import { workHoursOptions } from '@/app/mock/workhours';
-import { Separator } from '@/components/ui/separator';
-import Image from 'next/image';
-import telegram_pic from '../../../../public/telegram.svg';
-import CompanyLeaveTypes from '@/components/settings/CompanyLeaveTypes';
+  ArrowRight2,
+  Book1,
+  Briefcase,
+  Building4,
+  Hierarchy2,
+  Key,
+  Setting4,
+  ShieldTick,
+  TimerPause,
+  WatchStatus
+} from 'iconsax-react';
+import OrgSetup from '@/components/org/OrgSetup';
+import PoliciesManager from '@/components/policies/PoliciesManager';
+import { LeaveOperations } from '@/components/operations/LeaveOperations';
+import { OvertimeOperations } from '@/components/operations/OvertimeOperations';
+import { AttendanceOperations } from '@/components/operations/AttendanceOperations';
+import PageHeader from '@/components/management/PageHeader';
 import CompanyBranding from '@/components/settings/CompanyBranding';
+import CompanyPolicies from '@/components/settings/CompanyPolicies';
+import RolesSettings from '@/components/settings/RolesSettings';
+import { useMyAccess } from '@/hooks/useNavAccess';
+import { useI18n } from '@/lib/i18n/LanguageProvider';
 
-const Page = () => {
-  const attendance = {
-    annual_leave_available: 19,
-    sick_leave_taken: null,
-    sick_leave_available: 7,
-    special_leave_available: 7,
-    annual_leave_taken: null,
-    special_leave_taken: null,
-    overtime_total: 40,
-    overtime_available: 25
-  };
-
-  function formatAnnualLeave(annualLeave: any) {
-    const leaveAvailable = annualLeave ?? 0;
-    const isNegative = leaveAvailable < 0;
-    const colorClass = isNegative ? 'text-red-500' : 'text-[#596AF4]';
-    const sign = isNegative ? '-' : '+';
-    const absoluteValue = Math.abs(leaveAvailable);
-
-    return { colorClass, sign, absoluteValue };
+/**
+ * The one place for the company's setup and HR operations. Company: profile, sign-in, roles. Operations:
+ * leave, overtime and attendance, each with its own tabs (kept in ?sub=). A tab shows when the role has any
+ * of its permissions; HR admins see them all.
+ */
+const TABS = [
+  {
+    key: 'company',
+    group: 'company',
+    icon: Building4,
+    permissions: ['settings.manage'],
+    color: '#4F46E5'
+  },
+  {
+    key: 'work',
+    group: 'company',
+    icon: Key,
+    permissions: ['settings.manage'],
+    color: '#0891B2'
+  },
+  {
+    key: 'org',
+    group: 'company',
+    icon: Hierarchy2,
+    permissions: [
+      'departments.manage',
+      'employees.manage',
+      'jobs.manage',
+      'workflows.manage'
+    ],
+    color: '#7C3AED'
+  },
+  {
+    key: 'policies',
+    group: 'company',
+    icon: Book1,
+    permissions: ['policies.manage'],
+    color: '#DB2777'
+  },
+  {
+    key: 'roles',
+    group: 'company',
+    icon: ShieldTick,
+    permissions: ['roles.manage'],
+    color: '#D97706'
+  },
+  {
+    key: 'leave',
+    group: 'ops',
+    icon: Briefcase,
+    permissions: ['leave.policy'],
+    color: '#059669'
+  },
+  {
+    key: 'overtime',
+    group: 'ops',
+    icon: TimerPause,
+    permissions: ['overtime.policy'],
+    color: '#EA580C'
+  },
+  {
+    key: 'attendance',
+    group: 'ops',
+    icon: WatchStatus,
+    permissions: ['attendance.policy', 'settings.manage'],
+    color: '#0EA5E9'
   }
+] as const;
+const GROUPS = ['company', 'ops'] as const;
 
-  // Usage in JSX
-  const { colorClass, sign, absoluteValue } = formatAnnualLeave(
-    attendance?.annual_leave_available
-  );
+type TabKey = (typeof TABS)[number]['key'];
 
-  return (
-    <ScrollArea className="h-full">
-      <div className="flex-1 space-y-4 p-4 pt-6 md:p-8">
-        <div className="flex items-center justify-between space-y-2">
-          <h2 className="mb-3 text-center text-2xl font-bold sm:text-3xl">
-            <span className="gradient-text mr-2">
-              <span className="flex items-center gap-2 text-[#596AF4] dark:text-white">
-                <Setting4 variant="Bold" size="32" />
-                Settings & Policies
-              </span>
-            </span>
-          </h2>
-        </div>
-
-        <Separator />
-        <div className="pt-1 text-xl font-semibold">Work Hours</div>
-        <p className="text-sm">
-          {`This sets the default work hours for your company employees. Changes
-            here will affect everyone's work shift. For individual adjustments,
-            please use the User Management section.`}
-        </p>
-
-        <div className="flex items-center gap-1 pb-3">
-          <Select>
-            <SelectTrigger className="w-[380px]">
-              <SelectValue placeholder="Select work hours" />
-            </SelectTrigger>
-            <SelectContent>
-              {workHoursOptions.map((group) => (
-                <SelectGroup key={group.label}>
-                  <SelectLabel>{group.label}</SelectLabel>
-                  {group.options.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Button className="h-[34px] rounded-md bg-[#596AF4] text-white">
-            Save
-          </Button>
-        </div>
-        <Separator />
-
-        <div className="text-xl font-semibold">Company Branding</div>
-        <p className="text-sm">Your logo and colour appear at the top of every page for everyone in your company.</p>
-        <CompanyBranding />
-        <Separator />
-
-        <div className="text-xl font-semibold">Leave Types</div>
-        <p className="text-sm">
-          Choose which leave types your company offers and how many days a year a new employee
-          gets. These settings apply to your company only.
-        </p>
-        <CompanyLeaveTypes />
-        <Separator />
-
-        <div className="text-xl font-semibold">App Integrations</div>
-        <div className="text-sm">
-          <p>
-            <strong>{`Automate report wizardry`}</strong>{' '}
-            {`with monthly dispatches that materialize in inboxes like clockwork. `}
-            <strong>{`Digitize attendance rituals`}</strong>{' '}
-            {`through cutting-edge scanning tech, banishing manual check-ins to history. `}
-            <strong>{`Command-line attendance sorcery`}</strong>{' '}
-            {`summons company-wide insights at your fingertips. `}
-            <strong>{`AI-driven schedule alchemy`}</strong>{' '}
-            {`transmutes chaotic timetables into productivity gold.`}
-          </p>
-        </div>
-        <div className="flex w-1/2 items-center justify-between rounded-xl border p-3">
-          <div className="flex items-center gap-3">
-            <Image
-              height={50}
-              width={50}
-              alt="NextUI hero Image"
-              className="rounded-full"
-              src={telegram_pic}
-            />
-            <div className="flex flex-col ">
-              <p className="text-base font-semibold">Telegram</p>
-              <p className="text-sm">Get Notify with Telegram</p>
-            </div>
-          </div>
-          <Button
-            className="h-[34px] rounded-md bg-[#596AF4] text-white"
-            onClick={() => {
-              window.open(
-                'https://t.me/notify_b2b_bot',
-                '_blank',
-                'noopener,noreferrer'
-              );
-            }}
-          >
-            Connect
-          </Button>
-        </div>
-        <div className="pb-1"></div>
-        <Separator />
-      </div>
-    </ScrollArea>
-  );
+/** Pages that look like settings but are part of daily work; linked from the tab they belong to. */
+const RELATED: Partial<Record<TabKey, { href: string; label: string }[]>> = {
+  org: [
+    { href: '/admin/organization?tab=chart', label: 'org.tab.chart' },
+    { href: '/admin/employees', label: 'nav.employees' }
+  ],
+  work: [{ href: '/admin/ums', label: 'nav.ums' }],
+  roles: [
+    { href: '/admin/ums', label: 'nav.ums' },
+    { href: '/admin/employees', label: 'nav.employees' }
+  ]
 };
 
-export default Page;
+export default function SettingsPage() {
+  return (
+    <Suspense fallback={null}>
+      <Settings />
+    </Suspense>
+  );
+}
+
+function Settings() {
+  const { t } = useI18n();
+  const router = useRouter();
+  const params = useSearchParams();
+  const token =
+    typeof window !== 'undefined' ? localStorage.getItem('tid') : null;
+  const access = useMyAccess(token);
+
+  const allowed = useMemo(() => {
+    if (!access) return [];
+    const hr = access.baseRole === 'HR_ADMIN';
+    return TABS.filter(
+      (tab) => hr || tab.permissions.some((p) => access.permissions.includes(p))
+    );
+  }, [access]);
+
+  const asked = params.get('tab') as TabKey | null;
+  const [tab, setTab] = useState<TabKey>(asked || 'company');
+  useEffect(() => {
+    if (allowed.length && !allowed.some((a) => a.key === tab))
+      setTab(allowed[0].key);
+  }, [allowed, tab]);
+
+  const go = (key: TabKey) => {
+    setTab(key);
+    router.replace(`?tab=${key}`, { scroll: false }); // a new section starts on its first sub-tab
+  };
+
+  const current = allowed.find((a) => a.key === tab);
+
+  return (
+    <div className="h-full overflow-y-auto px-5 py-5">
+      <PageHeader
+        icon={<Setting4 size="24" variant="Bold" color="#4F46E5" />}
+        title={t('settings.title')}
+        subtitle={t('settings.subtitle')}
+      />
+
+      {!access ? (
+        <div className="flex justify-center py-20">
+          <Spinner />
+        </div>
+      ) : allowed.length === 0 ? (
+        <p className="rounded-2xl border border-gray-100 bg-white p-10 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-gray-900">
+          {t('settings.noAccess')}
+        </p>
+      ) : (
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
+          {/* tab list: a column on large screens, a scrolling row on small ones */}
+          <nav
+            className="flex gap-2 overflow-x-auto lg:flex-col lg:gap-1 lg:overflow-visible"
+            aria-label={t('settings.title')}
+          >
+            {GROUPS.filter((g) => allowed.some((x) => x.group === g)).map(
+              (g, i) => (
+                <div
+                  key={g}
+                  className={`flex gap-2 lg:flex-col lg:gap-1 ${
+                    i > 0
+                      ? 'lg:mt-4 lg:border-t lg:border-gray-100 lg:pt-4 dark:lg:border-gray-800'
+                      : ''
+                  }`}
+                >
+                  <p className="hidden px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400 lg:block">
+                    {t(`settings.group.${g}`)}
+                  </p>
+                  {allowed
+                    .filter((x) => x.group === g)
+                    .map(({ key, icon: Icon, color }) => {
+                      const on = key === tab;
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => go(key)}
+                          aria-current={on ? 'page' : undefined}
+                          className={`flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-left transition lg:w-full ${
+                            on
+                              ? 'bg-white shadow-sm ring-1 ring-indigo-200 dark:bg-gray-900 dark:ring-indigo-500/40'
+                              : 'hover:bg-gray-100/80 dark:hover:bg-gray-900/60'
+                          }`}
+                        >
+                          <span
+                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
+                            style={{ background: `${color}1A` }}
+                          >
+                            <Icon size={18} color={color} variant="Bold" />
+                          </span>
+                          <span className="min-w-0">
+                            <span
+                              className={`block text-sm ${
+                                on
+                                  ? 'font-semibold text-gray-900 dark:text-white'
+                                  : 'font-medium text-gray-700 dark:text-gray-300'
+                              }`}
+                            >
+                              {t(`settings.tab.${key}`)}
+                            </span>
+                            <span className="hidden truncate text-[11px] text-gray-500 lg:block">
+                              {t(`settings.tabHint.${key}`)}
+                            </span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                </div>
+              )
+            )}
+          </nav>
+
+          {current && (
+            <section className="min-w-0 rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
+              <header className="flex flex-wrap items-start justify-between gap-3 border-b border-gray-100 px-6 py-4 dark:border-gray-800">
+                <div className="flex items-center gap-3">
+                  <span
+                    className="flex h-10 w-10 items-center justify-center rounded-xl"
+                    style={{ background: `${current.color}1A` }}
+                  >
+                    <current.icon
+                      size={20}
+                      color={current.color}
+                      variant="Bold"
+                    />
+                  </span>
+                  <div>
+                    <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+                      {t(`settings.tab.${current.key}`)}
+                    </h2>
+                    <p className="text-sm text-gray-500">
+                      {t(`settings.desc.${current.key}`)}
+                    </p>
+                  </div>
+                </div>
+              </header>
+              <div className="px-6 py-5">
+                {current.key === 'company' && <CompanyBranding />}
+                {current.key === 'work' && <CompanyPolicies />}
+                {current.key === 'org' && <OrgSetup />}
+                {current.key === 'policies' && <PoliciesManager />}
+                {current.key === 'roles' && <RolesSettings embedded />}
+                {current.key === 'leave' && <LeaveOperations embedded />}
+                {current.key === 'overtime' && <OvertimeOperations embedded />}
+                {current.key === 'attendance' && (
+                  <AttendanceOperations embedded />
+                )}
+              </div>
+              {RELATED[current.key] && (
+                <footer className="flex flex-wrap items-center gap-2 border-t border-gray-100 px-6 py-3 dark:border-gray-800">
+                  <span className="text-xs text-gray-400">
+                    {t('settings.related.title')}
+                  </span>
+                  {RELATED[current.key]!.map((r) => (
+                    <Link
+                      key={r.href}
+                      href={r.href}
+                      className="inline-flex items-center gap-1 rounded-full bg-gray-50 px-3 py-1 text-xs font-medium text-gray-700 hover:bg-indigo-50 hover:text-indigo-700 dark:bg-gray-800 dark:text-gray-200"
+                    >
+                      {t(r.label)}
+                      <ArrowRight2 size={12} color="currentColor" />
+                    </Link>
+                  ))}
+                </footer>
+              )}
+            </section>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

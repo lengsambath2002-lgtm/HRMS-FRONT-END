@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n/tableKm';
 
 import React from 'react';
 import {
@@ -114,7 +115,7 @@ export const ConfirmApproveRejectModal: React.FC<
                 className="h-8 rounded-lg border border-gray-300 px-4 py-2 hover:bg-gray-200"
                 isDisabled={!canClose}
               >
-                Cancel
+                {tx('Cancel')}
               </Button>
               <Button
                 size="sm"

@@ -9,7 +9,7 @@ export interface CreateAnnouncementBody {
   isActive?: boolean;
   isPinned?: boolean;
   createdBy?: string;
-  createdByBizplayId?: string;
+  createdByLoginId?: string;
   createdAt?: string;
   updatedAt?: string;
 }

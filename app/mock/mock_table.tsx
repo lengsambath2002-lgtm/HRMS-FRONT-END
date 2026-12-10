@@ -136,6 +136,8 @@ export const listConfigs: any = {
       { name: 'NAME', uid: 'id', sortable: true },
       { name: 'ID CARD', uid: 'internalId', sortable: true },
       { name: 'DEPARTMENT', uid: 'departmentName', sortable: true },
+      { name: 'LATE (TIMES · TIME)', uid: 'totLate', sortable: true },
+      { name: 'EARLY OUT (TIMES · TIME)', uid: 'totEarly', sortable: true },
       {
         name: 'LATE (1~5)',
         uid: 'totLateIn1_5',
@@ -176,32 +178,16 @@ export const listConfigs: any = {
       // { name: 'EARLY OUT', uid: 'totEarlyOut' }
       // { name: 'Remarks', uid: 'remarks', sortable: true }
     ],
+    // 8 columns by default (was 22); per-range detail can be switched on under "Columns"
     initialVisibleColumns: [
       'id',
       'internalId',
       'departmentName',
-      'totLateIn1_5',
-      'totLateTime1_5',
-      'totLateIn5_15',
-      'totLateTime5_15',
-      'totLateIn15_60',
-      'totLateTime15_60',
-      'totLateInOver_60',
-      'totLateTimeOver_60',
+      'totLate',
       'totMissIn',
-      // 'totEarlyOut',
-      // 'totEarlyOutTime',
-      'totEarlyOut1_5',
-      'totEarlyOutTime1_5',
-      'totEarlyOut5_15',
-      'totEarlyOutTime5_15',
-      'totEarlyOut15_60',
-      'totEarlyOutTime15_60',
-      'totEarlyOutOver_60',
-      'totEarlyOutTimeOver_60',
+      'totEarly',
       'totMissOut',
       'totPenalty'
-      // 'reason'
     ],
     statusOptions: [
       { name: '1 ~ 5 (min)', uid: 'IMMEDIATE' },

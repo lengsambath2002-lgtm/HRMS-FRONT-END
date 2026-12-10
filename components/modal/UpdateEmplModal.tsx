@@ -1,3 +1,4 @@
+import { tx } from '@/lib/i18n/tableKm';
 import { listAllUsers } from '@/backend/listsAllUsers';
 import {
   Modal,
@@ -27,7 +28,7 @@ export interface User {
   profilePhoto: string;
   department: any;
   email: string;
-  bizplayId: string;
+  loginId: string;
 }
 
 export const UpdateEmplModal = ({
@@ -63,7 +64,7 @@ export const UpdateEmplModal = ({
     if (latestSelection) {
       // Add selected manager to the accumulated list in parent
       const exists = selectedManagers.find(
-        (u) => u.bizplayId === latestSelection.bizplayId
+        (u) => u.loginId === latestSelection.loginId
       );
       const newList = exists
         ? [...selectedManagers]
@@ -87,7 +88,7 @@ export const UpdateEmplModal = ({
         if (selectedUser?.managerUserDto?.managers) {
           const firstManager = res.data.payload.find(
             (u: User) =>
-              u.bizplayId === selectedUser.managerUserDto.managers[0]?.bizplayId
+              u.loginId === selectedUser.managerUserDto.managers[0]?.loginId
           );
           if (firstManager) setLatestSelection(firstManager);
         } else {
@@ -115,10 +116,10 @@ export const UpdateEmplModal = ({
         <>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <ModalHeader>Modify Manager list</ModalHeader>
+              <ModalHeader>{tx('Modify Manager list')}</ModalHeader>
               {/* Search */}
               <Input
-                aria-label="Search"
+                aria-label={tx('Search')}
                 variant="bordered"
                 isClearable
                 size="md"
@@ -127,7 +128,7 @@ export const UpdateEmplModal = ({
                   inputWrapper: 'border-1 rounded-lg'
                 }}
                 className={`w-[300px]`}
-                placeholder="Search..."
+                placeholder={tx('Search...')}
                 startContent={<SearchIcon />}
                 value={searchQuery}
                 onValueChange={setSearchQuery}
@@ -139,22 +140,22 @@ export const UpdateEmplModal = ({
               <Spinner />
             ) : (
               <>
-                <Table aria-label="User list">
+                <Table aria-label={tx('User list')}>
                   <TableHeader>
-                    <TableColumn>SELECT</TableColumn>
-                    <TableColumn>PROFILE</TableColumn>
+                    <TableColumn>{tx('SELECT')}</TableColumn>
+                    <TableColumn>{tx('PROFILE')}</TableColumn>
                     <TableColumn>NAME</TableColumn>
                     <TableColumn>DEPARTMENT</TableColumn>
-                    <TableColumn>EMAIL</TableColumn>
+                    <TableColumn>{tx('EMAIL')}</TableColumn>
                   </TableHeader>
 
                   <TableBody>
                     {currentUsers.map((user) => {
                       const isSelected =
-                        latestSelection?.bizplayId === user.bizplayId;
+                        latestSelection?.loginId === user.loginId;
                       return (
                         <TableRow
-                          key={user.bizplayId}
+                          key={user.loginId}
                           className={`cursor-pointer transition-colors ${
                             isSelected ? 'bg-blue-100' : ''
                           }`}
@@ -165,7 +166,7 @@ export const UpdateEmplModal = ({
                               type="radio"
                               name="manager"
                               checked={
-                                latestSelection?.bizplayId === user.bizplayId
+                                latestSelection?.loginId === user.loginId
                               }
                               onChange={() => setLatestSelection(user)}
                               onClick={(e) => e.stopPropagation()}
@@ -212,10 +213,10 @@ export const UpdateEmplModal = ({
 
           <ModalFooter>
             <Button variant="light" onPress={closeModal}>
-              Cancel
+              {tx('Cancel')}
             </Button>
             <Button color="primary" onPress={handleConfirm}>
-              Confirm
+              {tx('Confirm')}
             </Button>
           </ModalFooter>
         </>

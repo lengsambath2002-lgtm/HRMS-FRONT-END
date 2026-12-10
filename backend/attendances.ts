@@ -1,5 +1,5 @@
 import ihttps from './ihttp';
-import { api_local } from './BizWeb/inteceptor';
+import { api_local } from './auth/inteceptor';
 export const attendancesDepartment = async (department_id: number) => {
   return ihttps.get(`admin/attendances/organization=${department_id}`);
 };
@@ -38,13 +38,13 @@ export const getNewAttendancesOrganization = async (request: any) => {
 };
 
 export const getUserAttendanceDetail = (request: {
-  bizplayId: string;
+  loginId: string;
   startDate: string;
   endDate: string;
   filter?: string;
 }) => {
-  const { bizplayId, startDate, endDate, filter } = request;
-  let url = `/new/manager/admin/attendances/userAttendances?startDate=${startDate}&endDate=${endDate}&bizplayId=${bizplayId}`;
+  const { loginId, startDate, endDate, filter } = request;
+  let url = `/new/manager/admin/attendances/userAttendances?startDate=${startDate}&endDate=${endDate}&loginId=${loginId}`;
   if (filter) {
     url += `&filter=${filter}`;
   }
@@ -52,9 +52,9 @@ export const getUserAttendanceDetail = (request: {
 };
 
 export const getUserAttendanceDetailWithDetail = (request: any) => {
-  const { startDate, endDate, bizplayId, dvsn_CD } = request;
+  const { startDate, endDate, loginId, dvsn_CD } = request;
   return ihttps.get(
-    `/new/manager/admin/attendances/users_attendance_detail?startDate=${startDate}&endDate=${endDate}&bizplayId=${bizplayId}&dvsn_CD=${dvsn_CD}`
+    `/new/manager/admin/attendances/users_attendance_detail?startDate=${startDate}&endDate=${endDate}&loginId=${loginId}&dvsn_CD=${dvsn_CD}`
   );
 };
 

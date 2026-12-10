@@ -95,17 +95,12 @@ export const navItems: any[] = [
     label: 'organization'
   },
   {
-    title: 'User Management',
-    href: '/admin/ums',
-    label: 'ums'
-  },
-  {
     title: 'Roles & Permissions',
     href: '/admin/roles',
     label: 'roles'
   },
   {
-    title: 'Organizations',
+    title: 'Companies',
     href: '/platform/companies',
     label: 'companies'
   },
@@ -120,7 +115,7 @@ export const navItems: any[] = [
     label: 'leavebalances'
   },
   {
-    title: 'Setting & Policy',
+    title: 'Settings',
     href: '/admin/snp',
     label: 'snp'
   },
@@ -143,8 +138,33 @@ export const navItems: any[] = [
     label: 'schedule'
   },
   {
-    title: 'Holiday',
-    href: '/admin/holiday',
-    label: 'khmerholiday'
+    title: 'Calendar',
+    href: '/calendar',
+    label: 'calendar'
+  },
+  {
+    title: 'Check in',
+    href: '/checkin',
+    label: 'checkin'
+  },
+  {
+    title: 'Policies',
+    href: '/policies',
+    label: 'policies'
+  },
+  {
+    title: 'Leave Operations',
+    href: '/admin/leave-ops',
+    label: 'leaveops'
+  },
+  {
+    title: 'Overtime Operations',
+    href: '/admin/overtime-ops',
+    label: 'overtimeops'
+  },
+  {
+    title: 'Attendance Operations',
+    href: '/admin/attendance-ops',
+    label: 'attendanceops'
   }
 ];

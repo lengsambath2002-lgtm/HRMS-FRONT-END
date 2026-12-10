@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
-import { Card, CardBody } from '@nextui-org/react';
 import { Buildings2, Profile2User, ArrowRight2 } from 'iconsax-react';
+import AuthShell from '@/components/auth/AuthShell';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 
 /** Sign-up: choose between registering a company and joining one as an employee. */
@@ -10,57 +10,66 @@ const SignupChoicePage = () => {
   const options = [
     {
       href: '/signup/company',
-      icon: <Buildings2 size="28" variant="Bold" color="#596AF4" />,
+      icon: Buildings2,
       title: t('signup.companyTitle'),
       text: t('signup.companyText')
     },
     {
       href: '/signup/employee',
-      icon: <Profile2User size="28" variant="Bold" color="#596AF4" />,
+      icon: Profile2User,
       title: t('signup.employeeTitle'),
       text: t('signup.employeeText')
     }
   ];
 
   return (
-    <section className="flex min-h-screen items-center justify-center px-4">
-      <div className="w-full max-w-md">
-        <p className="mb-2 text-center text-2xl font-extrabold text-gray-800 dark:text-white">
-          {t('signup.title')} <span className="text-blue-600">WEHR</span>
-        </p>
-        <p className="mb-6 text-center text-sm text-gray-500">
-          {t('signup.howStart')}
-        </p>
-        <div className="flex flex-col gap-4">
-          {options.map((o) => (
-            <Link key={o.href} href={o.href} className="group">
-              <Card className="rounded-2xl shadow-sm transition group-hover:shadow-md">
-                <CardBody className="flex flex-row items-center gap-4 p-5">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#E5F2FF]">
-                    {o.icon}
-                  </div>
-                  <div className="flex-1">
-                    <p className="font-semibold text-gray-800 dark:text-white">
-                      {o.title}
-                    </p>
-                    <p className="mt-1 text-xs leading-5 text-gray-500">
-                      {o.text}
-                    </p>
-                  </div>
-                  <ArrowRight2 size="18" color="#9CA3AF" />
-                </CardBody>
-              </Card>
-            </Link>
-          ))}
-        </div>
-        <p className="mt-6 text-center text-sm text-gray-500">
+    <AuthShell
+      title={t('signup.title')}
+      subtitle={t('signup.howStart')}
+      footer={
+        <>
           {t('signup.haveAccount')}{' '}
-          <Link href="/signin" className="text-blue-600 hover:underline">
+          <Link
+            href="/signin"
+            className="font-semibold text-indigo-600 hover:text-indigo-700"
+          >
             {t('common.signIn')}
           </Link>
-        </p>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        {options.map(({ href, icon: Icon, title, text }) => (
+          <Link
+            key={href}
+            href={href}
+            className="group flex items-start gap-4 rounded-2xl border border-gray-200 bg-white p-5 transition hover:border-indigo-300 hover:shadow-lg hover:shadow-indigo-600/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-gray-700 dark:bg-gray-900"
+          >
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-indigo-50 transition group-hover:bg-indigo-600 dark:bg-indigo-950">
+              <Icon
+                size="24"
+                variant="Bold"
+                className="text-indigo-600 transition group-hover:text-white"
+                color="currentColor"
+              />
+            </span>
+            <span className="flex-1">
+              <span className="block font-semibold text-gray-900 dark:text-white">
+                {title}
+              </span>
+              <span className="mt-1 block text-[13px] leading-5 text-gray-500 dark:text-gray-400">
+                {text}
+              </span>
+            </span>
+            <ArrowRight2
+              size="18"
+              color="currentColor"
+              className="mt-3 shrink-0 text-gray-300 transition group-hover:translate-x-0.5 group-hover:text-indigo-600"
+            />
+          </Link>
+        ))}
       </div>
-    </section>
+    </AuthShell>
   );
 };
 

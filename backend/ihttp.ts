@@ -1,17 +1,16 @@
 // ihttp.ts
+import { sharedRequest } from '@/lib/sharedRequest';
 import axios, {
   AxiosError,
   AxiosResponse,
   InternalAxiosRequestConfig
 } from 'axios';
 import toast from 'react-hot-toast';
-import { api, api_adm } from './BizWeb/inteceptor';
+import { api } from './auth/inteceptor';
 
 let session: any = '';
 let token: string | null = null;
 
-// Key
-export const KEY = process.env.KEY;
 // LMS API
 export const API_URL = process.env.API_URL;
 // Create an Axios instance with a base URL
@@ -21,84 +20,26 @@ const ihttps = axios.create({
 
 export async function getListUsers() {
   const tid = localStorage.getItem('tid');
-  return api.get('/api/v1/auth/list-users/666121c2bf39f079789ff754/UTLZ_590', {
+  return api.get(`/api/v1/auth/list-users`, {
     headers: {
       Authorization: `Bearer ${tid}`,
       'Content-Type': 'application/json'
     }
   });
 }
-// Assign role to user in admin
-export async function AssignRoleAdmin(
-  userId: string,
-  use_intt_id: string,
-  appId: string
-) {
-  const tid = localStorage.getItem('tid');
-  if (!tid) {
-    throw new Error('No authentication token found');
-  }
-  return api_adm.post(
-    `/api/v1/admin/assign`,
-    {
-      userId: userId,
-      use_intt_id: use_intt_id,
-      appId: appId
-    },
-    {
-      headers: {
-        Authorization: `Bearer ${tid}`,
-        'Content-Type': 'application/json'
-      }
+export async function approveUser(login_id: string) {
+  const token = localStorage.getItem('tid');
+  return api.delete(`/api/v1/auth/approve/${encodeURIComponent(login_id)}`, {
+    headers: {
+      Authorization: `Bearer ${token}`
     }
-  );
+  });
 }
-//Remove admin
-export async function RemoveAdmin(
-  userId: string,
-  use_intt_id: string,
-  appId: string
-) {
-  const tid = localStorage.getItem('tid');
-  if (!tid) {
-    throw new Error('No authentication token found');
-  }
-  return api_adm.put(
-    `/api/v1/admin/status`,
-    {
-      userId: userId,
-      use_intt_id: use_intt_id,
-      appId: appId
-    },
-    {
-      headers: {
-        Authorization: `Bearer ${tid}`,
-        'Content-Type': 'application/json'
-      }
-    }
-  );
-}
-export async function approveUser(bizplay_id: string) {
+// HR: reject a sign-up request or remove an account's access
+export async function removeUserRequest(login_id: string) {
   const token = localStorage.getItem('tid');
   return api.delete(
-    `/api/v1/auth/approve/${bizplay_id}/666121c2bf39f079789ff754/UTLZ_590`,
-    {
-      headers: {
-        Authorization: `Bearer ${token}`
-      }
-    }
-  );
-}
-// export async function removeUserRequest1(bizplay_id: string) {
-//   return ihttps.delete(
-//     `https://bizweb.kosign.dev/api/v1/auth/remove-request/${bizplay_id}/665ed4e91b3c7501fff1277f/UTLZ_590`
-//   );
-// }
-// Remove a user's BizWeb app access request so they can no longer log in
-export async function removeUserRequest(bizplay_id: string) {
-  const token = localStorage.getItem('tid');
-  return api.delete(
-    `/api/v1/auth/remove-request/${bizplay_id}/666121c2bf39f079789ff754/UTLZ_590`,
+    `/api/v1/auth/remove-request/${encodeURIComponent(login_id)}`,
     {
       headers: {
         Authorization: `Bearer ${token}`
@@ -107,20 +48,23 @@ export async function removeUserRequest(bizplay_id: string) {
   );
 }
 //Remove-auth
-export async function removeAuth(bizplay_id: string) {
+export async function removeAuth(login_id: string) {
   const token = localStorage.getItem('tid');
-  return api.delete(`/api/v1/auth/remove-auth/${bizplay_id}/UTLZ_590`, {
-    headers: {
-      Authorization: `Bearer ${token}`
+  return api.delete(
+    `/api/v1/auth/remove-auth/${encodeURIComponent(login_id)}`,
+    {
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
     }
-  });
+  );
 }
 
 // HR: issue a temporary password (emailed to the employee; also unlocks the account)
-export async function resetUserPassword(userId: string, useInttId = 'UTLZ_590') {
+export async function resetUserPassword(userId: string) {
   const token = localStorage.getItem('tid');
   return api.post(
-    `/api/v1/auth/admin/reset-password/${userId}/${useInttId}`,
+    `/api/v1/auth/admin/reset-password/${encodeURIComponent(userId)}`,
     {},
     { headers: { Authorization: `Bearer ${token}` } }
   );
@@ -141,7 +85,7 @@ export function notifyTemporaryPassword(payload: any, userLabel?: string) {
 
 export async function getUserRequestById(userId: string) {
   const token = localStorage.getItem('tid');
-  return api.get(`/api/v1/auth/users/${userId}/UTLZ_590`, {
+  return api.get(`/api/v1/auth/users/${encodeURIComponent(userId)}`, {
     headers: { Authorization: `Bearer ${token}` }
   });
 }
@@ -150,60 +94,21 @@ export async function getUserRequestById(userId: string) {
 export async function getSession() {
   try {
     const tid = localStorage.getItem('tid');
-    const key = KEY || '';
     if (!tid) {
       throw new Error('No authentication token found');
     }
-    if (!key) {
-      throw new Error('Key Invalid!');
-    }
-
-    //   const headers = {
-    //     Authorization: `Bearer ${tid}`,
-    //     'Content-Type': 'application/json'
-    //   };
-
-    //   const url = new URL('https://bizweb.kosign.dev/api/v1/session');
-    //   url.searchParams.append('token', tid);
-    //   url.searchParams.append('key', KEY || '');
-
-    //   const res = await fetch(url.toString(), {
-    //     headers,
-    //     method: 'GET'
-    //   });
-
-    //   if (!res.ok) {
-    //     if (res.status === 500) {
-    //       throw new Error('Internal Server Error');
-    //     }
-    //     throw new Error(`HTTP error! status: ${res.status}`);
-    //   }
-
-    //   const data = await res.json();
-
-    //   if (!data.payload) {
-    //     throw new Error('Invalid session data received');
-    //   }
-
-    //   session = data.payload;
-    //   return session;
-    // } catch (error) {
-    //   console.error(
-    //     'Error fetching session:',
-    //     error instanceof Error ? error.message : 'Unknown error'
-    //   );
-    //   // Don't show alert here - let the caller handle the error
-    //   return null;
-    return await api.get(`/api/v1/session`, {
-      params: {
-        token: tid,
-        key: key
-      },
-      headers: {
-        Authorization: `Bearer ${tid}`,
-        'Content-Type': 'application/json'
-      }
-    });
+    // several components ask for the session while a page loads: one request per token, shared for 10 s
+    return await sharedRequest(
+      `session:${tid}`,
+      () =>
+        api.get(`/api/v1/session`, {
+          headers: {
+            Authorization: `Bearer ${tid}`,
+            'Content-Type': 'application/json'
+          }
+        }),
+      10_000
+    );
   } catch (error) {
     console.error('Error fetching session:', error);
     return null;

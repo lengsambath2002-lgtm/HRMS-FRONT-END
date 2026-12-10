@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n/tableKm';
 import { getLeaveById, updateMyLeave } from '@/backend/leave';
 import {
   Button,
@@ -98,14 +99,14 @@ const LeaveDetail = ({
   const userRoles = useSelector((state: RootState) => state.usersLMS.userRole);
   const session = useSelector((state: RootState) => state.usersLMS.session);
   const referrer = leaveDetailList?.referrers;
-  const referrerId = referrer?.bizplayId;
+  const referrerId = referrer?.loginId;
 
   const referrerApprovedRecord = leaveDetailList?.managerApproved?.find(
-    (a: { bizplayId: string; dateTime: string }) => a.bizplayId === referrerId
+    (a: { loginId: string; dateTime: string }) => a.loginId === referrerId
   );
 
   const referrerRejectedRecord = leaveDetailList?.managerRejected?.find(
-    (r: { bizplayId: string; dateTime: string }) => r.bizplayId === referrerId
+    (r: { loginId: string; dateTime: string }) => r.loginId === referrerId
   );
 
   const referrerStatus = referrerApprovedRecord
@@ -117,8 +118,8 @@ const LeaveDetail = ({
   const referrerDate =
     referrerApprovedRecord?.dateTime || referrerRejectedRecord?.dateTime;
 
-  // Get current user's bizplayId from session/localStorage
-  const getCurrentUserBizplayId = (): string => {
+  // Get current user's loginId from session/localStorage
+  const getCurrentUserLoginId = (): string => {
     // Try to get from session/localStorage
     if (typeof window !== 'undefined') {
       try {
@@ -144,16 +145,16 @@ const LeaveDetail = ({
     return String(v).trim().toLowerCase();
   };
 
-  const getRequestOwnerBizplayId = (request: any): string => {
+  const getRequestOwnerLoginId = (request: any): string => {
     const u = request?.user;
-    return u?.bizplayId;
+    return u?.loginId;
   };
 
   const isCurrentUserRequestOwner = (request: any): boolean => {
-    const currentUserBizplayId = normalizeId(getCurrentUserBizplayId());
-    const ownerBizplayId = normalizeId(getRequestOwnerBizplayId(request));
-    if (!currentUserBizplayId || !ownerBizplayId) return false;
-    return currentUserBizplayId === ownerBizplayId;
+    const currentUserLoginId = normalizeId(getCurrentUserLoginId());
+    const ownerLoginId = normalizeId(getRequestOwnerLoginId(request));
+    if (!currentUserLoginId || !ownerLoginId) return false;
+    return currentUserLoginId === ownerLoginId;
   };
 
   const canCurrentUserViewAttachment = (request: any): boolean => {
@@ -168,17 +169,17 @@ const LeaveDetail = ({
 
   // Check if current user has already approved this request
   const isApprovedByCurrentManager = (request: any): boolean => {
-    const currentUserBizplayId = getCurrentUserBizplayId();
-    if (!currentUserBizplayId) return false;
+    const currentUserLoginId = getCurrentUserLoginId();
+    if (!currentUserLoginId) return false;
 
-    // managerApproved is an array of objects with bizplayId property
+    // managerApproved is an array of objects with loginId property
     if (!Array.isArray(request?.managerApproved)) return false;
 
     return request.managerApproved.some(
       (approval: any) =>
-        approval?.bizplayId &&
-        String(approval.bizplayId).trim().toLowerCase() ===
-          String(currentUserBizplayId).trim().toLowerCase()
+        approval?.loginId &&
+        String(approval.loginId).trim().toLowerCase() ===
+          String(currentUserLoginId).trim().toLowerCase()
     );
   };
 
@@ -186,9 +187,9 @@ const LeaveDetail = ({
   const canUserApproveRequest = (request: any): boolean => {
     if (!request?.approver) return false;
 
-    // Get current user's bizplayId from session
-    const currentUserBizplayId = getCurrentUserBizplayId();
-    if (!currentUserBizplayId) return false;
+    // Get current user's loginId from session
+    const currentUserLoginId = getCurrentUserLoginId();
+    if (!currentUserLoginId) return false;
     // If user is admin, allow everything
     if (userRoles?.includes('HR_ADMIN')) {
       return true;
@@ -199,13 +200,13 @@ const LeaveDetail = ({
 
     return approvers.some((approver: any) => {
       if (!approver) return false;
-      const approverBizplayId =
-        approver?.bizplayId || approver?.id?.bizplayId || approver?.id;
-      if (!approverBizplayId) return false;
-      // Compare with current user's bizplayId from session
+      const approverLoginId =
+        approver?.loginId || approver?.id?.loginId || approver?.id;
+      if (!approverLoginId) return false;
+      // Compare with current user's loginId from session
       return (
-        String(approverBizplayId).trim().toLowerCase() ===
-        String(currentUserBizplayId).trim().toLowerCase()
+        String(approverLoginId).trim().toLowerCase() ===
+        String(currentUserLoginId).trim().toLowerCase()
       );
     });
   };
@@ -299,14 +300,14 @@ const LeaveDetail = ({
           showToast('No manager approver data available');
           return;
         }
-        // Safely access referrerBizplayId with null check
-        const referrenceId = payload.referrerBizplayId?.bizplayId || '';
+        // Safely access referrerLoginId with null check
+        const referrenceId = payload.referrerLoginId?.loginId || '';
         // Safely map managers with null check
         const mappedManagers =
           payload?.managers?.map((manager: any) => ({
             managerId: manager.managerId,
             managerName: manager.managerName,
-            bizplayId: manager.bizplayId,
+            loginId: manager.loginId,
             relationshipType: manager.relationshipType,
             fullName: '', // Empty as per requirement
             position: '', // Empty as per requirement
@@ -333,8 +334,8 @@ const LeaveDetail = ({
   const [approvedmanager, setapprovedmanager] = useState<any>([]);
   useEffect(() => {
     if (approvedata && approvedata.length > 0) {
-      const bizplayIds = approvedata.map((data: any) => data.bizplayId);
-      setapprovedmanager(bizplayIds);
+      const loginIds = approvedata.map((data: any) => data.loginId);
+      setapprovedmanager(loginIds);
     }
   }, [approvedata]);
 
@@ -357,8 +358,8 @@ const LeaveDetail = ({
       reason: leaveDetailList.reason,
       startShift: leaveDetailList.startShift,
       endShift: leaveDetailList.endShift,
-      approverBizplayId: approvedmanager,
-      referrerBizplayIds: referancedata
+      approverLoginId: approvedmanager,
+      referrerLoginIds: referancedata
     };
 
     try {
@@ -552,7 +553,7 @@ const LeaveDetail = ({
                 <ModalBody className="custom-scroll px-4 py-1">
                   <div className="flex items-start">
                     <label className="min-w-[90px] pt-2 text-sm text-black dark:text-white">
-                      Leave type
+                      {tx('Leave type')}
                     </label>
                     <div className="flex w-full flex-wrap items-center gap-4">
                       <div className="flex h-9 w-full items-center rounded-lg border border-gray-200 px-2 dark:border dark:bg-background">
@@ -567,7 +568,7 @@ const LeaveDetail = ({
 
                   <div className="flex items-start">
                     <label className="min-w-[90px] pt-2 text-sm text-black dark:text-white">
-                      Start Date
+                      {tx('Start Date')}
                     </label>
                     <div className="flex-1">
                       <div className="flex flex-wrap items-center gap-4">
@@ -578,7 +579,7 @@ const LeaveDetail = ({
 
                   <div className="flex items-start">
                     <label className="min-w-[90px] pt-2 text-sm text-black dark:text-white">
-                      End Date
+                      {tx('End Date')}
                     </label>
                     <div className="flex-1">
                       <div className="flex flex-wrap items-center gap-4">
@@ -589,7 +590,7 @@ const LeaveDetail = ({
 
                   <div className="flex items-start">
                     <label className="min-w-[90px] pt-2 text-sm text-black dark:text-white">
-                      Duration
+                      {tx('Duration')}
                     </label>
                     <div className="flex-1">
                       <div className="flex max-w-full cursor-default items-center justify-between gap-2 rounded-lg border px-[10px] py-1.5 dark:border dark:bg-background">
@@ -609,7 +610,7 @@ const LeaveDetail = ({
 
                   <div className="flex items-start">
                     <label className="min-w-[90px] pt-2 text-sm text-black dark:text-white">
-                      Approver
+                      {tx('Approver')}
                     </label>
                     <div
                       className={`min-w-0 flex-1 rounded-lg border border-[#d4d4d8] dark:border-neutral-600 ${
@@ -627,28 +628,28 @@ const LeaveDetail = ({
                           approverList.map((manager: any, index: number) => {
                             const approved =
                               leaveDetailList.managerApproved?.some(
-                                (a: { bizplayId: string }) =>
-                                  a.bizplayId === manager.bizplayId
+                                (a: { loginId: string }) =>
+                                  a.loginId === manager.loginId
                               );
                             const rejected =
                               leaveDetailList.managerRejected?.some(
-                                (r: { bizplayId: string }) =>
-                                  r.bizplayId === manager.bizplayId
+                                (r: { loginId: string }) =>
+                                  r.loginId === manager.loginId
                               );
                             const actionDate =
                               leaveDetailList.managerApproved?.find(
-                                (a: { bizplayId: string; dateTime: string }) =>
-                                  a.bizplayId === manager.bizplayId
+                                (a: { loginId: string; dateTime: string }) =>
+                                  a.loginId === manager.loginId
                               )?.dateTime ||
                               leaveDetailList.managerRejected?.find(
-                                (r: { bizplayId: string; dateTime: string }) =>
-                                  r.bizplayId === manager.bizplayId
+                                (r: { loginId: string; dateTime: string }) =>
+                                  r.loginId === manager.loginId
                               )?.dateTime;
 
                             return (
                               <div
                                 key={
-                                  manager.bizplayId ??
+                                  manager.loginId ??
                                   manager.id ??
                                   `appr-${index}`
                                 }
@@ -706,7 +707,7 @@ const LeaveDetail = ({
                             }`}
                           >
                             <div className="flex min-h-[32px] flex-1 items-center justify-center border-[#d4d4d8] bg-white px-2 text-xs text-gray-400 dark:border-neutral-600 dark:text-neutral-500">
-                              No manager assigned
+                              {tx('No manager assigned')}
                             </div>
                           </div>
                         )}
@@ -716,7 +717,7 @@ const LeaveDetail = ({
 
                   <div className="flex items-start">
                     <label className="min-w-[90px] pt-2 text-sm text-black dark:text-white">
-                      Reason
+                      {tx('Reason')}
                     </label>
                     <div className="flex-1">
                       <div className="mb-1 min-h-[80px] whitespace-pre-wrap rounded-md border border-[#E4E4E7] bg-background px-3 py-2 text-sm text-black dark:border dark:text-white">
@@ -732,7 +733,7 @@ const LeaveDetail = ({
                     leaveDetailList?.file && (
                       <div className="flex items-start">
                         <label className="min-w-[90px] pt-2 text-sm text-black dark:text-white">
-                          Attachment
+                          {tx('Attachment')}
                         </label>
                         <div className="flex-1">
                           <button
@@ -763,7 +764,7 @@ const LeaveDetail = ({
 
                   {/* <div className="flex items-start">
                     <label className="min-w-[100px] pt-2 text-sm text-black dark:text-white">
-                      Request date
+                      {tx('Request date')}
                     </label>
                     <div className="flex-1">
                       <ReadOnlyDateField iso={leaveDetailList?.appliedDate} />
@@ -772,7 +773,7 @@ const LeaveDetail = ({
 
                   <div className="flex items-start">
                     <label className="min-w-[100px] pt-2 text-sm text-black dark:text-white">
-                      Status
+                      {tx('Status')}
                     </label>
                     <div className="flex-1">
                       <div className="flex h-9 max-w-[320px] items-center rounded-lg border border-gray-200 px-3 dark:border dark:bg-background">
@@ -787,7 +788,7 @@ const LeaveDetail = ({
                 <ModalBody>
                   <p className="text-sm text-black dark:text-white">
                     {' '}
-                    Start Date
+                    {tx('Start Date')}
                   </p>
                   <DatePicker
                     value={
@@ -821,7 +822,7 @@ const LeaveDetail = ({
                   />
                   <p className="text-sm text-black dark:text-white">
                     {' '}
-                    End Date
+                    {tx('End Date')}
                   </p>
                   <DatePicker
                     value={
@@ -854,12 +855,12 @@ const LeaveDetail = ({
                     }}
                   />
                   <p className="text-sm text-black dark:text-white">
-                    Start Shift
+                    {tx('Start Shift')}
                   </p>
                   <Select
                     size="md"
                     className="w-full"
-                    placeholder="Please Select Type"
+                    placeholder={tx('Please Select Type')}
                     variant="faded"
                     defaultSelectedKeys={[
                       leaveDetailList?.startShift
@@ -872,16 +873,16 @@ const LeaveDetail = ({
                       MORNING
                     </SelectItem>
                     <SelectItem key="AFTERNOON" value="AFTERNOON">
-                      Afternoon
+                      {tx('Afternoon')}
                     </SelectItem>
                   </Select>
                   <p className="text-sm text-black dark:text-white">
-                    End Shift
+                    {tx('End Shift')}
                   </p>
                   <Select
                     size="md"
                     className="w-full"
-                    placeholder="Please Select Type"
+                    placeholder={tx('Please Select Type')}
                     variant="faded"
                     defaultSelectedKeys={[leaveDetailList?.endShift]}
                     onChange={handleEndShift}
@@ -893,7 +894,9 @@ const LeaveDetail = ({
                       AFTERNOON
                     </SelectItem>
                   </Select>
-                  <p className="text-sm text-black dark:text-white">Reason</p>
+                  <p className="text-sm text-black dark:text-white">
+                    {tx('Reason')}
+                  </p>
                   <Textarea
                     variant="faded"
                     disableAnimation
@@ -904,11 +907,13 @@ const LeaveDetail = ({
                     defaultValue={leaveDetailList?.reason}
                     onChange={handleInputTextChange}
                   />
-                  <p className="text-sm text-black dark:text-white">Type</p>
+                  <p className="text-sm text-black dark:text-white">
+                    {tx('Type')}
+                  </p>
                   <Select
                     size="md"
                     className="w-full"
-                    placeholder="Please Select Type"
+                    placeholder={tx('Please Select Type')}
                     variant="faded"
                     defaultSelectedKeys={[
                       leaveDetailList?.leaveTypeId
@@ -956,7 +961,7 @@ const LeaveDetail = ({
                                   setIsConfirmModalOpen(true);
                                 }}
                               >
-                                <p>Reject</p>
+                                <p>{tx('Reject')}</p>
                               </Button>
                               {/* Show Approve button only if user hasn't already approved */}
                               {!isApprovedByCurrentManager(leaveDetailList) && (
@@ -972,7 +977,7 @@ const LeaveDetail = ({
                                     setIsConfirmModalOpen(true);
                                   }}
                                 >
-                                  <p>Approve</p>
+                                  <p>{tx('Approve')}</p>
                                 </Button>
                               )}
                             </>
@@ -992,7 +997,7 @@ const LeaveDetail = ({
                                     setIsConfirmModalOpen(true);
                                   }}
                                 >
-                                  <p>Reject</p>
+                                  <p>{tx('Reject')}</p>
                                 </Button>
                               </>
                             )}
@@ -1016,7 +1021,7 @@ const LeaveDetail = ({
                     className="hover:bg-primary-dark rounded-md bg-primary bg-transparent px-4 py-2 text-white shadow focus:ring-primary dark:text-white"
                     onClick={handleUpdate}
                   >
-                    Update
+                    {tx('Update')}
                   </Button>
                 </ModalFooter>
               )}

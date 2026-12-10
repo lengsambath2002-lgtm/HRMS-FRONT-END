@@ -148,10 +148,10 @@ export default function Page() {
         // Determine status for manager1
         let manager1Status = null;
         if (itemleaveTypeId.approver && itemleaveTypeId.approver.length > 0) {
-          const manager1BizplayId = itemleaveTypeId.approver[0].bizplayId;
-          if (managerApproved.includes(manager1BizplayId)) {
+          const manager1LoginId = itemleaveTypeId.approver[0].loginId;
+          if (managerApproved.includes(manager1LoginId)) {
             manager1Status = 'ACCEPTED';
-          } else if (managerRejected.includes(manager1BizplayId)) {
+          } else if (managerRejected.includes(manager1LoginId)) {
             manager1Status = 'REJECTED';
           }
         }
@@ -159,10 +159,10 @@ export default function Page() {
         // Determine status for manager2
         let manager2Status = null;
         if (itemleaveTypeId.approver && itemleaveTypeId.approver.length > 1) {
-          const manager2BizplayId = itemleaveTypeId.approver[1].bizplayId;
-          if (managerApproved.includes(manager2BizplayId)) {
+          const manager2LoginId = itemleaveTypeId.approver[1].loginId;
+          if (managerApproved.includes(manager2LoginId)) {
             manager2Status = 'ACCEPTED';
-          } else if (managerRejected.includes(manager2BizplayId)) {
+          } else if (managerRejected.includes(manager2LoginId)) {
             manager2Status = 'REJECTED';
           }
         }

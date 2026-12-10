@@ -8,14 +8,15 @@ import { useSidebar } from '@/hooks/useSidebar';
 import { useDispatch, useSelector } from 'react-redux';
 import { RootState } from '@/app/service/Redux/store/store';
 import { getLoggedInUserSummary } from '@/backend/login';
-import { useUserSession } from '@/backend/BizWeb/UserSession';
+import { useUserSession } from '@/backend/auth/UserSession';
 import {
   get_userRole,
   clear_userRole
 } from '@/app/service/Redux/userDataSlice';
 import { showToast } from '@/backend/leaveManage';
 import { updateToken } from '@/backend/ihttp';
-import { MANAGED_LABELS, useNavAccess } from '@/hooks/useNavAccess';
+import { MANAGED_LABELS, useMyAccess } from '@/hooks/useNavAccess';
+import { useBranding } from '@/hooks/useBranding';
 
 type SidebarProps = {
   className?: string;
@@ -97,7 +98,9 @@ export default function Sidebar({ className }: SidebarProps) {
     }
   }, [user_token]);
 
-  const accessLabels = useNavAccess(user_token);
+  const access = useMyAccess(user_token);
+  const brand = useBranding(user_token);
+  const accessLabels = access?.labels ?? null;
 
   // Define the items based on roles
   const roleNavItems = (() => {
@@ -122,15 +125,18 @@ export default function Sidebar({ className }: SidebarProps) {
         [
           'summary',
           'attendance',
+          'checkin',
+          'policies',
           'leave',
           'overtime',
           // 'calendardep',
           'leavems',
           'otms',
           'attms',
-          'ums',
+          'employees',
           'devicems',
-          'khmerholiday'
+          'calendar',
+          'snp'
           // 'leavebalances'
         ].includes(item.label)
       );
@@ -139,15 +145,18 @@ export default function Sidebar({ className }: SidebarProps) {
         [
           'summary',
           'attendance',
+          'checkin',
+          'policies',
           'leave',
           'overtime',
           // 'calendardep',
           'leavems',
           'otms',
           'attms',
-          'ums',
+          'employees',
           'devicems',
-          'khmerholiday'
+          'calendar',
+          'snp'
           // 'leavebalances'
         ].includes(item.label)
       );
@@ -156,13 +165,15 @@ export default function Sidebar({ className }: SidebarProps) {
         [
           'summary',
           'attendance',
+          'checkin',
+          'policies',
           'leave',
           'overtime',
           // 'calendardep',
           'leavems',
           'otms',
           'attms',
-          'khmerholiday'
+          'calendar'
           // 'leavebalances'
         ].includes(item.label)
       );
@@ -171,9 +182,11 @@ export default function Sidebar({ className }: SidebarProps) {
         [
           'summary',
           'attendance',
+          'checkin',
+          'policies',
           'leave',
           'overtime',
-          'khmerholiday'
+          'calendar'
           // 'calendardep',
           // 'leavebalances'
         ].includes(item.label)
@@ -195,9 +208,13 @@ export default function Sidebar({ className }: SidebarProps) {
   // Everyone can open the organization (org chart, reporting lines, own delegations);
   // what they can change there follows their permissions.
   const filteredNavItems =
-    roleNavItems.length === 0 || permissionNavItems.some((i) => i.label === 'organization')
+    roleNavItems.length === 0 ||
+    permissionNavItems.some((i) => i.label === 'organization')
       ? permissionNavItems
-      : [...permissionNavItems, ...navItems.filter((i) => i.label === 'organization')];
+      : [
+          ...permissionNavItems,
+          ...navItems.filter((i) => i.label === 'organization')
+        ];
 
   const handleToggle = () => {
     setStatus(true);
@@ -208,38 +225,83 @@ export default function Sidebar({ className }: SidebarProps) {
   return (
     <nav
       className={cn(
-        `relative z-10 hidden h-screen flex-none border-r pt-20 md:block`,
+        'relative z-10 hidden h-screen flex-none flex-col border-r bg-white pt-16 dark:bg-background md:flex',
         status && 'duration-500',
-        !isMinimized ? 'w-[225px]' : 'w-[75px]',
+        !isMinimized ? 'w-[248px]' : 'w-[76px]',
         className
       )}
     >
-      <ChevronLeft
-        className={cn(
-          'absolute -right-3 top-20 cursor-pointer rounded-full border bg-background text-3xl text-foreground',
-          isMinimized && 'rotate-180'
-        )}
+      <button
+        type="button"
+        aria-label={isMinimized ? 'Expand menu' : 'Collapse menu'}
         onClick={handleToggle}
-      />
-      <div className="space-y-4">
-        <div className="px-3">
-          <div className="space-y-1">
-            {/* Show loading skeleton while fetching roles */}
-            {isLoading ? (
-              <div className="space-y-2">
-                <div className="h-10 w-full animate-pulse rounded-md bg-gray-200"></div>
-                <div className="h-10 w-full animate-pulse rounded-md bg-gray-200"></div>
-                <div className="h-10 w-full animate-pulse rounded-md bg-gray-200"></div>
-              </div>
-            ) : (
-              /* Render side bar menu */
-              <DashboardNav
-                items={filteredNavItems}
-                isMinimized={isMinimized}
-              />
+        className="absolute -right-3 top-[88px] z-20 flex h-6 w-6 items-center justify-center rounded-full border bg-background text-gray-500 shadow-sm hover:text-indigo-600"
+      >
+        <ChevronLeft
+          size={14}
+          className={cn('transition-transform', isMinimized && 'rotate-180')}
+        />
+      </button>
+
+      {/* The company: its logo when the menu is open, its icon when closed, else its name */}
+      <div
+        className={cn(
+          'flex h-[72px] items-center border-b',
+          isMinimized ? 'justify-center px-1' : 'px-4'
+        )}
+      >
+        {!brand ? (
+          <div
+            className={cn(
+              'animate-pulse rounded-lg bg-gray-200',
+              isMinimized ? 'h-10 w-10' : 'h-9 w-36'
             )}
+          />
+        ) : isMinimized ? (
+          brand.icon ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={brand.icon}
+              alt={brand.name || 'Company'}
+              title={brand.name}
+              className="h-10 w-10 rounded-lg object-contain"
+            />
+          ) : (
+            <span
+              title={brand.name}
+              className="line-clamp-3 w-full break-words px-1.5 text-center text-[10px] font-bold leading-tight text-gray-900 dark:text-gray-100"
+            >
+              {brand.name}
+            </span>
+          )
+        ) : brand.logo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={brand.logo}
+            alt={brand.name || 'Company logo'}
+            title={brand.name}
+            className="max-h-11 max-w-full object-contain object-left"
+          />
+        ) : (
+          <span className="line-clamp-2 text-base font-bold leading-snug text-gray-900 dark:text-gray-100">
+            {brand.name}
+          </span>
+        )}
+      </div>
+
+      <div className="flex-1 overflow-y-auto px-3 py-4">
+        {isLoading ? (
+          <div className="space-y-2">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <div
+                key={i}
+                className="h-10 w-full animate-pulse rounded-lg bg-gray-100"
+              />
+            ))}
           </div>
-        </div>
+        ) : (
+          <DashboardNav items={filteredNavItems} isMinimized={isMinimized} />
+        )}
       </div>
     </nav>
   );

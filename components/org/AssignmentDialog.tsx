@@ -1,4 +1,5 @@
 'use client';
+import { confirmAction } from '@/components/ui/confirm';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Button,
@@ -82,13 +83,19 @@ export default function AssignmentDialog({
   const [form, setForm] = useState<Record<string, any>>({});
 
   const person = people.find((p) => p.id === userId);
-  const current: Assignment | undefined = history?.current.find((a) => a.primary) || history?.current[0];
+  const current: Assignment | undefined =
+    history?.current.find((a) => a.primary) || history?.current[0];
 
   useEffect(() => {
     if (!userId) return;
     setHistory(null);
     setTab('change');
-    Promise.all([assignmentHistory(userId), listJobLevels(), listCareerGrades(), listPositions()])
+    Promise.all([
+      assignmentHistory(userId),
+      listJobLevels(),
+      listCareerGrades(),
+      listPositions()
+    ])
       .then(([h, l, g, p]) => {
         const hist = data<AssignmentHistory>(h);
         setHistory(hist);
@@ -109,12 +116,19 @@ export default function AssignmentDialog({
           primary: true
         });
       })
-      .catch((e) => toast.error(errorMessage(e, 'Could not load the assignment.')));
+      .catch((e) =>
+        toast.error(errorMessage(e, 'Could not load the assignment.'))
+      );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
 
   const unitPositions = useMemo(
-    () => positions.filter((p) => p.active && (!form.unitId || p.unitId === form.unitId || p.unitId === null)),
+    () =>
+      positions.filter(
+        (p) =>
+          p.active &&
+          (!form.unitId || p.unitId === form.unitId || p.unitId === null)
+      ),
     [positions, form.unitId]
   );
 
@@ -127,12 +141,19 @@ export default function AssignmentDialog({
       const body: Record<string, any> = { ...form };
       if (!body.changeType) delete body.changeType;
       // a new unit without a chosen manager means: report to the unit head
-      if (form.primary && current && form.unitId !== current.unitId && form.reportingManagerId === current.reportingManagerId) {
+      if (
+        form.primary &&
+        current &&
+        form.unitId !== current.unitId &&
+        form.reportingManagerId === current.reportingManagerId
+      ) {
         delete body.reportingManagerId;
       }
       const res = await changeAssignment(userId, body);
       setHistory(data<AssignmentHistory>(res));
-      toast.success(form.primary ? 'Assignment changed' : 'Extra assignment added');
+      toast.success(
+        form.primary ? 'Assignment changed' : 'Extra assignment added'
+      );
       setTab('history');
       onSaved?.();
     } catch (e) {
@@ -143,7 +164,7 @@ export default function AssignmentDialog({
   };
 
   const end = async (a: Assignment) => {
-    if (!window.confirm(t('org.endConfirm'))) return;
+    if (!(await confirmAction(t('org.endConfirm')))) return;
     try {
       const res = await endAssignment(a.id, today());
       setHistory(data<AssignmentHistory>(res));
@@ -154,15 +175,26 @@ export default function AssignmentDialog({
   };
 
   return (
-    <Modal isOpen={!!userId} onOpenChange={(o) => !o && onClose()} size="3xl" scrollBehavior="inside">
+    <Modal
+      isOpen={!!userId}
+      onOpenChange={(o) => !o && onClose()}
+      size="3xl"
+      scrollBehavior="inside"
+    >
       <ModalContent>
         <ModalHeader className="flex items-center gap-3">
-          <PersonAvatar name={history?.user.name || person?.name} photo={person?.photo} size={40} />
+          <PersonAvatar
+            name={history?.user.name || person?.name}
+            photo={person?.photo}
+            size={40}
+          />
           <div>
             <p className="text-base">{history?.user.name || person?.name}</p>
             <p className="text-xs font-normal text-gray-500">
               {current
-                ? [current.positionTitle, current.unitPath].filter(Boolean).join(' · ')
+                ? [current.positionTitle, current.unitPath]
+                    .filter(Boolean)
+                    .join(' · ')
                 : person?.unitPath || t('org.notInUnitYet')}
             </p>
           </div>
@@ -173,15 +205,28 @@ export default function AssignmentDialog({
               <Spinner />
             </div>
           ) : (
-            <Tabs selectedKey={tab} onSelectionChange={(k) => setTab(String(k))} variant="underlined" color="primary">
+            <Tabs
+              selectedKey={tab}
+              onSelectionChange={(k) => setTab(String(k))}
+              variant="underlined"
+              color="primary"
+            >
               <Tab key="change" title={t('org.change_')}>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="sm:col-span-2">
-                    <UnitPicker units={units} value={form.unitId} onChange={(v) => set('unitId', v)} label={t('org.unit')} isRequired />
+                    <UnitPicker
+                      units={units}
+                      value={form.unitId}
+                      onChange={(v) => set('unitId', v)}
+                      label={t('org.unit')}
+                      isRequired
+                    />
                   </div>
                   <Select
                     label={t('org.position')}
-                    selectedKeys={form.positionId ? [String(form.positionId)] : []}
+                    selectedKeys={
+                      form.positionId ? [String(form.positionId)] : []
+                    }
                     onChange={(e) => {
                       const id = e.target.value ? Number(e.target.value) : null;
                       const p = positions.find((x) => x.id === id);
@@ -195,8 +240,15 @@ export default function AssignmentDialog({
                     description={
                       form.positionId
                         ? (() => {
-                            const p = positions.find((x) => x.id === form.positionId);
-                            return p ? t('org.filledOf', { f: p.filled, h: p.headcount }) : undefined;
+                            const p = positions.find(
+                              (x) => x.id === form.positionId
+                            );
+                            return p
+                              ? t('org.filledOf', {
+                                  f: p.filled,
+                                  h: p.headcount
+                                })
+                              : undefined;
                           })()
                         : t('org.optional')
                     }
@@ -205,15 +257,21 @@ export default function AssignmentDialog({
                       <SelectItem key={String(p.id)} textValue={p.title}>
                         {p.title}
                         <span className="ml-2 text-[11px] text-gray-400">
-                          {p.vacancies > 0 ? t('org.openN', { n: p.vacancies }) : t('org.full')}
+                          {p.vacancies > 0
+                            ? t('org.openN', { n: p.vacancies })
+                            : t('org.full')}
                         </span>
                       </SelectItem>
                     ))}
                   </Select>
                   <Select
                     label={t('org.employmentType')}
-                    selectedKeys={form.employmentType ? [form.employmentType] : []}
-                    onChange={(e) => set('employmentType', e.target.value || null)}
+                    selectedKeys={
+                      form.employmentType ? [form.employmentType] : []
+                    }
+                    onChange={(e) =>
+                      set('employmentType', e.target.value || null)
+                    }
                   >
                     {EMPLOYMENT_TYPES.map((et) => (
                       <SelectItem key={et}>{employmentLabel(et)}</SelectItem>
@@ -221,26 +279,50 @@ export default function AssignmentDialog({
                   </Select>
                   <Select
                     label={t('org.jobLevel')}
-                    selectedKeys={form.jobLevelId ? [String(form.jobLevelId)] : []}
-                    onChange={(e) => set('jobLevelId', e.target.value ? Number(e.target.value) : null)}
+                    selectedKeys={
+                      form.jobLevelId ? [String(form.jobLevelId)] : []
+                    }
+                    onChange={(e) =>
+                      set(
+                        'jobLevelId',
+                        e.target.value ? Number(e.target.value) : null
+                      )
+                    }
                   >
-                    {levels.filter((l) => l.active).map((l) => (
-                      <SelectItem key={String(l.id)}>{l.name}</SelectItem>
-                    ))}
+                    {levels
+                      .filter((l) => l.active)
+                      .map((l) => (
+                        <SelectItem key={String(l.id)}>{l.name}</SelectItem>
+                      ))}
                   </Select>
                   <Select
                     label={t('org.careerGrade')}
-                    selectedKeys={form.careerGradeId ? [String(form.careerGradeId)] : []}
-                    onChange={(e) => set('careerGradeId', e.target.value ? Number(e.target.value) : null)}
+                    selectedKeys={
+                      form.careerGradeId ? [String(form.careerGradeId)] : []
+                    }
+                    onChange={(e) =>
+                      set(
+                        'careerGradeId',
+                        e.target.value ? Number(e.target.value) : null
+                      )
+                    }
                   >
-                    {grades.filter((g) => g.active).map((g) => (
-                      <SelectItem key={String(g.id)} textValue={`${g.name} (${g.code})`}>
-                        {g.name}{' '}
-                        <span className="text-[11px] text-gray-400">
-                          {g.code} · {g.track === 'MANAGEMENT' ? t('org.management') : t('org.individual')}
-                        </span>
-                      </SelectItem>
-                    ))}
+                    {grades
+                      .filter((g) => g.active)
+                      .map((g) => (
+                        <SelectItem
+                          key={String(g.id)}
+                          textValue={`${g.name} (${g.code})`}
+                        >
+                          {g.name}{' '}
+                          <span className="text-[11px] text-gray-400">
+                            {g.code} ·{' '}
+                            {g.track === 'MANAGEMENT'
+                              ? t('org.management')
+                              : t('org.individual')}
+                          </span>
+                        </SelectItem>
+                      ))}
                   </Select>
                   <div className="sm:col-span-2">
                     <PersonPicker
@@ -285,10 +367,15 @@ export default function AssignmentDialog({
                   </Switch>
                 </div>
               </Tab>
-              <Tab key="history" title={t('org.history', { n: history.history.length })}>
+              <Tab
+                key="history"
+                title={t('org.history', { n: history.history.length })}
+              >
                 <ol className="relative ml-3 border-l border-gray-200">
                   {history.history.map((a) => {
-                    const isCurrent = history.current.some((c) => c.id === a.id);
+                    const isCurrent = history.current.some(
+                      (c) => c.id === a.id
+                    );
                     return (
                       <li key={a.id} className="mb-5 ml-5">
                         <span
@@ -297,36 +384,60 @@ export default function AssignmentDialog({
                           }`}
                         />
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${CHANGE_COLORS[a.changeType || 'UPDATE']}`}>
+                          <span
+                            className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+                              CHANGE_COLORS[a.changeType || 'UPDATE']
+                            }`}
+                          >
                             {t(`org.change.${a.changeType || 'UPDATE'}`)}
                           </span>
                           {!a.primary && (
-                            <span className="rounded-md bg-teal-50 px-2 py-0.5 text-[11px] text-teal-700">{t('org.extra')}</span>
+                            <span className="rounded-md bg-teal-50 px-2 py-0.5 text-[11px] text-teal-700">
+                              {t('org.extra')}
+                            </span>
                           )}
                           <span className="text-xs text-gray-500">
                             {a.startDate} → {a.endDate || t('org.now')}
                           </span>
                           {isCurrent && !a.primary && (
-                            <Button size="sm" variant="light" color="danger" className="h-6 min-w-0 px-2" onPress={() => end(a)}>
+                            <Button
+                              size="sm"
+                              variant="light"
+                              color="danger"
+                              className="h-6 min-w-0 px-2"
+                              onPress={() => end(a)}
+                            >
                               {t('org.end')}
                             </Button>
                           )}
                         </div>
                         <p className="mt-1 text-sm font-medium text-gray-800 dark:text-gray-100">
-                          {[a.positionTitle, a.unitName].filter(Boolean).join(' · ') || t('org.noUnit')}
+                          {[a.positionTitle, a.unitName]
+                            .filter(Boolean)
+                            .join(' · ') || t('org.noUnit')}
                         </p>
                         <p className="text-xs text-gray-500">
                           {[
                             a.unitPath,
-                            a.jobLevelName && t('org.levelIs', { name: a.jobLevelName }),
-                            a.careerGradeName && t('org.gradeIs', { name: a.careerGradeName }),
-                            a.reportingManagerName && t('org.reportsToName', { name: a.reportingManagerName }),
-                            a.employmentType && employmentLabel(a.employmentType)
+                            a.jobLevelName &&
+                              t('org.levelIs', { name: a.jobLevelName }),
+                            a.careerGradeName &&
+                              t('org.gradeIs', { name: a.careerGradeName }),
+                            a.reportingManagerName &&
+                              t('org.reportsToName', {
+                                name: a.reportingManagerName
+                              }),
+                            a.employmentType &&
+                              employmentLabel(a.employmentType)
                           ]
                             .filter(Boolean)
                             .join(' · ')}
                         </p>
-                        {a.reason && <p className="mt-0.5 text-xs italic text-gray-400">“{a.reason}”</p>}
+                        {a.reason && (
+                          <p className="mt-0.5 text-xs italic text-gray-400">
+                            “{a.reason}”
+                          </p>
+                        )}
                       </li>
                     );
                   })}
@@ -340,7 +451,12 @@ export default function AssignmentDialog({
             {t('org.close')}
           </Button>
           {tab === 'change' && history && (
-            <Button color="primary" isLoading={saving} isDisabled={!form.unitId} onPress={save}>
+            <Button
+              color="primary"
+              isLoading={saving}
+              isDisabled={!form.unitId}
+              onPress={save}
+            >
               {t('org.saveChange')}
             </Button>
           )}

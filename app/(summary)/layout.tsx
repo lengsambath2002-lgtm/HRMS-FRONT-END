@@ -1,6 +1,5 @@
 'use client';
 
-import Header from '@/components/layout/header';
 import Sidebar from '@/components/layout/sidebar';
 import ProtectedRoute from '@/components/ProtectPage/ProtectedRoute';
 
@@ -8,8 +7,7 @@ import ProtectedRoute from '@/components/ProtectPage/ProtectedRoute';
 const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
   return (
     <>
-      {/* Header */}
-      <Header />
+      {/* The top bar is rendered once by the root layout (ConditionalHeader); rendering it here too made two copies */}
       <div className="flex h-screen overflow-hidden">
         <Sidebar />
         <main className="flex-1 overflow-hidden pt-16">{children}</main>

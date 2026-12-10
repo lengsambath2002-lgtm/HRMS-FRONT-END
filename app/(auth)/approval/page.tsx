@@ -1,41 +1,70 @@
 'use client';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import React, { useEffect, useState } from 'react';
+import { Button } from '@nextui-org/react';
+import { Clock, Sms, TickCircle } from 'iconsax-react';
+import AuthShell, { authPrimaryButton } from '@/components/auth/AuthShell';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 
+/** Shown after an employee's sign-up request: HR still has to approve it. */
 const Approval = () => {
   const router = useRouter();
   const [checking, setChecking] = useState(true);
   const { t } = useI18n();
 
   useEffect(() => {
-    const token = localStorage.getItem('tid');
-    if (token) {
-      router.push('/');
-    } else {
-      setChecking(false);
-    }
-  }, []);
+    if (localStorage.getItem('tid')) router.push('/');
+    else setChecking(false);
+  }, [router]);
 
-  if (checking) {
-    return null;
-  }
+  if (checking) return null;
+
+  const steps = [
+    {
+      icon: TickCircle,
+      color: '#059669',
+      bg: 'bg-emerald-50',
+      text: t('approval.sent')
+    },
+    {
+      icon: Clock,
+      color: '#D97706',
+      bg: 'bg-amber-50',
+      text: t('approval.next')
+    }
+  ];
+
   return (
-    <section className="relative z-10 flex min-h-screen items-start justify-start overflow-hidden ">
-      <div className="mx-auto mt-40 w-full max-w-xl overflow-hidden rounded-lg border dark:border dark:bg-background">
-        <h1 className="border-b bg-[#E5E5E5] py-3 text-center text-[16px] font-bold text-gray-600 dark:border dark:bg-transparent dark:text-white">
-          {t('approval.title')}
-        </h1>
-        <div className="p-5 text-gray-800 dark:text-white">
-          <p className="text-gray-500 dark:text-white">
-            {t('approval.sent')}
-          </p>
-          <p className="mt-3 text-gray-500 dark:text-white">
-            {t('approval.next')}
-          </p>
-        </div>
+    <AuthShell title={t('approval.title')}>
+      <div className="flex flex-col gap-3">
+        {steps.map(({ icon: Icon, color, bg, text }) => (
+          <div
+            key={text}
+            className="flex items-start gap-3 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900"
+          >
+            <span
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${bg}`}
+            >
+              <Icon size="18" variant="Bold" color={color} />
+            </span>
+            <p className="text-sm leading-6 text-gray-600 dark:text-gray-300">
+              {text}
+            </p>
+          </div>
+        ))}
+        <p className="mt-1 flex items-center gap-2 text-xs text-gray-400">
+          <Sms size="14" color="currentColor" /> {t('approval.checkSpam')}
+        </p>
+        <Button
+          as={Link}
+          href="/signin"
+          className={`mt-4 ${authPrimaryButton}`}
+        >
+          {t('companySignup.goSignIn')}
+        </Button>
       </div>
-    </section>
+    </AuthShell>
   );
 };
 

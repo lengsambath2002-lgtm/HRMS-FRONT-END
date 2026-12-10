@@ -1,3 +1,4 @@
+import { tx } from '@/lib/i18n/tableKm';
 import React, { useEffect, useState } from 'react';
 import {
   Modal,
@@ -93,7 +94,7 @@ const UserAttendanceDetail: React.FC<UserAttendanceDetailProps> = ({
       <ModalContent>
         <>
           <ModalHeader className="text-center text-xl font-bold text-gray-700">
-            Attendance Details
+            {tx('Attendance Details')}
           </ModalHeader>
 
           <ModalBody>
@@ -172,7 +173,7 @@ const UserAttendanceDetail: React.FC<UserAttendanceDetailProps> = ({
               className="w-full bg-blue-500"
               onPress={onClose}
             >
-              Close
+              {tx('Close')}
             </Button>
           </ModalFooter>
         </>

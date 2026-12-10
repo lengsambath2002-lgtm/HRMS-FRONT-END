@@ -1,5 +1,7 @@
+import { tx } from '@/lib/i18n/tableKm';
 import { getApprover } from '@/backend/managerapproved';
-import { overTimeRequestByID, upDateOvertime } from '@/backend/overTime';
+import { overTimeRequestByID, updateOvertime } from '@/backend/overTime';
+import { errorMessage } from '@/backend/management';
 import { parseDate } from '@internationalized/date';
 import toast from 'react-hot-toast';
 import {
@@ -138,11 +140,11 @@ const ModalComponent = ({
       try {
         const response = await getApprover('OVERTIME');
         const payload = response.data.payload;
-        const referrenceId = payload.referrerBizplayId.bizplayId;
+        const referrenceId = payload.referrerLoginId.loginId;
         const mappedManagers = payload?.managers?.map((manager: any) => ({
           managerId: manager.managerId,
           managerName: manager.managerName,
-          bizplayId: manager.bizplayId,
+          loginId: manager.loginId,
           relationshipType: manager.relationshipType,
           fullName: '', // Empty as per requirement
           position: '', // Empty as per requirement
@@ -163,8 +165,8 @@ const ModalComponent = ({
   const [approvedmanager, setapprovedmanager] = useState<any>([]);
   useEffect(() => {
     if (approvedata && approvedata.length > 0) {
-      const bizplayIds = approvedata.map((data: any) => data.bizplayId);
-      setapprovedmanager(bizplayIds);
+      const loginIds = approvedata.map((data: any) => data.loginId);
+      setapprovedmanager(loginIds);
     }
   }, [approvedata]);
 
@@ -174,8 +176,8 @@ const ModalComponent = ({
       overtimeDate: leaveDetailList.requestDate,
       reason: leaveDetailList.reason,
       overTimeType: leaveDetailList.overTimeType,
-      approverBizplayId: approvedmanager,
-      referrerBizplayIds: referancedata,
+      approverLoginId: approvedmanager,
+      referrerLoginIds: referancedata,
       start_time: {
         hour: hours,
         minute: minutes
@@ -187,11 +189,26 @@ const ModalComponent = ({
     };
     const overtime_overtime_request_id = param;
     try {
-      const response = await upDateOvertime(
-        overtime_overtime_request_id,
-        requsetBody
+      // the admin update endpoint (type and times); it returns the error instead of throwing
+      const response: any = await updateOvertime(
+        Number(overtime_overtime_request_id),
+        {
+          overTimeType: requsetBody.overTimeType,
+          start_time: {
+            hour: Number(requsetBody.start_time.hour),
+            minute: Number(requsetBody.start_time.minute)
+          },
+          end_time: {
+            hour: Number(requsetBody.end_time.hour),
+            minute: Number(requsetBody.end_time.minute)
+          }
+        }
       );
-      toast.success('Update Successfully');
+      if (response instanceof Error || response?.isAxiosError) {
+        showToast(errorMessage(response, 'Could not update the overtime.'));
+        return;
+      }
+      toast.success('Overtime updated');
       setIsReload(true);
       setIsOpen(false);
     } catch (error) {
@@ -213,10 +230,10 @@ const ModalComponent = ({
           {(closeModal) => (
             <>
               <ModalHeader className="flex flex-col gap-1">
-                Update OverTime
+                {tx('Update OverTime')}
               </ModalHeader>
               <ModalBody>
-                <p>Date</p>
+                <p>{tx('Date')}</p>
                 <DatePicker
                   value={
                     leaveDetailList?.requestDate
@@ -287,7 +304,7 @@ const ModalComponent = ({
                     />
                   </div>
                 </div>
-                <p>Reason</p>
+                <p>{tx('Reason')}</p>
                 <Textarea
                   variant="faded"
                   disableAnimation
@@ -301,7 +318,7 @@ const ModalComponent = ({
                 <Select
                   size="md"
                   className="w-full"
-                  placeholder="Please Select Type"
+                  placeholder={tx('Please Select Type')}
                   variant="faded"
                   defaultSelectedKeys={[leaveDetailList?.overTimeType]}
                   onChange={handleselectOption}
@@ -310,7 +327,7 @@ const ModalComponent = ({
                     Weekday
                   </SelectItem>
                   <SelectItem key="HOLIDAY" value="HOLIDAY">
-                    Holiday
+                    {tx('Holiday')}
                   </SelectItem>
                   <SelectItem key="WEEKEND" value="WEEKEND">
                     Weekend
@@ -332,7 +349,7 @@ const ModalComponent = ({
                   className="hover:bg-primary-dark rounded-md bg-primary px-4 py-2 text-white shadow focus:ring-primary"
                   onClick={handleUpdate}
                 >
-                  Update
+                  {tx('Update')}
                 </Button>
               </ModalFooter>
             </>

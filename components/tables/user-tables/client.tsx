@@ -65,7 +65,7 @@ import AddOverTime from '@/components/overTime/addOverTime';
 import LeaveDetail from '@/components/leave/leaveDetail';
 import DeleteLeave from '@/components/leave/deleteLeave';
 import toast from 'react-hot-toast';
-import { resetAuthCount } from '@/backend/BizWeb/signin';
+import { resetAuthCount } from '@/backend/auth/signin';
 import { useSelector } from 'react-redux';
 import { RootState } from '@/app/service/Redux/store/store';
 import { deleteDevice } from '@/backend/deviceManage';
@@ -81,9 +81,8 @@ import {
   AssignRole,
   AssignRoles,
   syncUser,
-  removeUserByBizplayId,
-  getUseManage,
-  compareUserInOrganization
+  removeUserByLoginId,
+  getUseManage
 } from '@/backend/userManage';
 import AddLeave from '@/components/leave/addLeave';
 import {
@@ -92,7 +91,6 @@ import {
   Check,
   X,
   File,
-  HelpCircle,
   Trash2,
   ArrowLeftIcon,
   Download
@@ -115,8 +113,6 @@ import {
   approveUser,
   notifyTemporaryPassword,
   removeAuth,
-  AssignRoleAdmin,
-  RemoveAdmin,
   getListUsers
 } from '@/backend/ihttp';
 import { insertUser } from '@/backend/userManage';
@@ -132,12 +128,14 @@ import AttendanceScan from '@/app/attendance-scan/page';
 import { deleteFile, deleteLeaveRequest, getFile } from '@/backend/leave';
 import CalendarDepartment from '@/components/caldep/CalendarDepartment';
 import FullCalendar from '@fullcalendar/react';
-import LeaveBalancesPage from '@/app/(summary)/admin/leavebalances/page';
+import LeaveBalancesPage from '@/components/leave/LeaveBalancesView';
 import MonthWorkingDaysView from '@/components/monthWorkingDays/MonthWorkingDaysView';
 import OvertimeBalancesView from '@/components/overtimeBalances/OvertimeBalancesView';
 import { DatePickerDemo } from '@/components/datecustom/datepickerdemo';
 import ApprovalModal from '@/components/modal/ApproveLineManager';
-import { useUserSession } from '@/backend/BizWeb/UserSession';
+import { useUserSession } from '@/backend/auth/UserSession';
+import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { tableLabel } from '@/lib/i18n/tableKm';
 import { downloadSalaryImportTemplate } from '@/backend/salaryImport';
 // Custom hook to detect local network connection
 const useEthernetConnection = (type: string) => {
@@ -252,6 +250,9 @@ export const UserClient = ({
     Rejected: number;
   };
 }) => {
+  // Khmer column headers and filter labels when Khmer is selected
+  const { lang } = useI18n();
+  const tl = (label: any) => tableLabel(label, lang);
   const LeavemsApprove =
     require('../../../public/svg/leavemsapprove.svg').default;
   const LeavemsReject =
@@ -423,7 +424,7 @@ export const UserClient = ({
   >('');
   // When true, hide current role from display in Assign Role modal (user clicked ✕ on current)
   const [assignRoleHideCurrent, setAssignRoleHideCurrent] = useState(false);
-  const [selectedRemoveBizplayId, setSelectedRemoveBizplayId] =
+  const [selectedRemoveLoginId, setSelectedRemoveLoginId] =
     useState<string>('');
   const [selectedUserToRemove, setSelectedUserToRemove] = useState<any>(null);
   // Update leave balance modal states
@@ -452,7 +453,7 @@ export const UserClient = ({
   const [approvedata, setData] = useState<any>([]);
   const [referancedata, setreference] = useState<any>('');
   const [isSelectUserId, setIsSelectUserId] = useState('');
-  const [isSelectUserBizplayId, setIsSelectUserBizplayId] = useState('');
+  const [isSelectUserLoginId, setIsSelectUserLoginId] = useState('');
   const [loading, setLoading] = useState(true);
   const [approvedmanager, setapprovedmanager] = useState<any>([]);
   const [dateList, setDateList] = useState<any>([]);
@@ -546,8 +547,6 @@ export const UserClient = ({
   const [visibleColumns, setVisibleColumns] = React.useState<any>(
     new Set(INITIAL_VISIBLE_COLUMNS)
   );
-  const [compareUserInOrganizationData, setCompareUserInOrganizationData] =
-    useState<any>([]);
   const { userSessionCustom, setUserSession } = useUserSession();
   const useInttId = userSessionCustom?.use_intt_id;
   const handleSelectionChange = (keys: any) => {
@@ -937,8 +936,8 @@ export const UserClient = ({
     setIsBastPosition(Array.isArray(ass_role) ? ass_role[0] : ass_role);
     setAssignRoleCurrentRole(rolesArray.length ? rolesArray : '');
     setAssignRoleHideCurrent(false);
-    setIsSelectUserId(user_id.bizplayId);
-    setIsSelectUserBizplayId(user.id.bizplayId);
+    setIsSelectUserId(user_id.loginId);
+    setIsSelectUserLoginId(user.id.loginId);
     setisModifyAssignRoleOpen(true);
   };
 
@@ -954,16 +953,16 @@ export const UserClient = ({
 
   //handle on update assign manager
   const handleEditAssignManager = (user: any) => {
-    // Set the selected user's bizplayId for the modal
+    // Set the selected user's loginId for the modal
     const userObject = user.id; // This is the full user object
-    const userBizplayId = userObject?.bizplayId || userObject?.id;
-    // Extract manager bizplayIds from the user object
+    const userLoginId = userObject?.loginId || userObject?.id;
+    // Extract manager loginIds from the user object
     const managers = userObject?.managerUserDto?.managers || [];
-    const managerBizplayIds = managers
-      .map((m: any) => m?.bizplayId)
+    const managerLoginIds = managers
+      .map((m: any) => m?.loginId)
       .filter((id: any) => id);
-    // Pass the bizplayId for the API call
-    setUserIdList(new Set([userBizplayId]));
+    // Pass the loginId for the API call
+    setUserIdList(new Set([userLoginId]));
     // Pass the full user object so modal can access managers
     setSelectedUserForManager(userObject);
     setIsApprovalOpen(true);
@@ -999,9 +998,9 @@ export const UserClient = ({
 
   // Open remove user modal (UMS)
   const handleOpenRemoveUser = (user: any) => {
-    const bizplayId = user?.id?.bizplayId || user?.bizplayId || '';
-    if (!bizplayId) return;
-    setSelectedRemoveBizplayId(bizplayId);
+    const loginId = user?.id?.loginId || user?.loginId || '';
+    if (!loginId) return;
+    setSelectedRemoveLoginId(loginId);
     setSelectedUserToRemove(user);
     setIsRemoveUserModalOpen(true);
   };
@@ -1023,8 +1022,8 @@ export const UserClient = ({
     setSelectedUserForAnnualLeave(null);
     // Get selected users from the current data
     const selectedUsers = sortedItems.filter((item) => {
-      const bizplayId = item?.id?.bizplayId;
-      return selectedKeys.has(bizplayId);
+      const loginId = item?.id?.loginId;
+      return selectedKeys.has(loginId);
     });
     setSelectedUsersForAnnualLeave(selectedUsers);
     setIsAnnualLeaveModalOpen(true);
@@ -1034,11 +1033,9 @@ export const UserClient = ({
   const handleConfirmRemoveUser = async () => {
     setIsLoading(true);
     try {
-      const bizplayId = selectedRemoveBizplayId;
-      const useInttId = 'UTLZ_590';
-      await removeUserByBizplayId(selectedRemoveBizplayId);
-      await removeUserRequest(selectedRemoveBizplayId);
-      await removeAuth(selectedRemoveBizplayId);
+      await removeUserByLoginId(selectedRemoveLoginId);
+      await removeUserRequest(selectedRemoveLoginId);
+      await removeAuth(selectedRemoveLoginId);
       toast.success('User removed successfully');
       setIsRemoveUserModalOpen(false);
       setSelectedUserToRemove(null);
@@ -1121,8 +1118,8 @@ export const UserClient = ({
         const currentUser = data?.find(
           (user: any) =>
             user.id?.id === userId ||
-            user.id?.bizplayId === userId ||
-            user.bizplayId === userId
+            user.id?.loginId === userId ||
+            user.loginId === userId
         );
 
         if (currentUser) {
@@ -1154,13 +1151,15 @@ export const UserClient = ({
         return;
       }
       try {
-        const response = await getApprover(listType?.type === 'otms' ? 'OVERTIME' : 'LEAVE');
+        const response = await getApprover(
+          listType?.type === 'otms' ? 'OVERTIME' : 'LEAVE'
+        );
         const payload = response.data.payload;
-        const referrenceId = payload.referrerBizplayId.bizplayId;
+        const referrenceId = payload.referrerLoginId.loginId;
         const mappedManagers = payload?.managers?.map((manager: any) => ({
           managerId: manager.managerId,
           managerName: manager.managerName,
-          bizplayId: manager.bizplayId,
+          loginId: manager.loginId,
           relationshipType: manager.relationshipType,
           fullName: '',
           position: '',
@@ -1182,8 +1181,8 @@ export const UserClient = ({
 
   useEffect(() => {
     if (approvedata && approvedata.length > 0) {
-      const bizplayIds = approvedata.map((data: any) => data.bizplayId);
-      setapprovedmanager(bizplayIds);
+      const loginIds = approvedata.map((data: any) => data.loginId);
+      setapprovedmanager(loginIds);
     }
   }, [approvedata]);
 
@@ -1325,7 +1324,7 @@ export const UserClient = ({
     if (keys === 'all') {
       const allKeys = new Set<string>(
         filteredItems.map((item: any) =>
-          String(item.id?.bizplayId || item.id?.id)
+          String(item.id?.loginId || item.id?.id)
         )
       );
       if (
@@ -1854,8 +1853,8 @@ export const UserClient = ({
     (item: any) => item.status !== 'REJECTED'
   );
 
-  // Get current user's bizplayId from session/localStorage
-  const getCurrentUserBizplayId = (): string => {
+  // Get current user's loginId from session/localStorage
+  const getCurrentUserLoginId = (): string => {
     // Try to get from session/localStorage
     if (typeof window !== 'undefined') {
       try {
@@ -1876,17 +1875,17 @@ export const UserClient = ({
     return '';
   };
   const isApprovedByCurrentManager = (request: any): boolean => {
-    const currentUserBizplayId = getCurrentUserBizplayId();
-    if (!currentUserBizplayId) return false;
+    const currentUserLoginId = getCurrentUserLoginId();
+    if (!currentUserLoginId) return false;
 
-    // managerApproved is an array of objects with bizplayId property
+    // managerApproved is an array of objects with loginId property
     if (!Array.isArray(request?.managerApproved)) return false;
 
     return request.managerApproved.some(
       (approval: any) =>
-        approval?.bizplayId &&
-        String(approval.bizplayId).trim().toLowerCase() ===
-          String(currentUserBizplayId).trim().toLowerCase()
+        approval?.loginId &&
+        String(approval.loginId).trim().toLowerCase() ===
+          String(currentUserLoginId).trim().toLowerCase()
     );
   };
 
@@ -1898,21 +1897,21 @@ export const UserClient = ({
       if (userRoles.includes('HR_ADMIN')) {
         return true;
       }
-      // Get current user's bizplayId from session (no API call)
-      const currentUserBizplayId = getCurrentUserBizplayId();
-      if (!currentUserBizplayId) return false;
+      // Get current user's loginId from session (no API call)
+      const currentUserLoginId = getCurrentUserLoginId();
+      if (!currentUserLoginId) return false;
       const approvers = Array.isArray(request.approver)
         ? request.approver
         : [request.approver];
       return approvers.some((approver: any) => {
         if (!approver) return false;
-        const approverBizplayId =
-          approver?.bizplayId || approver?.id?.bizplayId || approver?.id;
-        if (!approverBizplayId) return false;
-        // Compare with current user's bizplayId from session
+        const approverLoginId =
+          approver?.loginId || approver?.id?.loginId || approver?.id;
+        if (!approverLoginId) return false;
+        // Compare with current user's loginId from session
         return (
-          String(approverBizplayId).trim().toLowerCase() ===
-          String(currentUserBizplayId).trim().toLowerCase()
+          String(approverLoginId).trim().toLowerCase() ===
+          String(currentUserLoginId).trim().toLowerCase()
         );
       });
     }
@@ -2032,16 +2031,16 @@ export const UserClient = ({
     setIsLoading(true);
     try {
       const selectedUsers = data?.filter((user: any) =>
-        selectedKeys.has(user.id?.bizplayId)
+        selectedKeys.has(user.id?.loginId)
       );
-      const bizplayIds = selectedUsers.map((user: any) => user.id.bizplayId);
+      const loginIds = selectedUsers.map((user: any) => user.id.loginId);
       const rolesToAssign = getRolesToAssign();
       if (rolesToAssign.length === 0) {
         toast.error('Please select a role');
         setIsLoading(false);
         return;
       }
-      await AssignRoles(bizplayIds, rolesToAssign);
+      await AssignRoles(loginIds, rolesToAssign);
       toast.success('Update User Role Successfully');
       setisModifyAssignRoleOpen(false);
       setSelectedKeys(new Set());
@@ -2079,10 +2078,10 @@ export const UserClient = ({
     try {
       const originalData = userInfo.id;
       const userData = {
-        userId: originalData?.userId || originalData?.bizplayId,
+        userId: originalData?.userId || originalData?.loginId,
         status: 'Y',
         activeStatus: 'Y',
-        use_INTT_ID: originalData?.use_INTT_ID || 'UTLZ_590',
+        use_INTT_ID: originalData?.use_INTT_ID || useInttId,
         eml: originalData?.eml,
         dvsn_NM: originalData?.dvsn_NM || userInfo.department,
         prfl_PHTG: originalData?.prfl_PHTG || '',
@@ -2097,7 +2096,7 @@ export const UserClient = ({
 
       await insertUser(userData);
       const approveRes = await approveUser(
-        originalData?.bizplayId || originalData?.userId
+        originalData?.loginId || originalData?.userId
       );
       // Temporary password: emailed to the employee, or shown here if email failed
       notifyTemporaryPassword(approveRes?.data?.payload, userData.flnm);
@@ -2124,8 +2123,8 @@ export const UserClient = ({
     setApproveLoading(true);
     try {
       const selectedUsers = dataUser.filter((user: any) => {
-        const bizplayId = user.id?.userId;
-        return selectedKeys.has(bizplayId);
+        const loginId = user.id?.userId;
+        return selectedKeys.has(loginId);
       });
       let successCount = 0;
       let errorCount = 0;
@@ -2165,13 +2164,12 @@ export const UserClient = ({
 
   // Handle single user reset
   const handleResetUser = async (userInfo: any, showToast = true) => {
-    const userId = userInfo?.id?.bizplayId;
+    const userId = userInfo?.id?.loginId;
     setUserLoading(userId, true);
     try {
-      const bizplayId = userInfo?.id?.bizplayId;
-      const useInttId = userInfo?.organization?.id || 'UTLZ_590';
+      const loginId = userInfo?.id?.loginId;
 
-      await resetAuthCount(bizplayId, useInttId);
+      await resetAuthCount(loginId);
 
       if (showToast) {
         toast.success('User lock reset successfully');
@@ -2180,8 +2178,8 @@ export const UserClient = ({
       setDataUser((prev: any[]) =>
         Array.isArray(prev)
           ? prev.filter((u: any) => {
-              const uBiz = u?.id?.bizplayId;
-              return uBiz !== bizplayId;
+              const uBiz = u?.id?.loginId;
+              return uBiz !== loginId;
             })
           : prev
       );
@@ -2203,8 +2201,8 @@ export const UserClient = ({
     setApproveLoading(true);
     try {
       const selectedUsers = dataUser.filter((user: any) => {
-        const bizplayId = user.id?.bizplayId;
-        return selectedKeys.has(bizplayId);
+        const loginId = user.id?.loginId;
+        return selectedKeys.has(loginId);
       });
 
       let successCount = 0;
@@ -2249,7 +2247,7 @@ export const UserClient = ({
     const uid = value?.id;
 
     if (result === 'attms') {
-      const bizplayId = uid?.bizplayId;
+      const loginId = uid?.loginId;
       // Get the selected date range from props
       let dateParams = '';
       if (dateValue?.start && dateValue?.end) {
@@ -2264,7 +2262,7 @@ export const UserClient = ({
         const toDate = formatDateValueToLocal(dateValue.end);
         dateParams = `?from=${fromDate}&to=${toDate}`;
       }
-      router.push(`/admin/${result}/${bizplayId}${dateParams}`);
+      router.push(`/admin/${result}/${loginId}${dateParams}`);
     }
     if (result === 'ums') {
       const id = activeTab === 'user_approval' ? uid?.id : uid?.userId;
@@ -3256,7 +3254,7 @@ export const UserClient = ({
             const firstManager = manager[0]?.managerName ?? '-';
             const count = manager.length > 1 ? manager.length - 1 : 0;
             const userObject = user.id; // This is the full user object
-            const userBizplayId = userObject?.bizplayId || userObject?.id;
+            const userLoginId = userObject?.loginId || userObject?.id;
 
             return (
               <>
@@ -3271,8 +3269,8 @@ export const UserClient = ({
                       onClick={(e) => {
                         e.stopPropagation();
                         // Open ApprovalModal for this user - use same pattern as handleEditAssignManager
-                        if (userBizplayId) {
-                          setUserIdList(new Set([userBizplayId]));
+                        if (userLoginId) {
+                          setUserIdList(new Set([userLoginId]));
                           setSelectedUserForManager(userObject);
                           setMode('update');
                           setIsApprovalOpen(true);
@@ -3685,8 +3683,8 @@ export const UserClient = ({
                       key={''}
                       onPress={() => {
                         const userObject = user.id;
-                        const userBizplayId =
-                          userObject?.bizplayId || userObject?.id;
+                        const userLoginId =
+                          userObject?.loginId || userObject?.id;
                         handleEditAssignManager(user);
                         setMode('update');
                       }}
@@ -4149,7 +4147,7 @@ export const UserClient = ({
     let dataToDownload = filteredItems;
     if (type === 'attms' && selectedUserIds.size > 0) {
       dataToDownload = filteredItems.filter((item: any) => {
-        const itemId = String(item.id?.bizplayId || item.id?.id);
+        const itemId = String(item.id?.loginId || item.id?.id);
         const isSelected = selectedUserIds.has(itemId);
         return isSelected;
       });
@@ -4159,7 +4157,7 @@ export const UserClient = ({
       selectedKeys.size > 0
     ) {
       dataToDownload = filteredItems.filter((item: any) => {
-        const itemId = String(item.id?.bizplayId || item.staticId);
+        const itemId = String(item.id?.loginId || item.staticId);
         const isSelected = selectedKeys.has(itemId);
         return isSelected;
       });
@@ -4258,7 +4256,7 @@ export const UserClient = ({
     } else {
       // Download only selected users
       summaryData = filteredItems.filter((item: any) =>
-        selectedUserIds.has(String(item.id?.bizplayId || item.id?.id))
+        selectedUserIds.has(String(item.id?.loginId || item.id?.id))
       );
       userIds = Array.from(selectedUserIds).join(',');
     }
@@ -4266,7 +4264,7 @@ export const UserClient = ({
       const request = {
         startDate: formatDateValue(dateValue.start),
         endDate: formatDateValue(dateValue.end),
-        bizplayId: userIds === 'all' ? '' : userIds, // Empty string for all users
+        loginId: userIds === 'all' ? '' : userIds, // Empty string for all users
         dvsn_CD: selectedDepartmentCode
       };
       const response = await getUserAttendanceDetailWithDetail(request);
@@ -4289,7 +4287,7 @@ export const UserClient = ({
         return true;
       });
 
-      // Remove unwanted fields from detail data (id, bizplayId, internalId)
+      // Remove unwanted fields from detail data (id, loginId, internalId)
       const updatedFilteredItems = filteredDetailData.map((item: any) => {
         const { id, ...rest } = item;
         return rest;
@@ -4318,23 +4316,6 @@ export const UserClient = ({
     }
   };
 
-  const handleCompareUserInOrganization = async () => {
-    try {
-      const response = await compareUserInOrganization(useInttId);
-      setCompareUserInOrganizationData(response?.payload);
-      refreshData?.();
-    } catch (error: any) {
-      throw error;
-    }
-  };
-  useEffect(() => {
-    if (userRoles.includes('HR_ADMIN') && type === 'ums') {
-      handleCompareUserInOrganization();
-    }
-  }, []);
-  const hasChangedUser = compareUserInOrganizationData?.some(
-    (user: any) => user.isChanged === 'Y'
-  );
   /* ----- function handle sync user -----*/
   const handleSyncUser = async () => {
     setLoadingBtn(true);
@@ -4376,7 +4357,7 @@ export const UserClient = ({
                     clearButton: '[&>svg]:w-[0.8em] [&>svg]:h-[0.8em]'
                   }}
                   className={`w-[50%]`}
-                  placeholder="Search..."
+                  placeholder={tl('Search...')}
                   startContent={<SearchIcon />}
                   value={filterValue}
                   onValueChange={onSearchChange}
@@ -4475,83 +4456,8 @@ export const UserClient = ({
                   </div>
                 </div>
               )}
-              {/* tab button for leavems combind with canlendar*/}
-              {type === 'leavems' && (
-                <div className="relative z-20 w-fit flex-shrink-0">
-                  <div className="flex items-center justify-between">
-                    <div className="flex w-full flex-col">
-                      <Tabs
-                        aria-label="Options"
-                        selectedKey={activeTab}
-                        onSelectionChange={(key) => {
-                          handleTabChange(key as string);
-                        }}
-                        classNames={{
-                          tabList: 'px-1 gap-0 dark:border'
-                        }}
-                      >
-                        <Tab
-                          key="leave"
-                          tabIndex={0}
-                          title="Leave"
-                          className="h-6"
-                        />
-                        <Tab
-                          key="calendar"
-                          tabIndex={0}
-                          title="Calendar"
-                          className="h-6"
-                        />
-                        <Tab
-                          key="leavebalances"
-                          tabIndex={0}
-                          title="Balances"
-                          className="h-6"
-                        />
-                      </Tabs>
-                    </div>
-                  </div>
-                </div>
-              )}
-              {/* tab button for otms if role admin show tab else show tab overtime*/}
-              {type === 'otms' && userRoles.includes('HR_ADMIN') && (
-                <div className="relative z-20 w-fit flex-shrink-0">
-                  <div className="flex items-center justify-between">
-                    <div className="flex w-full flex-col">
-                      <Tabs
-                        aria-label="Options"
-                        selectedKey={activeTab}
-                        onSelectionChange={(key) => {
-                          handleTabChange(key as string);
-                        }}
-                        classNames={{
-                          tabList: 'px-1 gap-0 dark:border'
-                        }}
-                      >
-                        <Tab
-                          key="overtime"
-                          tabIndex={0}
-                          title="Overtime"
-                          className="h-6"
-                        />
-                        <Tab
-                          key="workingdays"
-                          tabIndex={0}
-                          title="Working Day"
-                          className="h-6"
-                        />
-                        <Tab
-                          key="overtimebalances"
-                          tabIndex={0}
-                          title="Balances"
-                          className="h-6"
-                        />
-                      </Tabs>
-                    </div>
-                  </div>
-                </div>
-              )}
-
+              {/* Calendar, leave balances, working days and overtime balances moved to
+                  /calendar and /admin/leave-ops */}
               {/* filter by department in attms, ums, leavems, otms */}
               <div className="flex items-center gap-2">
                 {activeTab === 'workingdays' && (
@@ -4654,11 +4560,11 @@ export const UserClient = ({
                         variant="bordered"
                         size="sm"
                         showScrollIndicators={true}
-                        placeholder={selectedDepartment}
+                        placeholder={tl(selectedDepartment)}
                       >
                         <>
                           <SelectItem key="Departments">
-                            All Departments
+                            {tl('All Departments')}
                           </SelectItem>
                           {departments.map((department: any) => (
                             <SelectItem
@@ -4798,10 +4704,10 @@ export const UserClient = ({
                   (userRoles.includes('MANAGER_ADMIN') ||
                     userRoles.includes('HR_ADMIN')) && (
                     <div className="flex items-center gap-1">
-                      <p className="text-sm">This</p>
+                      <p className="text-sm">{tl('This')}</p>
                       <Select
                         className="w-[120px]"
-                        placeholder="Select"
+                        placeholder={tl('Select')}
                         selectedKeys={
                           selectedKey ? new Set([selectedKey]) : new Set()
                         }
@@ -4817,14 +4723,14 @@ export const UserClient = ({
                         variant="bordered"
                         size="sm"
                       >
-                        <SelectItem key="this-week">Week</SelectItem>
-                        <SelectItem key="this-month">Month</SelectItem>
-                        <SelectItem key="this-year">Year</SelectItem>
+                        <SelectItem key="this-week">{tl('Week')}</SelectItem>
+                        <SelectItem key="this-month">{tl('Month')}</SelectItem>
+                        <SelectItem key="this-year">{tl('Year')}</SelectItem>
                       </Select>
-                      <p className="text-sm">Last</p>
+                      <p className="text-sm">{tl('Last')}</p>
                       <Select
                         className="w-[120px]"
-                        placeholder="select"
+                        placeholder={tl('Select')}
                         selectedKeys={
                           selectedKey ? new Set([selectedKey]) : new Set()
                         }
@@ -4840,9 +4746,9 @@ export const UserClient = ({
                         variant="bordered"
                         size="sm"
                       >
-                        <SelectItem key="1-month">1 month</SelectItem>
-                        <SelectItem key="3-months">3 month</SelectItem>
-                        <SelectItem key="1-year">1 Year</SelectItem>
+                        <SelectItem key="1-month">{tl('1 month')}</SelectItem>
+                        <SelectItem key="3-months">{tl('3 months')}</SelectItem>
+                        <SelectItem key="1-year">{tl('1 year')}</SelectItem>
                       </Select>
                     </div>
                   )}
@@ -5188,7 +5094,19 @@ export const UserClient = ({
                               }
                             }}
                           >
-                            Missed: {missedCount}
+                            {/* say which: a row can miss its check-in, its check-out, or both */}
+                            {(() => {
+                              const rows: any[] = Array.isArray(uid) ? uid : [];
+                              const missIn = rows.filter(
+                                (r) => r?.checkInStatus === 'Missed'
+                              ).length;
+                              const missOut = rows.filter(
+                                (r) => r?.checkOutStatus === 'Missed'
+                              ).length;
+                              return missIn + missOut === missedCount
+                                ? `Missed: ${missIn} in · ${missOut} out`
+                                : `Missed: ${missedCount}`;
+                            })()}
                           </Chip>
                         </div>
                       )}
@@ -5236,8 +5154,34 @@ export const UserClient = ({
                     >
                       {statusOptions.map((status: any) => (
                         <DropdownItem key={status.uid} className="capitalize">
-                          {capitalize(status.name)}
+                          {tl(capitalize(status.name))}
                         </DropdownItem>
+                      ))}
+                    </DropdownMenu>
+                  </Dropdown>
+                ) : type === 'attms' ? (
+                  // Manage Attendance: 8 columns by default, the per-range detail on demand
+                  <Dropdown>
+                    <DropdownTrigger className="hidden sm:flex">
+                      <Button
+                        className="h-7 bg-white px-0 dark:bg-transparent dark:text-white"
+                        endContent={<ChevronDownIcon className="text-small" />}
+                        variant="flat"
+                      >
+                        {tl('Columns')}
+                      </Button>
+                    </DropdownTrigger>
+                    <DropdownMenu
+                      disallowEmptySelection
+                      aria-label="Choose columns"
+                      closeOnSelect={false}
+                      selectedKeys={visibleColumns}
+                      selectionMode="multiple"
+                      onSelectionChange={setVisibleColumns}
+                      className="max-h-[60vh] overflow-y-auto"
+                    >
+                      {columns.map((c: any) => (
+                        <DropdownItem key={c.uid}>{tl(c.name)}</DropdownItem>
                       ))}
                     </DropdownMenu>
                   </Dropdown>
@@ -5406,9 +5350,9 @@ export const UserClient = ({
                       onClick={handleAddButton}
                     >
                       {type === 'leave'
-                        ? 'Request Leave'
+                        ? tl('Request Leave')
                         : type === 'overtime'
-                        ? 'Request OT'
+                        ? tl('Request OT')
                         : ''}
                     </Button>
                   </div>
@@ -5489,7 +5433,7 @@ export const UserClient = ({
                     onPress={() => {
                       if (selectedKeys.size === 1) {
                         const selectedUser = data?.find((user: any) =>
-                          selectedKeys.has(user.id?.bizplayId)
+                          selectedKeys.has(user.id?.loginId)
                         );
                         if (selectedUser) {
                           const rawRole =
@@ -5506,7 +5450,7 @@ export const UserClient = ({
                           setAssignRoleCurrentRole(
                             rolesArray.length ? rolesArray : ''
                           );
-                          setIsSelectUserId(selectedUser.id?.bizplayId || '');
+                          setIsSelectUserId(selectedUser.id?.loginId || '');
                         }
                       } else {
                         setAssignRoleCurrentRole('');
@@ -5523,12 +5467,12 @@ export const UserClient = ({
                     onPress={() => {
                       // Set selected users for manager assignment
                       const selectedUsers = data?.filter((user: any) => {
-                        const bizplayId = user.id?.bizplayId;
-                        return selectedKeys.has(bizplayId);
+                        const loginId = user.id?.loginId;
+                        return selectedKeys.has(loginId);
                       });
                       setUserIdList(
                         new Set(
-                          selectedUsers.map((user: any) => user.id.bizplayId)
+                          selectedUsers.map((user: any) => user.id.loginId)
                         )
                       );
                       setMode('assign');
@@ -5542,12 +5486,12 @@ export const UserClient = ({
                     className="flex min-w-[140px] justify-center gap-1.5 rounded-lg bg-gray-200 px-4 py-2.5 text-sm font-medium text-gray-700 shadow-sm dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
                     onPress={() => {
                       const selectedUsers = data?.filter((user: any) => {
-                        const bizplayId = user.id?.bizplayId;
-                        return selectedKeys.has(bizplayId);
+                        const loginId = user.id?.loginId;
+                        return selectedKeys.has(loginId);
                       });
                       setUserIdList(
                         new Set(
-                          selectedUsers.map((user: any) => user.id.bizplayId)
+                          selectedUsers.map((user: any) => user.id.loginId)
                         )
                       );
                       // Use first selected user's managers as reference for pre-checking
@@ -5580,12 +5524,6 @@ export const UserClient = ({
                             <Loader2 className="h-5 w-5 animate-spin" /> // Spinner
                           ) : (
                             'Update'
-                          )}
-                          {hasChangedUser && (
-                            <HelpCircle
-                              className="h-4 w-4 text-red-600"
-                              strokeWidth={2}
-                            />
                           )}
                         </Button>
                       </div>
@@ -5651,7 +5589,7 @@ export const UserClient = ({
                       : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
                   }`}
                 >
-                  ALL({statusCounts?.All})
+                  {tl('ALL')}({statusCounts?.All})
                 </button>
                 <span className="text-gray-300 dark:text-gray-600">|</span>
                 <button
@@ -5662,7 +5600,7 @@ export const UserClient = ({
                       : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
                   }`}
                 >
-                  REQUEST({statusCounts?.Request})
+                  {tl('REQUEST')}({statusCounts?.Request})
                 </button>
                 <span className="text-gray-300 dark:text-gray-600">|</span>
                 <button
@@ -5673,7 +5611,7 @@ export const UserClient = ({
                       : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
                   }`}
                 >
-                  PENDING({statusCounts?.Pending})
+                  {tl('PENDING')}({statusCounts?.Pending})
                 </button>
                 <span className="text-gray-300 dark:text-gray-600">|</span>
                 <button
@@ -5689,7 +5627,7 @@ export const UserClient = ({
                       : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
                   }`}
                 >
-                  ACCEPTED({statusCounts?.Accepted})
+                  {tl('ACCEPTED')}({statusCounts?.Accepted})
                 </button>
                 <span className="text-gray-300 dark:text-gray-600">|</span>
                 <button
@@ -5700,7 +5638,7 @@ export const UserClient = ({
                       : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
                   }`}
                 >
-                  REJECTED({statusCounts?.Rejected})
+                  {tl('REJECTED')}({statusCounts?.Rejected})
                 </button>
               </div>
               {/* Search */}
@@ -5722,7 +5660,7 @@ export const UserClient = ({
                       clearButton: '[&>svg]:w-[0.8em] [&>svg]:h-[0.8em]'
                     }}
                     className={`w-full`}
-                    placeholder="Search..."
+                    placeholder={tl('Search...')}
                     startContent={<SearchIcon />}
                     value={filterValue}
                     onValueChange={onSearchChange}
@@ -5741,6 +5679,13 @@ export const UserClient = ({
                     <div className="flex items-start space-x-2">
                       <Button
                         className="flex h-7 w-[80px] rounded-lg bg-red-600 p-[6px] text-sm font-normal text-white"
+                        // nothing ticked: nothing to approve or reject
+                        isDisabled={
+                          !(
+                            (selectedKeys as any) === 'all' ||
+                            selectedKeys.size > 0
+                          )
+                        }
                         onPress={() =>
                           handleOpenApproveRejectConfirm(
                             type === 'leavems' ? 'leavems' : 'otms',
@@ -5754,6 +5699,13 @@ export const UserClient = ({
                       </Button>
                       <Button
                         className="dark: flex h-7 w-[80px] rounded-lg bg-[#596AF4] p-[6px] text-sm text-white"
+                        // nothing ticked: nothing to approve or reject
+                        isDisabled={
+                          !(
+                            (selectedKeys as any) === 'all' ||
+                            selectedKeys.size > 0
+                          )
+                        }
                         onPress={() =>
                           handleOpenApproveRejectConfirm(
                             type === 'leavems' ? 'leavems' : 'otms',
@@ -6093,7 +6045,11 @@ export const UserClient = ({
             type === 'devicems' ||
             type === 'leavebalances') && (
             <div className="flex items-center gap-4">
-              <p className="text-sm">Total {filteredItems.length} records</p>
+              <p className="text-sm">
+                {lang === 'km'
+                  ? `សរុប ${filteredItems.length} កំណត់ត្រា`
+                  : `Total ${filteredItems.length} records`}
+              </p>
 
               <div ref={dropdownRef} className="relative z-10">
                 <div
@@ -6138,7 +6094,7 @@ export const UserClient = ({
     if (keys === 'all') {
       // Respect current filters (department, role, position, search, status)
       const allKeys = new Set<string>(
-        filteredItems.map((user: any) => user.id?.bizplayId || user.id?.userId)
+        filteredItems.map((user: any) => user.id?.loginId || user.id?.userId)
       );
       if (
         selectedKeys.size === allKeys.size &&
@@ -6183,7 +6139,7 @@ export const UserClient = ({
   };
 
   const getAllUserIdFromData = (data: any[]): Set<any> => {
-    const userId = data.map((item) => item.id.bizplayId);
+    const userId = data.map((item) => item.id.loginId);
     return new Set(userId);
   };
 
@@ -6291,7 +6247,7 @@ export const UserClient = ({
                       </span> */}
                     </>
                   ) : (
-                    column.name
+                    tl(column.name)
                   )}
                 </TableColumn>
               )}
@@ -6311,7 +6267,7 @@ export const UserClient = ({
                       alt="No Record"
                       src={no_data}
                     />
-                    <p>No results available</p>
+                    <p>{tl('No results available')}</p>
                   </div>
                 ) : null
               }
@@ -6793,7 +6749,7 @@ export const UserClient = ({
                           const item = sortedItems.find(
                             (item) =>
                               item.uid === key ||
-                              item.id?.bizplayId === key ||
+                              item.id?.loginId === key ||
                               item.id?.id === key
                           );
                         }
@@ -6813,7 +6769,7 @@ export const UserClient = ({
                             }
                             allowsSorting={column.sortable}
                           >
-                            {column.name}
+                            {tl(column.name)}
                           </TableColumn>
                         )}
                       </TableHeader>
@@ -6831,7 +6787,7 @@ export const UserClient = ({
                                 alt="No Record"
                                 src={no_data}
                               />
-                              <p>No results available</p>
+                              <p>{tl('No results available')}</p>
                             </div>
                           ) : null // Hide by default
                         }
@@ -7035,7 +6991,7 @@ export const UserClient = ({
                             //     : undefined
                             // }
                           >
-                            {column.name}
+                            {tl(column.name)}
                           </TableColumn>
                         )}
                       </TableHeader>
@@ -7056,7 +7012,7 @@ export const UserClient = ({
                                 alt="No Record"
                                 src={no_data}
                               />
-                              <p>No results available</p>
+                              <p>{tl('No results available')}</p>
                             </div>
                           ) : null
                         }
@@ -7074,7 +7030,7 @@ export const UserClient = ({
                                 : 'bg-gray-50 dark:bg-muted/20'
                             }
                             key={
-                              itemList.id?.bizplayId ||
+                              itemList.id?.loginId ||
                               itemList.id?.userId ||
                               itemList.uid
                             }
@@ -7177,7 +7133,7 @@ export const UserClient = ({
                     const item = sortedItems.find(
                       (item) =>
                         item.uid === key ||
-                        item.id?.bizplayId === key ||
+                        item.id?.loginId === key ||
                         item.id?.id === key
                     );
                     if (item) {
@@ -7204,7 +7160,7 @@ export const UserClient = ({
                       //     : undefined
                       // }
                     >
-                      {column.name}
+                      {tl(column.name)}
                     </TableColumn>
                   )}
                 </TableHeader>
@@ -7225,7 +7181,7 @@ export const UserClient = ({
                           alt="No Record"
                           src={no_data}
                         />
-                        <p>No results available</p>
+                        <p>{tl('No results available')}</p>
                       </div>
                     ) : null
                   }
@@ -7238,7 +7194,7 @@ export const UserClient = ({
                     <TableRow
                       key={
                         type === 'attms'
-                          ? String(itemList.id?.bizplayId || itemList.id?.id)
+                          ? String(itemList.id?.loginId || itemList.id?.id)
                           : itemList.uid || `row-${itemList.rowIndex}`
                       }
                       className={
@@ -8043,7 +7999,8 @@ export const UserClient = ({
                   Are you sure you want to update this user?
                 </p>
                 <p className="text-gray-500 dark:text-white">
-                  This action will synchronize and update all related user data.
+                  This creates a login account for every employee who doesn't
+                  have one yet.
                 </p>
               </ModalBody>
 

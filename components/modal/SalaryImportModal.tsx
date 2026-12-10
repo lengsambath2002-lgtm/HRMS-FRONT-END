@@ -259,7 +259,7 @@
 //                     </div>
 //                   )}
 //                   <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-//                     Expected columns: BizplayId, Full Name, salary
+//                     Expected columns: LoginId, Full Name, salary
 //                   </p>
 //                 </div>
 

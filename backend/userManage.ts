@@ -21,10 +21,10 @@ export const getDetailUser = async (userId: any) => {
   }
 };
 
-export const assignManagers = async (bizplayId: string[], managers: any) => {
+export const assignManagers = async (loginId: string[], managers: any) => {
   try {
     const response = await ihttps.post(
-      `admin/manage-user/${bizplayId.join(',')}/assign-managers`,
+      `admin/manage-user/${loginId.join(',')}/assign-managers`,
       managers
     );
     return response;
@@ -34,12 +34,12 @@ export const assignManagers = async (bizplayId: string[], managers: any) => {
 };
 
 export const updateAssignManagers = async (
-  bizplayId: string[],
+  loginId: string[],
   managers: any
 ) => {
   try {
     const response = await ihttps.put(
-      `admin/manage-user/${bizplayId.join(',')}/assign-managers`,
+      `admin/manage-user/${loginId.join(',')}/assign-managers`,
       managers
     );
     return response;
@@ -48,10 +48,10 @@ export const updateAssignManagers = async (
   }
 };
 
-export const getUserWithManager = async (bizplayId: string[]) => {
+export const getUserWithManager = async (loginId: string[]) => {
   try {
     const response = await ihttps.get(
-      `admin/manage-user/${bizplayId.join(',')}/managers`
+      `admin/manage-user/${loginId.join(',')}/managers`
     );
     return response;
   } catch (error) {
@@ -96,10 +96,10 @@ export const updateUserInformation = async (
   }
 };
 
-export const AssignRole = async (bizplayIds: string[], role: string) => {
+export const AssignRole = async (loginIds: string[], role: string) => {
   try {
     const response = await ihttps.put(
-      `admin/user_management/update/user/${bizplayIds.join(',')}/role/${role}`
+      `admin/user_management/update/user/${loginIds.join(',')}/role/${role}`
     );
     return response;
   } catch (error) {
@@ -108,34 +108,22 @@ export const AssignRole = async (bizplayIds: string[], role: string) => {
 };
 
 /** Assign multiple roles so user ends up with all of them (current + new). */
-export const AssignRoles = async (bizplayIds: string[], roles: string[]) => {
+export const AssignRoles = async (loginIds: string[], roles: string[]) => {
   if (!roles?.length) return;
   const uniqueRoles = [...new Set(roles.filter(Boolean))];
   if (uniqueRoles.length === 1) {
-    return AssignRole(bizplayIds, uniqueRoles[0]);
+    return AssignRole(loginIds, uniqueRoles[0]);
   }
   try {
     return await ihttps.put(
-      `admin/user_management/update/user/${bizplayIds.join(
+      `admin/user_management/update/user/${loginIds.join(
         ','
       )}/role/${uniqueRoles.join(',')}`
     );
   } catch (_) {
     for (const role of uniqueRoles) {
-      await AssignRole(bizplayIds, role);
+      await AssignRole(loginIds, role);
     }
-  }
-};
-
-//compare user in organization
-export const compareUserInOrganization = async (organizationId: string) => {
-  try {
-    const response = await ihttps.get(
-      `/admin/user_management/compare/${organizationId}`
-    );
-    return response.data;
-  } catch (error) {
-    throw error;
   }
 };
 
@@ -143,11 +131,11 @@ export const syncUser = async () => {
   return ihttps.post(`admin/user_management/sync`);
 };
 
-// Remove user by bizplayId
-export const removeUserByBizplayId = async (bizplayId: string) => {
+// Remove user by loginId
+export const removeUserByLoginId = async (loginId: string) => {
   try {
     const response = await ihttps.put(
-      `new/manager/admin/user_management/remove-user/${bizplayId}`
+      `new/manager/admin/user_management/remove-user/${loginId}`
     );
     return response;
   } catch (error) {
@@ -157,7 +145,7 @@ export const removeUserByBizplayId = async (bizplayId: string) => {
 // Remove account with OTP verification
 export const removeAccount = async (
   userId: string,
-  useInttId: string,
+  useInttId: string | undefined,
   otpCode: string
 ) => {
   try {
@@ -261,36 +249,5 @@ export const createHours = async (requestBody: {
   } catch (error: any) {
     const message = error?.data?.message;
     throw new Error(message);
-  }
-};
-
-//compare user info
-export const compareUserInfo = async (
-  userId: string,
-  organizationId: string
-) => {
-  try {
-    const response = await ihttps.get(
-      `/subordinate/compare/info/${userId}/${organizationId}`
-    );
-    return response.data;
-  } catch (error) {
-    throw error;
-  }
-};
-
-//sync user info
-export const syncUserInfo = async (
-  bizplayId: string,
-  organizationId: string
-) => {
-  try {
-    const response = await ihttps.post(
-      `/subordinate/sync/${bizplayId}/${organizationId}`
-    );
-    return response.data;
-  } catch (error) {
-    console.log('error', error);
-    throw error;
   }
 };

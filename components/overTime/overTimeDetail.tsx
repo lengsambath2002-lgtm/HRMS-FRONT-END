@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n/tableKm';
 import {
   Button,
   DatePicker,
@@ -49,14 +50,14 @@ const OverTimeDetail = ({
   const userRoles = useSelector((state: RootState) => state.usersLMS.userRole);
   const session = useSelector((state: RootState) => state.usersLMS.session);
   const referrer = leaveDetailList?.referrers;
-  const referrerId = referrer?.bizplayId;
+  const referrerId = referrer?.loginId;
 
   const referrerApprovedRecord = leaveDetailList?.managerApproved?.find(
-    (a: { bizplayId: string; dateTime: string }) => a.bizplayId === referrerId
+    (a: { loginId: string; dateTime: string }) => a.loginId === referrerId
   );
 
   const referrerRejectedRecord = leaveDetailList?.managerRejected?.find(
-    (r: { bizplayId: string; dateTime: string }) => r.bizplayId === referrerId
+    (r: { loginId: string; dateTime: string }) => r.loginId === referrerId
   );
 
   const referrerStatus = referrerApprovedRecord
@@ -67,7 +68,7 @@ const OverTimeDetail = ({
 
   const referrerDate =
     referrerApprovedRecord?.dateTime || referrerRejectedRecord?.dateTime;
-  const getCurrentUserBizplayId = (): string => {
+  const getCurrentUserLoginId = (): string => {
     // Try to get from session/localStorage
     if (typeof window !== 'undefined') {
       try {
@@ -89,17 +90,17 @@ const OverTimeDetail = ({
   };
   // Check if current user has already approved this request
   const isApprovedByCurrentManager = (request: any): boolean => {
-    const currentUserBizplayId = getCurrentUserBizplayId();
-    if (!currentUserBizplayId) return false;
+    const currentUserLoginId = getCurrentUserLoginId();
+    if (!currentUserLoginId) return false;
 
-    // managerApproved is an array of objects with bizplayId property
+    // managerApproved is an array of objects with loginId property
     if (!Array.isArray(request?.managerApproved)) return false;
 
     return request.managerApproved.some(
       (approval: any) =>
-        approval?.bizplayId &&
-        String(approval.bizplayId).trim().toLowerCase() ===
-          String(currentUserBizplayId).trim().toLowerCase()
+        approval?.loginId &&
+        String(approval.loginId).trim().toLowerCase() ===
+          String(currentUserLoginId).trim().toLowerCase()
     );
   };
 
@@ -107,9 +108,9 @@ const OverTimeDetail = ({
   const canUserApproveRequest = (request: any): boolean => {
     if (!request?.approver) return false;
 
-    // Get current user's bizplayId from session
-    const currentUserBizplayId = getCurrentUserBizplayId();
-    if (!currentUserBizplayId) return false;
+    // Get current user's loginId from session
+    const currentUserLoginId = getCurrentUserLoginId();
+    if (!currentUserLoginId) return false;
     // If user is admin, allow everything
     if (userRoles.includes('HR_ADMIN')) {
       return true;
@@ -120,13 +121,13 @@ const OverTimeDetail = ({
 
     return approvers.some((approver: any) => {
       if (!approver) return false;
-      const approverBizplayId =
-        approver?.bizplayId || approver?.id?.bizplayId || approver?.id;
-      if (!approverBizplayId) return false;
-      // Compare with current user's bizplayId from session
+      const approverLoginId =
+        approver?.loginId || approver?.id?.loginId || approver?.id;
+      if (!approverLoginId) return false;
+      // Compare with current user's loginId from session
       return (
-        String(approverBizplayId).trim().toLowerCase() ===
-        String(currentUserBizplayId).trim().toLowerCase()
+        String(approverLoginId).trim().toLowerCase() ===
+        String(currentUserLoginId).trim().toLowerCase()
       );
     });
   };
@@ -263,7 +264,7 @@ const OverTimeDetail = ({
               <ModalBody className="custom-scroll px-4 py-1">
                 <div className="flex items-start">
                   <p className="min-w-[100px] pt-2 text-sm text-black dark:text-white">
-                    Overtime Type
+                    {tx('Overtime Type')}
                   </p>
                   <div className="flex w-full flex-wrap items-center gap-4">
                     <div className="flex h-9 w-full items-center rounded-lg border border-gray-200 px-2 dark:border dark:bg-background">
@@ -275,7 +276,7 @@ const OverTimeDetail = ({
                 </div>
                 <div className="flex items-start">
                   <label className="min-w-[100px] pt-2 text-sm text-black dark:text-white">
-                    Overtime Date
+                    {tx('Overtime Date')}
                   </label>
                   <div className="flex-1">
                     <div className="flex flex-wrap items-center gap-4">
@@ -309,7 +310,7 @@ const OverTimeDetail = ({
 
                 <div className="flex items-start">
                   <label className="min-w-[90px] pt-2 text-sm text-black dark:text-white">
-                    Duration
+                    {tx('Duration')}
                   </label>
                   <div className="flex-1">
                     <div className="flex max-w-full cursor-default items-center justify-between gap-2 rounded-lg border px-[10px] py-1.5 dark:border dark:bg-background">
@@ -322,7 +323,7 @@ const OverTimeDetail = ({
 
                 <div className="flex items-start">
                   <label className="min-w-[90px] pt-2 text-sm text-black dark:text-white">
-                    Approver
+                    {tx('Approver')}
                   </label>
                   <div
                     className={`min-w-0 flex-1 rounded-lg border border-[#d4d4d8] dark:border-neutral-600 ${
@@ -340,30 +341,28 @@ const OverTimeDetail = ({
                         approverList.map((manager: any, index: number) => {
                           const approved =
                             leaveDetailList.managerApproved?.some(
-                              (a: { bizplayId: string }) =>
-                                a.bizplayId === manager.bizplayId
+                              (a: { loginId: string }) =>
+                                a.loginId === manager.loginId
                             );
                           const rejected =
                             leaveDetailList.managerRejected?.some(
-                              (r: { bizplayId: string }) =>
-                                r.bizplayId === manager.bizplayId
+                              (r: { loginId: string }) =>
+                                r.loginId === manager.loginId
                             );
                           const actionDate =
                             leaveDetailList.managerApproved?.find(
-                              (a: { bizplayId: string; dateTime: string }) =>
-                                a.bizplayId === manager.bizplayId
+                              (a: { loginId: string; dateTime: string }) =>
+                                a.loginId === manager.loginId
                             )?.dateTime ||
                             leaveDetailList.managerRejected?.find(
-                              (r: { bizplayId: string; dateTime: string }) =>
-                                r.bizplayId === manager.bizplayId
+                              (r: { loginId: string; dateTime: string }) =>
+                                r.loginId === manager.loginId
                             )?.dateTime;
 
                           return (
                             <div
                               key={
-                                manager.bizplayId ??
-                                manager.id ??
-                                `appr-${index}`
+                                manager.loginId ?? manager.id ?? `appr-${index}`
                               }
                               className={`flex flex-col text-sm ${
                                 useApproverScroll
@@ -417,7 +416,7 @@ const OverTimeDetail = ({
                           }`}
                         >
                           <div className="flex min-h-[32px] flex-1 items-center justify-center border-[#d4d4d8] bg-white px-2 text-xs text-gray-400 dark:border-neutral-600 dark:text-neutral-500">
-                            No manager assigned
+                            {tx('No manager assigned')}
                           </div>
                         </div>
                       )}
@@ -426,7 +425,7 @@ const OverTimeDetail = ({
                 </div>
                 <div className="flex items-start">
                   <label className="min-w-[90px] pt-2 text-sm text-black dark:text-white">
-                    Reason
+                    {tx('Reason')}
                   </label>
                   <div className="flex-1">
                     <div className="mb-1 min-h-[80px] whitespace-pre-wrap rounded-md border border-[#E4E4E7] bg-background px-3 py-2 text-sm text-black dark:border dark:text-white">
@@ -449,7 +448,7 @@ const OverTimeDetail = ({
                         {referrerStatus === 'APPROVED' && (
                           <>
                             <span className="text-xs text-gray-400">
-                              Approved Date
+                              {tx('Approved Date')}
                             </span>
                             <span className="text-sm font-medium text-green-600 dark:text-white">
                               {formatDate(referrerDate)}
@@ -460,7 +459,7 @@ const OverTimeDetail = ({
                         {referrerStatus === 'REJECTED' && (
                           <>
                             <span className="text-xs text-gray-400">
-                              Rejected Date
+                              {tx('Rejected Date')}
                             </span>
                             <span className="text-sm font-medium text-red-600 dark:text-white">
                               {formatDate(referrerDate)}
@@ -477,7 +476,7 @@ const OverTimeDetail = ({
                     </div>
                   ) : (
                     <p className="text-sm text-gray-400">
-                      No referrer assigned
+                      {tx('No referrer assigned')}
                     </p>
                   )}
                 </div> */}
@@ -503,7 +502,7 @@ const OverTimeDetail = ({
                               setIsConfirmModalOpen(true);
                             }}
                           >
-                            <p>Reject</p>
+                            <p>{tx('Reject')}</p>
                           </Button>
                           {!isApprovedByCurrentManager(leaveDetailList) && (
                             <Button
@@ -518,7 +517,7 @@ const OverTimeDetail = ({
                                 setIsConfirmModalOpen(true);
                               }}
                             >
-                              <p>Approve</p>
+                              <p>{tx('Approve')}</p>
                             </Button>
                           )}
                         </>
@@ -538,7 +537,7 @@ const OverTimeDetail = ({
                                 setIsConfirmModalOpen(true);
                               }}
                             >
-                              <p>Reject</p>
+                              <p>{tx('Reject')}</p>
                             </Button>
                           </>
                         )}

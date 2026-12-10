@@ -6,7 +6,6 @@ import { cn } from '@/lib/utils';
 import { Dispatch, SetStateAction, useEffect, useState } from 'react';
 import { useSidebar } from '@/hooks/useSidebar';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
-import Image from 'next/image';
 import { fetchDeviceApprovals } from '@/backend/deviceManage';
 import {
   setDevicePendingRefreshCallback,
@@ -15,12 +14,12 @@ import {
   setOvertimePendingRefreshCallback
 } from '@/lib/deviceRefresh';
 import { getListUsers } from '@/backend/ihttp';
-import { getLockAccount } from '@/backend/BizWeb/signin';
+import { getLockAccount } from '@/backend/auth/signin';
+import { sharedRequest, invalidateShared } from '@/lib/sharedRequest';
 import { leaveManagementList } from '@/backend/leaveManage';
 import { allOverTimeRuquest } from '@/backend/overTime';
 import { useSelector } from 'react-redux';
 import { RootState } from '@/app/service/Redux/store/store';
-import { getAssetPath } from '@/lib/utils';
 import {
   Tooltip,
   TooltipContent,
@@ -28,21 +27,30 @@ import {
   TooltipTrigger
 } from './ui/tooltip';
 import {
-  Clock,
-  UserSquare,
-  DocumentCloud,
-  Note,
-  VideoTime,
-  UserMinus,
-  Setting4,
-  TimerStart,
-  Profile2User,
-  Warning2,
+  Element3,
+  CalendarTick,
+  DocumentText,
+  Timer1,
   Calendar2,
-  People,
-  ShieldTick,
   Hierarchy2,
-  Buildings2
+  Note,
+  TaskSquare,
+  Clock,
+  UserTick,
+  People,
+  Profile2User,
+  CalendarEdit,
+  Wallet3,
+  ShieldTick,
+  Setting4,
+  Mobile,
+  Buildings2,
+  TimerStart,
+  Briefcase,
+  TimerPause,
+  WatchStatus,
+  ScanBarcode,
+  Book1
 } from 'iconsax-react';
 import { DateValue, parseAbsoluteToLocal } from '@internationalized/date';
 import {
@@ -92,7 +100,9 @@ export function DashboardNav({
       }
 
       try {
-        const response = await fetchDeviceApprovals();
+        const response = await sharedRequest('badge:devices', () =>
+          fetchDeviceApprovals()
+        );
         const count = response?.data?.payload?.length || 0;
         setPendingDeviceCount(count);
         setDeviceCountLoaded(true);
@@ -103,7 +113,10 @@ export function DashboardNav({
     };
     checkPendingDevices();
     // Register the refresh callback
-    setDevicePendingRefreshCallback(checkPendingDevices);
+    setDevicePendingRefreshCallback((...args: any[]) => {
+      invalidateShared('badge:devices');
+      return (checkPendingDevices as any)(...args);
+    });
     return () => {
       setDevicePendingRefreshCallback(() => {});
     };
@@ -120,16 +133,18 @@ export function DashboardNav({
       }
 
       try {
-        const response = await getListUsers();
+        const response: any = await sharedRequest('badge:users', () =>
+          getListUsers()
+        );
         const pendingUsers =
           response?.data?.payload?.filter((user: any) => user.isUsed === 'N') ||
           [];
         // Also check for locked accounts
         let lockedCount = 0;
         try {
-          const appID = '666121c2bf39f079789ff754';
-          const useInttId = 'UTLZ_590';
-          const resLocked = await getLockAccount(appID, useInttId);
+          const resLocked: any = await sharedRequest('badge:locked', () =>
+            getLockAccount()
+          );
           const payload = resLocked?.data?.payload || [];
           lockedCount = payload.filter((entry: any) => {
             const count =
@@ -152,7 +167,11 @@ export function DashboardNav({
     };
     checkPendingUms();
     // Register the refresh callback
-    setUmsPendingRefreshCallback(checkPendingUms);
+    setUmsPendingRefreshCallback(() => {
+      invalidateShared('badge:users');
+      invalidateShared('badge:locked');
+      return checkPendingUms();
+    });
     return () => {
       setUmsPendingRefreshCallback(() => {});
     };
@@ -209,12 +228,15 @@ export function DashboardNav({
           endDate,
           pageable: {
             page: 0,
-            size: 50, // Large size to get all pending requests
+            size: 1, // only total_count is used (counted over the whole range on the server)
             sort: 'DESC'
           }
         };
 
-        const response: any = await leaveManagementList(request);
+        const response: any = await sharedRequest(
+          `badge:leave:${startDate}:${endDate}`,
+          () => leaveManagementList(request)
+        );
         const leaveRequests = response?.data?.payload?.data || [];
         // Filter for PENDING or REQUEST status (case-insensitive check)
         const pendingLeaves = response?.data?.payload?.total_count || 0;
@@ -229,7 +251,10 @@ export function DashboardNav({
     };
     checkPendingLeaves();
     // Register the refresh callback
-    setLeavePendingRefreshCallback(checkPendingLeaves);
+    setLeavePendingRefreshCallback((...args: any[]) => {
+      invalidateShared('badge:leave');
+      return (checkPendingLeaves as any)(...args);
+    });
     return () => {
       setLeavePendingRefreshCallback(() => {});
     };
@@ -288,12 +313,15 @@ export function DashboardNav({
           endDate,
           pageable: {
             page: 0,
-            size: 1000, // Large size to get all pending requests
+            size: 1, // only total_count is used (counted over the whole range on the server)
             sort: 'DESC'
           }
         };
 
-        const response: any = await allOverTimeRuquest(request);
+        const response: any = await sharedRequest(
+          `badge:ot:${startDate}:${endDate}`,
+          () => allOverTimeRuquest(request)
+        );
         const overtimeRequests = response?.data?.payload?.data || [];
         const pendingOvertime = response?.data?.payload?.total_count || 0;
         const count = pendingOvertime;
@@ -306,7 +334,10 @@ export function DashboardNav({
     };
     checkPendingOvertime();
     // Register the refresh callback
-    setOvertimePendingRefreshCallback(checkPendingOvertime);
+    setOvertimePendingRefreshCallback((...args: any[]) => {
+      invalidateShared('badge:ot');
+      return (checkPendingOvertime as any)(...args);
+    });
     return () => {
       setOvertimePendingRefreshCallback(() => {});
     };
@@ -316,439 +347,167 @@ export function DashboardNav({
     return null;
   }
 
-  const group1Titles = [
-    'Summary',
-    'Attendance',
-    'Leave',
-    'Overtime',
-    'Holiday',
-    'Organization'
-    // 'Calendar Department'
-  ];
-  const g2Label = [
-    'leavems',
-    'otms',
-    'attms',
-    'ums',
-    'devicems',
-    'leavebalances',
-    'snp',
-    'sdw',
-    'employees',
-    'roles',
-    'companies'
-  ];
-  const g3Label = ['schedule'];
-  const group1Items = items.filter((item) => group1Titles.includes(item.title));
-  const group2Items = items.filter((item) => g2Label.includes(item.label));
-  const group2AdminCoreLabels = [
-    'employees',
-    'ums',
-    'roles',
-    'devicems',
-    'companies'
-  ];
-  const group2AdminCoreItems = group2Items.filter((item) =>
-    group2AdminCoreLabels.includes(item.label)
-  );
-  const group2OtherItems = group2Items.filter(
-    (item) => !group2AdminCoreLabels.includes(item.label)
-  );
-  const group3Items = items.filter((item) => g3Label.includes(item.label));
+  const showText = isMobileNav || !isMinimized;
 
   const isPathActive = (href: string) => {
     if (!href) return false;
+    if (href === '/') return path === '/';
     return path === href || path.startsWith(`${href}/`);
   };
 
+  // Waiting work shown next to a menu: a number, or a dot when only "something waits" is known.
+  const badgeOf = (label: string): { count?: number; dot?: boolean } | null => {
+    if (label === 'leavems' && leaveCountLoaded && pendingLeaveCount > 0)
+      return { count: pendingLeaveCount };
+    if (label === 'otms' && overtimeCountLoaded && pendingOvertimeCount > 0)
+      return { count: pendingOvertimeCount };
+    // sign-up requests and locked accounts are handled on Employee Management → Accounts
+    if (label === 'employees' && umsCountLoaded && pendingUmsCount > 0)
+      return { count: pendingUmsCount };
+    if (label === 'devicems' && deviceCountLoaded && pendingDeviceCount > 0)
+      return { count: pendingDeviceCount };
+    return null;
+  };
+
+  const sections = NAV_SECTIONS.map((section) => ({
+    ...section,
+    items: section.labels
+      .map((label) => items.find((i) => i.label === label && i.href))
+      .filter(Boolean) as any[]
+  })).filter((section) => section.items.length > 0);
+
   return (
-    <nav className="grid items-start">
-      <TooltipProvider>
-        <div>
-          {group1Items.map(
-            (item, index) =>
-              item.href && (
-                <Tooltip key={index}>
-                  <TooltipTrigger asChild>
-                    <Link
-                      href={item.disabled ? '/' : item.href}
-                      className={`${cn(
-                        'flex items-center gap-4 overflow-hidden rounded-md py-3 text-[13px] font-semibold hover:bg-[#E5F2FF] hover:text-accent-foreground dark:hover:bg-accent',
-                        isPathActive(item.href)
-                          ? 'bg-[#E5F2FF] dark:bg-accent'
-                          : 'transparent',
-                        item.disabled && 'cursor-not-allowed opacity-80'
-                      )}`}
-                      onClick={() => {
-                        if (setOpen) setOpen(false);
-                      }}
-                    >
-                      {item.label === 'summary' && (
-                        <Note
-                          variant="Bold"
-                          size="18"
-                          color="#596AF4"
-                          className="ml-4"
-                        />
-                      )}
-                      {item.label === 'attendance' && (
-                        <UserSquare
-                          variant="Bold"
-                          size="18"
-                          className="ml-4"
-                          color="#596AF4"
-                        />
-                      )}
-                      {item.label === 'leave' && (
-                        <DocumentCloud
-                          size="18"
-                          variant="Bold"
-                          className="ml-4"
-                          color="#596AF4"
-                        />
-                      )}
-                      {item.label === 'overtime' && (
-                        <VideoTime
-                          variant="Bold"
-                          size="18"
-                          className="ml-4"
-                          color="#596AF4"
-                        />
-                      )}
-                      {item.label === 'khmerholiday' && (
-                        <Calendar2
-                          variant="Bold"
-                          size="18"
-                          className="ml-4"
-                          color="#596AF4"
-                        />
-                      )}
-                      {item.label === 'organization' && (
-                        <Hierarchy2
-                          size="20"
-                          variant="Bold"
-                          className="ml-4"
-                          color="#596AF4"
-                        />
-                      )}
-                      {item.label === 'calendardep' && (
-                        <Note
-                          variant="Bold"
-                          size="18"
-                          className="ml-4"
-                          color="#596AF4"
-                        />
-                      )}
-                      {isMobileNav || (!isMinimized && !isMobileNav) ? (
-                        <span className="mr-2 truncate">
-                          {[
-                            'summary',
-                            'attendance',
-                            'leave',
-                            'overtime',
-                            'calendardep',
-                            'khmerholiday',
-                            'organization'
-                          ].includes(item.label)
-                            ? navTitle(item)
-                            : ''}
+    <nav className="grid items-start" aria-label="Main">
+      <TooltipProvider delayDuration={0}>
+        {sections.map((section, sIndex) => (
+          <div key={section.key} className={sIndex === 0 ? '' : 'mt-5'}>
+            {showText ? (
+              <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+                {t(`nav.sec_${section.key}`)}
+              </p>
+            ) : (
+              sIndex > 0 && <hr className="mx-3 mb-3 border-gray-200" />
+            )}
+            <div className="space-y-0.5">
+              {section.items.map((item) => {
+                const active = isPathActive(item.href);
+                const Icon = NAV_ICONS[item.label] || Note;
+                const badge = badgeOf(item.label);
+                return (
+                  <Tooltip key={item.label}>
+                    <TooltipTrigger asChild>
+                      <Link
+                        href={item.disabled ? '/' : item.href}
+                        aria-current={active ? 'page' : undefined}
+                        className={cn(
+                          'group relative flex h-10 items-center gap-3 rounded-lg px-3 text-[13px] transition-colors',
+                          active
+                            ? 'bg-indigo-50 font-semibold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300'
+                            : 'font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-white/5',
+                          !showText && 'justify-center px-0',
+                          item.disabled && 'cursor-not-allowed opacity-60'
+                        )}
+                        onClick={() => {
+                          if (setOpen) setOpen(false);
+                        }}
+                      >
+                        {active && (
+                          <span className="absolute left-0 top-2 h-6 w-[3px] rounded-r-full bg-indigo-600" />
+                        )}
+                        <span className="relative flex shrink-0">
+                          <Icon
+                            size={20}
+                            variant={active ? 'Bold' : 'Linear'}
+                            color={active ? '#4F46E5' : 'currentColor'}
+                          />
+                          {!showText && badge && (
+                            <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-red-500 ring-2 ring-background" />
+                          )}
                         </span>
-                      ) : null}
-                    </Link>
-                  </TooltipTrigger>
-                  <TooltipContent
-                    align="center"
-                    side="right"
-                    sideOffset={8}
-                    className={!isMinimized ? 'hidden' : 'inline-block'}
-                  >
-                    {navTitle(item)}
-                  </TooltipContent>
-                </Tooltip>
-              )
-          )}
-        </div>
-
-        <div className="mb-4 mt-4 flex items-center justify-center">
-          {isMobileNav || (!isMinimized && !isMobileNav) ? (
-            <div className="flex w-full flex-row items-center ">
-              <hr className="flex-grow" />
-              {/* <span className="mx-2 truncate text-[14px] font-semibold">
-                Admin
-              </span> */}
-              <hr className="flex-grow" />
-            </div>
-          ) : null}
-        </div>
-
-        <div>
-          {group2OtherItems.map(
-            (item, index) =>
-              item.href && (
-                <Tooltip key={index}>
-                  <TooltipTrigger asChild>
-                    <Link
-                      href={item.disabled ? '/' : item.href}
-                      className={`${cn(
-                        'flex items-center gap-4 overflow-hidden rounded-md py-3 text-[13px] font-semibold hover:bg-[#E5F2FF] hover:text-accent-foreground dark:hover:bg-accent',
-                        isPathActive(item.href)
-                          ? 'bg-[#E5F2FF] dark:bg-accent'
-                          : 'transparent',
-                        item.disabled && 'cursor-not-allowed opacity-80'
-                      )}`}
-                      onClick={() => {
-                        if (setOpen) setOpen(false);
-                      }}
+                        {showText && (
+                          <>
+                            <span className="truncate">{navTitle(item)}</span>
+                            {badge && (
+                              <span className="ml-auto inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] font-semibold text-white">
+                                {badge.count && badge.count > 99
+                                  ? '99+'
+                                  : badge.count}
+                              </span>
+                            )}
+                          </>
+                        )}
+                      </Link>
+                    </TooltipTrigger>
+                    <TooltipContent
+                      align="center"
+                      side="right"
+                      sideOffset={8}
+                      className={showText ? 'hidden' : 'inline-block'}
                     >
-                      {item.label === 'leavems' && (
-                        <UserMinus
-                          variant="Bold"
-                          size="18"
-                          color="#596AF4"
-                          className="ml-4"
-                        />
-                      )}
-                      {item.label === 'sdw' && (
-                        <UserSquare
-                          variant="Bold"
-                          size="18"
-                          className="ml-4"
-                          color="#596AF4"
-                        />
-                      )}
-                      {item.label === 'otms' && (
-                        <Clock
-                          variant="Bold"
-                          size="18"
-                          className="ml-4"
-                          color="#596AF4"
-                        />
-                      )}
-                      {item.label === 'attms' && (
-                        // <Note
-                        //   size="18"
-                        //   variant="Bold"
-                        //   className="ml-4"
-                        //   color="#596AF4"
-                        // />
-                        <Image
-                          src={getAssetPath('/svg/attms.svg')}
-                          alt="Attendance"
-                          className="ml-4"
-                          width={20}
-                          height={20}
-                        />
-                      )}
-                      {item.label === 'leavebalances' && (
-                        <UserMinus
-                          variant="Bold"
-                          size="18"
-                          color="#596AF4"
-                          className="ml-4"
-                        />
-                      )}
-                      {item.label === 'snp' && (
-                        <Setting4
-                          size="18"
-                          variant="Bold"
-                          className="ml-4"
-                          color="#596AF4"
-                        />
-                      )}
-                      {isMobileNav || (!isMinimized && !isMobileNav) ? (
-                        <div className="mr-2 flex items-center gap-2">
-                          <span className="truncate">{navTitle(item)}</span>
-                          {item.label === 'leavems' &&
-                            leaveCountLoaded &&
-                            pendingLeaveCount > 0 && (
-                              // <span className="flex h-2 w-2 items-center justify-center rounded-full bg-red-600 text-xs text-white"></span>
-                              <p className="text-xs text-red-600">
-                                {pendingLeaveCount}+
-                              </p>
-                            )}
-                          {item.label === 'otms' &&
-                            overtimeCountLoaded &&
-                            pendingOvertimeCount > 0 && (
-                              <p className="text-xs text-red-600">
-                                {pendingOvertimeCount}+
-                              </p>
-                            )}
-                        </div>
-                      ) : null}
-                    </Link>
-                  </TooltipTrigger>
-                  <TooltipContent
-                    align="center"
-                    side="right"
-                    sideOffset={8}
-                    className={!isMinimized ? 'hidden' : 'inline-block'}
-                  >
-                    {navTitle(item)}
-                  </TooltipContent>
-                </Tooltip>
-              )
-          )}
-        </div>
-
-        {group2AdminCoreItems.length > 0 && (
-          <div className="mb-4 mt-4 flex items-center justify-center">
-            {isMobileNav || (!isMinimized && !isMobileNav) ? (
-              <div className="flex w-full flex-row items-center">
-                <hr className="flex-grow" />
-                <span className="mx-2 truncate text-[14px] font-semibold text-gray-500">
-                  {t('nav.admin')}
-                </span>
-                <hr className="flex-grow" />
-              </div>
-            ) : null}
+                      {navTitle(item)}
+                      {badge?.count ? ` (${badge.count})` : ''}
+                    </TooltipContent>
+                  </Tooltip>
+                );
+              })}
+            </div>
           </div>
-        )}
-
-        <div>
-          {group2AdminCoreItems.map(
-            (item, index) =>
-              item.href && (
-                <Tooltip key={index}>
-                  <TooltipTrigger asChild>
-                    <Link
-                      href={item.disabled ? '/' : item.href}
-                      className={`${cn(
-                        'flex items-center gap-4 overflow-hidden rounded-md py-3 text-[13px] font-semibold hover:bg-[#E5F2FF] hover:text-accent-foreground dark:hover:bg-accent',
-                        isPathActive(item.href)
-                          ? 'bg-[#E5F2FF] dark:bg-accent'
-                          : 'transparent',
-                        item.disabled && 'cursor-not-allowed opacity-80'
-                      )}`}
-                      onClick={() => {
-                        if (setOpen) setOpen(false);
-                      }}
-                    >
-                      {item.label === 'employees' && (
-                        <People
-                          size="20"
-                          variant="Bold"
-                          className="ml-4"
-                          color="#596AF4"
-                        />
-                      )}
-                      {item.label === 'roles' && (
-                        <ShieldTick
-                          size="20"
-                          variant="Bold"
-                          className="ml-4"
-                          color="#596AF4"
-                        />
-                      )}
-                      {item.label === 'companies' && (
-                        <Buildings2
-                          size="20"
-                          variant="Bold"
-                          className="ml-4"
-                          color="#596AF4"
-                        />
-                      )}
-                      {item.label === 'ums' && (
-                        <Profile2User
-                          size="20"
-                          variant="Bold"
-                          className="ml-4"
-                          color="#596AF4"
-                        />
-                      )}
-                      {item.label === 'devicems' && (
-                        <Image
-                          src={getAssetPath('/svg/device.svg')}
-                          alt="Device"
-                          className="ml-4"
-                          width={20}
-                          height={20}
-                        />
-                      )}
-                      {isMobileNav || (!isMinimized && !isMobileNav) ? (
-                        <div className="mr-2 flex items-center gap-2">
-                          <span className="truncate">{navTitle(item)}</span>
-                          {item.label === 'devicems' &&
-                            deviceCountLoaded &&
-                            pendingDeviceCount > 0 && (
-                              <span className="flex h-2 w-2 items-center justify-center rounded-full bg-red-600 text-xs text-white"></span>
-                            )}
-                          {item.label === 'ums' &&
-                            umsCountLoaded &&
-                            pendingUmsCount > 0 && (
-                              <span className="flex h-2 w-2 items-center justify-center rounded-full bg-red-600 text-xs text-white"></span>
-                            )}
-                        </div>
-                      ) : null}
-                    </Link>
-                  </TooltipTrigger>
-                  <TooltipContent
-                    align="center"
-                    side="right"
-                    sideOffset={8}
-                    className={!isMinimized ? 'hidden' : 'inline-block'}
-                  >
-                    {navTitle(item)}
-                  </TooltipContent>
-                </Tooltip>
-              )
-          )}
-        </div>
-
-        <div className="mb-4 mt-4 flex items-center justify-center">
-          {isMobileNav || (!isMinimized && !isMobileNav) ? (
-            <div className="flex w-full flex-row items-center">
-              {/* <hr className="flex-grow" />
-              <span className="mx-2 truncate text-[14px] font-semibold">
-                Advanced Feature
-              </span> */}
-              {/* <hr className="flex-grow" /> */}
-            </div>
-          ) : null}
-        </div>
-
-        <div>
-          {group3Items.map(
-            (item, index) =>
-              item.href && (
-                <Tooltip key={index}>
-                  <TooltipTrigger asChild>
-                    <Link
-                      href={item.disabled ? '/' : item.href}
-                      className={`${cn(
-                        'flex items-center gap-4 overflow-hidden rounded-md py-3 text-[13px] font-semibold hover:bg-accent hover:text-accent-foreground',
-                        isPathActive(item.href) ? 'bg-accent' : 'transparent',
-                        item.disabled && 'cursor-not-allowed opacity-80'
-                      )}`}
-                      onClick={() => {
-                        if (setOpen) setOpen(false);
-                      }}
-                    >
-                      {item.label === 'schedule' && (
-                        <TimerStart
-                          variant="Bold"
-                          size="18"
-                          color="#596AF4"
-                          className="ml-4"
-                        />
-                      )}
-                      {isMobileNav || (!isMinimized && !isMobileNav) ? (
-                        <span className="mr-2 truncate">{navTitle(item)}</span>
-                      ) : null}
-                    </Link>
-                  </TooltipTrigger>
-                  <TooltipContent
-                    align="center"
-                    side="right"
-                    sideOffset={8}
-                    className={!isMinimized ? 'hidden' : 'inline-block'}
-                  >
-                    {navTitle(item)}
-                  </TooltipContent>
-                </Tooltip>
-              )
-          )}
-        </div>
+        ))}
       </TooltipProvider>
     </nav>
   );
 }
+
+/**
+ * Sidebar sections, in the order a user meets them: their own work, what they approve, the
+ * people they manage, the company's setup, and the platform. A section shows only when the
+ * user's role gives them at least one of its menus.
+ */
+const NAV_SECTIONS: { key: string; labels: string[] }[] = [
+  {
+    key: 'workspace',
+    labels: [
+      'summary',
+      'calendar',
+      'attendance',
+      'checkin',
+      'leave',
+      'overtime',
+      'organization',
+      'policies'
+    ]
+  },
+  // requests waiting for a decision, device sign-ins included
+  { key: 'approvals', labels: ['leavems', 'otms', 'attms', 'devicems'] },
+  { key: 'people', labels: ['employees', 'ums'] },
+  // one Settings page: company profile, sign-in, roles, and leave / overtime / attendance operations
+  { key: 'company', labels: ['snp', 'schedule'] },
+  { key: 'platform', labels: ['companies'] }
+];
+
+const NAV_ICONS: Record<string, any> = {
+  summary: Element3,
+  attendance: CalendarTick,
+  checkin: ScanBarcode,
+  policies: Book1,
+  leave: DocumentText,
+  overtime: Timer1,
+  calendar: Calendar2,
+  leaveops: Briefcase,
+  overtimeops: TimerPause,
+  attendanceops: WatchStatus,
+  organization: Hierarchy2,
+  calendardep: Note,
+  leavems: TaskSquare,
+  otms: Clock,
+  attms: UserTick,
+  employees: People,
+  ums: Profile2User,
+  sdw: CalendarEdit,
+  leavebalances: Wallet3,
+  roles: ShieldTick,
+  snp: Setting4,
+  devicems: Mobile,
+  schedule: TimerStart,
+  companies: Buildings2
+};

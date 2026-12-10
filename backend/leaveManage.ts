@@ -131,17 +131,17 @@ export const updateAnnualLeave = async (userId: number, leaveData: any) => {
 
 // Update annual leave balance for multiple users using the correct API endpoint
 export const updateAnnualLeaveBalanceMultiple = async (request: {
-  bizplay_id: string | string[];
+  login_id: string | string[];
   annual_leave_balance: number;
 }) => {
   try {
     let queryString = '';
-    if (Array.isArray(request.bizplay_id)) {
-      request.bizplay_id.forEach((id, index) => {
-        queryString += `${index === 0 ? '' : '&'}bizplay_id=${id}`;
+    if (Array.isArray(request.login_id)) {
+      request.login_id.forEach((id, index) => {
+        queryString += `${index === 0 ? '' : '&'}login_id=${id}`;
       });
     } else {
-      queryString += `bizplay_id=${request.bizplay_id}`;
+      queryString += `login_id=${request.login_id}`;
     }
     queryString += `&annual_leave_balance=${request.annual_leave_balance}`;
     const response = await ihttps.put(

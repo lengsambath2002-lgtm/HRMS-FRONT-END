@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n/tableKm';
 
 import React from 'react';
 import { ChevronDownIconbold } from '../tables/table/ChevronDownIcon';
@@ -354,7 +355,9 @@ export const Pagination: React.FC<PaginationProps> = ({
         </nav>
       </div>
       <div className="flex items-center gap-4">
-        <span className="text-sm">Total {totalRecords} records</span>
+        <span className="text-sm">
+          {tx('Total')} {totalRecords} {tx('records')}
+        </span>
         <div ref={dropdownRef} className="relative z-10">
           <div
             className="flex w-[78px] items-center justify-between rounded-[6px] bg-white px-4 py-2 text-sm text-black dark:bg-[#222222] dark:text-white"

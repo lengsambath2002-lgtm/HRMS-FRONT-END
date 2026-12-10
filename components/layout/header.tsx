@@ -29,11 +29,10 @@ import {
   isAccountSync,
   login,
   updateNewPassword
-} from '@/backend/BizWeb/signin';
+} from '@/backend/auth/signin';
 import { usePathname, useRouter } from 'next/navigation';
-import kosignLogo from '@/public/logo/kosign.png';
-import { DEFAULT_BRAND_COLOR, useBranding } from '@/hooks/useBranding';
-import kosign from '../../public/logo/kosign.png';
+import AppLogo, { ProductWordmark } from '@/components/brand/AppLogo';
+import { useBranding } from '@/hooks/useBranding';
 import { useDispatch, useSelector } from 'react-redux';
 import { RootState } from '@/app/service/Redux/store/store';
 import {
@@ -46,13 +45,12 @@ import React, { useEffect, useState, useRef } from 'react';
 import {
   Eye,
   EyeOff,
-  HelpCircle,
   Loader2,
   LogOut,
   Smartphone,
   UserIcon
 } from 'lucide-react';
-import { useUserSession } from '@/backend/BizWeb/UserSession';
+import { useUserSession } from '@/backend/auth/UserSession';
 import LanguageSwitcher from './LanguageSwitcher';
 import {
   useI18n,
@@ -63,11 +61,7 @@ import toast from 'react-hot-toast';
 import { getSession } from '@/backend/ihttp';
 import LocationSettingsModal from '@/components/modal/LocationSettingsModal';
 import { getLoggedInUserSummary } from '@/backend/login';
-import {
-  compareUserInfo,
-  removeAccount,
-  syncUserInfo
-} from '@/backend/userManage';
+import { removeAccount } from '@/backend/userManage';
 import NotificationPanel from '@/components/notification/NotificationPanel';
 import { getApprover } from '@/backend/managerapproved';
 import { Switch } from '@/components/ui/switch';
@@ -96,6 +90,9 @@ export default function Header() {
     setUserSession,
     loading: sessionLoading
   } = useUserSession();
+  // The signed-in user's company (used by the email-code and password flows below)
+  const myOrgId: string | undefined =
+    userSessionCustom?.use_intt_id || userSessionCustom?.useInttId;
   const { t } = useI18n();
   const [loadingBtn, setLoadingBtn] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
@@ -139,17 +136,12 @@ export default function Header() {
   const [imageLoaded, setImageLoaded] = useState(false);
   const [imageError, setImageError] = useState(false);
   const [isPoliciesOpen, setIsPoliciesOpen] = useState(false);
-  const [isSyncing, setIsSyncing] = useState(false);
   const [isPasswordFocused, setIsPasswordFocused] = useState(false);
-  const [compareUserInfoResponse, setCompareUserInfoResponse] =
-    useState<any>(null);
   const [mobileAppOpen, setMobileAppOpen] = useState(false);
   const [appVersionData, setAppVersionData] = useState<
     ListPublicAppVersionResponse['data'] | null
   >(null);
   const [appVersionLoading, setAppVersionLoading] = useState(false);
-  const userId = currentUserData?.userId;
-  const organizationId = userSessionCustom?.use_intt_id;
 
   const fetchAppVersion = async () => {
     setAppVersionLoading(true);
@@ -170,54 +162,6 @@ export default function Header() {
     if (!appVersionData) fetchAppVersion();
   };
 
-  //Compare user info – only call when both userId and organizationId are available
-  const fetchCompareUserInfo = async () => {
-    if (!userId || !organizationId) return;
-    try {
-      const response = await compareUserInfo(userId, organizationId);
-      setCompareUserInfoResponse(response?.payload);
-    } catch (error: any) {}
-  };
-
-  useEffect(() => {
-    if (!userId || !organizationId) return;
-    fetchCompareUserInfo();
-  }, [currentUserData?.userId, userSessionCustom?.use_intt_id]);
-
-  //sync employee
-  const handleSyncEmployee = async () => {
-    setIsSyncing(true);
-    try {
-      const response = await syncUserInfo(
-        currentUserData?.userId,
-        userSessionCustom?.use_intt_id
-      );
-      toast.success(response?.message);
-      // Re-fetch compare so "Sync Employee" and red indicator hide when isChanged becomes 'N'
-      const compareRes = await compareUserInfo(
-        currentUserData?.userId,
-        userSessionCustom?.use_intt_id
-      );
-      const comparePayload = compareRes?.payload;
-      setCompareUserInfoResponse(comparePayload);
-      // Merge updated authResponse into current session so UI shows new data immediately
-      // (getSession() may still return cached old data until next login)
-      if (comparePayload?.authResponse && userSessionCustom) {
-        const auth = comparePayload.authResponse;
-        const updatedSession = {
-          ...userSessionCustom,
-          ...auth,
-          // Keep snake_case used by the app if backend returns use_INTT_ID
-          ...(auth.use_INTT_ID && { use_intt_id: auth.use_INTT_ID })
-        };
-        setUserSession(updatedSession);
-      }
-    } catch (error: any) {
-      toast.error(error?.data?.message);
-    } finally {
-      setIsSyncing(false);
-    }
-  };
   // Web push notification hook
   const {
     isSubscribed,
@@ -467,17 +411,17 @@ export default function Header() {
     setLoadingBtn(true);
 
     try {
-      const isSync = await isAccountSync(otpId, 'UTLZ_590');
+      const isSync = await isAccountSync(otpId, myOrgId);
       if (!isSync.data) {
         setLoadingBtn(false);
         showToast('Account is not synchronized');
         return;
       }
 
-      const res = await login({ userId: otpId, useInttId: 'UTLZ_590' });
+      const res = await login({ userId: otpId, useInttId: myOrgId });
 
       if (res.status === 200) {
-        const user = await detailUser(otpId, 'UTLZ_590');
+        const user = await detailUser(otpId, myOrgId);
         let maskedEmail = user.data.payload.eml.replace(
           /(?<=.{4})(.*)(?=\d{2}@)/,
           (match: string) => '*'.repeat(match.length)
@@ -509,7 +453,7 @@ export default function Header() {
     try {
       const response = await removeAccount(
         userSessionCustom.userId,
-        'UTLZ_590',
+        myOrgId,
         otp
       );
       if (response) {
@@ -551,7 +495,7 @@ export default function Header() {
     try {
       const response = await authorized({
         userId: otpId,
-        useInttId: 'UTLZ_590',
+        useInttId: myOrgId,
         optCode: otp
         // redirect: true
       });
@@ -559,7 +503,7 @@ export default function Header() {
       if (response.status === 200) {
         const updateResponse = await updateNewPassword(
           userSessionCustom.userId,
-          'UTLZ_590',
+          myOrgId,
           password,
           userSessionCustom.token
         )
@@ -796,7 +740,7 @@ export default function Header() {
     setIsRemoveAccountLoading(true);
 
     try {
-      const isSync = await isAccountSync(otpId, 'UTLZ_590');
+      const isSync = await isAccountSync(otpId, myOrgId);
       if (!isSync.data) {
         setIsRemoveAccountLoading(false);
         setIsDropdownOpen(false);
@@ -804,10 +748,10 @@ export default function Header() {
         return;
       }
 
-      const res = await login({ userId: otpId, useInttId: 'UTLZ_590' });
+      const res = await login({ userId: otpId, useInttId: myOrgId });
 
       if (res.status === 200) {
-        const user = await detailUser(otpId, 'UTLZ_590');
+        const user = await detailUser(otpId, myOrgId);
         let maskedEmail = user.data.payload.eml.replace(
           /(?<=.{4})(.*)(?=\d{2}@)/,
           (match: string) => '*'.repeat(match.length)
@@ -861,7 +805,7 @@ export default function Header() {
     if (attempt > 0) {
       setMLoading(true);
 
-      login({ userId: otpId, useInttId: 'UTLZ_590' })
+      login({ userId: otpId, useInttId: myOrgId })
         .then((res) => {
           if (res.status === 200) {
             toast.success('Your OTP code is on its way. Check your messages!');
@@ -905,7 +849,7 @@ export default function Header() {
     if (attempt > 0) {
       setMLoading(true);
 
-      login({ userId: otpId, useInttId: 'UTLZ_590' })
+      login({ userId: otpId, useInttId: myOrgId })
         .then((res) => {
           if (res.status === 200) {
             toast.success('Your OTP code is on its way. Check your messages!');
@@ -1091,37 +1035,26 @@ export default function Header() {
     };
   }, [userSessionCustom]);
 
-  // const titleMap: Record<string, string> = {
-  //   '/': 'KOSIGN | SUMMARY',
-  //   '/summary/attendance': 'KOSIGN | ATTENDANCE HISTORY',
-  //   '/summary/leave': 'KOSIGN | LEAVE HISTORY',
-  //   '/summary/overtime': 'KOSIGN | OVERTIME HISTORY',
-  //   '/admin/leavems': 'KOSIGN | REQUEST LEAVE HISTORY',
-  //   '/admin/otms': 'KOSIGN | REQUEST OVERTIME HISTORY',
-  //   '/admin/attms': 'KOSIGN | MY DEPARTMENT ATTENDANCE'
-  // };
-  // const pathname = usePathname();
-  // const title = titleMap[pathname] ?? 'KOSIGN (CAMBODIA) INVESTMENT CO., LTD';
-  const titleMap: Record<string, [string, string?]> = {
-    '/': ['KOSIGN', 'SUMMARY'],
-    '/summary/attendance': ['KOSIGN', 'ATTENDANCE HISTORY'],
-    '/summary/leave': ['KOSIGN', 'LEAVE HISTORY'],
-    '/summary/overtime': ['KOSIGN', 'OVERTIME HISTORY'],
-    '/admin/holiday': ['KOSIGN', 'HOLIDAY'],
-    '/admin/leavems': ['KOSIGN', 'REQUEST LEAVE HISTORY'],
-    '/admin/otms': ['KOSIGN', 'REQUEST OVERTIME HISTORY'],
-    '/admin/attms': ['KOSIGN', 'MY DEPARTMENT ATTENDANCE'],
-    '/admin/ums': ['KOSIGN', 'MANAGE USER'],
-    '/admin/devicems': ['KOSIGN', 'MANAGE DEVICE']
+  // Page titles shown after the CO-HR wordmark: the same (translated) name as the page's sidebar item
+  const titleMap: Record<string, string> = {
+    '/': 'summary',
+    '/summary/attendance': 'attendance',
+    '/summary/leave': 'leave',
+    '/summary/overtime': 'overtime',
+    '/admin/leavems': 'leavems',
+    '/admin/otms': 'otms',
+    '/admin/attms': 'attms',
+    '/admin/devicems': 'devicems'
   };
   const pathname = usePathname();
-  const brand = useBranding(typeof window !== 'undefined' ? localStorage.getItem('tid') : null);
-  // Show the signed-in user's company (several companies share WEHR).
-  const companyName: string | undefined = userSessionCustom?.companyName;
-  const mapped = titleMap[pathname];
-  const [left, right] = mapped
-    ? [companyName || mapped[0], mapped[1]]
-    : [companyName || 'KOSIGN (CAMBODIA) INVESTMENT CO., LTD'];
+  // keeps the company's brand colour (--brand) applied on every page
+  useBranding(
+    typeof window !== 'undefined' ? localStorage.getItem('tid') : null
+  );
+  // The top bar is the platform's (CO-HR); the signed-in company's logo and name are in the sidebar.
+  const right: string | undefined = titleMap[pathname]
+    ? t(`nav.${titleMap[pathname]}`).toUpperCase()
+    : undefined;
 
   if (sessionLoading) {
     return (
@@ -1146,28 +1079,10 @@ export default function Header() {
     <div className="supports-backdrop-blur:bg-background/60 fixed left-0 right-0 top-0 z-20 border-b bg-background/95 backdrop-blur">
       <nav className="flex h-16 items-center justify-between px-4">
         <div className="hidden lg:block">
-          <span
-            className="flex items-center gap-2 text-[16px] font-semibold dark:text-white"
-            style={{ color: brand?.brandColor || DEFAULT_BRAND_COLOR }}
-          >
-            {brand?.logo ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={brand.logo} alt="Company logo" className="h-[35px] max-w-[120px] object-contain" />
-            ) : brand?.name ? (
-              <span
-                className="flex h-[35px] w-[35px] items-center justify-center rounded-lg text-sm font-bold text-white"
-                style={{ background: brand.brandColor || DEFAULT_BRAND_COLOR }}
-              >
-                {brand.name.trim().charAt(0).toUpperCase()}
-              </span>
-            ) : (
-              <Image width={35} height={35} alt="Logo" src={kosign} />
-            )}
-            {/* {`KOSIGN (CAMBODIA) INVESTMENT CO., LTD`} */}
-            {/* {title} */}
-            {left}
+          <span className="flex items-center gap-3 text-[15px] font-semibold text-gray-500 dark:text-gray-300">
+            <ProductWordmark size={32} />
             {right && (
-              <span className="align-middle text-[10px] font-thin">|</span>
+              <span className="h-5 w-px bg-gray-200 dark:bg-gray-700" />
             )}
             {right}
             {pathname === '/' && (
@@ -1330,13 +1245,8 @@ export default function Header() {
                         onClick={openLocationSettings}
                       >
                         <span className="flex items-center gap-2 dark:text-white">
-                          <Image
-                            width={20}
-                            height={20}
-                            alt="NextUI hero Image"
-                            src={kosign}
-                          />
-                          {`Kosign Address`}
+                          <AppLogo size={20} />
+                          Company location
                         </span>
                       </DropdownMenuItem>
                     )}
@@ -1354,13 +1264,6 @@ export default function Header() {
                 </DropdownMenuContent>
                 {/* <div className='flex items-center gap-2'> */}
                 <div className="flex flex-col items-center justify-center">
-                  {/* show only when isChange = 'Y' */}
-                  {compareUserInfoResponse?.isChanged === 'Y' && (
-                    <HelpCircle
-                      className="h-4 w-4 text-red-600"
-                      strokeWidth={2}
-                    />
-                  )}
                   <ThemeToggle />
                 </div>
                 {/* </div> */}
@@ -1411,24 +1314,6 @@ export default function Header() {
                   </p>
                 </ModalHeader>
                 <ModalBody className="custom-scroll min-h-0 flex-1 gap-0 overflow-y-auto px-6">
-                  {/* Sync Employee Button show only when isChange = 'Y' */}
-                  {compareUserInfoResponse?.isChanged === 'Y' && (
-                    <div className="flex justify-end">
-                      <button
-                        onClick={handleSyncEmployee}
-                        className="h-7 rounded-lg bg-blue-600 px-2 text-sm text-white hover:bg-blue-700"
-                      >
-                        {isSyncing ? (
-                          <div
-                            className="h-5 w-5 animate-spin rounded-full border-b-2 border-blue-600"
-                            aria-hidden
-                          />
-                        ) : (
-                          'Sync Employee'
-                        )}
-                      </button>
-                    </div>
-                  )}
                   <Divider className="my-2" />
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
@@ -1638,13 +1523,7 @@ export default function Header() {
               <>
                 <ModalBody>
                   <div className="flex flex-col items-center justify-center gap-4 p-4">
-                    <Image
-                      src={kosignLogo}
-                      alt="logo"
-                      width={200}
-                      height={200}
-                      className="w-[16%] dark:hidden"
-                    />
+                    <AppLogo size={56} />
                     <p className="text-black dark:text-white">{`One-Time Password`}</p>
                     <HStack>
                       <PinInput key={pinInputKey}>
@@ -1715,13 +1594,7 @@ export default function Header() {
               <>
                 <ModalBody>
                   <div className="flex flex-col items-center justify-center gap-4 p-4">
-                    <Image
-                      src={kosignLogo}
-                      alt="logo"
-                      width={200}
-                      height={200}
-                      className="w-[16%] dark:hidden"
-                    />
+                    <AppLogo size={56} />
                     <p className="text-black dark:text-white">{`Remove Account - One-Time Password`}</p>
                     <HStack>
                       <PinInput key={pinInputKey}>
@@ -1831,7 +1704,7 @@ export default function Header() {
                   <TabsContent value="aos" className="mt-0">
                     {(() => {
                       const playStoreUrl =
-                        'https://play.google.com/store/apps/details?id=com.kosign.wehrmanagement';
+                        process.env.NEXT_PUBLIC_PLAY_STORE_URL || '';
                       const systemEnv = process.env.SYSTEM_ENV;
 
                       let link = playStoreUrl;

@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n/tableKm';
 import React, { useEffect, useState } from 'react';
 import {
   Modal,
@@ -87,17 +88,17 @@ export default function ApprovalModal({
 
       try {
         setIsFetchingManagers(true);
-        const bizplayIds = Array.from(userIdList).filter(
+        const loginIds = Array.from(userIdList).filter(
           (id) => id && id.trim() !== ''
         );
 
         // Don't make API call if no valid IDs
-        if (bizplayIds.length === 0) {
+        if (loginIds.length === 0) {
           setSelectedManagers([]);
           setIsFetchingManagers(false);
           return;
         }
-        const response = await getUserWithManager(bizplayIds);
+        const response = await getUserWithManager(loginIds);
         let managersData: any[] = [];
         if (response?.data?.payload && Array.isArray(response.data.payload)) {
           managersData = response.data.payload.flatMap((userItem: any) => {
@@ -149,19 +150,19 @@ export default function ApprovalModal({
                   manager.name ||
                   manager.fullName ||
                   manager.FLNM ||
-                  manager.bizplayId ||
+                  manager.loginId ||
                   '',
                 profilePhoto: manager.profilePhoto || manager.prfl_PHTG || '',
                 department: manager.department || null,
                 email: manager.email || manager.EML || '',
-                bizplayId: manager.bizplayId || ''
+                loginId: manager.loginId || ''
               };
             })
-            .filter((m: User) => m.bizplayId && m.bizplayId.trim() !== ''); // Filter out invalid entries
-          // Remove duplicates by bizplayId
+            .filter((m: User) => m.loginId && m.loginId.trim() !== ''); // Filter out invalid entries
+          // Remove duplicates by loginId
           const uniqueManagers = mappedManagers.filter(
             (manager, index, self) =>
-              index === self.findIndex((m) => m.bizplayId === manager.bizplayId)
+              index === self.findIndex((m) => m.loginId === manager.loginId)
           );
           setSelectedManagers(uniqueManagers);
         } else {
@@ -184,14 +185,14 @@ export default function ApprovalModal({
       return;
     }
 
-    const bizplayIds = Array.from(userIdList);
+    const loginIds = Array.from(userIdList);
     // if (selectedManagers.length === 0) {
     //   toast.error('No manager selected');
     //   return;
     // }
     // Check if any selected user is trying to assign themselves as manager
-    const selfAssigned = bizplayIds.some((userId) =>
-      selectedManagers.some((manager) => manager.bizplayId === userId)
+    const selfAssigned = loginIds.some((userId) =>
+      selectedManagers.some((manager) => manager.loginId === userId)
     );
 
     if (selfAssigned) {
@@ -200,22 +201,19 @@ export default function ApprovalModal({
     }
 
     const managersPayload = selectedManagers.map((manager, index) => ({
-      managerBizplayId: manager.bizplayId,
+      managerLoginId: manager.loginId,
       level: index + 1
     }));
 
     try {
       setIsLoading(true);
       if (mode === 'assign') {
-        const response = await assignManagers(bizplayIds, managersPayload);
+        const response = await assignManagers(loginIds, managersPayload);
         toast.success(
           response?.data?.message || 'Manager assigned successfully'
         );
       } else {
-        const response1 = await updateAssignManagers(
-          bizplayIds,
-          managersPayload
-        );
+        const response1 = await updateAssignManagers(loginIds, managersPayload);
         toast.success(
           response1?.data?.message || 'Manager updated successfully'
         );
@@ -249,12 +247,12 @@ export default function ApprovalModal({
             </div>
             <ModalBody className="py-0">
               <Table
-                aria-label="Selected managers"
+                aria-label={tx('Selected managers')}
                 className="custom-scroll sticky-header-table overflow-auto rounded-2xl border border-gray-300 shadow-sm"
               >
                 <TableHeader>
                   <TableColumn>#</TableColumn>
-                  <TableColumn>Name</TableColumn>
+                  <TableColumn>{tx('Name')}</TableColumn>
                   <TableColumn>
                     <div className="flex items-center justify-between">
                       Actions
@@ -265,14 +263,14 @@ export default function ApprovalModal({
                           className="text-red-600"
                           onClick={removeAll}
                         >
-                          Clear All
+                          {tx('Clear All')}
                         </Button>
                         <Button
                           size="sm"
                           variant="light"
                           onClick={() => setIsAssignModalOpen(true)}
                         >
-                          Select Manager
+                          {tx('Select Manager')}
                         </Button>
                       </div>
                     </div>
@@ -296,7 +294,7 @@ export default function ApprovalModal({
                   ) : selectedManagers.length === 0 ? (
                     <TableRow>
                       <TableCell className="text-center text-gray-500">
-                        No managers assigned
+                        {tx('No managers assigned')}
                       </TableCell>
                       <TableCell>-</TableCell>
                       <TableCell>-</TableCell>
@@ -304,7 +302,7 @@ export default function ApprovalModal({
                   ) : (
                     selectedManagers.map((manager: User, idx: number) => (
                       <TableRow
-                        key={manager.bizplayId ?? idx}
+                        key={manager.loginId ?? idx}
                         className="cursor-pointer"
                       >
                         <TableCell>{idx + 1}</TableCell>
@@ -351,7 +349,7 @@ export default function ApprovalModal({
                 onPress={closeModal}
                 className="h-8 rounded-lg border"
               >
-                Close
+                {tx('Close')}
               </Button>
               <Button
                 color="primary"
@@ -386,7 +384,7 @@ export default function ApprovalModal({
             const combined = [...prev, ...selected];
             // Remove duplicates
             const unique = combined.filter(
-              (v, i, a) => a.findIndex((x) => x.bizplayId === v.bizplayId) === i
+              (v, i, a) => a.findIndex((x) => x.loginId === v.loginId) === i
             );
             return unique;
           });

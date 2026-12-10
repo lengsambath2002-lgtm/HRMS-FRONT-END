@@ -1,4 +1,5 @@
 'use client';
+import { useI18n } from '@/lib/i18n/LanguageProvider';
 
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { DateRangePicker } from '@nextui-org/react';
@@ -119,6 +120,7 @@ const formatDisplayDate = (dateStr: string) => {
 };
 
 export default function HRAnnouncements() {
+  const { t } = useI18n();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(DEFAULT_ITEMS_PER_PAGE);
@@ -256,7 +258,7 @@ export default function HRAnnouncements() {
     <div className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-100 pb-3 dark:border-gray-800">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-gray-800 dark:text-gray-100">
-          HR Announcements
+          {t('sump.announcements')}
         </h2>
         <Button
           variant="outline"
@@ -271,7 +273,7 @@ export default function HRAnnouncements() {
       <div className="flex items-center gap-3">
         <Input
           type="text"
-          placeholder="Search..."
+          placeholder={t('sump.search')}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="h-8 min-w-0 flex-1 rounded-lg border-gray-200 text-sm dark:border-gray-700 dark:bg-gray-800/50 sm:max-w-[200px]"
@@ -351,9 +353,19 @@ export default function HRAnnouncements() {
             className="opacity-70"
           />
           <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">
-            No announcements found
+            {t('sump.noAnnouncements')}
           </p>
         </div>
+        {/* the "+" button lives in the filter row, so the form must exist here too */}
+        <AnnouncementFormDialog
+          id={formId}
+          open={formOpen}
+          onOpenChange={(open) => {
+            setFormOpen(open);
+            if (!open) setFormId(null);
+          }}
+          onSuccess={fetchAnnouncements}
+        />
       </div>
     );
   }

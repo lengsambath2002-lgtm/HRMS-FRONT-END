@@ -1,4 +1,5 @@
 'use client';
+import { confirmAction } from '@/components/ui/confirm';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Button,
@@ -35,8 +36,17 @@ import {
   Trash
 } from 'iconsax-react';
 import PageHeader, { StatusPill } from '@/components/management/PageHeader';
+import UserAccountsPanel from '@/components/ums/UserAccountsPanel';
+import { useSearchParams } from 'next/navigation';
 import AssignmentDialog from '@/components/org/AssignmentDialog';
-import { data as payloadOf, OrgTree, orgPeople, orgTree, OrgUnit, Person } from '@/backend/org';
+import {
+  data as payloadOf,
+  OrgTree,
+  orgPeople,
+  orgTree,
+  OrgUnit,
+  Person
+} from '@/backend/org';
 import { notifyTemporaryPassword } from '@/backend/ihttp';
 import {
   CompanyRole,
@@ -49,6 +59,7 @@ import {
   deactivateEmployee,
   deleteDepartment,
   errorMessage,
+  getMyAccess,
   getMyCompany,
   listDepartments,
   listEmployees,
@@ -87,8 +98,16 @@ const EMPTY_FORM: EmployeeForm = {
 
 /** Employee management: employee records, departments and the company code for sign-up. */
 export default function EmployeesPage() {
-  const [tab, setTab] = useState<string>('employees');
-  const [company, setCompany] = useState<{ name: string; code: string } | null>(null);
+  const params = useSearchParams();
+  const [tab, setTab] = useState<string>(params.get('tab') || 'employees');
+  // the Accounts tab (sign-up requests, approvals, locked accounts) was the User Management page
+  const [access, setAccess] = useState<{
+    employees: boolean;
+    accounts: boolean;
+  } | null>(null);
+  const [company, setCompany] = useState<{ name: string; code: string } | null>(
+    null
+  );
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [roles, setRoles] = useState<CompanyRole[]>([]);
@@ -127,11 +146,32 @@ export default function EmployeesPage() {
   }, []);
 
   useEffect(() => {
+    getMyAccess()
+      .then((r) => {
+        const p = r.data?.payload || {};
+        const list: string[] = p.permissions || [];
+        const hr = p.baseRole === 'HR_ADMIN';
+        const a = {
+          employees: hr || list.includes('employees.manage'),
+          accounts: hr || list.includes('users.manage')
+        };
+        setAccess(a);
+        if (!a.employees && a.accounts) setTab('accounts');
+      })
+      .catch(() => setAccess({ employees: true, accounts: true }));
+  }, []);
+
+  useEffect(() => {
+    if (access && !access.employees) {
+      setLoading(false);
+      return;
+    }
+    if (!access) return;
     load();
     getMyCompany()
       .then((r) => setCompany(r.data.payload))
       .catch(() => setCompany(null));
-  }, [load]);
+  }, [load, access]);
 
   const visible = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -230,12 +270,18 @@ export default function EmployeesPage() {
 
   // organization assignment (transfer, promotion, history)
   const [orgFor, setOrgFor] = useState<number | null>(null);
-  const [orgData, setOrgData] = useState<{ units: OrgUnit[]; people: Person[] } | null>(null);
+  const [orgData, setOrgData] = useState<{
+    units: OrgUnit[];
+    people: Person[];
+  } | null>(null);
   const openAssignment = async (id: number) => {
     try {
       if (!orgData) {
         const [t, p] = await Promise.all([orgTree(), orgPeople()]);
-        setOrgData({ units: payloadOf<OrgTree>(t).units, people: payloadOf<Person[]>(p) || [] });
+        setOrgData({
+          units: payloadOf<OrgTree>(t).units,
+          people: payloadOf<Person[]>(p) || []
+        });
       }
       setOrgFor(id);
     } catch (err) {
@@ -248,7 +294,12 @@ export default function EmployeesPage() {
       if (action === 'edit') return openEdit(e);
       if (action === 'org') return openAssignment(e.id);
       if (action === 'deactivate') {
-        if (!window.confirm(`Deactivate ${e.fullName}? They will no longer be able to sign in.`)) return;
+        if (
+          !(await confirmAction(
+            `Deactivate ${e.fullName}? They will no longer be able to sign in.`
+          ))
+        )
+          return;
         await deactivateEmployee(e.id);
         toast.success(`${e.fullName} deactivated`);
       }
@@ -257,7 +308,12 @@ export default function EmployeesPage() {
         toast.success(`${e.fullName} reactivated`);
       }
       if (action === 'login') {
-        if (!window.confirm(`Send ${e.fullName} a new temporary password by email?`)) return;
+        if (
+          !(await confirmAction(
+            `Send ${e.fullName} a new temporary password by email?`
+          ))
+        )
+          return;
         const res = await createEmployeeLogin(e.id);
         notifyTemporaryPassword(res.data.payload, e.fullName);
       }
@@ -271,7 +327,10 @@ export default function EmployeesPage() {
 
   const openDept = (d: Department | null) => {
     setDeptEditing(d);
-    setDeptForm({ name: d?.name || '', departmentCode: d?.departmentCode || '' });
+    setDeptForm({
+      name: d?.name || '',
+      departmentCode: d?.departmentCode || ''
+    });
     setDeptOpen(true);
   };
 
@@ -295,7 +354,7 @@ export default function EmployeesPage() {
   };
 
   const removeDept = async (d: Department) => {
-    if (!window.confirm(`Delete department "${d.name}"?`)) return;
+    if (!(await confirmAction(`Delete department "${d.name}"?`))) return;
     try {
       await deleteDepartment(d.id);
       toast.success('Department deleted');
@@ -305,8 +364,9 @@ export default function EmployeesPage() {
     }
   };
 
-  const set = (k: keyof EmployeeForm) => (e: React.ChangeEvent<HTMLInputElement>) =>
-    setForm((f) => ({ ...f, [k]: e.target.value }));
+  const set =
+    (k: keyof EmployeeForm) => (e: React.ChangeEvent<HTMLInputElement>) =>
+      setForm((f) => ({ ...f, [k]: e.target.value }));
 
   const formValid =
     !!form.fullName.trim() &&
@@ -323,11 +383,20 @@ export default function EmployeesPage() {
         subtitle={company ? company.name : undefined}
         actions={
           tab === 'employees' ? (
-            <Button color="primary" startContent={<Add size="18" color="currentColor" />} onPress={openAdd}>
+            <Button
+              color="primary"
+              className="bg-[#596AF4] text-white"
+              startContent={<Add size="18" color="currentColor" />}
+              onPress={openAdd}
+            >
               Add employee
             </Button>
           ) : (
-            <Button as="a" href="/admin/organization?tab=structure" color="primary">
+            <Button
+              as="a"
+              href="/admin/snp?tab=org&sub=structure"
+              color="primary"
+            >
               Manage in Organization
             </Button>
           )
@@ -342,16 +411,35 @@ export default function EmployeesPage() {
           <span className="font-mono text-base font-bold tracking-wider text-blue-700">
             {company.code}
           </span>
-          <Button size="sm" variant="flat" startContent={<Copy size="14" color="#596AF4" />} onPress={() => copy(company.code, 'Company code')}>
+          <Button
+            size="sm"
+            variant="flat"
+            startContent={<Copy size="14" color="#596AF4" />}
+            onPress={() => copy(company.code, 'Company code')}
+          >
             Copy code
           </Button>
-          <Button size="sm" variant="flat" startContent={<Copy size="14" color="#596AF4" />} onPress={() => copy(inviteLink, 'Invite link')}>
+          <Button
+            size="sm"
+            variant="flat"
+            startContent={<Copy size="14" color="#596AF4" />}
+            onPress={() => copy(inviteLink, 'Invite link')}
+          >
             Copy invite link
           </Button>
         </div>
       )}
 
-      <Tabs selectedKey={tab} onSelectionChange={(k) => setTab(String(k))} variant="underlined" color="primary">
+      <Tabs
+        selectedKey={tab}
+        onSelectionChange={(k) => setTab(String(k))}
+        variant="underlined"
+        color="primary"
+        disabledKeys={[
+          ...(access && !access.employees ? ['employees', 'departments'] : []),
+          ...(access && !access.accounts ? ['accounts'] : [])
+        ]}
+      >
         <Tab key="employees" title={`Employees (${employees.length})`}>
           <div className="mb-4 flex flex-wrap gap-3">
             <Input
@@ -367,7 +455,9 @@ export default function EmployeesPage() {
               size="sm"
               aria-label="Status"
               selectedKeys={[statusFilter || 'ALL']}
-              onChange={(e) => setStatusFilter(e.target.value === 'ALL' ? '' : e.target.value)}
+              onChange={(e) =>
+                setStatusFilter(e.target.value === 'ALL' ? '' : e.target.value)
+              }
             >
               <SelectItem key="Y">Active</SelectItem>
               <SelectItem key="N">Deactivated</SelectItem>
@@ -402,25 +492,41 @@ export default function EmployeesPage() {
               emptyContent={loading ? ' ' : 'No employees match.'}
             >
               {visible.map((e) => (
-                <TableRow key={e.id} className={e.activeStatus === 'N' ? 'opacity-60' : ''}>
+                <TableRow
+                  key={e.id}
+                  className={e.activeStatus === 'N' ? 'opacity-60' : ''}
+                >
                   <TableCell>
                     <div className="font-medium">{e.fullName}</div>
                     <div className="text-xs text-gray-500">{e.email}</div>
                   </TableCell>
                   <TableCell>
                     <div>{e.userId}</div>
-                    {e.employeeNo && <div className="text-xs text-gray-500">No. {e.employeeNo}</div>}
+                    {e.employeeNo && (
+                      <div className="text-xs text-gray-500">
+                        No. {e.employeeNo}
+                      </div>
+                    )}
                   </TableCell>
                   <TableCell>{e.departmentName || '-'}</TableCell>
                   <TableCell>{e.position || '-'}</TableCell>
                   <TableCell>{e.roleName || '-'}</TableCell>
                   <TableCell>
-                    <StatusPill status={e.activeStatus === 'N' ? 'DISABLED' : e.loginStatus} />
+                    <StatusPill
+                      status={
+                        e.activeStatus === 'N' ? 'DISABLED' : e.loginStatus
+                      }
+                    />
                   </TableCell>
                   <TableCell>
                     <Dropdown>
                       <DropdownTrigger>
-                        <Button isIconOnly size="sm" variant="light" aria-label="Actions">
+                        <Button
+                          isIconOnly
+                          size="sm"
+                          variant="light"
+                          aria-label="Actions"
+                        >
                           <More size="18" color="#6B7280" />
                         </Button>
                       </DropdownTrigger>
@@ -430,9 +536,20 @@ export default function EmployeesPage() {
                           e.activeStatus === 'Y'
                             ? [
                                 { key: 'edit', label: 'Edit' },
-                                { key: 'org', label: 'Transfer / promote / history' },
-                                { key: 'login', label: 'Send temporary password' },
-                                { key: 'deactivate', label: 'Deactivate' }
+                                {
+                                  key: 'org',
+                                  label: 'Transfer / promote / history'
+                                },
+                                {
+                                  key: 'login',
+                                  label: 'Send temporary password'
+                                },
+                                // you cannot deactivate your own account
+                                ...((e as any).self
+                                  ? []
+                                  : [
+                                      { key: 'deactivate', label: 'Deactivate' }
+                                    ])
                               ]
                             : [
                                 { key: 'edit', label: 'Edit' },
@@ -444,8 +561,12 @@ export default function EmployeesPage() {
                         {(item) => (
                           <DropdownItem
                             key={item.key}
-                            color={item.key === 'deactivate' ? 'danger' : 'default'}
-                            className={item.key === 'deactivate' ? 'text-danger' : ''}
+                            color={
+                              item.key === 'deactivate' ? 'danger' : 'default'
+                            }
+                            className={
+                              item.key === 'deactivate' ? 'text-danger' : ''
+                            }
                           >
                             {item.label}
                           </DropdownItem>
@@ -462,10 +583,14 @@ export default function EmployeesPage() {
         <Tab key="departments" title={`Departments (${departments.length})`}>
           <div className="mb-3 rounded-xl border border-blue-100 bg-[#F5F9FF] px-4 py-3 text-sm text-gray-600 dark:border-gray-700 dark:bg-gray-900">
             Departments, teams and branches now live in{' '}
-            <a href="/admin/organization?tab=structure" className="font-medium text-[#596AF4] hover:underline">
+            <a
+              href="/admin/snp?tab=org&sub=structure"
+              className="font-medium text-[#596AF4] hover:underline"
+            >
               Organization
             </a>
-            , where you can nest them, drag them around, choose heads and drag people in.
+            , where you can nest them, drag them around, choose heads and drag
+            people in.
           </div>
           <Table aria-label="Departments" removeWrapper isStriped>
             <TableHeader>
@@ -474,18 +599,36 @@ export default function EmployeesPage() {
               <TableColumn>EMPLOYEES</TableColumn>
               <TableColumn align="end"> </TableColumn>
             </TableHeader>
-            <TableBody isLoading={loading} loadingContent={<Spinner />} emptyContent={loading ? ' ' : 'No departments yet.'}>
+            <TableBody
+              isLoading={loading}
+              loadingContent={<Spinner />}
+              emptyContent={loading ? ' ' : 'No departments yet.'}
+            >
               {departments.map((d) => (
                 <TableRow key={d.id}>
                   <TableCell className="font-medium">{d.name}</TableCell>
-                  <TableCell className="font-mono text-xs">{d.departmentCode}</TableCell>
+                  <TableCell className="font-mono text-xs">
+                    {d.departmentCode}
+                  </TableCell>
                   <TableCell>{memberCount[d.id] || 0}</TableCell>
                   <TableCell>
                     <div className="flex justify-end gap-1">
-                      <Button isIconOnly size="sm" variant="light" aria-label="Edit" onPress={() => openDept(d)}>
+                      <Button
+                        isIconOnly
+                        size="sm"
+                        variant="light"
+                        aria-label="Edit"
+                        onPress={() => openDept(d)}
+                      >
                         <Edit2 size="16" color="#596AF4" />
                       </Button>
-                      <Button isIconOnly size="sm" variant="light" aria-label="Delete" onPress={() => removeDept(d)}>
+                      <Button
+                        isIconOnly
+                        size="sm"
+                        variant="light"
+                        aria-label="Delete"
+                        onPress={() => removeDept(d)}
+                      >
                         <Trash size="16" color="#DC2626" />
                       </Button>
                     </div>
@@ -495,14 +638,26 @@ export default function EmployeesPage() {
             </TableBody>
           </Table>
         </Tab>
+        <Tab key="accounts" title="Accounts & sign-up requests">
+          {access?.accounts !== false && tab === 'accounts' && (
+            <UserAccountsPanel />
+          )}
+        </Tab>
       </Tabs>
 
       {/* Add / edit employee */}
-      <Modal isOpen={isFormOpen} onOpenChange={setFormOpen} size="2xl" scrollBehavior="inside">
+      <Modal
+        isOpen={isFormOpen}
+        onOpenChange={setFormOpen}
+        size="2xl"
+        scrollBehavior="inside"
+      >
         <ModalContent>
           {(onClose) => (
             <>
-              <ModalHeader>{editing ? `Edit ${editing.fullName}` : 'Add employee'}</ModalHeader>
+              <ModalHeader>
+                {editing ? `Edit ${editing.fullName}` : 'Add employee'}
+              </ModalHeader>
               <ModalBody>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <Input
@@ -513,21 +668,45 @@ export default function EmployeesPage() {
                     isDisabled={!!editing}
                     description={editing ? undefined : 'Used to sign in'}
                   />
-                  <Input isRequired label="Full name" value={form.fullName} onChange={set('fullName')} />
+                  <Input
+                    isRequired
+                    label="Full name"
+                    value={form.fullName}
+                    onChange={set('fullName')}
+                  />
                   <Input
                     isRequired
                     type="email"
                     label="Email"
                     value={form.email}
                     onChange={set('email')}
-                    description={editing ? undefined : 'The temporary password is sent here'}
+                    description={
+                      editing
+                        ? undefined
+                        : 'The temporary password is sent here'
+                    }
                   />
-                  <Input type="tel" label="Phone" value={form.phone} onChange={set('phone')} />
+                  <Input
+                    type="tel"
+                    inputMode="tel"
+                    label="Phone"
+                    placeholder="+855 12 345 678"
+                    value={form.phone}
+                    // digits and phone punctuation only
+                    onValueChange={(v) =>
+                      setForm((f) => ({
+                        ...f,
+                        phone: v.replace(/[^\d+\-\s()]/g, '')
+                      }))
+                    }
+                  />
                   <Select
                     isRequired
                     label="Department"
                     selectedKeys={form.departmentId ? [form.departmentId] : []}
-                    onChange={(e) => setForm((f) => ({ ...f, departmentId: e.target.value }))}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, departmentId: e.target.value }))
+                    }
                   >
                     {departments.map((d) => (
                       <SelectItem key={String(d.id)}>{d.name}</SelectItem>
@@ -537,32 +716,61 @@ export default function EmployeesPage() {
                     isRequired
                     label="Role"
                     selectedKeys={form.roleId ? [form.roleId] : []}
-                    onChange={(e) => setForm((f) => ({ ...f, roleId: e.target.value }))}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, roleId: e.target.value }))
+                    }
                   >
                     {roles.map((r) => (
                       <SelectItem key={String(r.id)}>{r.name}</SelectItem>
                     ))}
                   </Select>
-                  <Input label="Position" value={form.position} onChange={set('position')} />
-                  <Input label="Employee number" value={form.employeeNo} onChange={set('employeeNo')} />
+                  <Input
+                    label="Position"
+                    value={form.position}
+                    onChange={set('position')}
+                  />
+                  <Input
+                    label="Employee number"
+                    value={form.employeeNo}
+                    onChange={set('employeeNo')}
+                  />
                   <Select
                     label="Gender"
                     selectedKeys={form.gender ? [form.gender] : []}
-                    onChange={(e) => setForm((f) => ({ ...f, gender: e.target.value }))}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, gender: e.target.value }))
+                    }
                   >
                     <SelectItem key="Male">Male</SelectItem>
                     <SelectItem key="Female">Female</SelectItem>
                     <SelectItem key="Other">Other</SelectItem>
                   </Select>
-                  <Input type="date" label="Hired date" placeholder=" " value={form.hiredDate} onChange={set('hiredDate')} />
-                  <Input type="date" label="Date of birth" placeholder=" " value={form.dateOfBirth} onChange={set('dateOfBirth')} />
+                  <Input
+                    type="date"
+                    label="Hired date"
+                    placeholder=" "
+                    value={form.hiredDate}
+                    onChange={set('hiredDate')}
+                  />
+                  <Input
+                    type="date"
+                    label="Date of birth"
+                    placeholder=" "
+                    value={form.dateOfBirth}
+                    onChange={set('dateOfBirth')}
+                  />
                 </div>
               </ModalBody>
               <ModalFooter>
                 <Button variant="light" onPress={onClose}>
                   Cancel
                 </Button>
-                <Button color="primary" isDisabled={!formValid} isLoading={saving} onPress={saveEmployee}>
+                <Button
+                  color="primary"
+                  isDisabled={!formValid}
+                  isLoading={saving}
+                  onPress={saveEmployee}
+                >
                   {editing ? 'Save' : 'Add and email password'}
                 </Button>
               </ModalFooter>
@@ -576,26 +784,40 @@ export default function EmployeesPage() {
         <ModalContent>
           {(onClose) => (
             <>
-              <ModalHeader>{deptEditing ? 'Edit department' : 'Add department'}</ModalHeader>
+              <ModalHeader>
+                {deptEditing ? 'Edit department' : 'Add department'}
+              </ModalHeader>
               <ModalBody>
                 <Input
                   isRequired
                   label="Name"
                   value={deptForm.name}
-                  onChange={(e) => setDeptForm((f) => ({ ...f, name: e.target.value }))}
+                  onChange={(e) =>
+                    setDeptForm((f) => ({ ...f, name: e.target.value }))
+                  }
                 />
                 <Input
                   label="Code"
                   description="Optional. Defaults to the name in capitals."
                   value={deptForm.departmentCode}
-                  onChange={(e) => setDeptForm((f) => ({ ...f, departmentCode: e.target.value.toUpperCase() }))}
+                  onChange={(e) =>
+                    setDeptForm((f) => ({
+                      ...f,
+                      departmentCode: e.target.value.toUpperCase()
+                    }))
+                  }
                 />
               </ModalBody>
               <ModalFooter>
                 <Button variant="light" onPress={onClose}>
                   Cancel
                 </Button>
-                <Button color="primary" isDisabled={!deptForm.name.trim()} isLoading={saving} onPress={saveDept}>
+                <Button
+                  color="primary"
+                  isDisabled={!deptForm.name.trim()}
+                  isLoading={saving}
+                  onPress={saveDept}
+                >
                   Save
                 </Button>
               </ModalFooter>

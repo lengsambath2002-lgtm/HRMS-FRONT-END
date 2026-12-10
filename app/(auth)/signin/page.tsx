@@ -5,15 +5,12 @@ import {
   Input,
   Button,
   Checkbox,
-  Card,
-  CardBody,
-  CardHeader,
   Modal,
   ModalContent,
   ModalBody
 } from '@nextui-org/react';
 import { HStack, PinInput, PinInputField } from '@chakra-ui/react';
-import { useUserSession } from '@/backend/BizWeb/UserSession';
+import { useUserSession } from '@/backend/auth/UserSession';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
@@ -28,18 +25,45 @@ import {
   authorized,
   forgotPassword,
   otpConfirm,
-  resetPassword
-} from '@/backend/BizWeb/signin';
+  resetPassword,
+  googleSignIn
+} from '@/backend/auth/signin';
+import GoogleSignInButton from '@/components/auth/GoogleSignInButton';
 import toast from 'react-hot-toast';
 import { getSession } from '@/backend/ihttp';
-import kosignLogo from '@/public/logo/kosign.png';
-import { sessionReq } from '@/backend/BizWeb/session';
+import AppLogo from '@/components/brand/AppLogo';
+import AuthShell, {
+  authInputClassNames,
+  authPrimaryButton
+} from '@/components/auth/AuthShell';
+import { getSetupStatus } from '@/backend/management';
+import { sessionReq } from '@/backend/auth/session';
 import { showToast } from '@/backend/leaveManage';
 
 const Signin = () => {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [showPassword, setShowPassword] = useState(false);
   const [loadingBtn, setLoadingBtn] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  // the Google email belongs to accounts in several companies: the person picks one
+  const [googleChoice, setGoogleChoice] = useState<{
+    idToken: string;
+    email: string;
+    companies: {
+      orgId: string;
+      companyName: string;
+      userId: string;
+      fullName?: string;
+      pending?: boolean;
+    }[];
+  } | null>(null);
+  // Company of the account being signed in, once the backend has told us (no fixed default)
+  const [orgHint, setOrgHint] = useState<string | undefined>(undefined);
+  const rememberOrg = (res: any) => {
+    const org =
+      res?.data?.payload?.use_intt_id || res?.data?.payload?.useInttId;
+    if (org) setOrgHint(org);
+  };
   const [id, setId] = useState('');
   const [password, setPassword] = useState('');
   const { userSessionCustom, setUserSession } = useUserSession();
@@ -112,9 +136,10 @@ const Signin = () => {
 
   const handleUserId = (e: React.ChangeEvent<HTMLInputElement>) => {
     setId(e.target.value);
+    setOrgHint(undefined); // a different ID may belong to a different company
   };
 
-  const handleBizplayIdClick = () => {
+  const handleLoginIdClick = () => {
     setShowOtpTab(!showOtpTab);
   };
 
@@ -127,24 +152,23 @@ const Signin = () => {
     setLoadingBtn(true);
 
     try {
-      const isSync = await isAccountSync(id.trim(), 'UTLZ_590');
+      const isSync = await isAccountSync(id.trim(), orgHint);
       if (!isSync.data) {
         setLoadingBtn(false);
         toast.error('Account is not synchronized');
         return;
       }
 
-      const res = await login({ userId: id.trim(), useInttId: 'UTLZ_590' });
+      const res = await login({ userId: id.trim(), useInttId: orgHint });
+      rememberOrg(res);
 
       if (res.status === 200) {
-        const user = await detailUser(id.trim(), 'UTLZ_590');
+        const user = await detailUser(id.trim(), orgHint);
         let maskedEmail = user.data.payload.eml.replace(
           /(?<=.{4})(.*)(?=\d{2}@)/,
           (match: string) => '*'.repeat(match.length)
         );
-        toast.success(
-          t('signin.otpSentTo', { email: maskedEmail })
-        );
+        toast.success(t('signin.otpSentTo', { email: maskedEmail }));
         setOtpPopUp(true);
         setLoadingBtn(false);
       } else {
@@ -181,7 +205,7 @@ const Signin = () => {
         // Forgot password: use otp-confirm API (step 2)
         const response = await otpConfirm({
           userId: id.trim(),
-          useInttId: 'UTLZ_590',
+          useInttId: orgHint,
           otpCode: otp
         });
         const resData = (response as any)?.data;
@@ -210,7 +234,7 @@ const Signin = () => {
       // Login: use verify (authorized) API
       const response = await authorized({
         userId: id.trim(),
-        useInttId: 'UTLZ_590',
+        useInttId: orgHint,
         optCode: otp
         // redirect: true
       });
@@ -361,11 +385,12 @@ const Signin = () => {
     setMLoading(true);
 
     const sendRequest = isForgotPasswordOtpFlow
-      ? forgotPassword({ userId: id.trim(), useInttId: 'UTLZ_590' })
-      : login({ userId: id.trim(), useInttId: 'UTLZ_590' });
+      ? forgotPassword({ userId: id.trim(), useInttId: orgHint })
+      : login({ userId: id.trim(), useInttId: orgHint });
 
     sendRequest
       .then((res: any) => {
+        rememberOrg(res);
         const success =
           res.status === 200 &&
           (!isForgotPasswordOtpFlow || res.data !== false);
@@ -419,6 +444,30 @@ const Signin = () => {
     router.push('/');
   };
 
+  // Google returned an ID token: the backend verifies it and signs in the matching HRMS account
+  const loginWithGoogle = async (idToken: string, orgId?: string) => {
+    setGoogleLoading(true);
+    try {
+      const response = await googleSignIn({ idToken, useInttId: orgId });
+      if (response?.data?.payload?.chooseCompany) {
+        setGoogleChoice({
+          idToken,
+          email: response.data.payload.email,
+          companies: response.data.payload.companies || []
+        });
+      } else if (response?.status === 200 && response?.data?.payload?.token) {
+        setGoogleChoice(null);
+        completeLogin(response.data.payload);
+      } else {
+        toast.error(response?.data?.message || t('signin.googleFailed'));
+      }
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || t('signin.googleFailed'));
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
   const loginWithCredential = async (e: React.FormEvent) => {
     e.preventDefault();
     if (rememberMe) {
@@ -436,10 +485,14 @@ const Signin = () => {
       const response = await credentials({
         userId: id.trim(),
         password: password.trim(),
-        useInttId: 'UTLZ_590'
+        useInttId: orgHint
       });
 
-      if (response?.status === 200 && response?.data?.payload?.mustChangePassword) {
+      rememberOrg(response);
+      if (
+        response?.status === 200 &&
+        response?.data?.payload?.mustChangePassword
+      ) {
         // Signed in with a temporary password: a new password is required first
         setIsForcedPasswordChange(true);
         setNewPassword('');
@@ -533,7 +586,7 @@ const Signin = () => {
     try {
       await resetPassword({
         userId: id.trim(),
-        useInttId: 'UTLZ_590',
+        useInttId: orgHint,
         newPassword
       });
       setNewPasswordModalOpen(false);
@@ -547,7 +600,7 @@ const Signin = () => {
         const loginRes = await credentials({
           userId: id.trim(),
           password: newPassword,
-          useInttId: 'UTLZ_590'
+          useInttId: orgHint
         });
         toast.success(t('signin.passwordChanged'));
         if (loginRes?.data?.payload?.token) {
@@ -579,8 +632,9 @@ const Signin = () => {
       return;
     }
     setForgotResendLoading(true);
-    forgotPassword({ userId: id.trim(), useInttId: 'UTLZ_590' })
+    forgotPassword({ userId: id.trim(), useInttId: orgHint })
       .then((res: any) => {
+        rememberOrg(res);
         if (res.status === 200 && res.data !== false) {
           toast.success(t('signin.otpSent'));
           setForgotPasswordModalOpen(false);
@@ -605,6 +659,13 @@ const Signin = () => {
       });
   };
 
+  // Fresh install (no platform admin yet): go to the first-run setup page
+  useEffect(() => {
+    getSetupStatus()
+      .then((r) => r.data?.payload?.setupRequired && router.replace('/setup'))
+      .catch(() => undefined);
+  }, [router]);
+
   useEffect(() => {
     const checkSession = async () => {
       const remember = localStorage.getItem('rememberMe');
@@ -624,179 +685,256 @@ const Signin = () => {
 
   return (
     <>
-      <section className="relative z-10 flex min-h-screen items-center justify-center overflow-hidden pb-16 pt-16 md:pb-20 lg:pb-[100px] lg:pt-[80px]">
-        <Card className="shadow-three w-full max-w-md rounded-3xl dark:bg-background">
-          <CardHeader className="flex-col items-center px-4 pb-0 pt-4">
-            <p className="text-center text-2xl font-extrabold text-gray-800 dark:text-white">
-              {t('signin.title')} <span className="text-blue-600">WEHR</span>
-            </p>
-            <p className="mt-1 text-sm text-gray-500">
-              {t('signin.subtitle')}
-            </p>
-          </CardHeader>
-          <CardBody className="px-6 py-6">
-            {!showOtpTab ? (
-              // Password Login Form
-              <form
-                className="flex flex-col gap-4"
-                onSubmit={loginWithCredential}
-              >
-                <Input
-                  label={t('signin.idOrEmail')}
-                  value={id}
-                  onChange={handleUserId}
-                  type="text"
-                  size="md"
-                  required
-                  className="rounded-medium focus:ring-2 focus:ring-blue-500 dark:border dark:bg-background"
-                  onKeyDown={(e: any) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      if (!isButtonDisabled) {
-                        loginWithCredential(e);
-                      }
-                    }
-                  }}
-                />
-                <div className="relative">
-                  <Input
-                    label={t('signin.password')}
-                    size="md"
-                    type={showPassword ? 'text' : 'password'}
-                    fullWidth
-                    required
-                    className="rounded-medium focus:ring-2 focus:ring-blue-500 dark:border dark:bg-background"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    onKeyDown={(e: any) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        if (!isButtonDisabled) {
-                          loginWithCredential(e);
-                        }
-                      }
-                    }}
-                  />
-                  <div
-                    className="absolute inset-y-0 right-0 flex cursor-pointer items-center pr-3"
-                    onClick={togglePasswordVisibility}
-                  >
-                    {showPassword ? (
-                      <EyeOffIcon className="h-5 w-5 text-gray-500" />
-                    ) : (
-                      <Eye className="h-5 w-5 text-gray-500" />
-                    )}
-                  </div>
-                </div>
-
-                {/* Remember me checkbox */}
-                <div className="flex items-center justify-between">
-                  <Checkbox
-                    size="sm"
-                    isSelected={rememberMe}
-                    onValueChange={onChangeRemember}
-                    className="text-blue-600"
-                  >
-                    {t('signin.rememberMe')}
-                  </Checkbox>
-                  <p
-                    className="cursor-pointer text-sm text-blue-600"
-                    onClick={handleForgotPassword}
-                  >
-                    {t('signin.forgot')}
-                  </p>
-                </div>
-
-                <Button
-                  type="submit"
-                  color="primary"
-                  size="lg"
-                  // isLoading={loadingBtn}
-                  disabled={isButtonDisabled}
-                  className={`w-full rounded-lg py-3 font-semibold ${
-                    isButtonDisabled
-                      ? 'cursor-not-allowed bg-gray-300 text-gray-500 dark:border dark:bg-transparent'
-                      : 'bg-blue-600 text-white hover:bg-blue-700 dark:border dark:bg-transparent'
-                  }`}
-                  startContent={
-                    loadingBtn ? (
-                      <Loader2
-                        className="h-5 w-5 shrink-0 animate-spin"
-                        aria-hidden
-                      />
-                    ) : undefined
-                  }
-                >
-                  {loadingBtn ? t('signin.signingIn') : t('signin.signIn')}
-                </Button>
-              </form>
-            ) : (
-              // OTP Login Form
-              <form className="flex flex-col gap-4">
-                <Input
-                  label={t('signin.idOrEmail')}
-                  value={id}
-                  onChange={handleUserId}
-                  type="text"
-                  size="md"
-                  required
-                  className="rounded-medium focus:ring-2 focus:ring-blue-500 dark:border dark:bg-background"
-                />
-
-                {/* Remember me checkbox */}
-                <div className="flex items-center justify-between">
-                  <Checkbox
-                    size="sm"
-                    isSelected={rememberMe}
-                    onValueChange={onChangeRemember}
-                    className="text-blue-600"
-                  >
-                    {t('signin.rememberMe')}
-                  </Checkbox>
-                </div>
-
-                <Button
-                  fullWidth
-                  color="primary"
-                  size="md"
-                  className={`mt-4 rounded-lg transition-colors duration-300 ${
-                    !id || loadingBtn
-                      ? 'cursor-not-allowed bg-gray-300 text-gray-500 dark:border dark:bg-transparent'
-                      : 'bg-blue-500 text-white hover:bg-blue-600 dark:border dark:bg-transparent'
-                  }`}
-                  disabled={!id || loadingBtn}
-                  onClick={sendOtpCode}
-                  startContent={
-                    loadingBtn ? (
-                      <Loader2
-                        className="h-5 w-5 shrink-0 animate-spin"
-                        aria-hidden
-                      />
-                    ) : undefined
-                  }
-                >
-                  {loadingBtn ? t('signin.sending') : t('signin.sendCode')}
-                </Button>
-              </form>
-            )}
-
-            {/* OTP Code Link */}
-            <button
-              type="button"
-              onClick={handleBizplayIdClick}
-              className="mt-4 w-full text-center text-sm text-blue-500 transition-colors duration-300 hover:text-blue-600"
+      <AuthShell
+        title={t('signin.title')}
+        subtitle={t('signin.subtitle')}
+        footer={
+          <>
+            {t('signin.noAccount')}{' '}
+            <Link
+              href="/signup"
+              className="font-semibold text-indigo-600 hover:text-indigo-700"
             >
-              {showOtpTab ? t('signin.withAccount') : t('signin.withOtp')}
+              {t('signin.createAccount')}
+            </Link>
+          </>
+        }
+      >
+        {/* Password / email-code switch */}
+        <div
+          role="tablist"
+          className="mb-6 grid grid-cols-2 rounded-xl bg-gray-100 p-1 text-sm font-medium dark:bg-gray-800"
+        >
+          {[
+            { otp: false, label: t('signin.password') },
+            { otp: true, label: t('signin.emailCodeTab') }
+          ].map((tab) => (
+            <button
+              key={String(tab.otp)}
+              type="button"
+              role="tab"
+              aria-selected={showOtpTab === tab.otp}
+              onClick={() => showOtpTab !== tab.otp && handleLoginIdClick()}
+              className={`rounded-lg py-2 transition ${
+                showOtpTab === tab.otp
+                  ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-700 dark:text-white'
+                  : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'
+              }`}
+            >
+              {tab.label}
             </button>
-            <p className="mt-4 text-center text-sm text-gray-500">
-              {t('signin.noAccount')}{' '}
-              <Link href="/signup" className="text-blue-600 hover:underline">
-                {t('signin.createAccount')}
-              </Link>
+          ))}
+        </div>
+
+        {!showOtpTab ? (
+          // Password Login Form
+          <form className="flex flex-col gap-4" onSubmit={loginWithCredential}>
+            <Input
+              label={t('signin.idOrEmail')}
+              value={id}
+              onChange={handleUserId}
+              type="text"
+              autoComplete="username"
+              isRequired
+              classNames={authInputClassNames}
+              onKeyDown={(e: any) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  if (!isButtonDisabled) loginWithCredential(e);
+                }
+              }}
+            />
+            <Input
+              label={t('signin.password')}
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
+              isRequired
+              classNames={authInputClassNames}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              onKeyDown={(e: any) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  if (!isButtonDisabled) loginWithCredential(e);
+                }
+              }}
+              endContent={
+                <button
+                  type="button"
+                  onClick={togglePasswordVisibility}
+                  aria-label={
+                    showPassword
+                      ? t('common.hidePassword')
+                      : t('common.showPassword')
+                  }
+                  className="text-gray-400 hover:text-gray-600"
+                >
+                  {showPassword ? (
+                    <EyeOffIcon className="h-5 w-5" />
+                  ) : (
+                    <Eye className="h-5 w-5" />
+                  )}
+                </button>
+              }
+            />
+
+            <div className="flex items-center justify-between">
+              <Checkbox
+                size="sm"
+                isSelected={rememberMe}
+                onValueChange={onChangeRemember}
+                color="primary"
+              >
+                <span className="text-sm text-gray-600 dark:text-gray-300">
+                  {t('signin.rememberMe')}
+                </span>
+              </Checkbox>
+              <button
+                type="button"
+                className="text-sm font-medium text-indigo-600 hover:text-indigo-700"
+                onClick={handleForgotPassword}
+              >
+                {t('signin.forgot')}
+              </button>
+            </div>
+
+            <Button
+              type="submit"
+              isDisabled={isButtonDisabled}
+              className={`mt-1 ${authPrimaryButton}`}
+              startContent={
+                loadingBtn ? (
+                  <Loader2
+                    className="h-5 w-5 shrink-0 animate-spin"
+                    aria-hidden
+                  />
+                ) : undefined
+              }
+            >
+              {loadingBtn ? t('signin.signingIn') : t('signin.signIn')}
+            </Button>
+          </form>
+        ) : (
+          // OTP Login Form
+          <form
+            className="flex flex-col gap-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (id && !loadingBtn) sendOtpCode();
+            }}
+          >
+            <Input
+              label={t('signin.idOrEmail')}
+              value={id}
+              onChange={handleUserId}
+              type="text"
+              autoComplete="username"
+              isRequired
+              classNames={authInputClassNames}
+              description={t('signin.emailCodeHint')}
+            />
+            <Checkbox
+              size="sm"
+              isSelected={rememberMe}
+              onValueChange={onChangeRemember}
+              color="primary"
+            >
+              <span className="text-sm text-gray-600 dark:text-gray-300">
+                {t('signin.rememberMe')}
+              </span>
+            </Checkbox>
+            <Button
+              type="submit"
+              isDisabled={!id || loadingBtn}
+              className={`mt-1 ${authPrimaryButton}`}
+              startContent={
+                loadingBtn ? (
+                  <Loader2
+                    className="h-5 w-5 shrink-0 animate-spin"
+                    aria-hidden
+                  />
+                ) : undefined
+              }
+            >
+              {loadingBtn ? t('signin.sending') : t('signin.sendCode')}
+            </Button>
+          </form>
+        )}
+
+        {/* Sign in with Google */}
+        {process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID && (
+          <>
+            <div className="my-6 flex items-center gap-3">
+              <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700" />
+              <span className="text-xs font-medium uppercase tracking-wider text-gray-400">
+                {t('signin.or')}
+              </span>
+              <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700" />
+            </div>
+            <GoogleSignInButton
+              onCredential={(token) => loginWithGoogle(token)}
+              locale={lang}
+              disabled={googleLoading || loadingBtn}
+            />
+            {googleLoading && (
+              <p className="mt-2 flex items-center justify-center gap-2 text-sm text-gray-500">
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                {t('signin.signingIn')}
+              </p>
+            )}
+          </>
+        )}
+      </AuthShell>
+      <Modal
+        isOpen={!!googleChoice}
+        onOpenChange={(open) => !open && setGoogleChoice(null)}
+        size="md"
+      >
+        <ModalContent>
+          <ModalBody className="gap-3 py-6">
+            <h2 className="text-lg font-semibold">
+              {t('signin.googleChooseTitle')}
+            </h2>
+            <p className="text-sm text-gray-500">
+              {t('signin.googleChooseHint', {
+                email: googleChoice?.email || ''
+              })}
             </p>
-          </CardBody>
-        </Card>
-      </section>
+            <div className="flex flex-col gap-2">
+              {googleChoice?.companies.map((c) => (
+                <button
+                  key={`${c.orgId}-${c.userId}`}
+                  type="button"
+                  disabled={googleLoading}
+                  onClick={() =>
+                    googleChoice &&
+                    loginWithGoogle(googleChoice.idToken, c.orgId)
+                  }
+                  className="flex items-center gap-3 rounded-xl border border-gray-200 p-3 text-left transition hover:border-indigo-300 hover:bg-indigo-50/50 disabled:opacity-60 dark:border-gray-700 dark:hover:bg-indigo-950/30"
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-indigo-50 font-bold text-indigo-700 dark:bg-indigo-900 dark:text-indigo-200">
+                    {c.companyName.trim().charAt(0).toUpperCase()}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold text-gray-800 dark:text-gray-100">
+                      {c.companyName}
+                    </span>
+                    <span className="block truncate text-xs text-gray-500">
+                      {c.fullName ? `${c.fullName} · ` : ''}
+                      {c.userId}
+                    </span>
+                  </span>
+                  {c.pending && (
+                    <span className="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
+                      {t('signin.googlePending')}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          </ModalBody>
+        </ModalContent>
+      </Modal>
 
       {/* OTP Modal */}
       <Modal
@@ -812,14 +950,10 @@ const Signin = () => {
             <>
               <ModalBody>
                 <div className="flex flex-col items-center justify-center gap-4 p-4">
-                  <Image
-                    src={kosignLogo}
-                    alt="logo"
-                    width={200}
-                    height={200}
-                    className="w-[16%] dark:hidden"
-                  />
-                  <p className="text-black dark:text-white">{t('signin.otpTitle')}</p>
+                  <AppLogo variant="product" size={56} />
+                  <p className="text-black dark:text-white">
+                    {t('signin.otpTitle')}
+                  </p>
                   <HStack>
                     <PinInput key={pinInputKey}>
                       {pinValues.map((value, index) => (

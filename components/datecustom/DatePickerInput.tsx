@@ -16,18 +16,21 @@ function formatDate(date: Date | undefined) {
     return '';
   }
 
-  // Format as "June 13, 2025" (month name, day, year)
-  return format(date, 'MMMM d, yyyy');
+  // Short enough to never be cut off: "Jun 13, 2025"
+  return format(date, 'MMM d, yyyy');
 }
 
 export function DatePickerInput({
   value,
   onValueChange,
-  className
+  className,
+  minDate
 }: {
   value: Date | undefined;
   onValueChange: (date: Date | undefined) => void;
   className?: string;
+  /** days before this cannot be picked (e.g. an end date before the start date) */
+  minDate?: Date;
 }) {
   const [calendarOpen, setCalendarOpen] = React.useState(false);
   const [open, setOpen] = React.useState(false);
@@ -62,7 +65,7 @@ export function DatePickerInput({
           className="flex w-[170px] cursor-pointer items-center justify-between rounded-[8px] border px-[10px] py-1.5 text-sm dark:border dark:bg-background dark:hover:bg-[#2c2c2e]"
           onClick={() => setOpen(true)}
         >
-          <span className="w-[120px] truncate text-sm text-gray-500 dark:text-white">
+          <span className="w-[124px] truncate text-sm text-gray-700 dark:text-white">
             {inputValue}
           </span>
           <CalendarIcon className="h-4 w-4 stroke-[1]" />
@@ -72,6 +75,8 @@ export function DatePickerInput({
       <PopoverContent className="w-auto p-0" align="start">
         <Calendar
           mode="single"
+          weekStartsOn={1}
+          disabled={minDate ? { before: minDate } : undefined}
           selected={value}
           month={date}
           onMonthChange={setDate}

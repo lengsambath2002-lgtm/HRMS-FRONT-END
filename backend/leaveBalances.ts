@@ -13,6 +13,10 @@ export const getLeaveAllBalances = async (requestBody: any) => {
   }
 };
 
+/** Generate the company's leave balances for a period: usable from startDate, expired after endDate. */
+export const initializeLeavePeriod = (startDate: string, endDate: string) =>
+  ihttps.post('admin/leave_balance/initialize/period', { startDate, endDate });
+
 export const initializeLeaveBalance = async (year: number) => {
   try {
     const response = await ihttps.post(

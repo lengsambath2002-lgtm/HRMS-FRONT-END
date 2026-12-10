@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n/tableKm';
 import {
   Modal,
   ModalContent,
@@ -323,7 +324,9 @@ export const UpdateLeaveBalanceModal = ({
         {(onClose) => (
           <>
             <ModalHeader className="flex flex-col gap-1">
-              <h3 className="text-lg font-semibold">Update Leave Balance</h3>
+              <h3 className="text-lg font-semibold">
+                {tx('Update Leave Balance')}
+              </h3>
               <p className="text-sm font-normal text-gray-500">
                 {selectedLeaveBalanceItem?.firstName}{' '}
                 {selectedLeaveBalanceItem?.lastName}
@@ -416,7 +419,7 @@ export const UpdateLeaveBalanceModal = ({
                 onPress={onClose}
                 isDisabled={isUpdatingLeaveBalance}
               >
-                Cancel
+                {tx('Cancel')}
               </Button>
               <Button
                 size="sm"

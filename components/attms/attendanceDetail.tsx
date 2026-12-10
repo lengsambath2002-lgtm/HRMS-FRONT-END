@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n/tableKm';
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import BreadCrumb from '../breadcrumb';
 import { Note, FilterSearch } from 'iconsax-react';
@@ -90,7 +91,7 @@ export default function AttendanceDetail({
   param: { empl_id: string };
   initialDateRange?: { from: Date | undefined; to: Date | undefined };
 }) {
-  const bizplayId = param?.empl_id;
+  const loginId = param?.empl_id;
 
   // Create the back link with URL parameters
   const getBackLink = () => {
@@ -194,11 +195,11 @@ export default function AttendanceDetail({
   }, []);
 
   const fetchData = useCallback(async () => {
-    if (!bizplayId || !date?.start || !date?.end) return;
+    if (!loginId || !date?.start || !date?.end) return;
     setIsLoadingFetchData(true);
     try {
       const request = {
-        bizplayId: String(bizplayId),
+        loginId: String(loginId),
         startDate: formatDateValueToYYYYMMDD(date.start),
         endDate: formatDateValueToYYYYMMDD(date.end),
         filter: mapAttendanceFilterToApi(attendanceFilter)
@@ -244,12 +245,12 @@ export default function AttendanceDetail({
     } finally {
       setIsLoadingFetchData(false);
     }
-  }, [bizplayId, date, attendanceFilter]);
+  }, [loginId, date, attendanceFilter]);
 
   useDebouncedDateRangeEffect(date, fetchData, resetData, {
-    isReady: Boolean(bizplayId),
+    isReady: Boolean(loginId),
     debounceMs: 400,
-    deps: [bizplayId, attendanceFilter]
+    deps: [loginId, attendanceFilter]
   });
 
   // Search handler
@@ -406,12 +407,12 @@ export default function AttendanceDetail({
   // Handle successful update - refresh data
   const handleUpdateSuccess = () => {
     // Refresh the attendance data
-    if (bizplayId && date?.start && date?.end) {
+    if (loginId && date?.start && date?.end) {
       const fetchData = async () => {
         setIsLoadingFetchData(true);
         try {
           const request = {
-            bizplayId: String(bizplayId),
+            loginId: String(loginId),
             startDate: formatDateValue(date.start),
             endDate: formatDateValue(date.end),
             filter: mapAttendanceFilterToApi(attendanceFilter)
@@ -521,10 +522,15 @@ export default function AttendanceDetail({
             {/* Breadcrumb */}
             <div className="flex items-center justify-between">
               <BreadCrumb
-                root={{ title: 'Attendance Management', link: getBackLink() }}
+                root={{
+                  title: tx('Attendance Management'),
+                  link: getBackLink()
+                }}
                 items={[
                   {
-                    title: `${userFullName} (${userInternalId})`,
+                    title: userInternalId
+                      ? `${userFullName} (${userInternalId})`
+                      : `${userFullName}`,
                     link: '/admin/attms/profile'
                   }
                 ]}
@@ -538,7 +544,7 @@ export default function AttendanceDetail({
                   <div className="flex items-center gap-3">
                     <Input
                       isClearable
-                      placeholder="Search..."
+                      placeholder={tx('Search...')}
                       variant="bordered"
                       classNames={{
                         base: 'max-w-full',
@@ -592,13 +598,13 @@ export default function AttendanceDetail({
                       }
                       variant="flat"
                     >
-                      Filter
+                      {tx('Filter')}
                     </Button>
                   </DropdownTrigger>
 
                   <DropdownMenu
                     disallowEmptySelection
-                    aria-label="Table Columns"
+                    aria-label={tx('Table Columns')}
                     closeOnSelect={false}
                     selectedKeys={selectedKeys}
                     selectionMode="multiple"
@@ -606,7 +612,7 @@ export default function AttendanceDetail({
                   >
                     {statusOptions.map((status) => (
                       <DropdownItem key={status.uid} className="capitalize">
-                        {capitalize(status.name)}
+                        {tx(capitalize(status.name))}
                       </DropdownItem>
                     ))}
                   </DropdownMenu>
@@ -682,7 +688,7 @@ export default function AttendanceDetail({
                           : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
                       }`}
                     >
-                      {filter}
+                      {tx(filter)}
                     </button>
                     {filter !== 'Missed in / out' && (
                       <span className="text-gray-300 dark:text-gray-600">
@@ -697,7 +703,7 @@ export default function AttendanceDetail({
           <div className="space-y-4">
             <div className="sticky-header-table custom-scroll mt-2 rounded-lg rounded-lg border border-gray-300 shadow-sm">
               <Table
-                aria-label="User Attendance Table"
+                aria-label={tx('User Attendance Table')}
                 isHeaderSticky
                 removeWrapper
                 classNames={{
@@ -725,20 +731,20 @@ export default function AttendanceDetail({
                 }
               >
                 <TableHeader>
-                  <TableColumn>DATE</TableColumn>
-                  <TableColumn>DAY OF WEEK</TableColumn>
-                  <TableColumn>WORK TIME</TableColumn>
-                  <TableColumn>CHECK IN</TableColumn>
-                  <TableColumn>CHECK OUT</TableColumn>
-                  <TableColumn>LATE IN</TableColumn>
-                  <TableColumn>MISS IN</TableColumn>
-                  <TableColumn>EARLY OUT</TableColumn>
-                  <TableColumn>MISS OUT</TableColumn>
-                  <TableColumn>LATE TIME</TableColumn>
-                  <TableColumn>EARLY OUT TIME</TableColumn>
-                  <TableColumn>REASON</TableColumn>
-                  <TableColumn>REMARK DAY</TableColumn>
-                  <TableColumn>{isAdmin ? 'ACTIONS' : ''}</TableColumn>
+                  <TableColumn>{tx('DATE')}</TableColumn>
+                  <TableColumn>{tx('DAY OF WEEK')}</TableColumn>
+                  <TableColumn>{tx('WORK TIME')}</TableColumn>
+                  <TableColumn>{tx('CHECK IN')}</TableColumn>
+                  <TableColumn>{tx('CHECK OUT')}</TableColumn>
+                  <TableColumn>{tx('LATE IN')}</TableColumn>
+                  <TableColumn>{tx('MISS IN')}</TableColumn>
+                  <TableColumn>{tx('EARLY OUT')}</TableColumn>
+                  <TableColumn>{tx('MISS OUT')}</TableColumn>
+                  <TableColumn>{tx('LATE TIME')}</TableColumn>
+                  <TableColumn>{tx('EARLY OUT TIME')}</TableColumn>
+                  <TableColumn>{tx('REASON')}</TableColumn>
+                  <TableColumn>{tx('REMARK DAY')}</TableColumn>
+                  <TableColumn>{isAdmin ? tx('ACTIONS') : ''}</TableColumn>
                 </TableHeader>
 
                 <TableBody
@@ -751,7 +757,7 @@ export default function AttendanceDetail({
                           alt="No Record"
                           src={no_data}
                         />
-                        <p>No results available</p>
+                        <p>{tx('No results available')}</p>
                       </div>
                     ) : null
                   }
@@ -763,7 +769,7 @@ export default function AttendanceDetail({
                           ? 'bg-white dark:bg-background'
                           : 'bg-gray-50 dark:bg-muted/20'
                       }
-                      key={item.bizplayId || index}
+                      key={item.loginId || index}
                     >
                       <TableCell className="whitespace-nowrap">
                         {item.date || '-'}
@@ -776,7 +782,7 @@ export default function AttendanceDetail({
                             : ''
                         }`}
                       >
-                        {item.dayOfWeek || '-'}
+                        {item.dayOfWeek ? tx(item.dayOfWeek) : '-'}
                       </TableCell>
                       <TableCell>
                         {item.startTime && item.endTime

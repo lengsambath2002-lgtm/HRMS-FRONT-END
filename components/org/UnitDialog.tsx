@@ -15,8 +15,17 @@ import {
 } from '@nextui-org/react';
 import toast from 'react-hot-toast';
 import { errorMessage } from '@/backend/management';
-import { createUnit, mayBeUnder, moveUnit, OrgUnit, Person, UNIT_TYPES, UnitType, updateUnit } from '@/backend/org';
-import { PersonPicker, UnitPicker } from './common';
+import {
+  createUnit,
+  mayBeUnder,
+  moveUnit,
+  OrgUnit,
+  Person,
+  UNIT_TYPES,
+  UnitType,
+  updateUnit
+} from '@/backend/org';
+import { PersonPicker, UnitPicker, UnitTypeIcon } from './common';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 
 /** Create a unit (optionally under a parent) or edit one. */
@@ -51,11 +60,22 @@ export default function UnitDialog({
 
   useEffect(() => {
     if (!isOpen) return;
-    const parent = units.find((u) => u.id === (unit ? unit.parentId : parentId));
+    const parent = units.find(
+      (u) => u.id === (unit ? unit.parentId : parentId)
+    );
     const childType = (): UnitType => {
       if (!parent) return 'DEPARTMENT';
-      const order: UnitType[] = ['GROUP', 'COMPANY', 'BRANCH', 'DIVISION', 'DEPARTMENT', 'TEAM'];
-      const next = order.find((ty) => mayBeUnder(ty, parent.type) && ty !== parent.type);
+      const order: UnitType[] = [
+        'GROUP',
+        'COMPANY',
+        'BRANCH',
+        'DIVISION',
+        'DEPARTMENT',
+        'TEAM'
+      ];
+      const next = order.find(
+        (ty) => mayBeUnder(ty, parent.type) && ty !== parent.type
+      );
       return next || parent.type;
     };
     setForm({
@@ -70,9 +90,13 @@ export default function UnitDialog({
   }, [isOpen, unit, parentId, units]);
 
   const parent = units.find((u) => u.id === form.parentId);
-  const typeProblem = parent && !mayBeUnder(form.unitType, parent.type)
-    ? t('org.typeNotUnder', { type: t(`org.type.${form.unitType}`), parent: t(`org.type.${parent.type}`) })
-    : null;
+  const typeProblem =
+    parent && !mayBeUnder(form.unitType, parent.type)
+      ? t('org.typeNotUnder', {
+          type: t(`org.type.${form.unitType}`),
+          parent: t(`org.type.${parent.type}`)
+        })
+      : null;
 
   // a unit cannot move under itself or its own sub-units
   const blocked = useMemo(() => {
@@ -103,7 +127,8 @@ export default function UnitDialog({
           description: form.description,
           active: form.active
         };
-        if (form.headUserId !== unit.headUserId) body.headUserId = form.headUserId;
+        if (form.headUserId !== unit.headUserId)
+          body.headUserId = form.headUserId;
         await updateUnit(unit.id, body);
         if (form.parentId !== unit.parentId) {
           await moveUnit(unit.id, form.parentId);
@@ -125,9 +150,16 @@ export default function UnitDialog({
   };
 
   return (
-    <Modal isOpen={isOpen} onOpenChange={(o) => !o && onClose()} size="xl" scrollBehavior="inside">
+    <Modal
+      isOpen={isOpen}
+      onOpenChange={(o) => !o && onClose()}
+      size="xl"
+      scrollBehavior="inside"
+    >
       <ModalContent>
-        <ModalHeader>{unit ? t('org.editUnit', { name: unit.name }) : t('org.newUnit')}</ModalHeader>
+        <ModalHeader>
+          {unit ? t('org.editUnit', { name: unit.name }) : t('org.newUnit')}
+        </ModalHeader>
         <ModalBody>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Input
@@ -142,12 +174,24 @@ export default function UnitDialog({
               isRequired
               label={t('org.typeLabel')}
               selectedKeys={[form.unitType]}
-              onChange={(e) => e.target.value && setForm((f) => ({ ...f, unitType: e.target.value as UnitType }))}
+              onChange={(e) =>
+                e.target.value &&
+                setForm((f) => ({ ...f, unitType: e.target.value as UnitType }))
+              }
               errorMessage={typeProblem || undefined}
               isInvalid={!!typeProblem}
+              startContent={
+                <UnitTypeIcon type={form.unitType} size={14} boxed />
+              }
             >
               {UNIT_TYPES.map((ut) => (
-                <SelectItem key={ut.key}>{t(`org.type.${ut.key}`)}</SelectItem>
+                <SelectItem
+                  key={ut.key}
+                  textValue={t(`org.type.${ut.key}`)}
+                  startContent={<UnitTypeIcon type={ut.key} boxed />}
+                >
+                  {t(`org.type.${ut.key}`)}
+                </SelectItem>
               ))}
             </Select>
           </div>
@@ -172,16 +216,24 @@ export default function UnitDialog({
             label={t('org.code')}
             placeholder={t('org.codeAuto')}
             value={form.code}
-            onChange={(e) => setForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))
+            }
           />
           <Textarea
             label={t('org.description')}
             minRows={2}
             value={form.description}
-            onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+            onChange={(e) =>
+              setForm((f) => ({ ...f, description: e.target.value }))
+            }
           />
           {unit && (
-            <Switch isSelected={form.active} onValueChange={(v) => setForm((f) => ({ ...f, active: v }))} size="sm">
+            <Switch
+              isSelected={form.active}
+              onValueChange={(v) => setForm((f) => ({ ...f, active: v }))}
+              size="sm"
+            >
               {t('org.active')}
             </Switch>
           )}
@@ -190,7 +242,12 @@ export default function UnitDialog({
           <Button variant="light" onPress={onClose}>
             {t('org.cancel')}
           </Button>
-          <Button color="primary" isDisabled={!form.name.trim() || !!typeProblem} isLoading={saving} onPress={save}>
+          <Button
+            color="primary"
+            isDisabled={!form.name.trim() || !!typeProblem}
+            isLoading={saving}
+            onPress={save}
+          >
             {t('org.save')}
           </Button>
         </ModalFooter>

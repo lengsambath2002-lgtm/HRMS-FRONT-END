@@ -8,7 +8,6 @@ import {
   getAllWorkTypes,
   AssignRole
 } from '@/backend/userManage';
-import { AssignRoleAdmin, RemoveAdmin } from '@/backend/ihttp';
 import { PlusIcon } from '@/components/tables/table/PlusIcon';
 import {
   Button,
@@ -959,8 +958,7 @@ const UpdateUserDialog: React.FC<UpdateUserDialogProps> = ({
     setSelectedRole(userInfo?.roles?.length > 0 ? userInfo.roles[0] : 'USER');
     setSelectedContractId(userInfo?.contract?.id || null);
     setReason(userInfo?.reason || null);
-    // Don't reset Bizplay fields (fullName, email, phone, position) as they are read-only
-    // setFullName(userInfo?.fullName || null);
+    setFullName(userInfo?.fullName || null);
     setKoreanName(userInfo?.koreanName || null);
     setKhmerName(userInfo?.khmerName || null);
     setGender(userInfo?.gender || null);
@@ -995,16 +993,15 @@ const UpdateUserDialog: React.FC<UpdateUserDialogProps> = ({
     } else {
       setEndDate(null);
     }
-    // setPhone(userInfo?.phone || null);
-    // setEmail(userInfo?.email || null);
+    setPhone(userInfo?.phone || null);
+    setEmail(userInfo?.email || null);
     setInternalId(userInfo?.internalId || null);
     setWorkHour(
       userInfo?.default_work_hour
         ? `${userInfo.default_work_hour.startWorkTime}-${userInfo.default_work_hour.endWorkTime}`
         : ''
     );
-    // Don't reset position as it's a Bizplay field
-    // setPosition(userInfo?.position || null);
+    setPosition(userInfo?.position || null);
     // Reset the display name as well to match the default ID
     const defaultDept = departments.find(
       (dept) => dept.id === userInfo.department?.id
@@ -1089,6 +1086,10 @@ const UpdateUserDialog: React.FC<UpdateUserDialogProps> = ({
   })();
   // Data update to request body
   const updateUserInfoData = {
+    fullName: fullName ?? undefined,
+    email: email ?? undefined,
+    phone: phone ?? undefined,
+    position: position ?? undefined,
     hiredDate: formatDate(selectedDate),
     departmentId: selectedDepartmentId,
     organizationId: organizationId, // add this if needed
@@ -1224,16 +1225,15 @@ const UpdateUserDialog: React.FC<UpdateUserDialogProps> = ({
             (row.reason && row.reason.trim() !== '')
         )
       ) ||
-      // Exclude Bizplay fields (fullName, email, phone, position) from change detection
-      // fullName !== (userInfo.fullName || null) ||
+      fullName !== (userInfo.fullName || null) ||
       koreanName !== (userInfo.koreanName || null) ||
       khmerName !== (userInfo.khmerName || null) ||
       gender !== (userInfo.gender || null) ||
       edu !== (userInfo.edu || null) ||
       topikLevel !== (userInfo.topikLevel || null) ||
-      // phone !== (userInfo.phone || null) ||
-      // email !== (userInfo.email || null) ||
-      // position !== (userInfo.position || null) ||
+      phone !== (userInfo.phone || null) ||
+      email !== (userInfo.email || null) ||
+      position !== (userInfo.position || null) ||
       internalId !== (userInfo.internalId || null)
     );
   };
@@ -1339,9 +1339,7 @@ const UpdateUserDialog: React.FC<UpdateUserDialogProps> = ({
                     ...stylesInput,
                     input: 'text-black dark:text-white'
                   }}
-                  value={fullName}
-                  isDisabled={true}
-                  readOnly={true}
+                  value={fullName || ''}
                   onChange={(e) => setFullName(e.target.value)}
                 />
               </div>
@@ -1434,9 +1432,7 @@ const UpdateUserDialog: React.FC<UpdateUserDialogProps> = ({
                     ...stylesInput,
                     input: 'text-black dark:text-white'
                   }}
-                  value={phone}
-                  isDisabled={true}
-                  readOnly={true}
+                  value={phone || ''}
                   onChange={(e) => setPhone(e.target.value)}
                 />
               </div>
@@ -1450,9 +1446,7 @@ const UpdateUserDialog: React.FC<UpdateUserDialogProps> = ({
                     ...stylesInput,
                     input: 'text-black dark:text-white'
                   }}
-                  value={email}
-                  isDisabled={true}
-                  readOnly={true}
+                  value={email || ''}
                   onChange={(e) => setEmail(e.target.value)}
                 />
               </div>
@@ -1467,9 +1461,7 @@ const UpdateUserDialog: React.FC<UpdateUserDialogProps> = ({
                     ...stylesInput,
                     input: 'text-black dark:text-white'
                   }}
-                  value={position}
-                  isDisabled={true}
-                  readOnly={true}
+                  value={position || ''}
                   onChange={(e) => setPosition(e.target.value)}
                 />
               </div>

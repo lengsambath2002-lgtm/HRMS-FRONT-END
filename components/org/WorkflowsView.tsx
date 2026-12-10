@@ -1,4 +1,5 @@
 'use client';
+import { confirmAction } from '@/components/ui/confirm';
 import React, { useEffect, useState } from 'react';
 import {
   Button,
@@ -38,17 +39,28 @@ import {
   Workflow,
   WorkflowStep
 } from '@/backend/org';
-import { EmptyState, PersonAvatar, PersonPicker, UnitPicker } from './common';
+import {
+  EmptyState,
+  PersonAvatar,
+  PersonPicker,
+  UnitPicker,
+  UnitTypeIcon
+} from './common';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 const stepLabel = (s: WorkflowStep, t: T) => {
-  if (s.approverType === 'SPECIFIC_USER') return s.approverName || t('org.specificPerson');
+  if (s.approverType === 'SPECIFIC_USER')
+    return s.approverName || t('org.specificPerson');
   if (s.approverType === 'UNIT_TYPE_HEAD') {
-    return t('org.typeHead', { type: s.unitType ? t(`org.type.${s.unitType}`) : t('org.unit') });
+    return t('org.typeHead', {
+      type: s.unitType ? t(`org.type.${s.unitType}`) : t('org.unit')
+    });
   }
-  return APPROVER_TYPES.some((a) => a.key === s.approverType) ? t(`org.approver.${s.approverType}`) : s.approverType;
+  return APPROVER_TYPES.some((a) => a.key === s.approverType)
+    ? t(`org.approver.${s.approverType}`)
+    : s.approverType;
 };
 
 /** Approval workflows per request type and unit, delegations, and a "who approves" preview. */
@@ -60,11 +72,20 @@ export default function WorkflowsView({ canEdit }: { canEdit: boolean }) {
   const [people, setPeople] = useState<Person[]>([]);
   const [editing, setEditing] = useState<Workflow | 'new' | null>(null);
   const [delegating, setDelegating] = useState<Delegation | 'new' | null>(null);
-  const [preview, setPreview] = useState<{ userId: number | null; type: string; result: any }>({ userId: null, type: 'LEAVE', result: null });
+  const [preview, setPreview] = useState<{
+    userId: number | null;
+    type: string;
+    result: any;
+  }>({ userId: null, type: 'LEAVE', result: null });
 
   const load = async () => {
     try {
-      const [w, d, tr, p] = await Promise.all([listWorkflows(), listDelegations(), orgTree(), orgPeople()]);
+      const [w, d, tr, p] = await Promise.all([
+        listWorkflows(),
+        listDelegations(),
+        orgTree(),
+        orgPeople()
+      ]);
       setWorkflows(data<Workflow[]>(w) || []);
       setDelegations(data<Delegation[]>(d) || []);
       setUnits(data<OrgTree>(tr)?.units || []);
@@ -86,7 +107,10 @@ export default function WorkflowsView({ canEdit }: { canEdit: boolean }) {
   }, [preview.userId, preview.type, workflows]);
 
   const removeWorkflow = async (w: Workflow) => {
-    if (!window.confirm(t('org.deleteWorkflowConfirm', { name: w.name }))) return;
+    if (
+      !(await confirmAction(t('org.deleteWorkflowConfirm', { name: w.name })))
+    )
+      return;
     try {
       await deleteWorkflow(w.id);
       load();
@@ -96,7 +120,7 @@ export default function WorkflowsView({ canEdit }: { canEdit: boolean }) {
   };
 
   const removeDelegation = async (d: Delegation) => {
-    if (!window.confirm(t('org.deleteDelegationConfirm'))) return;
+    if (!(await confirmAction(t('org.deleteDelegationConfirm')))) return;
     try {
       await deleteDelegation(d.id);
       load();
@@ -119,42 +143,75 @@ export default function WorkflowsView({ canEdit }: { canEdit: boolean }) {
         <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="font-semibold text-gray-800 dark:text-white">{t('org.workflowsTitle')}</h3>
+              <h3 className="font-semibold text-gray-800 dark:text-white">
+                {t('org.workflowsTitle')}
+              </h3>
               <p className="text-xs text-gray-500">{t('org.workflowsHint')}</p>
             </div>
             {canEdit && (
-              <Button size="sm" color="primary" startContent={<Add size="16" color="currentColor" />} onPress={() => setEditing('new')}>
+              <Button
+                size="sm"
+                color="primary"
+                startContent={<Add size="16" color="currentColor" />}
+                onPress={() => setEditing('new')}
+              >
                 {t('org.newWorkflow')}
               </Button>
             )}
           </div>
           {workflows.length === 0 ? (
-            <EmptyState title={t('org.noWorkflows')} hint={t('org.noWorkflowsHint')} />
+            <EmptyState
+              title={t('org.noWorkflows')}
+              hint={t('org.noWorkflowsHint')}
+            />
           ) : (
             <div className="space-y-2">
               {workflows.map((w) => (
-                <div key={w.id} className={`rounded-xl border border-gray-100 p-4 dark:border-gray-800 ${w.active ? '' : 'opacity-50'}`}>
+                <div
+                  key={w.id}
+                  className={`rounded-xl border border-gray-100 p-4 dark:border-gray-800 ${
+                    w.active ? '' : 'opacity-50'
+                  }`}
+                >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <Chip size="sm" variant="flat" color="primary">
                         {t(`org.request.${w.requestType}`)}
                       </Chip>
-                      <span className="font-medium text-gray-800 dark:text-white">{w.name}</span>
-                      <span className="text-xs text-gray-400">{w.unitPath || t('org.wholeCompany')}</span>
+                      <span className="font-medium text-gray-800 dark:text-white">
+                        {w.name}
+                      </span>
+                      <span className="text-xs text-gray-400">
+                        {w.unitPath || t('org.wholeCompany')}
+                      </span>
                     </div>
                     {canEdit && (
                       <div className="flex">
-                        <Button isIconOnly size="sm" variant="light" aria-label="Edit" onPress={() => setEditing(w)}>
+                        <Button
+                          isIconOnly
+                          size="sm"
+                          variant="light"
+                          aria-label="Edit"
+                          onPress={() => setEditing(w)}
+                        >
                           <Edit2 size="16" color="#596AF4" />
                         </Button>
-                        <Button isIconOnly size="sm" variant="light" aria-label="Delete" onPress={() => removeWorkflow(w)}>
+                        <Button
+                          isIconOnly
+                          size="sm"
+                          variant="light"
+                          aria-label="Delete"
+                          onPress={() => removeWorkflow(w)}
+                        >
                           <Trash size="16" color="#DC2626" />
                         </Button>
                       </div>
                     )}
                   </div>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <span className="rounded-full bg-gray-100 px-3 py-1 text-xs text-gray-600 dark:bg-gray-800">{t('org.request_')}</span>
+                    <span className="rounded-full bg-gray-100 px-3 py-1 text-xs text-gray-600 dark:bg-gray-800">
+                      {t('org.request_')}
+                    </span>
                     {w.steps.map((s, i) => (
                       <React.Fragment key={i}>
                         <ArrowRight size="14" color="#9CA3AF" />
@@ -173,10 +230,20 @@ export default function WorkflowsView({ canEdit }: { canEdit: boolean }) {
         <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="font-semibold text-gray-800 dark:text-white">{t('org.delegations')}</h3>
-              <p className="text-xs text-gray-500">{t('org.delegationsHint')}</p>
+              <h3 className="font-semibold text-gray-800 dark:text-white">
+                {t('org.delegations')}
+              </h3>
+              <p className="text-xs text-gray-500">
+                {t('org.delegationsHint')}
+              </p>
             </div>
-            <Button size="sm" variant="flat" color="primary" startContent={<Repeat size="16" color="currentColor" />} onPress={() => setDelegating('new')}>
+            <Button
+              size="sm"
+              variant="flat"
+              color="primary"
+              startContent={<Repeat size="16" color="currentColor" />}
+              onPress={() => setDelegating('new')}
+            >
               {t('org.delegate')}
             </Button>
           </div>
@@ -185,7 +252,10 @@ export default function WorkflowsView({ canEdit }: { canEdit: boolean }) {
           ) : (
             <div className="divide-y divide-gray-50 dark:divide-gray-800">
               {delegations.map((d) => (
-                <div key={d.id} className="flex flex-wrap items-center gap-3 py-2.5">
+                <div
+                  key={d.id}
+                  className="flex flex-wrap items-center gap-3 py-2.5"
+                >
                   <div className="flex items-center gap-2">
                     <PersonAvatar name={d.delegatorName} size={26} />
                     <span className="text-sm">{d.delegatorName}</span>
@@ -194,7 +264,10 @@ export default function WorkflowsView({ canEdit }: { canEdit: boolean }) {
                     <span className="text-sm">{d.delegateName}</span>
                   </div>
                   <span className="text-xs text-gray-500">
-                    {d.startDate} → {d.endDate} · {d.requestType ? t(`org.request.${d.requestType}`) : t('org.allRequests')}
+                    {d.startDate} → {d.endDate} ·{' '}
+                    {d.requestType
+                      ? t(`org.request.${d.requestType}`)
+                      : t('org.allRequests')}
                   </span>
                   {d.inEffect && (
                     <Chip size="sm" color="success" variant="flat">
@@ -207,10 +280,22 @@ export default function WorkflowsView({ canEdit }: { canEdit: boolean }) {
                     </Chip>
                   )}
                   <div className="ml-auto flex">
-                    <Button isIconOnly size="sm" variant="light" aria-label="Edit" onPress={() => setDelegating(d)}>
+                    <Button
+                      isIconOnly
+                      size="sm"
+                      variant="light"
+                      aria-label="Edit"
+                      onPress={() => setDelegating(d)}
+                    >
                       <Edit2 size="16" color="#596AF4" />
                     </Button>
-                    <Button isIconOnly size="sm" variant="light" aria-label="Delete" onPress={() => removeDelegation(d)}>
+                    <Button
+                      isIconOnly
+                      size="sm"
+                      variant="light"
+                      aria-label="Delete"
+                      onPress={() => removeDelegation(d)}
+                    >
                       <Trash size="16" color="#DC2626" />
                     </Button>
                   </div>
@@ -222,11 +307,26 @@ export default function WorkflowsView({ canEdit }: { canEdit: boolean }) {
       </div>
 
       <section className="h-fit rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900">
-        <h3 className="font-semibold text-gray-800 dark:text-white">{t('org.whoApproves')}</h3>
+        <h3 className="font-semibold text-gray-800 dark:text-white">
+          {t('org.whoApproves')}
+        </h3>
         <p className="mb-3 text-xs text-gray-500">{t('org.whoApprovesHint')}</p>
         <div className="space-y-3">
-          <PersonPicker people={people} value={preview.userId} onChange={(id) => setPreview((p) => ({ ...p, userId: id, result: null }))} />
-          <Select label={t('org.request_')} selectedKeys={[preview.type]} onChange={(e) => e.target.value && setPreview((p) => ({ ...p, type: e.target.value }))}>
+          <PersonPicker
+            people={people}
+            value={preview.userId}
+            onChange={(id) =>
+              setPreview((p) => ({ ...p, userId: id, result: null }))
+            }
+          />
+          <Select
+            label={t('org.request_')}
+            selectedKeys={[preview.type]}
+            onChange={(e) =>
+              e.target.value &&
+              setPreview((p) => ({ ...p, type: e.target.value }))
+            }
+          >
             {REQUEST_TYPES.map((rt) => (
               <SelectItem key={rt}>{t(`org.request.${rt}`)}</SelectItem>
             ))}
@@ -237,7 +337,8 @@ export default function WorkflowsView({ canEdit }: { canEdit: boolean }) {
             <p className="text-xs text-gray-500">
               {preview.result.workflow ? (
                 <>
-                  {t('org.workflowLabel')}: <b>{preview.result.workflow.name}</b>
+                  {t('org.workflowLabel')}:{' '}
+                  <b>{preview.result.workflow.name}</b>
                 </>
               ) : (
                 t('org.noWorkflowApplies')
@@ -245,20 +346,41 @@ export default function WorkflowsView({ canEdit }: { canEdit: boolean }) {
             </p>
             <ol className="mt-2 space-y-1.5">
               {(preview.result.approvers || []).map((a: any) => (
-                <li key={`${a.level}-${a.managerId}`} className="flex items-center gap-2">
-                  <span className="w-6 text-[11px] text-gray-400">L{a.level}</span>
+                <li
+                  key={`${a.level}-${a.managerId}`}
+                  className="flex items-center gap-2"
+                >
+                  <span className="w-6 text-[11px] text-gray-400">
+                    L{a.level}
+                  </span>
                   <PersonAvatar name={a.managerName} size={24} />
                   <span className="text-sm">{a.managerName}</span>
                 </li>
               ))}
-              {(preview.result.approvers || []).length === 0 && <li className="text-sm text-amber-600">{t('org.nobodyApproves')}</li>}
+              {(preview.result.approvers || []).length === 0 && (
+                <li className="text-sm text-amber-600">
+                  {t('org.nobodyApproves')}
+                </li>
+              )}
             </ol>
           </div>
         )}
       </section>
 
-      <WorkflowDialog editing={editing} onClose={() => setEditing(null)} units={units} people={people} onSaved={(w) => setWorkflows(w)} />
-      <DelegationDialog editing={delegating} onClose={() => setDelegating(null)} people={people} canEdit={canEdit} onSaved={(d) => setDelegations(d)} />
+      <WorkflowDialog
+        editing={editing}
+        onClose={() => setEditing(null)}
+        units={units}
+        people={people}
+        onSaved={(w) => setWorkflows(w)}
+      />
+      <DelegationDialog
+        editing={delegating}
+        onClose={() => setDelegating(null)}
+        people={people}
+        canEdit={canEdit}
+        onSaved={(d) => setDelegations(d)}
+      />
     </div>
   );
 }
@@ -277,7 +399,13 @@ function WorkflowDialog({
   onSaved: (w: Workflow[]) => void;
 }) {
   const { t } = useI18n();
-  const [form, setForm] = useState<{ name: string; requestType: string; unitId: number | null; active: boolean; steps: WorkflowStep[] }>({
+  const [form, setForm] = useState<{
+    name: string;
+    requestType: string;
+    unitId: number | null;
+    active: boolean;
+    steps: WorkflowStep[];
+  }>({
     name: '',
     requestType: 'LEAVE',
     unitId: null,
@@ -289,20 +417,38 @@ function WorkflowDialog({
   useEffect(() => {
     if (!editing) return;
     if (editing === 'new') {
-      setForm({ name: '', requestType: 'LEAVE', unitId: null, active: true, steps: [{ approverType: 'UNIT_HEAD' }, { approverType: 'HR_ADMIN' }] });
+      setForm({
+        name: '',
+        requestType: 'LEAVE',
+        unitId: null,
+        active: true,
+        steps: [{ approverType: 'UNIT_HEAD' }, { approverType: 'HR_ADMIN' }]
+      });
     } else {
-      setForm({ name: editing.name, requestType: editing.requestType, unitId: editing.unitId, active: editing.active, steps: editing.steps.map((s) => ({ ...s })) });
+      setForm({
+        name: editing.name,
+        requestType: editing.requestType,
+        unitId: editing.unitId,
+        active: editing.active,
+        steps: editing.steps.map((s) => ({ ...s }))
+      });
     }
   }, [editing]);
 
   if (!editing) return null;
   const setStep = (i: number, patch: Partial<WorkflowStep>) =>
-    setForm((f) => ({ ...f, steps: f.steps.map((s, j) => (j === i ? { ...s, ...patch } : s)) }));
+    setForm((f) => ({
+      ...f,
+      steps: f.steps.map((s, j) => (j === i ? { ...s, ...patch } : s))
+    }));
 
   const save = async () => {
     setSaving(true);
     try {
-      const res = await saveWorkflow(editing === 'new' ? null : editing.id, form);
+      const res = await saveWorkflow(
+        editing === 'new' ? null : editing.id,
+        form
+      );
       onSaved(data<Workflow[]>(res));
       toast.success('Workflow saved');
       onClose();
@@ -314,13 +460,35 @@ function WorkflowDialog({
   };
 
   return (
-    <Modal isOpen onOpenChange={(o) => !o && onClose()} size="2xl" scrollBehavior="inside">
+    <Modal
+      isOpen
+      onOpenChange={(o) => !o && onClose()}
+      size="2xl"
+      scrollBehavior="inside"
+    >
       <ModalContent>
-        <ModalHeader>{editing === 'new' ? t('org.newWorkflow') : t('org.editUnit', { name: editing.name })}</ModalHeader>
+        <ModalHeader>
+          {editing === 'new'
+            ? t('org.newWorkflow')
+            : t('org.editUnit', { name: editing.name })}
+        </ModalHeader>
         <ModalBody>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Input isRequired label={t('org.name')} placeholder={t('org.workflowNamePlaceholder')} value={form.name} onValueChange={(v) => setForm((f) => ({ ...f, name: v }))} />
-            <Select label={t('org.request_')} selectedKeys={[form.requestType]} onChange={(e) => e.target.value && setForm((f) => ({ ...f, requestType: e.target.value }))}>
+            <Input
+              isRequired
+              label={t('org.name')}
+              placeholder={t('org.workflowNamePlaceholder')}
+              value={form.name}
+              onValueChange={(v) => setForm((f) => ({ ...f, name: v }))}
+            />
+            <Select
+              label={t('org.request_')}
+              selectedKeys={[form.requestType]}
+              onChange={(e) =>
+                e.target.value &&
+                setForm((f) => ({ ...f, requestType: e.target.value }))
+              }
+            >
               {REQUEST_TYPES.map((rt) => (
                 <SelectItem key={rt}>{t(`org.request.${rt}`)}</SelectItem>
               ))}
@@ -334,20 +502,35 @@ function WorkflowDialog({
             allowNone
             noneLabel={t('org.wholeCompanyDefault')}
           />
-          <p className="text-[11px] text-gray-500">{t('org.workflowCoversHint')}</p>
-          <p className="mt-2 text-sm font-semibold">{t('org.approvalLevels')}</p>
+          <p className="text-[11px] text-gray-500">
+            {t('org.workflowCoversHint')}
+          </p>
+          <p className="mt-2 text-sm font-semibold">
+            {t('org.approvalLevels')}
+          </p>
           {form.steps.map((s, i) => (
-            <div key={i} className="flex flex-wrap items-center gap-2 rounded-xl bg-gray-50 p-3 dark:bg-gray-800/60">
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#596AF4] text-xs font-bold text-white">{i + 1}</span>
+            <div
+              key={i}
+              className="flex flex-wrap items-center gap-2 rounded-xl bg-gray-50 p-3 dark:bg-gray-800/60"
+            >
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#596AF4] text-xs font-bold text-white">
+                {i + 1}
+              </span>
               <div className="min-w-[200px] flex-1">
                 <Select
                   size="sm"
                   label={t('org.approverLabel')}
                   selectedKeys={[s.approverType]}
-                  onChange={(e) => e.target.value && setStep(i, { approverType: e.target.value as any })}
+                  onChange={(e) =>
+                    e.target.value &&
+                    setStep(i, { approverType: e.target.value as any })
+                  }
                 >
                   {APPROVER_TYPES.map((a) => (
-                    <SelectItem key={a.key} description={t(`org.approverHelp.${a.key}`)}>
+                    <SelectItem
+                      key={a.key}
+                      description={t(`org.approverHelp.${a.key}`)}
+                    >
                       {t(`org.approver.${a.key}`)}
                     </SelectItem>
                   ))}
@@ -355,16 +538,34 @@ function WorkflowDialog({
               </div>
               {s.approverType === 'UNIT_TYPE_HEAD' && (
                 <div className="w-44">
-                  <Select size="sm" label={t('org.unitType')} selectedKeys={s.unitType ? [s.unitType] : []} onChange={(e) => setStep(i, { unitType: e.target.value })}>
+                  <Select
+                    size="sm"
+                    label={t('org.unitType')}
+                    selectedKeys={s.unitType ? [s.unitType] : []}
+                    onChange={(e) => setStep(i, { unitType: e.target.value })}
+                  >
                     {UNIT_TYPES.map((ut) => (
-                      <SelectItem key={ut.key}>{t(`org.type.${ut.key}`)}</SelectItem>
+                      <SelectItem
+                        key={ut.key}
+                        textValue={t(`org.type.${ut.key}`)}
+                        startContent={
+                          <UnitTypeIcon type={ut.key} size={14} boxed />
+                        }
+                      >
+                        {t(`org.type.${ut.key}`)}
+                      </SelectItem>
                     ))}
                   </Select>
                 </div>
               )}
               {s.approverType === 'SPECIFIC_USER' && (
                 <div className="w-60">
-                  <PersonPicker label={t('org.person')} people={people} value={s.approverUserId ?? null} onChange={(id) => setStep(i, { approverUserId: id })} />
+                  <PersonPicker
+                    label={t('org.person')}
+                    people={people}
+                    value={s.approverUserId ?? null}
+                    onChange={(id) => setStep(i, { approverUserId: id })}
+                  />
                 </div>
               )}
               <Button
@@ -373,7 +574,12 @@ function WorkflowDialog({
                 variant="light"
                 aria-label="Remove level"
                 isDisabled={form.steps.length === 1}
-                onPress={() => setForm((f) => ({ ...f, steps: f.steps.filter((_, j) => j !== i) }))}
+                onPress={() =>
+                  setForm((f) => ({
+                    ...f,
+                    steps: f.steps.filter((_, j) => j !== i)
+                  }))
+                }
               >
                 <Trash size="16" color="#DC2626" />
               </Button>
@@ -384,12 +590,21 @@ function WorkflowDialog({
               size="sm"
               variant="flat"
               startContent={<Add size="16" color="currentColor" />}
-              onPress={() => setForm((f) => ({ ...f, steps: [...f.steps, { approverType: 'PARENT_UNIT_HEAD' }] }))}
+              onPress={() =>
+                setForm((f) => ({
+                  ...f,
+                  steps: [...f.steps, { approverType: 'PARENT_UNIT_HEAD' }]
+                }))
+              }
             >
               {t('org.addLevel')}
             </Button>
           )}
-          <Switch size="sm" isSelected={form.active} onValueChange={(v) => setForm((f) => ({ ...f, active: v }))}>
+          <Switch
+            size="sm"
+            isSelected={form.active}
+            onValueChange={(v) => setForm((f) => ({ ...f, active: v }))}
+          >
             <span className="text-sm">{t('org.active')}</span>
           </Switch>
         </ModalBody>
@@ -397,7 +612,12 @@ function WorkflowDialog({
           <Button variant="light" onPress={onClose}>
             {t('org.cancel')}
           </Button>
-          <Button color="primary" isLoading={saving} isDisabled={!form.name.trim() || !form.steps.length} onPress={save}>
+          <Button
+            color="primary"
+            isLoading={saving}
+            isDisabled={!form.name.trim() || !form.steps.length}
+            onPress={save}
+          >
             {t('org.save')}
           </Button>
         </ModalFooter>
@@ -442,9 +662,15 @@ function DelegationDialog({
   const save = async () => {
     setSaving(true);
     try {
-      const body: Record<string, any> = { ...form, requestType: form.requestType || null };
+      const body: Record<string, any> = {
+        ...form,
+        requestType: form.requestType || null
+      };
       if (!body.delegatorId) delete body.delegatorId;
-      const res = await saveDelegation(editing === 'new' ? null : editing.id, body);
+      const res = await saveDelegation(
+        editing === 'new' ? null : editing.id,
+        body
+      );
       onSaved(data<Delegation[]>(res));
       toast.success('Delegation saved');
       onClose();
@@ -460,21 +686,60 @@ function DelegationDialog({
         <ModalHeader>{t('org.delegateApprovals')}</ModalHeader>
         <ModalBody>
           {canEdit && (
-            <PersonPicker label={t('org.approverAway')} placeholder={t('org.emptyMe')} people={people} value={form.delegatorId} onChange={(id) => set('delegatorId', id)} />
+            <PersonPicker
+              label={t('org.approverAway')}
+              placeholder={t('org.emptyMe')}
+              people={people}
+              value={form.delegatorId}
+              onChange={(id) => set('delegatorId', id)}
+            />
           )}
-          <PersonPicker isRequired label={t('org.approvesInstead')} people={people} value={form.delegateId} onChange={(id) => set('delegateId', id)} />
+          <PersonPicker
+            isRequired
+            label={t('org.approvesInstead')}
+            people={people}
+            value={form.delegateId}
+            onChange={(id) => set('delegateId', id)}
+          />
           <div className="grid grid-cols-2 gap-3">
-            <Input type="date" label={t('org.from')} value={form.startDate} onValueChange={(v) => set('startDate', v)} />
-            <Input type="date" label={t('org.until')} value={form.endDate} onValueChange={(v) => set('endDate', v)} />
+            <Input
+              type="date"
+              label={t('org.from')}
+              value={form.startDate}
+              onValueChange={(v) => set('startDate', v)}
+            />
+            <Input
+              type="date"
+              label={t('org.until')}
+              value={form.endDate}
+              onValueChange={(v) => set('endDate', v)}
+            />
           </div>
-          <Select label={t('org.requests')} selectedKeys={[form.requestType || 'ALL']} onChange={(e) => set('requestType', e.target.value === 'ALL' ? '' : e.target.value)}>
+          <Select
+            label={t('org.requests')}
+            selectedKeys={[form.requestType || 'ALL']}
+            onChange={(e) =>
+              set('requestType', e.target.value === 'ALL' ? '' : e.target.value)
+            }
+          >
             {['ALL', ...REQUEST_TYPES].map((rt) => (
-              <SelectItem key={rt}>{rt === 'ALL' ? t('org.allRequests') : t(`org.request.${rt}`)}</SelectItem>
+              <SelectItem key={rt}>
+                {rt === 'ALL' ? t('org.allRequests') : t(`org.request.${rt}`)}
+              </SelectItem>
             ))}
           </Select>
-          <Input label={t('org.reason')} placeholder={t('org.reasonPlaceholder')} value={form.reason} onValueChange={(v) => set('reason', v)} />
+          <Input
+            label={t('org.reason')}
+            placeholder={t('org.reasonPlaceholder')}
+            value={form.reason}
+            onValueChange={(v) => set('reason', v)}
+          />
           {editing !== 'new' && (
-            <Switch size="sm" isSelected={!!form.active} onValueChange={(v) => set('active', v)}>
+            <Switch
+              size="sm"
+              isSelected={!!form.active}
+              onValueChange={(v) => set('active', v)}
+            >
               <span className="text-sm">{t('org.active')}</span>
             </Switch>
           )}
@@ -483,7 +748,12 @@ function DelegationDialog({
           <Button variant="light" onPress={onClose}>
             {t('org.cancel')}
           </Button>
-          <Button color="primary" isLoading={saving} isDisabled={!form.delegateId} onPress={save}>
+          <Button
+            color="primary"
+            isLoading={saving}
+            isDisabled={!form.delegateId}
+            onPress={save}
+          >
             {t('org.save')}
           </Button>
         </ModalFooter>

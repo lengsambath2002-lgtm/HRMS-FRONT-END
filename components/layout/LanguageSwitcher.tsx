@@ -23,7 +23,7 @@ export default function LanguageSwitcher() {
             onClick={() => setLang(l.code)}
             className={`rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${
               active
-                ? 'bg-[#596AF4] text-white'
+                ? 'bg-[#4F46E5] text-white'
                 : 'text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white'
             }`}
           >

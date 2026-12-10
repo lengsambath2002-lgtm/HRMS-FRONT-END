@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n/tableKm';
 
 import React from 'react';
 import {
@@ -36,7 +37,7 @@ export const DateSelectionModal: React.FC<DateSelectionModalProps> = ({
         {(onClose) => (
           <>
             <ModalHeader className="flex flex-col gap-1">
-              Calulate Overtime Allowance
+              {tx('Calulate Overtime Allowance')}
             </ModalHeader>
             <ModalBody>
               <div className="space-y-4">
@@ -73,7 +74,7 @@ export const DateSelectionModal: React.FC<DateSelectionModalProps> = ({
                 variant="light"
                 onPress={onClose}
               >
-                Cancel
+                {tx('Cancel')}
               </Button>
               <Button size="sm" color="primary" onPress={onConfirm}>
                 Continue

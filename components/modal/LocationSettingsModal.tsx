@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n/tableKm';
 import React, { useEffect, useState } from 'react';
 import {
   Modal,
@@ -16,6 +17,7 @@ import {
   updateOrganizationLocation
 } from '@/backend/organization';
 import toast from 'react-hot-toast';
+import { useUserSession } from '@/backend/auth/UserSession';
 import { Loader2 } from 'lucide-react';
 
 interface LocationSettingsModalProps {
@@ -30,6 +32,10 @@ export default function LocationSettingsModal({
   token
 }: LocationSettingsModalProps) {
   const [selectedTab, setSelectedTab] = useState('AOS');
+  // Office location of the signed-in user's own company
+  const { userSessionCustom } = useUserSession();
+  const orgId: string | undefined =
+    userSessionCustom?.use_intt_id || userSessionCustom?.useInttId;
   const [latitude, setLatitude] = useState('');
   const [longitude, setLongitude] = useState('');
   const [range, setRange] = useState('');
@@ -124,9 +130,14 @@ export default function LocationSettingsModal({
       return;
     }
 
+    if (!orgId) {
+      toast.error('Company not found in your session. Please sign in again.');
+      return;
+    }
+
     setSaving(true);
     try {
-      const response = await updateOrganizationLocation('UTLZ_590', {
+      const response = await updateOrganizationLocation(orgId, {
         lat: parseFloat(latitude),
         lng: parseFloat(longitude),
         range: parseFloat(range)
@@ -146,11 +157,11 @@ export default function LocationSettingsModal({
   };
 
   const fetchLocationSettings = async () => {
-    if (!token) return;
+    if (!token || !orgId) return;
 
     setLoading(true);
     try {
-      const res = await getOrganizationById('UTLZ_590');
+      const res = await getOrganizationById(orgId);
       const data = res.data.payload;
 
       if (data) {
@@ -166,10 +177,10 @@ export default function LocationSettingsModal({
   };
 
   useEffect(() => {
-    if (isOpen && token) {
+    if (isOpen && token && orgId) {
       fetchLocationSettings();
     }
-  }, [isOpen, token]);
+  }, [isOpen, token, orgId]);
 
   return (
     <Modal
@@ -186,7 +197,7 @@ export default function LocationSettingsModal({
         {(onClose) => (
           <>
             <ModalHeader className="flex flex-col gap-1">
-              Location Settings
+              {tx('Location Settings')}
             </ModalHeader>
             <ModalBody>
               <div className="space-y-4">
@@ -198,7 +209,7 @@ export default function LocationSettingsModal({
                     </label>
                     <Input
                       type="text"
-                      placeholder="Enter latitude (e.g., 11.5564)"
+                      placeholder={tx('Enter latitude (e.g., 11.5564)')}
                       value={latitude}
                       onChange={(e) => handleLatitudeChange(e.target.value)}
                       className="w-full"
@@ -213,7 +224,7 @@ export default function LocationSettingsModal({
                     </label>
                     <Input
                       type="text"
-                      placeholder="Enter longitude (e.g., 104.9282)"
+                      placeholder={tx('Enter longitude (e.g., 104.9282)')}
                       value={longitude}
                       onChange={(e) => handleLongitudeChange(e.target.value)}
                       className="w-full"
@@ -224,11 +235,11 @@ export default function LocationSettingsModal({
                   </div>
                   <div>
                     <label className="mb-1 block text-sm font-medium text-gray-700">
-                      Range (meters)
+                      {tx('Range (meters)')}
                     </label>
                     <Input
                       type="text"
-                      placeholder="Enter range in meters (e.g., 20)"
+                      placeholder={tx('Enter range in meters (e.g., 20)')}
                       value={range}
                       onChange={(e) => handleRangeChange(e.target.value)}
                       className="w-full"
@@ -247,7 +258,7 @@ export default function LocationSettingsModal({
                 isDisabled={saving}
                 className="h-8 rounded-lg border"
               >
-                Cancel
+                {tx('Cancel')}
               </Button>
               <Button
                 color="primary"

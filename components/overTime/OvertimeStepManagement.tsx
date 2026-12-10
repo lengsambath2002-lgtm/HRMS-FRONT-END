@@ -1,4 +1,5 @@
 'use client';
+import { tx } from '@/lib/i18n/tableKm';
 
 import React, { useState, useRef, useEffect } from 'react';
 import {
@@ -76,7 +77,7 @@ interface EditedTime {
 }
 
 interface ParsedFileData {
-  bizplayId: string;
+  loginId: string;
   fullName: string;
   salary: string | number;
 }
@@ -162,7 +163,7 @@ export const OvertimeStepManagement = ({
             return;
           }
 
-          // Find header row (look for BizplayId, Full Name, salary)
+          // Find header row (look for LoginId, Full Name, salary)
           let headerRowIndex = 0;
           const headerRow = jsonData[0] || [];
 
@@ -173,18 +174,18 @@ export const OvertimeStepManagement = ({
               .trim()
               .replace(/\s+/g, ' ');
 
-          // First column: BizplayId or InternalId (template may use either)
+          // First column: LoginId or InternalId (template may use either)
           const isIdColumn = (h: any) => {
             const n = normalizeHeader(h);
             return (
-              n.includes('bizplayid') ||
-              n.includes('bizplay id') ||
+              n.includes('loginid') ||
+              n.includes('login id') ||
               n.includes('internalid') ||
               n.includes('internal id')
             );
           };
 
-          const bizplayIdIndex = headerRow.findIndex(isIdColumn);
+          const loginIdIndex = headerRow.findIndex(isIdColumn);
           const fullNameIndex = headerRow.findIndex(
             (h: any) =>
               normalizeHeader(h).includes('fullname') ||
@@ -197,14 +198,14 @@ export const OvertimeStepManagement = ({
 
           // If headers not found in first row, try to find them
           if (
-            bizplayIdIndex === -1 ||
+            loginIdIndex === -1 ||
             fullNameIndex === -1 ||
             salaryIndex === -1
           ) {
             // Try to find header row
             for (let i = 0; i < Math.min(5, jsonData.length); i++) {
               const row = jsonData[i] || [];
-              const bizplayIdIdx = row.findIndex(isIdColumn);
+              const loginIdIdx = row.findIndex(isIdColumn);
               const fullNameIdx = row.findIndex(
                 (h: any) =>
                   normalizeHeader(h).includes('fullname') ||
@@ -215,11 +216,7 @@ export const OvertimeStepManagement = ({
                 normalizeHeader(h).includes('salary')
               );
 
-              if (
-                bizplayIdIdx !== -1 &&
-                fullNameIdx !== -1 &&
-                salaryIdx !== -1
-              ) {
+              if (loginIdIdx !== -1 && fullNameIdx !== -1 && salaryIdx !== -1) {
                 headerRowIndex = i;
                 break;
               }
@@ -228,7 +225,7 @@ export const OvertimeStepManagement = ({
 
           // Re-read with found header row
           const finalHeaderRow = jsonData[headerRowIndex] || [];
-          const finalBizplayIdIndex = finalHeaderRow.findIndex(isIdColumn);
+          const finalLoginIdIndex = finalHeaderRow.findIndex(isIdColumn);
           const finalFullNameIndex = finalHeaderRow.findIndex(
             (h: any) =>
               normalizeHeader(h).includes('fullname') ||
@@ -240,13 +237,13 @@ export const OvertimeStepManagement = ({
           );
 
           if (
-            finalBizplayIdIndex === -1 ||
+            finalLoginIdIndex === -1 ||
             finalFullNameIndex === -1 ||
             finalSalaryIndex === -1
           ) {
             reject(
               new Error(
-                'Required columns not found. Expected: BizplayId or InternalId, Full Name, salary'
+                'Required columns not found. Expected: LoginId or InternalId, Full Name, salary'
               )
             );
             return;
@@ -256,17 +253,17 @@ export const OvertimeStepManagement = ({
           const parsedData: ParsedFileData[] = [];
           for (let i = headerRowIndex + 1; i < jsonData.length; i++) {
             const row = jsonData[i] || [];
-            const bizplayId = String(row[finalBizplayIdIndex] || '').trim();
+            const loginId = String(row[finalLoginIdIndex] || '').trim();
             const fullName = String(row[finalFullNameIndex] || '').trim();
             const salary = row[finalSalaryIndex] || '';
 
             // Skip empty rows
-            if (!bizplayId && !fullName && !salary) {
+            if (!loginId && !fullName && !salary) {
               continue;
             }
 
             parsedData.push({
-              bizplayId,
+              loginId,
               fullName,
               salary
             });
@@ -674,7 +671,7 @@ export const OvertimeStepManagement = ({
         {currentStep === 2 && (
           <div className="flex flex-col items-center justify-center space-y-6">
             {/* <h2 className="text-xl font-semibold text-black dark:text-white">
-              Upload Salary File
+              {tx('Upload Salary File')}
             </h2> */}
             {/* File Upload Section */}
             <div className="">
@@ -697,7 +694,7 @@ export const OvertimeStepManagement = ({
                     className="flex w-full max-w-md cursor-pointer items-center gap-2 rounded-[8px] border border-[#E4E4E7] bg-[#F4F4F5] px-[10px] py-3 text-sm text-black hover:bg-[#E4E4E7] dark:bg-[#222222] dark:text-white dark:hover:bg-[#333333]"
                   >
                     <Upload size={20} />
-                    <span>Choose Excel or CSV File</span>
+                    <span>{tx('Choose Excel or CSV File')}</span>
                   </label>
                 </div>
               ) : (
@@ -746,7 +743,7 @@ export const OvertimeStepManagement = ({
                 </label>
               )}
               {/* <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                Expected columns: BizplayId, Full Name, salary
+                {tx('Expected columns: LoginId, Full Name, salary')}
               </p> */}
             </div>
             <div className="w-full">
@@ -754,13 +751,13 @@ export const OvertimeStepManagement = ({
                 <div className="flex items-center justify-center py-8">
                   <Spinner size="lg" />
                   <span className="ml-3 text-sm text-gray-500 dark:text-gray-400">
-                    Parsing file...
+                    {tx('Parsing file...')}
                   </span>
                 </div>
               ) : parsedFileData.length > 0 ? (
                 <div className="custom-scroll max-h-[400px] overflow-y-auto rounded-lg border border-gray-200 dark:border-gray-700">
                   <Table
-                    aria-label="File Preview Table"
+                    aria-label={tx('File Preview Table')}
                     removeWrapper
                     classNames={{
                       th: 'bg-gray-50 dark:bg-[#333333] sticky top-0 z-10',
@@ -768,9 +765,9 @@ export const OvertimeStepManagement = ({
                     }}
                   >
                     <TableHeader>
-                      <TableColumn>BizplayId</TableColumn>
-                      <TableColumn>Full Name</TableColumn>
-                      <TableColumn>Salary</TableColumn>
+                      <TableColumn>{tx('LoginId')}</TableColumn>
+                      <TableColumn>{tx('Full Name')}</TableColumn>
+                      <TableColumn>{tx('Salary')}</TableColumn>
                     </TableHeader>
                     <TableBody
                       emptyContent={
@@ -782,7 +779,7 @@ export const OvertimeStepManagement = ({
                             src={no_data}
                           />
                           <p className="mt-2 text-sm text-gray-500">
-                            No data found
+                            {tx('No data found')}
                           </p>
                         </div>
                       }
@@ -790,7 +787,7 @@ export const OvertimeStepManagement = ({
                       {parsedFileData.map((row, index) => (
                         <TableRow key={index}>
                           <TableCell className="text-black dark:text-white">
-                            {row.bizplayId || '-'}
+                            {row.loginId || '-'}
                           </TableCell>
                           <TableCell className="text-black dark:text-white">
                             {row.fullName || '-'}
@@ -806,7 +803,7 @@ export const OvertimeStepManagement = ({
               ) : (
                 <div className="custom-scroll max-h-[400px] overflow-y-auto rounded-lg border border-gray-200 dark:border-gray-700">
                   <Table
-                    aria-label="File Preview Table"
+                    aria-label={tx('File Preview Table')}
                     removeWrapper
                     classNames={{
                       th: 'bg-gray-50 dark:bg-[#333333] sticky top-0 z-10',
@@ -814,9 +811,9 @@ export const OvertimeStepManagement = ({
                     }}
                   >
                     <TableHeader>
-                      <TableColumn>BizplayId</TableColumn>
-                      <TableColumn>Full Name</TableColumn>
-                      <TableColumn>Salary</TableColumn>
+                      <TableColumn>{tx('LoginId')}</TableColumn>
+                      <TableColumn>{tx('Full Name')}</TableColumn>
+                      <TableColumn>{tx('Salary')}</TableColumn>
                     </TableHeader>
                     <TableBody
                       emptyContent={
@@ -828,7 +825,7 @@ export const OvertimeStepManagement = ({
                             src={no_data}
                           />
                           <p className="mt-2 text-sm text-gray-500">
-                            No data found
+                            {tx('No data found')}
                           </p>
                         </div>
                       }
@@ -851,7 +848,7 @@ export const OvertimeStepManagement = ({
                 uploadResult.payload.validations.length > 0 ? (
                   <div className="custom-scroll max-h-[500px] overflow-y-auto rounded-lg border border-gray-200 dark:border-gray-700">
                     <Table
-                      aria-label="Validation Results Table"
+                      aria-label={tx('Validation Results Table')}
                       removeWrapper
                       classNames={{
                         th: 'bg-gray-50 dark:bg-[#333333] sticky top-0 z-10',
@@ -859,21 +856,21 @@ export const OvertimeStepManagement = ({
                       }}
                     >
                       <TableHeader>
-                        <TableColumn>Internal ID</TableColumn>
-                        <TableColumn>Employee Name</TableColumn>
-                        <TableColumn>Team</TableColumn>
-                        <TableColumn>Overtime Date</TableColumn>
-                        <TableColumn>Start Time</TableColumn>
-                        <TableColumn>End Time</TableColumn>
-                        <TableColumn>Total Hours</TableColumn>
-                        <TableColumn>Objective</TableColumn>
-                        <TableColumn>Calc.Total Hours</TableColumn>
-                        <TableColumn>Basic Salary</TableColumn>
-                        <TableColumn>Overtime Fee</TableColumn>
-                        <TableColumn>Meal Fee</TableColumn>
-                        <TableColumn>Total Fee</TableColumn>
-                        <TableColumn>Day of Week</TableColumn>
-                        <TableColumn>Holiday</TableColumn>
+                        <TableColumn>{tx('Internal ID')}</TableColumn>
+                        <TableColumn>{tx('Employee Name')}</TableColumn>
+                        <TableColumn>{tx('Team')}</TableColumn>
+                        <TableColumn>{tx('Overtime Date')}</TableColumn>
+                        <TableColumn>{tx('Start Time')}</TableColumn>
+                        <TableColumn>{tx('End Time')}</TableColumn>
+                        <TableColumn>{tx('Total Hours')}</TableColumn>
+                        <TableColumn>{tx('Objective')}</TableColumn>
+                        <TableColumn>{tx('Calc.Total Hours')}</TableColumn>
+                        <TableColumn>{tx('Basic Salary')}</TableColumn>
+                        <TableColumn>{tx('Overtime Fee')}</TableColumn>
+                        <TableColumn>{tx('Meal Fee')}</TableColumn>
+                        <TableColumn>{tx('Total Fee')}</TableColumn>
+                        <TableColumn>{tx('Day of Week')}</TableColumn>
+                        <TableColumn>{tx('Holiday')}</TableColumn>
                       </TableHeader>
                       <TableBody
                         emptyContent={
@@ -885,7 +882,7 @@ export const OvertimeStepManagement = ({
                               src={no_data}
                             />
                             <p className="mt-2 text-sm text-gray-500">
-                              No validation results
+                              {tx('No validation results')}
                             </p>
                           </div>
                         }
@@ -953,7 +950,7 @@ export const OvertimeStepManagement = ({
                       src={no_data}
                     />
                     <p className="mt-4 text-sm text-gray-500">
-                      No results available
+                      {tx('No results available')}
                     </p>
                   </div>
                 )}
