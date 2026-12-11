@@ -1,6 +1,5 @@
 'use client';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
-import '../../app/globals.css';
 import React, { useEffect, useRef, useState } from 'react';
 import { getApprover } from '@/backend/managerapproved';
 import { addOverTime } from '@/backend/overTime';

@@ -4,7 +4,6 @@ import { Toaster } from 'react-hot-toast';
 import '@uploadthing/react/styles.css';
 import type { Metadata } from 'next';
 import './globals.css';
-import '../app/styles/index.css';
 import Header from '@/components/layout/header';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from './api/auth/[...nextauth]/route';

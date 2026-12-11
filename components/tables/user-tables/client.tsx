@@ -95,7 +95,6 @@ import {
   ArrowLeftIcon,
   Download
 } from 'lucide-react'; // Spinner Icon
-import '../../../app/globals.css';
 import { DatePickerWithRange } from '@/components/datecustom/calendar';
 import { DateRange } from 'react-day-picker';
 import { DateRangePicker } from '@nextui-org/react';
