@@ -523,7 +523,7 @@ export default function AttendanceDetail({
             <div className="flex items-center justify-between">
               <BreadCrumb
                 root={{
-                  title: tx('Attendance Management'),
+                  title: tx('Team attendance'),
                   link: getBackLink()
                 }}
                 items={[

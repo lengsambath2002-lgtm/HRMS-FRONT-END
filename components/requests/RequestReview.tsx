@@ -1,7 +1,7 @@
 'use client';
 /**
  * HR / managers: review leave or overtime requests. Search, department and period filters, status
- * chips with counts, bulk approve / reject, a detail view, Excel export, and delete (leave, HR only).
+ * chips with counts, bulk approve / reject, a detail view, Excel export, and delete (HR only).
  * Cards on phones, a table on larger screens (components/lists).
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -25,6 +25,7 @@ import {
 } from '@/backend/leaveManage';
 import {
   allOverTimeRuquest,
+  deleteOvertimeAsHr,
   upDateNewStatusOvertime
 } from '@/backend/overTime';
 import { leavesTypes } from '@/backend/leave';
@@ -233,14 +234,17 @@ export default function RequestReview({ kind }: { kind: Kind }) {
   const remove = async (r: Row) => {
     if (
       !(await confirmAction(
-        t('leaveAct.deleteConfirm', { name: personName(r.user) }),
+        t(leave ? 'leaveAct.deleteConfirm' : 'review.otDeleteConfirm', {
+          name: personName(r.user)
+        }),
         { danger: true }
       ))
     )
       return;
     try {
-      await deleteLeaveAsHr(r.id);
-      toast.success(t('leaveAct.deleted'));
+      if (leave) await deleteLeaveAsHr(r.id);
+      else await deleteOvertimeAsHr(r.id);
+      toast.success(t(leave ? 'leaveAct.deleted' : 'review.otDeleted'));
       afterChange();
     } catch (e) {
       toast.error(t('leaveAct.failed', { msg: errorMessage(e) }));
@@ -518,17 +522,13 @@ export default function RequestReview({ kind }: { kind: Kind }) {
             show: (r) => OPEN.has(r.status),
             onPress: (r) => decide([r.id], 'REJECTED')
           },
-          ...(leave
-            ? [
-                {
-                  label: t('leaveAct.delete'),
-                  ariaLabel: (r: Row) =>
-                    `${t('leaveAct.delete')}: ${personName(r.user)}`,
-                  danger: true,
-                  onPress: remove
-                }
-              ]
-            : [])
+          {
+            label: t('leaveAct.delete'),
+            ariaLabel: (r: Row) =>
+              `${t('leaveAct.delete')}: ${personName(r.user)}`,
+            danger: true,
+            onPress: remove
+          }
         ]}
       />
 

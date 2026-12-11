@@ -182,20 +182,15 @@ test.describe('UI', () => {
     ).toHaveCount(0);
   });
 
-  test('Manage Attendance shows 8 columns by default, more through Columns', async ({
+  test('Team attendance: summary columns and a filter by result', async ({
     page
   }) => {
     await open(page, '/admin/attms');
-    const headers = page.locator('table thead th');
-    await expect(headers.first()).toBeVisible();
-    expect(await headers.count()).toBeLessThanOrEqual(9); // 8 + optional selection column
-    await expect(
-      page.getByRole('columnheader', { name: /LATE \(TIMES/ })
-    ).toBeVisible();
-    await page.getByRole('button', { name: 'Columns' }).click();
-    await expect(
-      page.getByRole('menuitemcheckbox', { name: 'LATE (1~5)' })
-    ).toBeVisible();
+    for (const name of ['Late', 'Left early', 'No check-in', 'No check-out'])
+      await expect(
+        page.getByRole('columnheader', { name, exact: true })
+      ).toBeVisible();
+    await expect(page.getByRole('radiogroup', { name: 'Show' })).toBeVisible();
   });
 
   test('a page load sends far fewer duplicate requests', async ({ page }) => {
@@ -237,7 +232,7 @@ test.describe('UI', () => {
     await page.keyboard.press('Escape');
     await open(page, '/admin/attms');
     await expect(
-      page.getByRole('columnheader', { name: 'ឈ្មោះ' })
+      page.getByRole('columnheader', { name: 'បុគ្គលិក' })
     ).toBeVisible();
   });
 });

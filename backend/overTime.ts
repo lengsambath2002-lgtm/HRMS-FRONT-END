@@ -90,10 +90,14 @@ export const upDateNewStatusOvertime = async (
   }
 };
 
+/** HR deletes an overtime request (with its approvals and history). Throws on failure. */
+export const deleteOvertimeAsHr = (overtimeId: number | string) =>
+  ihttps.delete(`new/manager/admin/overtime/${overtimeId}`);
+
 export const deleteOverTime = async (overtimeRequestId: any) => {
   try {
     const response = await ihttps.delete(
-      `manager/admin/overtime/deleteOverTimeRequest/${overtimeRequestId}`,
+      `new/manager/admin/overtime/${overtimeRequestId}`,
       {
         headers: {
           'Content-Type': 'application/json'

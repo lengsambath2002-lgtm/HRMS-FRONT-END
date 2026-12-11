@@ -92,7 +92,67 @@ const en = {
     rejectConfirm: 'Reject {n} request(s)?',
     approved: '{n} request(s) approved',
     rejected: '{n} request(s) rejected',
-    none: 'No requests in this period.'
+    none: 'No requests in this period.',
+    otDeleteConfirm:
+      'Delete the overtime request of {name}? This cannot be undone.',
+    otDeleted: 'Overtime request deleted'
+  },
+  team: {
+    subtitle: 'Who came late, left early or missed a check-in or check-out',
+    issues: 'Issues',
+    issueCount: '{n} issue(s)',
+    clean: 'No issues',
+    late: 'Late',
+    lateTime: 'Late (time)',
+    early: 'Left early',
+    earlyTime: 'Left early (time)',
+    missIn: 'No check-in',
+    missOut: 'No check-out',
+    missedPunches: 'Missed punches',
+    people: 'People',
+    show: 'Show',
+    from: 'From',
+    to: 'To',
+    openDays: 'Day by day',
+    none: 'Nobody matches.',
+    f: {
+      all: 'Everyone',
+      late: 'Late',
+      early: 'Left early',
+      missed: 'Missed punch',
+      clean: 'No issues'
+    },
+    p: {
+      today: 'Today',
+      thisWeek: 'This week',
+      thisMonth: 'This month',
+      lastMonth: 'Last month',
+      custom: 'Choose dates'
+    }
+  },
+  dev: {
+    subtitle:
+      'Phones employees use to sign in. Approve a new phone before it can check in.',
+    search: 'Search name, ID or phone',
+    device: 'Phone',
+    deviceId: 'Device ID',
+    requested: 'Added',
+    remove: 'Remove',
+    none: 'No phones have been registered yet.',
+    selectRow: 'Select the phone of {name}',
+    approveOne: 'Approve the phone of {name}',
+    rejectOne: 'Reject the phone of {name}',
+    removeOne: 'Remove the phone of {name}',
+    approved: 'Phone of {name} approved',
+    rejected: 'Phone request rejected',
+    removed: '{n} phone(s) removed',
+    rejectConfirm:
+      'Reject the phone of {name}? They will need to sign in again to ask once more.',
+    removeConfirm:
+      'Remove the phone of {name}? They will need approval again to use it.',
+    removeManyConfirm:
+      'Remove {n} phones? Their owners will need approval again.',
+    s: { PENDING: 'Waiting', ACTIVE: 'Approved', INACTIVE: 'Inactive' }
   },
   leaveAct: {
     delete: 'Delete',
@@ -1884,7 +1944,63 @@ const km: Messages = {
     rejectConfirm: 'បដិសេធសំណើ {n}?',
     approved: 'បានអនុម័តសំណើ {n}',
     rejected: 'បានបដិសេធសំណើ {n}',
-    none: 'គ្មានសំណើក្នុងរយៈពេលនេះទេ។'
+    none: 'គ្មានសំណើក្នុងរយៈពេលនេះទេ។',
+    otDeleteConfirm: 'លុបសំណើម៉ោងបន្ថែមរបស់ {name}? មិនអាចត្រឡប់វិញបានទេ។',
+    otDeleted: 'បានលុបសំណើម៉ោងបន្ថែម'
+  },
+  team: {
+    subtitle: 'អ្នកណាមកយឺត ចេញមុន ឬភ្លេចស្កេនចូល ឬចេញ',
+    issues: 'បញ្ហា',
+    issueCount: 'បញ្ហា {n}',
+    clean: 'គ្មានបញ្ហា',
+    late: 'មកយឺត',
+    lateTime: 'មកយឺត (ពេល)',
+    early: 'ចេញមុន',
+    earlyTime: 'ចេញមុន (ពេល)',
+    missIn: 'មិនបានស្កេនចូល',
+    missOut: 'មិនបានស្កេនចេញ',
+    missedPunches: 'ភ្លេចស្កេន',
+    people: 'បុគ្គលិក',
+    show: 'បង្ហាញ',
+    from: 'ពី',
+    to: 'ដល់',
+    openDays: 'មើលតាមថ្ងៃ',
+    none: 'គ្មានអ្នកត្រូវនឹងលក្ខខណ្ឌ។',
+    f: {
+      all: 'ទាំងអស់',
+      late: 'មកយឺត',
+      early: 'ចេញមុន',
+      missed: 'ភ្លេចស្កេន',
+      clean: 'គ្មានបញ្ហា'
+    },
+    p: {
+      today: 'ថ្ងៃនេះ',
+      thisWeek: 'សប្តាហ៍នេះ',
+      thisMonth: 'ខែនេះ',
+      lastMonth: 'ខែមុន',
+      custom: 'ជ្រើសកាលបរិច្ឆេទ'
+    }
+  },
+  dev: {
+    subtitle:
+      'ទូរស័ព្ទដែលបុគ្គលិកប្រើចូលប្រព័ន្ធ។ អនុម័តទូរស័ព្ទថ្មីមុនពេលវាអាចស្កេនវត្តមានបាន។',
+    search: 'ស្វែងរកឈ្មោះ លេខសម្គាល់ ឬទូរស័ព្ទ',
+    device: 'ទូរស័ព្ទ',
+    deviceId: 'លេខឧបករណ៍',
+    requested: 'បានបន្ថែម',
+    remove: 'ដកចេញ',
+    none: 'មិនទាន់មានទូរស័ព្ទចុះឈ្មោះទេ។',
+    selectRow: 'ជ្រើសទូរស័ព្ទរបស់ {name}',
+    approveOne: 'អនុម័តទូរស័ព្ទរបស់ {name}',
+    rejectOne: 'បដិសេធទូរស័ព្ទរបស់ {name}',
+    removeOne: 'ដកទូរស័ព្ទរបស់ {name}',
+    approved: 'បានអនុម័តទូរស័ព្ទរបស់ {name}',
+    rejected: 'បានបដិសេធសំណើទូរស័ព្ទ',
+    removed: 'បានដកទូរស័ព្ទ {n}',
+    rejectConfirm: 'បដិសេធទូរស័ព្ទរបស់ {name}? គាត់ត្រូវចូលម្តងទៀតដើម្បីស្នើ។',
+    removeConfirm: 'ដកទូរស័ព្ទរបស់ {name}? គាត់ត្រូវការការអនុម័តម្តងទៀត។',
+    removeManyConfirm: 'ដកទូរស័ព្ទ {n}? ម្ចាស់ត្រូវការការអនុម័តម្តងទៀត។',
+    s: { PENDING: 'កំពុងរង់ចាំ', ACTIVE: 'បានអនុម័ត', INACTIVE: 'អសកម្ម' }
   },
   leaveAct: {
     delete: 'លុប',

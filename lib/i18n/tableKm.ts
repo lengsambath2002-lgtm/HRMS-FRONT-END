@@ -125,6 +125,7 @@ const KM: Record<string, string> = {
   '>1h': '>1 ម៉ោង',
   'Missed in / out': 'ខកខានចូល / ចេញ',
   'Attendance Management': 'គ្រប់គ្រងវត្តមាន',
+  'Team attendance': 'វត្តមានក្រុម',
   'LATE IN': 'ចូលយឺត',
   MONDAY: 'ច័ន្ទ',
   TUESDAY: 'អង្គារ',
