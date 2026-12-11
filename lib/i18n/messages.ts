@@ -78,6 +78,15 @@ const en = {
     notReceived: "Haven't received it?",
     resend: 'Resend code',
     or: 'or',
+    googleApp: 'Sign in with Google',
+    googleBrowser: 'Sign in with Google in your browser',
+    googleBrowserHint:
+      'Opens your browser; you come back to the app after choosing your Google account.',
+    googleAppTitle: 'Sign in with Google',
+    googleAppText:
+      'Choose your Google account. You will then go back to the CO-HR app.',
+    googleAppOff: 'Google sign-in for the mobile app is not set up.',
+    googleAppSent: 'Signed in with Google. Going back to the CO-HR app...',
     googleChooseTitle: 'Choose a company',
     googleChooseHint:
       '{email} is used in more than one company. Which one do you want to open?',
@@ -1765,6 +1774,16 @@ const km: Messages = {
     notReceived: 'មិនទាន់បានទទួលមែនទេ?',
     resend: 'ផ្ញើលេខកូដម្តងទៀត',
     or: 'ឬ',
+    googleApp: 'ចូលដោយប្រើ Google',
+    googleBrowser: 'ចូលដោយប្រើ Google ក្នុងកម្មវិធីរុករក',
+    googleBrowserHint:
+      'នឹងបើកកម្មវិធីរុករករបស់អ្នក; បន្ទាប់ពីជ្រើសគណនី Google អ្នកនឹងត្រឡប់មកកម្មវិធីវិញ។',
+    googleAppTitle: 'ចូលដោយប្រើ Google',
+    googleAppText:
+      'សូមជ្រើសរើសគណនី Google របស់អ្នក។ បន្ទាប់មកអ្នកនឹងត្រឡប់ទៅកម្មវិធី CO-HR វិញ។',
+    googleAppOff:
+      'ការចូលដោយប្រើ Google សម្រាប់កម្មវិធីទូរសព្ទ មិនទាន់បានរៀបចំនៅឡើយ។',
+    googleAppSent: 'បានចូលដោយប្រើ Google។ កំពុងត្រឡប់ទៅកម្មវិធី CO-HR...',
     googleChooseTitle: 'ជ្រើសរើសក្រុមហ៊ុន',
     googleChooseHint:
       '{email} ត្រូវបានប្រើក្នុងក្រុមហ៊ុនច្រើនជាងមួយ។ តើអ្នកចង់បើកក្រុមហ៊ុនមួយណា?',
