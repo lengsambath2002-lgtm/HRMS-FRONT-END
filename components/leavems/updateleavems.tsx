@@ -32,7 +32,6 @@ const Updateleavems = (name: any) => {
     try {
       const response = await getleavemsByID(leaveId, userId);
       setleavemsDetailList(response);
-      showToast(`Response leave detail: ${response}`);
       // console.log('Response leave detail', response);
     } catch (e) {}
   };
@@ -50,14 +49,13 @@ const Updateleavems = (name: any) => {
       if (!name.param.empl_id || !name.param.leave_id) {
         throw new Error('Employee ID or Leave ID is missing');
       }
-      const response = await upDateStatusLeave(
-        name.param.leave_id,
-        name.param.empl_id,
-        status.status
-      );
+      // upDateStatusLeave(status, leaveIds): it was called with (leaveId, employeeId, status)
+      const response: any = await upDateStatusLeave(status.status, [
+        Number(name.param.leave_id)
+      ]);
 
-      if (response.status === 200) {
-        router.push('/admin/editleavems/');
+      if (response?.status === 200) {
+        router.push('/admin/leavems');
       }
 
       // Handle the response as needed

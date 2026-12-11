@@ -11,10 +11,8 @@ import { CalendarIcon } from '@radix-ui/react-icons';
 import { addDays, format } from 'date-fns';
 import * as React from 'react';
 
-type DateRange = {
-  from: Date;
-  to: Date;
-};
+// The calendar's own range type: "from" or "to" is missing while the user is still picking.
+import type { DateRange } from 'react-day-picker';
 
 interface CalendarDateRangePickerProps
   extends React.HTMLAttributes<HTMLDivElement> {
@@ -79,7 +77,7 @@ export function CalendarDateRangePicker({
               mode="range"
               defaultMonth={date?.from}
               selected={date}
-              onSelect={setDate}
+              onSelect={(range) => setDate(range)}
               numberOfMonths={numberOfMonths}
             />
           </div>

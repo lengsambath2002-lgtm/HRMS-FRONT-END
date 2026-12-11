@@ -237,7 +237,7 @@ export const UserClient = ({
   const { isEthernet, isLoading: isEthernetLoading } =
     useEthernetConnection(type);
 
-  let data;
+  let data: any;
   const hasData = listType?.uid?.length > 0;
 
   const userRoles = useSelector((state: RootState) => state.usersLMS.userRole);

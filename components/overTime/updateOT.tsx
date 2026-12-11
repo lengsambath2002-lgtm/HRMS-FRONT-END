@@ -235,10 +235,12 @@ const ModalComponent = ({
               <ModalBody>
                 <p>{tx('Date')}</p>
                 <DatePicker
+                  // two copies of @internationalized/date are installed (ours and NextUI's), so
+                  // their CalendarDate types do not match although the objects are the same
                   value={
-                    leaveDetailList?.requestDate
+                    (leaveDetailList?.requestDate
                       ? parseDate(leaveDetailList?.requestDate)
-                      : undefined
+                      : undefined) as any
                   }
                   onChange={(value: any) => {
                     if (!value) {

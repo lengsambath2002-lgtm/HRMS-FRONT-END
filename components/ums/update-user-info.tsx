@@ -161,7 +161,7 @@ const UpdateUserDialog: React.FC<UpdateUserDialogProps> = ({
 
   // Handle the change in the selected department
   const handleSelectDepartmentChange = (keys: Selection) => {
-    let selectedId;
+    let selectedId: string | number | undefined;
 
     // Determine the selected ID
     if (keys instanceof Set) {
@@ -235,7 +235,7 @@ const UpdateUserDialog: React.FC<UpdateUserDialogProps> = ({
 
   // Handle the change in the selected department
   const handleSelectFirstManagerChange = (keys: Selection) => {
-    let selectedManagerId;
+    let selectedManagerId: string | number | undefined;
 
     // Determine the selected ID
     if (keys instanceof Set) {
@@ -273,7 +273,7 @@ const UpdateUserDialog: React.FC<UpdateUserDialogProps> = ({
 
   // Handle the change in the selected department
   const handleSelectSecondManagerChange = (keys: Selection) => {
-    let selectedManagerId;
+    let selectedManagerId: string | number | undefined;
 
     // Determine the selected ID
     if (keys instanceof Set) {
@@ -368,7 +368,7 @@ const UpdateUserDialog: React.FC<UpdateUserDialogProps> = ({
 
   // Handle the change in the selected contract
   const handleSelectContractChange = (keys: Selection) => {
-    let selectedId;
+    let selectedId: string | number | undefined;
 
     // Determine the selected ID
     if (keys instanceof Set) {
