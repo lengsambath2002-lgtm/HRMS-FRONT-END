@@ -62,22 +62,6 @@ export const allAttendancesTotalCount = () => {
   return ihttps.get(`admin/attendances/all-attendance/total/current-date`);
 };
 
-export const getAttendanceByID = async (attendanceId: any) => {
-  const response = await ihttps.get(`attendance/attendance/${attendanceId}`);
-  return response;
-};
-
-// Get attendance user by ID
-export const getAttendanceUserById = async (user_id: number) => {
-  try {
-    const response = await ihttps.get(`attendance/attendance/${user_id}`);
-    return response;
-  } catch (error) {
-    // console.error('Error fetching attendance by user:', error);
-    throw error;
-  }
-};
-
 // Update attendance work hours and scan times
 export const updateAttendanceWorkHours = async (
   attendanceId: string,

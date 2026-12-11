@@ -119,24 +119,6 @@ export const navItems: any[] = [
     href: '/admin/snp',
     label: 'snp'
   },
-
-  {
-    title: 'Auto - Schedule',
-    href: '/admin/schedule',
-    label: 'schedule'
-  },
-
-  {
-    title: 'Weekly WorkShift',
-    href: '/admin/schedule',
-    label: 'schedule'
-  },
-
-  {
-    title: 'AI Assistance',
-    href: '/admin/schedule',
-    label: 'schedule'
-  },
   {
     title: 'Calendar',
     href: '/calendar',

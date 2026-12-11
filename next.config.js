@@ -20,6 +20,19 @@ const ops = (from, area) => [
   { source: from, destination: `/admin/snp?tab=${area}`, permanent: false }
 ];
 const oldPages = [
+  // placeholder index pages that were removed
+  { source: '/admin/overtime', destination: '/admin/otms', permanent: false },
+  {
+    source: '/admin/editleavems',
+    destination: '/admin/leavems',
+    permanent: false
+  },
+  { source: '/admin/leave', destination: '/admin/leavems', permanent: false },
+  {
+    source: '/admin/leave/:id',
+    destination: '/admin/leavems',
+    permanent: false
+  },
   {
     source: '/admin/org',
     destination: '/admin/organization',

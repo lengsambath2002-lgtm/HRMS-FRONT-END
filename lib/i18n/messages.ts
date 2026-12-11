@@ -9,6 +9,15 @@ export const LANGUAGES: { code: Lang; label: string; short: string }[] = [
 ];
 
 const en = {
+  leaveAct: {
+    delete: 'Delete',
+    deleteConfirm: 'Delete the leave request of {name}? This cannot be undone.',
+    deleted: 'Leave request deleted',
+    cancel: 'Cancel request',
+    cancelConfirm: 'Cancel this leave request?',
+    cancelled: 'Leave request cancelled',
+    failed: 'Could not do that: {msg}'
+  },
   leaveTip: {
     title: 'Leave policy',
     annual: '**Annual leave:** paid leave for personal use.',
@@ -1677,20 +1686,20 @@ const en = {
     khmerholiday: 'Holiday',
     calendardep: 'Calendar Department',
     sdw: 'Annual Leave Management',
-    leavems: 'Manage Leave',
-    otms: 'Manage Overtime',
-    attms: 'Manage Attendance',
+    leavems: 'Leave requests',
+    otms: 'Overtime requests',
+    attms: 'Team attendance',
     employees: 'Employee Management',
     ums: 'User Management',
     roles: 'Roles & Permissions',
     companies: 'Companies',
     organization: 'Organization',
-    devicems: 'Manage Device',
+    devicems: 'Device sign-ins',
     leavebalances: 'Leave Balance',
     snp: 'Settings',
     admin: 'Admin',
     sec_workspace: 'My workspace',
-    sec_approvals: 'Approvals',
+    sec_approvals: 'Requests & review',
     sec_people: 'People',
     sec_company: 'Administration',
     sec_platform: 'Platform',
@@ -1705,6 +1714,15 @@ const en = {
 export type Messages = typeof en;
 
 const km: Messages = {
+  leaveAct: {
+    delete: 'លុប',
+    deleteConfirm: 'លុបសំណើច្បាប់របស់ {name}? មិនអាចត្រឡប់វិញបានទេ។',
+    deleted: 'បានលុបសំណើច្បាប់',
+    cancel: 'បោះបង់សំណើ',
+    cancelConfirm: 'បោះបង់សំណើច្បាប់នេះ?',
+    cancelled: 'បានបោះបង់សំណើច្បាប់',
+    failed: 'មិនអាចធ្វើបាន: {msg}'
+  },
   leaveTip: {
     title: 'គោលការណ៍ច្បាប់ឈប់សម្រាក',
     annual:
@@ -3359,15 +3377,15 @@ const km: Messages = {
     khmerholiday: 'ថ្ងៃឈប់សម្រាក',
     calendardep: 'ប្រតិទិននាយកដ្ឋាន',
     sdw: 'គ្រប់គ្រងច្បាប់ប្រចាំឆ្នាំ',
-    leavems: 'គ្រប់គ្រងច្បាប់ឈប់សម្រាក',
-    otms: 'គ្រប់គ្រងម៉ោងបន្ថែម',
-    attms: 'គ្រប់គ្រងវត្តមាន',
+    leavems: 'សំណើច្បាប់ឈប់សម្រាក',
+    otms: 'សំណើម៉ោងបន្ថែម',
+    attms: 'វត្តមានក្រុម',
     employees: 'គ្រប់គ្រងបុគ្គលិក',
     ums: 'គ្រប់គ្រងអ្នកប្រើប្រាស់',
     roles: 'តួនាទី និងសិទ្ធិ',
     companies: 'ក្រុមហ៊ុន',
     organization: 'ស្ថាប័ន',
-    devicems: 'គ្រប់គ្រងឧបករណ៍',
+    devicems: 'ការចូលពីឧបករណ៍',
     leavebalances: 'សមតុល្យច្បាប់ឈប់សម្រាក',
     snp: 'ការកំណត់',
     admin: 'អ្នកគ្រប់គ្រង',

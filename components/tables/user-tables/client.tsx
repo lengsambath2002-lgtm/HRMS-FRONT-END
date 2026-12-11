@@ -51,7 +51,7 @@ import {
 } from '@/backend/excel';
 import Image from 'next/image';
 import {
-  deleteleavemsByID,
+  deleteLeaveAsHr,
   upDateStatusLeave,
   upDateNewStatusLeave,
   showToast
@@ -75,7 +75,6 @@ import { resetAuthCount } from '@/backend/auth/signin';
 import { useSelector } from 'react-redux';
 import { RootState } from '@/app/service/Redux/store/store';
 import { deleteDevice } from '@/backend/deviceManage';
-import UserAttendanceDetail from '@/components/modal/UserAttendanceDetail';
 import { sendWebPushNotification } from '@/backend/notification';
 import { SetAnnualLeaveModal } from '@/components/modal/SetAnnualLeaveModal';
 import { ConfirmApproveRejectModal } from '@/components/modal/ConfirmApproveRejectModal';
@@ -131,7 +130,7 @@ import {
 } from '@/backend/attendances';
 import { DateValue, parseAbsoluteToLocal } from '@internationalized/date';
 import AttendanceScan from '@/app/attendance-scan/page';
-import { deleteFile, deleteLeaveRequest, getFile } from '@/backend/leave';
+import { cancelMyLeave, deleteFile, getFile } from '@/backend/leave';
 import CalendarDepartment from '@/components/caldep/CalendarDepartment';
 import FullCalendar from '@fullcalendar/react';
 import LeaveBalancesPage from '@/components/leave/LeaveBalancesView';
@@ -422,7 +421,6 @@ export const UserClient = ({
   const [selectedOverTimeRequestId, setSelectedOverTimeRequestId] =
     useState('');
   const [selectedUserId, setSelectedUserId] = useState('');
-  const [isModalAttDetialOpen, setModalAttDetialOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<any | null>(null);
   const [allSelectedData, setAllSelectedData] = useState<any>([]);
   const [selectedLateLabel, setSelectedLateLabel] = useState<string | null>(
@@ -2431,24 +2429,35 @@ export const UserClient = ({
       router.push(`/admin/${result}/${value.leaveId}/${uid?.id}`);
     }
   };
-  const DeleteLeavems = async (value: any, rowData: any) => {
+  // HR deletes a leave request; the server removes its history and attachment too.
+  const DeleteLeavems = async (value: any) => {
+    const name =
+      value?.user?.fullName || value?.user?.name || value?.user?.loginId || '';
+    if (
+      !(await confirmAction(t('leaveAct.deleteConfirm', { name }), {
+        danger: true
+      }))
+    )
+      return;
     try {
-      // Delete associated file first if exists
-      if (value.file && value.file.trim() !== '') {
-        try {
-          await deleteFile(value.file); // Use 'file' property, not 'fileName'
-        } catch (fileError) {
-          // Log file deletion error but don't fail the whole operation
-          console.error('Error deleting file:', fileError);
-        }
-      }
-      // Then delete leave request
-      const response = await deleteleavemsByID(value.leaveId, value.user.id);
-      toast.success('Delete Succesfully');
-      return response;
+      await deleteLeaveAsHr(value.leaveId);
+      toast.success(t('leaveAct.deleted'));
+      setIsReload(true);
     } catch (error) {
-      toast.error('Delete unSuccesfully');
-      return error;
+      toast.error(t('leaveAct.failed', { msg: apiErrorMessage(error) }));
+    }
+  };
+
+  // The employee cancels their own request while nobody has approved it yet.
+  const cancelOwnLeave = async (value: any) => {
+    if (!(await confirmAction(t('leaveAct.cancelConfirm'), { danger: true })))
+      return;
+    try {
+      await cancelMyLeave(value.leaveId ?? value.id);
+      toast.success(t('leaveAct.cancelled'));
+      setIsReload(true);
+    } catch (error) {
+      toast.error(t('leaveAct.failed', { msg: apiErrorMessage(error) }));
     }
   };
   // TO view overtime list
@@ -3303,6 +3312,17 @@ export const UserClient = ({
                     >
                       View
                     </DropdownItem>
+                    {user?.status === 'REQUEST' ? (
+                      <DropdownItem
+                        key="cancel"
+                        className="text-danger"
+                        onClick={() => cancelOwnLeave(user)}
+                      >
+                        {t('leaveAct.cancel')}
+                      </DropdownItem>
+                    ) : (
+                      <DropdownItem key="none" className="hidden" />
+                    )}
                     {/* ----- Keep ----- */}
                     {/* <DropdownItem
                       onClick={() => handleEditClick(user, uid, 'edit')}
@@ -3341,10 +3361,10 @@ export const UserClient = ({
                     <DropdownItem
                       key={''}
                       onClick={() => {
-                        DeleteLeavems(user, null);
+                        DeleteLeavems(user);
                       }}
                     >
-                      Delete
+                      {t('leaveAct.delete')}
                     </DropdownItem>
                   </DropdownMenu>
                 </Dropdown>
@@ -7118,13 +7138,6 @@ export const UserClient = ({
           </div>
         </div>
       )}
-
-      {/* Modal user attendance detail */}
-      <UserAttendanceDetail
-        isOpen={isModalAttDetialOpen}
-        onClose={() => setModalAttDetialOpen(false)}
-        selectedId={selectedId}
-      />
 
       {isModifyAssignRoleOpen && (
         <Modal

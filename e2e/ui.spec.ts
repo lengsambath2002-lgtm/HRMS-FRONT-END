@@ -85,7 +85,7 @@ test.describe('UI', () => {
   }) => {
     await open(page, '/admin/attms');
     await expect(
-      page.locator('nav').first().getByText('MANAGE ATTENDANCE')
+      page.locator('nav').first().getByText('TEAM ATTENDANCE')
     ).toBeVisible();
   });
 

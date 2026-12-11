@@ -32,16 +32,6 @@ export const deleteMyLeave = async (id: any) => {
   }
 };
 
-export const deleteLeaveRequest = async (leaveId: number[]) => {
-  try {
-    const response = await ihttps.delete(
-      `/manager/admin/leave/deleteLeaveRequest/${leaveId}`
-    );
-    return response;
-  } catch (error) {
-    return error;
-  }
-};
 export const updateMyLeave = async (id: any, requestBody: any) => {
   try {
     const response = await ihttps.put(
@@ -52,6 +42,10 @@ export const updateMyLeave = async (id: any, requestBody: any) => {
     return error;
   }
 };
+
+/** The employee cancels their own request while nobody has approved it yet. Throws on failure. */
+export const cancelMyLeave = (leaveId: number | string) =>
+  ihttps.delete(`leave/${leaveId}`);
 
 export const getLeaveById = (id: any) => {
   return ihttps.get(`leave/getLeaveBy/${id}`);
