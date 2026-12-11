@@ -836,6 +836,7 @@ const en = {
     field: {
       sickMinDays: 'Minimum sick leave',
       specialMaxDays: 'Maximum special leave',
+      advanceDays: 'Days in advance',
       minHours: 'Minimum overtime',
       weekdayNormalMaxHours: 'Weekday overtime (normal)',
       weekdayExceptionalMaxHours: 'Weekday overtime (urgent work)',
@@ -859,6 +860,8 @@ const en = {
         'A sick leave request must cover at least this many working days.',
       specialMaxDays:
         'A special leave request can cover at most this many days.',
+      advanceDays:
+        'Days employees may request beyond their balance, borrowed from leave still to be earned (0 = only what they have; Cambodian law earns 1.5 days a month).',
       minHours: 'Shorter overtime is not counted as overtime.',
       weekdayNormalMaxHours:
         'The most overtime on a working day (law: 10 h a day in total).',
@@ -946,6 +949,10 @@ const en = {
       req2: 'Your approver accepts or refuses it; you are notified either way.',
       sick: 'Sick leave must cover at least **{n} working days**.',
       special: 'Special leave can cover at most **{n} days**.',
+      balance:
+        'You can request only the days you have left; requests waiting for approval hold their days.',
+      balanceAdvance:
+        'You can request the days you have left plus up to **{n} days** in advance; requests waiting for approval hold their days.',
       noOverlap: 'Leave cannot overlap another leave request.',
       period: 'When days can be used',
       periodText:
@@ -2497,6 +2504,7 @@ const km: Messages = {
     field: {
       sickMinDays: 'ច្បាប់ឈឺអប្បបរមា',
       specialMaxDays: 'ច្បាប់ពិសេសអតិបរមា',
+      advanceDays: 'ថ្ងៃខ្ចីមុន',
       minHours: 'ម៉ោងបន្ថែមអប្បបរមា',
       weekdayNormalMaxHours: 'ម៉ោងបន្ថែមថ្ងៃធ្វើការ (ធម្មតា)',
       weekdayExceptionalMaxHours: 'ម៉ោងបន្ថែមថ្ងៃធ្វើការ (ការងារបន្ទាន់)',
@@ -2518,6 +2526,8 @@ const km: Messages = {
     fieldHint: {
       sickMinDays: 'សំណើច្បាប់ឈឺត្រូវមានយ៉ាងហោចណាស់ចំនួនថ្ងៃធ្វើការនេះ។',
       specialMaxDays: 'សំណើច្បាប់ពិសេសអាចមានច្រើនបំផុតចំនួនថ្ងៃនេះ។',
+      advanceDays:
+        'ចំនួនថ្ងៃដែលបុគ្គលិកអាចស្នើលើសពីសមតុល្យ ដោយខ្ចីពីច្បាប់ដែលនឹងទទួលបាននៅពេលក្រោយ (0 = តែប៉ុណ្ណាដែលមាន; ច្បាប់កម្ពុជាផ្តល់ ១,៥ ថ្ងៃក្នុងមួយខែ)។',
       minHours: 'ម៉ោងបន្ថែមខ្លីជាងនេះមិនរាប់ជាម៉ោងបន្ថែមទេ។',
       weekdayNormalMaxHours:
         'ម៉ោងបន្ថែមច្រើនបំផុតក្នុងថ្ងៃធ្វើការ (ច្បាប់៖ សរុប 10 ម៉ោងក្នុងមួយថ្ងៃ)។',
@@ -2604,6 +2614,10 @@ const km: Messages = {
       req2: 'អ្នកអនុម័តយល់ព្រម ឬបដិសេធ ហើយអ្នកនឹងទទួលបានការជូនដំណឹង។',
       sick: 'ច្បាប់ឈឺត្រូវមានយ៉ាងហោចណាស់ **{n} ថ្ងៃធ្វើការ**។',
       special: 'ច្បាប់ពិសេសអាចមានច្រើនបំផុត **{n} ថ្ងៃ**។',
+      balance:
+        'អ្នកអាចស្នើបានតែចំនួនថ្ងៃដែលនៅសល់ប៉ុណ្ណោះ; សំណើដែលកំពុងរង់ចាំការអនុម័ត ត្រូវបានរាប់បញ្ចូលផងដែរ។',
+      balanceAdvance:
+        'អ្នកអាចស្នើចំនួនថ្ងៃដែលនៅសល់ បូកនឹងរហូតដល់ **{n} ថ្ងៃ** ខ្ចីមុន; សំណើដែលកំពុងរង់ចាំការអនុម័ត ត្រូវបានរាប់បញ្ចូលផងដែរ។',
       noOverlap: 'ច្បាប់មិនអាចត្រួតលើសំណើច្បាប់ផ្សេងទៀតបានទេ។',
       period: 'ពេលដែលថ្ងៃអាចប្រើបាន',
       periodText:

@@ -21,7 +21,8 @@ const FIELDS: Record<
 > = {
   leave: [
     { key: 'sickMinDays', unit: 'days' },
-    { key: 'specialMaxDays', unit: 'days' }
+    { key: 'specialMaxDays', unit: 'days' },
+    { key: 'advanceDays', unit: 'days' }
   ],
   overtime: [
     { key: 'minHours', unit: 'hours' },

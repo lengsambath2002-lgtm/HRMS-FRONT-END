@@ -124,6 +124,12 @@ export function policyMarkdown(
     out.push(
       `- ${t('rp.leave.sick', { n: n(r.sickMinDays) })}`,
       `- ${t('rp.leave.special', { n: n(r.specialMaxDays) })}`,
+      `- ${t(
+        Number(r.advanceDays) > 0
+          ? 'rp.leave.balanceAdvance'
+          : 'rp.leave.balance',
+        { n: n(Number(r.advanceDays ?? 0)) }
+      )}`,
       `- ${t('rp.leave.noOverlap')}`,
       ''
     );
