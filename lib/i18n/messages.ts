@@ -19,6 +19,7 @@ const en = {
     all: 'All',
     noneWithStatus: 'Nothing with this status.',
     loadFailed: 'Could not load the list: {msg}',
+    selectAll: 'Select all',
     status: {
       REQUEST: 'Waiting',
       PENDING: 'In approval',
@@ -62,6 +63,36 @@ const en = {
     lateBy: '+{m} min',
     earlyBy: '−{m} min',
     otType: { WEEK_DAY: 'Weekday', WEEKEND: 'Weekend', HOLIDAY: 'Holiday' }
+  },
+  review: {
+    leaveSubtitle:
+      'Leave requests from your team: approve, reject or look into one',
+    otSubtitle:
+      'Overtime requests from your team: approve, reject or look into one',
+    employee: 'Employee',
+    department: 'Department',
+    allDepartments: 'All departments',
+    period: 'Period',
+    periods: {
+      recent: 'Last 30 days and upcoming',
+      thisMonth: 'This month',
+      lastMonth: 'Last month',
+      thisYear: 'This year'
+    },
+    search: 'Search name or ID',
+    export: 'Export Excel',
+    exportSelected: 'Export {n} selected',
+    selected: '{n} selected',
+    selectRow: 'Select the request of {name}',
+    approve: 'Approve',
+    reject: 'Reject',
+    approveOne: 'Approve the request of {name}',
+    rejectOne: 'Reject the request of {name}',
+    approveConfirm: 'Approve {n} request(s)?',
+    rejectConfirm: 'Reject {n} request(s)?',
+    approved: '{n} request(s) approved',
+    rejected: '{n} request(s) rejected',
+    none: 'No requests in this period.'
   },
   leaveAct: {
     delete: 'Delete',
@@ -1778,6 +1809,7 @@ const km: Messages = {
     all: 'ទាំងអស់',
     noneWithStatus: 'គ្មានអ្វីដែលមានស្ថានភាពនេះទេ។',
     loadFailed: 'មិនអាចផ្ទុកបញ្ជីបាន: {msg}',
+    selectAll: 'ជ្រើសទាំងអស់',
     status: {
       REQUEST: 'កំពុងរង់ចាំ',
       PENDING: 'កំពុងអនុម័ត',
@@ -1825,6 +1857,34 @@ const km: Messages = {
       WEEKEND: 'ចុងសប្ដាហ៍',
       HOLIDAY: 'ថ្ងៃឈប់សម្រាក'
     }
+  },
+  review: {
+    leaveSubtitle: 'សំណើច្បាប់ពីក្រុមរបស់អ្នក៖ អនុម័ត បដិសេធ ឬពិនិត្យមើល',
+    otSubtitle: 'សំណើម៉ោងបន្ថែមពីក្រុមរបស់អ្នក៖ អនុម័ត បដិសេធ ឬពិនិត្យមើល',
+    employee: 'បុគ្គលិក',
+    department: 'នាយកដ្ឋាន',
+    allDepartments: 'គ្រប់នាយកដ្ឋាន',
+    period: 'រយៈពេល',
+    periods: {
+      recent: '៣០ថ្ងៃចុងក្រោយ និងខាងមុខ',
+      thisMonth: 'ខែនេះ',
+      lastMonth: 'ខែមុន',
+      thisYear: 'ឆ្នាំនេះ'
+    },
+    search: 'ស្វែងរកឈ្មោះ ឬលេខសម្គាល់',
+    export: 'នាំចេញ Excel',
+    exportSelected: 'នាំចេញ {n} ដែលបានជ្រើស',
+    selected: 'បានជ្រើស {n}',
+    selectRow: 'ជ្រើសសំណើរបស់ {name}',
+    approve: 'អនុម័ត',
+    reject: 'បដិសេធ',
+    approveOne: 'អនុម័តសំណើរបស់ {name}',
+    rejectOne: 'បដិសេធសំណើរបស់ {name}',
+    approveConfirm: 'អនុម័តសំណើ {n}?',
+    rejectConfirm: 'បដិសេធសំណើ {n}?',
+    approved: 'បានអនុម័តសំណើ {n}',
+    rejected: 'បានបដិសេធសំណើ {n}',
+    none: 'គ្មានសំណើក្នុងរយៈពេលនេះទេ។'
   },
   leaveAct: {
     delete: 'លុប',

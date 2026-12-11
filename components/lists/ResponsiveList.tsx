@@ -23,6 +23,8 @@ export type RowAction<T> = {
   onPress: (row: T) => void;
   danger?: boolean;
   show?: (row: T) => boolean;
+  /** fuller accessible name, e.g. with the person's name */
+  ariaLabel?: (row: T) => string;
 };
 
 export default function ResponsiveList<T>({
@@ -34,7 +36,8 @@ export default function ResponsiveList<T>({
   onOpen,
   openLabel,
   actions = [],
-  pageSize = 20
+  pageSize = 20,
+  selection
 }: {
   rows: T[];
   columns: Column<T>[];
@@ -47,6 +50,14 @@ export default function ResponsiveList<T>({
   openLabel?: string;
   actions?: RowAction<T>[];
   pageSize?: number;
+  /** checkboxes for bulk actions; rows where can() is false get none */
+  selection?: {
+    selected: Set<string | number>;
+    onChange: (next: Set<string | number>) => void;
+    can?: (row: T) => boolean;
+    /** accessible name of a row's checkbox */
+    label: (row: T) => string;
+  };
 }) {
   const { t } = useI18n();
   const [shown, setShown] = useState(pageSize);
@@ -61,6 +72,33 @@ export default function ResponsiveList<T>({
   const title = columns.find((c) => c.phone === 'title');
   const aside = columns.find((c) => c.phone === 'aside');
   const lines = columns.filter((c) => (c.phone ?? 'line') === 'line');
+  const canSelect = (r: T) =>
+    !!selection && (!selection.can || selection.can(r));
+  const toggle = (r: T) => {
+    if (!selection) return;
+    const next = new Set(selection.selected);
+    const k = rowKey(r);
+    if (next.has(k)) next.delete(k);
+    else next.add(k);
+    selection.onChange(next);
+  };
+  const selectable = rows.filter(canSelect);
+  const allOn =
+    selectable.length > 0 &&
+    selectable.every((r) => selection?.selected.has(rowKey(r)));
+  const toggleAll = () =>
+    selection?.onChange(allOn ? new Set() : new Set(selectable.map(rowKey)));
+  const Check = ({ r }: { r: T }) =>
+    canSelect(r) ? (
+      <input
+        type="checkbox"
+        className="h-4 w-4 cursor-pointer accent-indigo-600"
+        checked={!!selection?.selected.has(rowKey(r))}
+        onChange={() => toggle(r)}
+        onClick={(e) => e.stopPropagation()}
+        aria-label={selection!.label(r)}
+      />
+    ) : null;
 
   if (loading) {
     return (
@@ -96,33 +134,44 @@ export default function ResponsiveList<T>({
           return (
             <li
               key={rowKey(r)}
-              className="rounded-xl border border-gray-100 bg-white p-3 shadow-sm dark:border-gray-800 dark:bg-gray-900"
+              className={`rounded-xl border bg-white p-3 shadow-sm dark:bg-gray-900 ${
+                selection?.selected.has(rowKey(r))
+                  ? 'border-indigo-300 ring-1 ring-indigo-200 dark:border-indigo-500/50'
+                  : 'border-gray-100 dark:border-gray-800'
+              }`}
             >
-              <button
-                type="button"
-                disabled={!onOpen}
-                onClick={() => onOpen?.(r)}
-                className="block w-full text-left disabled:cursor-default"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 text-sm font-semibold text-gray-900 dark:text-white">
-                    {title?.cell(r)}
-                  </div>
-                  {aside && <div className="shrink-0">{aside.cell(r)}</div>}
-                </div>
-                {lines.length > 0 && (
-                  <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
-                    {lines.map((c) => (
-                      <React.Fragment key={c.key}>
-                        <dt className="text-gray-400">{c.header}</dt>
-                        <dd className="min-w-0 break-words text-gray-700 dark:text-gray-300">
-                          {c.cell(r)}
-                        </dd>
-                      </React.Fragment>
-                    ))}
-                  </dl>
+              <div className="flex items-start gap-3">
+                {canSelect(r) && (
+                  <span className="pt-0.5">
+                    <Check r={r} />
+                  </span>
                 )}
-              </button>
+                <button
+                  type="button"
+                  disabled={!onOpen}
+                  onClick={() => onOpen?.(r)}
+                  className="block w-full text-left disabled:cursor-default"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 text-sm font-semibold text-gray-900 dark:text-white">
+                      {title?.cell(r)}
+                    </div>
+                    {aside && <div className="shrink-0">{aside.cell(r)}</div>}
+                  </div>
+                  {lines.length > 0 && (
+                    <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+                      {lines.map((c) => (
+                        <React.Fragment key={c.key}>
+                          <dt className="text-gray-400">{c.header}</dt>
+                          <dd className="min-w-0 break-words text-gray-700 dark:text-gray-300">
+                            {c.cell(r)}
+                          </dd>
+                        </React.Fragment>
+                      ))}
+                    </dl>
+                  )}
+                </button>
+              </div>
               {acts.filter((a) => a.onPress !== onOpen).length > 0 && (
                 <div className="mt-2 flex flex-wrap justify-end gap-2 border-t border-gray-50 pt-2 dark:border-gray-800">
                   {acts
@@ -142,6 +191,18 @@ export default function ResponsiveList<T>({
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="border-b border-gray-100 bg-gray-50/80 text-[11px] uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:bg-gray-800/40">
+              {selection && (
+                <th scope="col" className="w-10 px-4 py-3">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 cursor-pointer accent-indigo-600"
+                    checked={allOn}
+                    disabled={selectable.length === 0}
+                    onChange={toggleAll}
+                    aria-label={t('list.selectAll')}
+                  />
+                </th>
+              )}
               {columns.map((c) => (
                 <th
                   key={c.key}
@@ -169,6 +230,11 @@ export default function ResponsiveList<T>({
                     : ''
                 }`}
               >
+                {selection && (
+                  <td className="w-10 px-4 py-3 align-top">
+                    <Check r={r} />
+                  </td>
+                )}
                 {columns.map((c) => (
                   <td
                     key={c.key}
@@ -215,7 +281,8 @@ function ActionButton<T>({ action, row }: { action: RowAction<T>; row: T }) {
     <button
       type="button"
       onClick={() => action.onPress(row)}
-      className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+      aria-label={action.ariaLabel?.(row)}
+      className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
         action.danger
           ? 'text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10'
           : 'text-indigo-600 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-500/10'

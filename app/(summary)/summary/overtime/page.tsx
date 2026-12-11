@@ -57,7 +57,7 @@ export default function MyOvertimePage() {
       const p = r?.data?.payload ?? {};
       setRows(p.data ?? []);
       setCounts({
-        ALL: p.total_count ?? (p.data ?? []).length,
+        ALL: (p.data ?? []).length, // the backend total leaves some statuses out
         REQUEST: p.request_count ?? 0,
         PENDING: p.pending_count ?? 0,
         ACCEPTED: p.accepted_count ?? 0,

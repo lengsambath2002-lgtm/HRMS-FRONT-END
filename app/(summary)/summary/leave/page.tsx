@@ -79,7 +79,7 @@ export default function MyLeavePage() {
       const p = r.data.payload ?? {};
       setRows(p.data ?? []);
       setCounts({
-        ALL: p.total_count ?? (p.data ?? []).length,
+        ALL: (p.data ?? []).length, // the backend total leaves some statuses out
         REQUEST: p.request_count ?? 0,
         PENDING: p.pending_count ?? 0,
         ACCEPTED: p.accepted_count ?? 0,
@@ -270,14 +270,17 @@ function Approvers({ row }: { row: LeaveRow }) {
     <span className="flex flex-wrap gap-x-2 gap-y-0.5">
       {list.map((p) => {
         const id = p.loginId ?? '';
-        const mark = ok.has(id) ? '✓' : no.has(id) ? '✕' : '…';
+        const mark = ok.has(id) ? '✓' : no.has(id) ? '✕' : '';
         const color = ok.has(id)
           ? 'text-green-600'
           : no.has(id)
           ? 'text-red-600'
           : 'text-gray-400';
         return (
-          <span key={id} className="whitespace-nowrap">
+          <span
+            key={id}
+            className={`whitespace-nowrap ${mark ? '' : 'text-gray-500'}`}
+          >
             {p.fullName || p.name || id}{' '}
             <span className={color} aria-hidden>
               {mark}
