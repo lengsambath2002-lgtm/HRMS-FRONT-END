@@ -75,19 +75,28 @@ export default function AppLogo({
 /** The CO-HR mark with its wordmark, for public pages. */
 export function ProductWordmark({
   size = 36,
-  light = false
+  light = false,
+  markOnlyOnPhone = false
 }: {
   size?: number;
   light?: boolean;
+  /** Below 640 px show only the mark (the phone header has no room for the name). */
+  markOnlyOnPhone?: boolean;
 }) {
   return (
     <span className="inline-flex items-center gap-2.5">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={PRODUCT_LOGO} alt="" width={size} height={size} />
+      <img
+        src={PRODUCT_LOGO}
+        alt={markOnlyOnPhone ? PRODUCT_NAME : ''}
+        width={size}
+        height={size}
+      />
       <span
-        className={`font-extrabold tracking-tight ${
-          light ? 'text-white' : 'text-gray-900 dark:text-white'
-        }`}
+        aria-hidden={markOnlyOnPhone || undefined}
+        className={`whitespace-nowrap font-extrabold tracking-tight ${
+          markOnlyOnPhone ? 'hidden sm:inline' : ''
+        } ${light ? 'text-white' : 'text-gray-900 dark:text-white'}`}
         style={{ fontSize: Math.round(size * 0.6) }}
       >
         CO

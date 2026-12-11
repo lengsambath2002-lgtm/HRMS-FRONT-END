@@ -221,9 +221,11 @@ export default function JobCatalog({ canEdit }: { canEdit: boolean }) {
                       >
                         {g.code}
                       </span>
-                      <span className="flex-1 truncate text-sm">{g.name}</span>
+                      <span className="min-w-0 flex-1 break-words text-sm">
+                        {g.name}
+                      </span>
                       {canEdit && (
-                        <span className="flex opacity-0 transition group-hover:opacity-100">
+                        <span className="flex shrink-0 transition lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100">
                           <IconBtn
                             onPress={() =>
                               setEditing({ kind: 'grade', item: g })
@@ -342,7 +344,7 @@ export default function JobCatalog({ canEdit }: { canEdit: boolean }) {
                       </td>
                       <td className="py-2.5 text-right">
                         {canEdit && (
-                          <span className="inline-flex opacity-0 transition group-hover:opacity-100">
+                          <span className="inline-flex shrink-0 transition lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100">
                             <IconBtn
                               onPress={() =>
                                 setEditing({ kind: 'position', item: p })
@@ -425,14 +427,23 @@ function LevelRow({
       <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gray-100 text-[11px] font-bold text-gray-600 dark:bg-gray-800">
         {index + 1}
       </span>
-      <span className="flex-1 truncate text-sm font-medium">{level.name}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block break-words text-sm font-medium">
+          {level.name}
+        </span>
+        {level.managerial && (
+          <span className="mt-0.5 inline-block rounded-md bg-violet-50 px-1.5 py-0.5 text-[10px] text-violet-700 sm:hidden">
+            {t('org.manager')}
+          </span>
+        )}
+      </span>
       {level.managerial && (
-        <span className="rounded-md bg-violet-50 px-1.5 py-0.5 text-[10px] text-violet-700">
+        <span className="hidden shrink-0 rounded-md bg-violet-50 px-1.5 py-0.5 text-[10px] text-violet-700 sm:inline">
           {t('org.manager')}
         </span>
       )}
       {canEdit && (
-        <span className="flex opacity-0 transition group-hover:opacity-100">
+        <span className="flex shrink-0 transition lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100">
           <IconBtn
             onPress={onEdit}
             icon={<Edit2 size="14" color="#596AF4" />}

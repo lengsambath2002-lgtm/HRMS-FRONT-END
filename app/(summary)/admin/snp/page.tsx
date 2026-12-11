@@ -1,5 +1,5 @@
 'use client';
-import React, { Suspense, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Spinner } from '@nextui-org/react';
@@ -150,6 +150,15 @@ function Settings() {
 
   const current = allowed.find((a) => a.key === tab);
 
+  // In the scrolling row, keep the open section in view (it may be off-screen after a link or reload)
+  const navRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = navRef.current?.querySelector<HTMLElement>(
+      '[aria-current="page"]'
+    );
+    el?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [tab, allowed.length]);
+
   return (
     <div className="h-full overflow-y-auto px-5 py-5">
       <PageHeader
@@ -167,23 +176,25 @@ function Settings() {
           {t('settings.noAccess')}
         </p>
       ) : (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
-          {/* tab list: a column on large screens, a scrolling row on small ones */}
+        <div className="grid grid-cols-1 gap-4 2xl:grid-cols-[248px_minmax(0,1fr)] 2xl:gap-5">
+          {/* Sections: a column only on very wide screens; otherwise a scrolling row above the content,
+              so the content (tables, tab rows, toolbars) gets the full width. */}
           <nav
-            className="flex gap-2 overflow-x-auto lg:flex-col lg:gap-1 lg:overflow-visible"
+            ref={navRef}
+            className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 2xl:mx-0 2xl:flex-col 2xl:gap-1 2xl:overflow-visible 2xl:px-0 2xl:pb-0"
             aria-label={t('settings.title')}
           >
             {GROUPS.filter((g) => allowed.some((x) => x.group === g)).map(
               (g, i) => (
                 <div
                   key={g}
-                  className={`flex gap-2 lg:flex-col lg:gap-1 ${
+                  className={`flex gap-2 2xl:flex-col 2xl:gap-1 ${
                     i > 0
-                      ? 'lg:mt-4 lg:border-t lg:border-gray-100 lg:pt-4 dark:lg:border-gray-800'
+                      ? 'border-l border-gray-200 pl-2 dark:border-gray-800 2xl:mt-4 2xl:border-l-0 2xl:border-t 2xl:pl-0 2xl:pt-4 2xl:dark:border-gray-800'
                       : ''
                   }`}
                 >
-                  <p className="hidden px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400 lg:block">
+                  <p className="hidden px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400 2xl:block">
                     {t(`settings.group.${g}`)}
                   </p>
                   {allowed
@@ -196,14 +207,14 @@ function Settings() {
                           type="button"
                           onClick={() => go(key)}
                           aria-current={on ? 'page' : undefined}
-                          className={`flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-left transition lg:w-full ${
+                          className={`flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl px-3 py-2 text-left transition 2xl:w-full 2xl:gap-3 2xl:whitespace-normal 2xl:py-2.5 ${
                             on
                               ? 'bg-white shadow-sm ring-1 ring-indigo-200 dark:bg-gray-900 dark:ring-indigo-500/40'
                               : 'hover:bg-gray-100/80 dark:hover:bg-gray-900/60'
                           }`}
                         >
                           <span
-                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg 2xl:h-9 2xl:w-9"
                             style={{ background: `${color}1A` }}
                           >
                             <Icon size={18} color={color} variant="Bold" />
@@ -218,7 +229,7 @@ function Settings() {
                             >
                               {t(`settings.tab.${key}`)}
                             </span>
-                            <span className="hidden truncate text-[11px] text-gray-500 lg:block">
+                            <span className="hidden truncate text-[11px] text-gray-500 2xl:block">
                               {t(`settings.tabHint.${key}`)}
                             </span>
                           </span>
@@ -232,7 +243,7 @@ function Settings() {
 
           {current && (
             <section className="min-w-0 rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
-              <header className="flex flex-wrap items-start justify-between gap-3 border-b border-gray-100 px-6 py-4 dark:border-gray-800">
+              <header className="flex flex-wrap items-start justify-between gap-3 border-b border-gray-100 px-4 py-4 dark:border-gray-800 sm:px-6">
                 <div className="flex items-center gap-3">
                   <span
                     className="flex h-10 w-10 items-center justify-center rounded-xl"
@@ -254,7 +265,7 @@ function Settings() {
                   </div>
                 </div>
               </header>
-              <div className="px-6 py-5">
+              <div className="px-4 py-4 sm:px-6 sm:py-5">
                 {current.key === 'company' && <CompanyBranding />}
                 {current.key === 'work' && <CompanyPolicies />}
                 {current.key === 'org' && <OrgSetup />}
@@ -267,7 +278,7 @@ function Settings() {
                 )}
               </div>
               {RELATED[current.key] && (
-                <footer className="flex flex-wrap items-center gap-2 border-t border-gray-100 px-6 py-3 dark:border-gray-800">
+                <footer className="flex flex-wrap items-center gap-2 border-t border-gray-100 px-4 py-3 dark:border-gray-800 sm:px-6">
                   <span className="text-xs text-gray-400">
                     {t('settings.related.title')}
                   </span>

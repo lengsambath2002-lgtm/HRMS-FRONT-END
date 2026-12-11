@@ -303,7 +303,7 @@ export function StatCard({
       type="button"
       onClick={onClick}
       disabled={!onClick}
-      className={`rounded-2xl border bg-white p-4 text-left shadow-sm transition dark:bg-gray-900 ${
+      className={`flex h-full flex-col items-start justify-start rounded-2xl border bg-white p-4 text-left shadow-sm transition dark:bg-gray-900 ${
         onClick ? 'hover:border-[#596AF4] hover:shadow' : 'cursor-default'
       } ${
         tone === 'warn'

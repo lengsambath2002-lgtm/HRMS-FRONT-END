@@ -1181,7 +1181,7 @@ export default function Header() {
               <Menu size={22} />
             </button>
           )}
-          <ProductWordmark size={28} />
+          <ProductWordmark size={28} markOnlyOnPhone />
         </div>
 
         <div className="flex items-center gap-2 sm:mr-8">

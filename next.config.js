@@ -20,6 +20,11 @@ const ops = (from, area) => [
   { source: from, destination: `/admin/snp?tab=${area}`, permanent: false }
 ];
 const oldPages = [
+  {
+    source: '/admin/org',
+    destination: '/admin/organization',
+    permanent: false
+  },
   ...ops('/admin/attendance-ops', 'attendance'),
   ...ops('/admin/leave-ops', 'leave'),
   ...ops('/admin/overtime-ops', 'overtime'),

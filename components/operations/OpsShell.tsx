@@ -86,7 +86,12 @@ export default function OpsShell({
     return (
       <div>
         <div
-          className="-mx-6 -mt-5 mb-4 flex gap-1 overflow-x-auto border-b border-gray-100 px-5 dark:border-gray-800"
+          ref={(el) =>
+            el
+              ?.querySelector<HTMLElement>('[aria-selected="true"]')
+              ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+          }
+          className="-mx-4 -mt-4 mb-4 flex gap-1 overflow-x-auto border-b border-gray-100 px-3 dark:border-gray-800 sm:-mx-6 sm:-mt-5 sm:px-5"
           role="tablist"
         >
           {allowed.map(({ key, icon: Icon, color }) => {

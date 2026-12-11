@@ -5,6 +5,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState
 } from 'react';
 import {
@@ -134,6 +135,33 @@ export default function OrgChart({
   const [chart, setChart] = useState<Chart | null>(null);
   const [withMembers, setWithMembers] = useState(false);
   const [zoom, setZoom] = useState(1);
+  // The chart is usually wider than the screen: start zoomed out to fit (not below 40%) and
+  // centred on the company, instead of showing its left edge with the company off-screen.
+  const viewRef = useRef<HTMLDivElement>(null);
+  const chartRef = useRef<HTMLDivElement>(null);
+  const fitted = useRef(false);
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+  const fitToView = useCallback(() => {
+    const view = viewRef.current,
+      inner = chartRef.current;
+    if (!view || !inner) return;
+    // width at 100%: the drawn width divided by the zoom it is drawn at
+    const natural =
+      inner.getBoundingClientRect().width / (zoomRef.current || 1);
+    const room = view.clientWidth - 48; // p-6 on both sides
+    const z = Math.max(0.75, Math.min(1, room / natural));
+    setZoom(Math.round(z * 100) / 100);
+    requestAnimationFrame(() => {
+      view.scrollLeft = (view.scrollWidth - view.clientWidth) / 2;
+      view.scrollTop = 0;
+    });
+  }, []);
+  useEffect(() => {
+    if (!chart || fitted.current || chart.units.length === 0) return;
+    fitted.current = true;
+    requestAnimationFrame(fitToView);
+  }, [chart, fitToView]);
   const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
   const [dragging, setDragging] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
@@ -348,8 +376,8 @@ export default function OrgChart({
             variant="flat"
             aria-label="Reset"
             onPress={() => {
-              setZoom(1);
               setCollapsed(new Set());
+              requestAnimationFrame(fitToView);
             }}
           >
             <Refresh2 size="16" color="#374151" />
@@ -376,6 +404,7 @@ export default function OrgChart({
           }}
         >
           <div
+            ref={viewRef}
             className="overflow-auto p-6"
             style={{ maxHeight: 'calc(100vh - 260px)' }}
           >
@@ -389,7 +418,7 @@ export default function OrgChart({
                 hint={t('org.chartEmptyHint')}
               />
             ) : (
-              <div style={{ zoom }} className="mx-auto w-max">
+              <div ref={chartRef} style={{ zoom }} className="mx-auto w-max">
                 <div className="org-chart flex flex-col items-center">
                   <CompanyRoot name={chart.company.name} />
                   <ul className="oc-children">
