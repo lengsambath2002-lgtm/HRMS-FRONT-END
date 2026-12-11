@@ -23,6 +23,14 @@ export const credentials = (form: any) => {
   });
 };
 
+// Sidebar badge numbers for HR in one call: { pendingSignups, lockedAccounts, pendingDevices }
+export const getBadgeCounts = () => {
+  const token = localStorage.getItem('tid');
+  return api.get(`/api/v1/auth/badge-counts`, {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+};
+
 // Locked accounts of the signed-in HR admin's company
 export const getLockAccount = () => {
   const token = localStorage.getItem('tid');

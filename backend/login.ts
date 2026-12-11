@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { sharedRequest } from '@/lib/sharedRequest';
 import ihttps from './ihttp';
 import ihttp, { api } from './auth/inteceptor';
 
@@ -27,9 +28,10 @@ export const authenticateUser = (
 
 // For check admin admin HR or user
 export const getLoggedInUserSummary = (token: string) => {
-  // The ihttps interceptor will automatically add the Authorization header
-  // So we don't need to pass it here
-  return ihttps.get('/summary/logInUser');
+  // The ihttps interceptor adds the Authorization header. The header and the sidebar both ask on every
+  // page load: share one request between them (short window, so profile changes still show at once).
+  const key = `logInUser:${token || localStorage.getItem('tid') || ''}`;
+  return sharedRequest(key, () => ihttps.get('/summary/logInUser'), 3000);
 };
 
 // Login with LMS

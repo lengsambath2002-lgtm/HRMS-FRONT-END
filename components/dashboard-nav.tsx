@@ -6,15 +6,13 @@ import { cn } from '@/lib/utils';
 import { Dispatch, SetStateAction, useEffect, useState } from 'react';
 import { useSidebar } from '@/hooks/useSidebar';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
-import { fetchDeviceApprovals } from '@/backend/deviceManage';
 import {
   setDevicePendingRefreshCallback,
   setUmsPendingRefreshCallback,
   setLeavePendingRefreshCallback,
   setOvertimePendingRefreshCallback
 } from '@/lib/deviceRefresh';
-import { getListUsers } from '@/backend/ihttp';
-import { getLockAccount } from '@/backend/auth/signin';
+import { getBadgeCounts } from '@/backend/auth/signin';
 import { sharedRequest, invalidateShared } from '@/lib/sharedRequest';
 import { leaveManagementList } from '@/backend/leaveManage';
 import { allOverTimeRuquest } from '@/backend/overTime';
@@ -89,90 +87,40 @@ export function DashboardNav({
     return text === key ? item.title : text;
   };
 
-  // Check for pending device approvals (only for admin users)
+  // Devices waiting, sign-up requests and locked accounts (HR admins only): one request for both badges
   useEffect(() => {
-    const checkPendingDevices = async () => {
-      // Only fetch device approvals if user has admin role
+    const checkHrCounts = async () => {
       const isAdmin = userRoles && userRoles.includes('HR_ADMIN');
       if (!isAdmin) {
         setPendingDeviceCount(0);
+        setPendingUmsCount(0);
         return;
       }
-
       try {
-        const response = await sharedRequest('badge:devices', () =>
-          fetchDeviceApprovals()
+        const response: any = await sharedRequest('badge:hr', () =>
+          getBadgeCounts()
         );
-        const count = response?.data?.payload?.length || 0;
-        setPendingDeviceCount(count);
-        setDeviceCountLoaded(true);
+        const c = response?.data?.payload || {};
+        setPendingDeviceCount(Number(c.pendingDevices) || 0);
+        setPendingUmsCount(
+          (Number(c.pendingSignups) || 0) + (Number(c.lockedAccounts) || 0)
+        );
       } catch (error) {
         setPendingDeviceCount(0);
-        setDeviceCountLoaded(true);
+        setPendingUmsCount(0);
       }
+      setDeviceCountLoaded(true);
+      setUmsCountLoaded(true);
     };
-    checkPendingDevices();
-    // Register the refresh callback
-    setDevicePendingRefreshCallback((...args: any[]) => {
-      invalidateShared('badge:devices');
-      return (checkPendingDevices as any)(...args);
-    });
+    checkHrCounts();
+    const refresh = () => {
+      invalidateShared('badge:hr');
+      return checkHrCounts();
+    };
+    setDevicePendingRefreshCallback(refresh as any);
+    setUmsPendingRefreshCallback(refresh as any);
     return () => {
       setDevicePendingRefreshCallback(() => {});
-    };
-  }, []);
-
-  // Check for pending UMS requests (only for admin users)
-  useEffect(() => {
-    const checkPendingUms = async () => {
-      // Only fetch UMS requests if user has admin role
-      const isAdmin = userRoles && userRoles.includes('HR_ADMIN');
-      if (!isAdmin) {
-        setPendingUmsCount(0);
-        return;
-      }
-
-      try {
-        const response: any = await sharedRequest('badge:users', () =>
-          getListUsers()
-        );
-        const pendingUsers =
-          response?.data?.payload?.filter((user: any) => user.isUsed === 'N') ||
-          [];
-        // Also check for locked accounts
-        let lockedCount = 0;
-        try {
-          const resLocked: any = await sharedRequest('badge:locked', () =>
-            getLockAccount()
-          );
-          const payload = resLocked?.data?.payload || [];
-          lockedCount = payload.filter((entry: any) => {
-            const count =
-              entry?.count ??
-              entry?.lockCount ??
-              entry?.attempts ??
-              entry?.value;
-            return count && count > 0;
-          }).length;
-        } catch (lockError) {
-          lockedCount = 0;
-        }
-        const totalPendingCount = pendingUsers.length + lockedCount;
-        setPendingUmsCount(totalPendingCount);
-        setUmsCountLoaded(true);
-      } catch (error) {
-        setPendingUmsCount(0);
-        setUmsCountLoaded(true);
-      }
-    };
-    checkPendingUms();
-    // Register the refresh callback
-    setUmsPendingRefreshCallback(() => {
-      invalidateShared('badge:users');
-      invalidateShared('badge:locked');
-      return checkPendingUms();
-    });
-    return () => {
       setUmsPendingRefreshCallback(() => {});
     };
   }, []);
