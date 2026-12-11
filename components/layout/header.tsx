@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import {
   Button,
   ModalBody,
@@ -63,6 +64,7 @@ import toast from 'react-hot-toast';
 import { getSession } from '@/backend/ihttp';
 import LocationSettingsModal from '@/components/modal/LocationSettingsModal';
 import { getLoggedInUserSummary } from '@/backend/login';
+import { getRules } from '@/backend/rules';
 import { removeAccount } from '@/backend/userManage';
 import NotificationPanel from '@/components/notification/NotificationPanel';
 import { getApprover } from '@/backend/managerapproved';
@@ -86,6 +88,13 @@ import {
   type ListPublicAppVersionResponse
 } from '@/backend/kosignstore';
 import { errorMessage as apiErrorMessage } from '@/backend/management';
+/** Renders **bold** parts of a translated sentence. */
+function boldText(text: string) {
+  return text
+    .split(/\*\*(.+?)\*\*/g)
+    .map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part));
+}
+
 export default function Header() {
   const router = useRouter();
   const {
@@ -142,6 +151,14 @@ export default function Header() {
   const [imageLoaded, setImageLoaded] = useState(false);
   const [imageError, setImageError] = useState(false);
   const [isPoliciesOpen, setIsPoliciesOpen] = useState(false);
+  // the company's leave rules, loaded the first time the leave policy tip opens
+  const [leaveRules, setLeaveRules] = useState<any>(null);
+  useEffect(() => {
+    if (!isPoliciesOpen || leaveRules) return;
+    getRules()
+      .then((r) => setLeaveRules(r.data?.payload?.leave ?? {}))
+      .catch(() => setLeaveRules({}));
+  }, [isPoliciesOpen, leaveRules]);
   const [isPasswordFocused, setIsPasswordFocused] = useState(false);
   const [mobileAppOpen, setMobileAppOpen] = useState(false);
   const [appVersionData, setAppVersionData] = useState<
@@ -1118,39 +1135,34 @@ export default function Header() {
                   onMouseEnter={() => setIsPoliciesOpen(true)}
                   onMouseLeave={() => setIsPoliciesOpen(false)}
                 >
-                  <div className="p-4">
+                  <div className="max-w-sm p-4">
                     <h3 className="mb-3 text-base font-semibold text-black dark:text-white">
-                      Leave - Roles and Policies
+                      {t('leaveTip.title')}
                     </h3>
                     <ul className="list-disc space-y-2 pl-5 text-sm">
-                      <li>
-                        <strong>Annual Leave (AL):</strong> Standard leave
-                        provided to employees for personal use.
-                      </li>
-                      <li>
-                        <strong>Special Leave:</strong>
-                        <ul className="mt-1 list-disc space-y-1 pl-5">
-                          <li>Deducted from Annual Leave first.</li>
-                          <li>
-                            Includes leave for:
-                            <ul className="mt-1 list-disc space-y-1 pl-5">
-                              <li>Marriage</li>
-                              <li>Wife giving birth</li>
-                              <li>Immediate family member passing away</li>
-                            </ul>
-                          </li>
-                        </ul>
-                      </li>
-                      <li>
-                        <strong>Sick Leave:</strong>
-                        <ul className="mt-1 list-disc space-y-1 pl-5">
-                          <li>
-                            Requires a certificate from the hospital for sick
-                            leave exceeding 3 days.
-                          </li>
-                        </ul>
-                      </li>
+                      <li>{boldText(t('leaveTip.annual'))}</li>
+                      <li>{boldText(t('leaveTip.special'))}</li>
+                      {leaveRules?.specialMaxDays != null && (
+                        <li>
+                          {t('leaveTip.specialMax', {
+                            n: String(leaveRules.specialMaxDays)
+                          })}
+                        </li>
+                      )}
+                      {leaveRules?.sickMinDays != null && (
+                        <li>
+                          {t('leaveTip.sickMin', {
+                            n: String(leaveRules.sickMinDays)
+                          })}
+                        </li>
+                      )}
                     </ul>
+                    <Link
+                      href="/policies"
+                      className="mt-3 inline-block text-sm font-medium text-[#596AF4] hover:underline"
+                    >
+                      {t('leaveTip.more')} →
+                    </Link>
                   </div>
                 </PopoverContent>
               </Popover>

@@ -5050,6 +5050,7 @@ export const UserClient = ({
                     <Dropdown>
                       <DropdownTrigger>
                         <Button
+                          aria-label={t('download.excel')}
                           isDisabled={
                             type === 'attms'
                               ? selectedUserIds.size === 0
@@ -5108,23 +5109,24 @@ export const UserClient = ({
                           <ChevronDownIcon className="text-small" />
                         </Button>
                       </DropdownTrigger>
-                      <DropdownMenu aria-label="Download options">
+                      <DropdownMenu aria-label={t('download.options')}>
                         <DropdownItem
                           key="summary"
                           onClick={() => handleDownload()}
                         >
-                          Download Summary
+                          {t('download.summary')}
                         </DropdownItem>
                         <DropdownItem
                           key="detail"
                           onClick={() => handleDownloadWithDetail()}
                         >
-                          Download with Detail
+                          {t('download.detail')}
                         </DropdownItem>
                       </DropdownMenu>
                     </Dropdown>
                   ) : (
                     <Button
+                      aria-label={t('download.excel')}
                       onClick={() =>
                         type === 'leavebalances' ||
                         (type === 'leavems' && activeTab === 'leavebalances')
@@ -5704,6 +5706,7 @@ export const UserClient = ({
                 >
                   <li>
                     <a
+                      aria-label={t('download.previousPage')}
                       className={`relative block w-9 rounded bg-transparent px-3 py-2.5 text-sm text-black transition-all duration-300 dark:text-white ${
                         page === 1
                           ? 'pointer-events-none opacity-25'
@@ -5849,6 +5852,7 @@ export const UserClient = ({
 
                   <li>
                     <a
+                      aria-label={t('download.nextPage')}
                       className={`relative block w-9 rounded bg-transparent px-3 py-2.5 text-sm text-black transition-all duration-300 dark:text-white ${
                         page === pages
                           ? 'pointer-events-none opacity-25'

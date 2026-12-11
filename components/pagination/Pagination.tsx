@@ -1,4 +1,5 @@
 'use client';
+import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { tx } from '@/lib/i18n/tableKm';
 
 import React from 'react';
@@ -21,6 +22,7 @@ export const Pagination: React.FC<PaginationProps> = ({
   setPage,
   onRowsPerPageChange
 }) => {
+  const { t } = useI18n();
   const [dropdownOpen, setDropdownOpen] = React.useState(false);
   const dropdownRef = React.useRef<HTMLDivElement | null>(null);
 
@@ -181,6 +183,7 @@ export const Pagination: React.FC<PaginationProps> = ({
                 }`}
                 href="#"
                 onClick={handlePrevious}
+                aria-label={t('download.previousPage')}
                 aria-disabled={page === 1}
               >
                 <svg
@@ -329,13 +332,14 @@ export const Pagination: React.FC<PaginationProps> = ({
             <li>
               <a
                 className={`relative block w-9 rounded bg-transparent px-3 py-2.5 text-sm text-black transition-all duration-300 dark:text-white ${
-                  page === page
+                  page >= pages
                     ? 'pointer-events-none opacity-25'
                     : 'hover:rounded-l-none hover:rounded-r-[12px] hover:bg-[#D4D4D880] dark:hover:bg-accent'
                 }`}
                 href="#"
                 onClick={handleNext}
-                aria-disabled={page === pages}
+                aria-label={t('download.nextPage')}
+                aria-disabled={page >= pages}
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"

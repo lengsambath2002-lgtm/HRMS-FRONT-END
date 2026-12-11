@@ -9,6 +9,23 @@ export const LANGUAGES: { code: Lang; label: string; short: string }[] = [
 ];
 
 const en = {
+  leaveTip: {
+    title: 'Leave policy',
+    annual: '**Annual leave:** paid leave for personal use.',
+    special:
+      '**Special leave** (marriage, a birth in the family, a death in the close family): taken from annual leave first, then from special leave.',
+    specialMax: 'A special leave request can cover at most {n} days.',
+    sickMin: 'A sick leave request must cover at least {n} working days.',
+    more: "Your company's full leave policy"
+  },
+  download: {
+    excel: 'Download as Excel',
+    previousPage: 'Previous page',
+    nextPage: 'Next page',
+    options: 'Download options',
+    summary: 'Download summary',
+    detail: 'Download with detail'
+  },
   common: {
     language: 'Language',
     mobileApp: 'Mobile App',
@@ -1679,6 +1696,24 @@ const en = {
 export type Messages = typeof en;
 
 const km: Messages = {
+  leaveTip: {
+    title: 'គោលការណ៍ច្បាប់ឈប់សម្រាក',
+    annual:
+      '**ច្បាប់ប្រចាំឆ្នាំ:** ច្បាប់ឈប់សម្រាកមានប្រាក់ឈ្នួល សម្រាប់ការប្រើប្រាស់ផ្ទាល់ខ្លួន។',
+    special:
+      '**ច្បាប់ពិសេស** (រៀបការ ការសម្រាលកូនក្នុងគ្រួសារ មរណភាពសមាជិកគ្រួសារជិតស្និទ្ធ): កាត់ពីច្បាប់ប្រចាំឆ្នាំមុន បន្ទាប់មកពីច្បាប់ពិសេស។',
+    specialMax: 'សំណើច្បាប់ពិសេសអាចមានច្រើនបំផុត {n} ថ្ងៃ។',
+    sickMin: 'សំណើច្បាប់ឈឺត្រូវមានយ៉ាងហោចណាស់ {n} ថ្ងៃធ្វើការ។',
+    more: 'គោលការណ៍ច្បាប់ឈប់សម្រាកពេញលេញរបស់ក្រុមហ៊ុន'
+  },
+  download: {
+    excel: 'ទាញយកជា Excel',
+    previousPage: 'ទំព័រមុន',
+    nextPage: 'ទំព័របន្ទាប់',
+    options: 'ជម្រើសទាញយក',
+    summary: 'ទាញយកសេចក្តីសង្ខេប',
+    detail: 'ទាញយកលម្អិត'
+  },
   common: {
     language: 'ភាសា',
     mobileApp: 'កម្មវិធីទូរស័ព្ទ',
