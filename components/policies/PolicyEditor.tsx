@@ -154,7 +154,7 @@ export default function PolicyEditor({
     }
   };
 
-  const useTemplate = async (key: string) => {
+  const applyTemplate = async (key: string) => {
     const tpl = TEMPLATES.find((x) => x.key === key);
     if (!tpl || key === 'blank') return set({ content: '' });
     if (d.content.trim() && !(await confirmAction(t('pol.replaceConfirm'))))
@@ -352,7 +352,7 @@ export default function PolicyEditor({
                       </DropdownTrigger>
                       <DropdownMenu
                         aria-label={t('pol.template')}
-                        onAction={(k) => useTemplate(String(k))}
+                        onAction={(k) => applyTemplate(String(k))}
                       >
                         {TEMPLATES.map((x) => (
                           <DropdownItem key={x.key}>

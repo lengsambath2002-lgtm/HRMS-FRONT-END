@@ -37,6 +37,7 @@ import {
 import { PersonAvatar, UnitTypeIcon } from '@/components/org/common';
 import { UnitType } from '@/backend/org';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { formatDate } from '@/lib/i18n/tableKm';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const ymd = (d: Date) =>
@@ -484,13 +485,15 @@ function Details({
         const last = new Date(e);
         last.setDate(last.getDate() - 1);
         return ymd(s) === ymd(last)
-          ? s.toLocaleDateString(locale, dayFmt)
-          : `${s.toLocaleDateString(
-              locale,
-              dayFmt
-            )} – ${last.toLocaleDateString(locale, dayFmt)}`;
+          ? formatDate(s, lang, dayFmt, locale)
+          : `${formatDate(s, lang, dayFmt, locale)} – ${formatDate(
+              last,
+              lang,
+              dayFmt,
+              locale
+            )}`;
       })()
-    : `${s.toLocaleDateString(locale, dayFmt)} · ${hm(s)}–${hm(e)}`;
+    : `${formatDate(s, lang, dayFmt, locale)} · ${hm(s)}–${hm(e)}`;
   return (
     <>
       <ModalHeader className="flex flex-col gap-2">

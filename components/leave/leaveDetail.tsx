@@ -27,6 +27,7 @@ import { refreshLeavePendingCount } from '@/lib/deviceRefresh';
 import { getFile } from '@/backend/leave';
 import { ChevronDownIcon, File } from 'lucide-react';
 import { ConfirmApproveRejectModal } from '@/components/modal/ConfirmApproveRejectModal';
+import { errorMessage } from '@/backend/management';
 
 const LEAVE_TYPE_LABELS: Record<string, string> = {
   ANNUAL_LEAVE: 'Annual Leave',
@@ -318,7 +319,7 @@ const LeaveDetail = ({
         setData(newPayload);
         setreference(referrenceId);
       } catch (error) {
-        toast.error(`Error fetching manager approver: ${error}`);
+        toast.error(`Error fetching manager approver: ${errorMessage(error)}`);
         // console.error('Error fetching manager approver:', error);
       } finally {
         // showToast('Loading completed');
@@ -377,7 +378,7 @@ const LeaveDetail = ({
       setIsReload(true);
     } catch (error) {
       setIsReload(false);
-      showToast(`Error updating leave: ${error}`);
+      showToast(`Error updating leave: ${errorMessage(error)}`);
       // console.error('Error:', error);
     }
   };

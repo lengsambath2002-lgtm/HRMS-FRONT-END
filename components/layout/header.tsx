@@ -31,6 +31,7 @@ import {
   updateNewPassword
 } from '@/backend/auth/signin';
 import { usePathname, useRouter } from 'next/navigation';
+import { useSidebar } from '@/hooks/useSidebar';
 import AppLogo, { ProductWordmark } from '@/components/brand/AppLogo';
 import { useBranding } from '@/hooks/useBranding';
 import { useDispatch, useSelector } from 'react-redux';
@@ -47,6 +48,7 @@ import {
   EyeOff,
   Loader2,
   LogOut,
+  Menu,
   Smartphone,
   UserIcon
 } from 'lucide-react';
@@ -83,6 +85,7 @@ import {
   listPublicAppVersion,
   type ListPublicAppVersionResponse
 } from '@/backend/kosignstore';
+import { errorMessage as apiErrorMessage } from '@/backend/management';
 export default function Header() {
   const router = useRouter();
   const {
@@ -94,6 +97,8 @@ export default function Header() {
   const myOrgId: string | undefined =
     userSessionCustom?.use_intt_id || userSessionCustom?.useInttId;
   const { t } = useI18n();
+  const { menuCount, setMobileOpen } = useSidebar();
+  const showMenuButton = menuCount > 0;
   const [loadingBtn, setLoadingBtn] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [otpId, setOtpId] = useState('');
@@ -132,6 +137,7 @@ export default function Header() {
   const [userRoles, setUserRoles] = useState<string[]>(['USER']);
   const [isLoading, setIsLoading] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const pathname = usePathname();
   const [currentUserData, setCurrentUserData] = useState<any>(null);
   const [imageLoaded, setImageLoaded] = useState(false);
   const [imageError, setImageError] = useState(false);
@@ -243,7 +249,8 @@ export default function Header() {
     };
 
     checkAuth();
-  }, [userSessionCustom]);
+    // also on page change: after signing in, the app moves from /signin to the home page
+  }, [userSessionCustom, pathname]);
 
   // const isButtonSendCodeDisable = !password || loadingBtn;
 
@@ -439,7 +446,7 @@ export default function Header() {
     } catch (error) {
       setLoadingBtn(false);
       toast.error('This user is not registered yet.');
-      toast.error(`OTP request error: ${error}`);
+      toast.error(`OTP request error: ${apiErrorMessage(error)}`);
     }
   };
 
@@ -772,7 +779,7 @@ export default function Header() {
       setIsRemoveAccountLoading(false);
       setIsDropdownOpen(false); // Close dropdown on error
       toast.error('This user is not registered yet.');
-      toast.error(`OTP request error: ${error}`);
+      toast.error(`OTP request error: ${apiErrorMessage(error)}`);
     }
   };
 
@@ -1046,7 +1053,6 @@ export default function Header() {
     '/admin/attms': 'attms',
     '/admin/devicems': 'devicems'
   };
-  const pathname = usePathname();
   // keeps the company's brand colour (--brand) applied on every page
   useBranding(
     typeof window !== 'undefined' ? localStorage.getItem('tid') : null
@@ -1151,22 +1157,38 @@ export default function Header() {
             )}
           </span>
         </div>
-        <div className={cn('block lg:!hidden')}></div>
+        {/* Small screens: the sidebar is hidden, so the menu opens from here */}
+        <div className="flex items-center gap-2 lg:!hidden">
+          {isAuthenticated && showMenuButton && (
+            <button
+              type="button"
+              aria-label={t('nav.openMenu')}
+              onClick={() => setMobileOpen(true)}
+              className="flex h-10 w-10 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800 md:!hidden"
+            >
+              <Menu size={22} />
+            </button>
+          )}
+          <ProductWordmark size={28} />
+        </div>
 
-        <div className="mr-8 flex items-center gap-2">
+        <div className="flex items-center gap-2 sm:mr-8">
           {isAuthenticated ? (
             <>
               {/* Mobile App Download */}
               <button
                 type="button"
                 onClick={openMobileAppPopup}
-                className="flex items-center gap-2 rounded-full border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
+                aria-label={t('common.mobileApp')}
+                className="flex items-center gap-2 rounded-full border border-gray-200 bg-white px-2.5 py-2 text-sm font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700 sm:px-4"
               >
                 <Smartphone className="h-4 w-4" />
-                <span>{t('common.mobileApp')}</span>
+                <span className="hidden sm:inline">
+                  {t('common.mobileApp')}
+                </span>
               </button>
               <LanguageSwitcher />
-              <div className="h-6 w-px bg-gray-200 dark:bg-gray-700" />
+              <div className="hidden h-6 w-px bg-gray-200 dark:bg-gray-700 sm:block" />
               {/* Notification Panel */}
               <NotificationPanel />
 
@@ -1191,8 +1213,9 @@ export default function Header() {
                     }}
                     classNames={{
                       base: 'max-w-[180px]',
-                      wrapper: 'min-w-0 flex-1',
-                      name: 'truncate block w-full'
+                      name: 'truncate block w-full',
+                      // phones: the photo only, so the top bar fits
+                      wrapper: 'hidden min-w-0 flex-1 sm:inline-flex'
                     }}
                     name={currentUserData?.flnm || 'User'}
                     description={
@@ -1275,10 +1298,13 @@ export default function Header() {
               <button
                 type="button"
                 onClick={openMobileAppPopup}
-                className="flex items-center gap-2 rounded-full border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
+                aria-label={t('common.mobileApp')}
+                className="flex items-center gap-2 rounded-full border border-gray-200 bg-white px-2.5 py-2 text-sm font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700 sm:px-4"
               >
                 <Smartphone className="h-4 w-4" />
-                <span>{t('common.mobileApp')}</span>
+                <span className="hidden sm:inline">
+                  {t('common.mobileApp')}
+                </span>
               </button>
               <LanguageSwitcher />
             </div>

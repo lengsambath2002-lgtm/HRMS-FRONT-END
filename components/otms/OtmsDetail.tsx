@@ -9,6 +9,7 @@ import { Heading } from '@/components/ui/heading';
 import { Separator } from '@/components/ui/separator';
 import { useRouter } from 'next/navigation';
 import { showToast } from '@/backend/leaveManage';
+import { errorMessage } from '@/backend/management';
 
 export default function HandleModify({ param, type }: any) {
   const [fuName, setFuName] = useState<any>('');
@@ -121,7 +122,7 @@ export default function HandleModify({ param, type }: any) {
       setStartTime(response?.data?.payload?.startTime);
       return response;
     } catch (error) {
-      showToast(`API Error: ${error}`);
+      showToast(`API Error: ${errorMessage(error)}`);
       // console.error('API Error:', error);
       return error;
     }

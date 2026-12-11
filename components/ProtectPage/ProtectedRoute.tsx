@@ -26,9 +26,8 @@ const ProtectedRoute = (WrappedComponent: any) => {
             return; // Still loading, don't do anything yet
           }
 
-          // Add a small delay to ensure localStorage/sessionStorage is fully accessible
-          // For cross-tab scenarios, we might need a bit more time
-          await new Promise((resolve) => setTimeout(resolve, 200));
+          // localStorage / sessionStorage are synchronous: no need to wait before reading them (a fixed
+          // 200 ms wait here delayed every page). If nothing is found, the check below retries once.
 
           // Check if user has a token in localStorage
           let token =

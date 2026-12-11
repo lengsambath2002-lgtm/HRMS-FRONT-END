@@ -1,11 +1,12 @@
 import ihttps from './ihttp';
 import { showToast } from './leaveManage';
+import { errorMessage } from './management';
 
 export const fetchAllDevices = async () => {
   try {
     return await ihttps.get(`admin/device-management/devices`);
   } catch (error) {
-    showToast(`Failed to fetch devices: ${error}`);
+    showToast(`Failed to fetch devices: ${errorMessage(error)}`);
     throw error;
   }
 };
@@ -22,7 +23,7 @@ export const processDeviceApproval = async (
       approved
     });
   } catch (error) {
-    showToast(`Failed to process approval: ${error}`);
+    showToast(`Failed to process approval: ${errorMessage(error)}`);
     throw error;
   }
 };
@@ -50,7 +51,7 @@ export const fetchDeviceApprovals = async () => {
   try {
     return await ihttps.get(`admin/device-management/pending-approvals`);
   } catch (error) {
-    showToast(`Failed to fetch device approvals: ${error}`);
+    showToast(`Failed to fetch device approvals: ${errorMessage(error)}`);
     throw error;
   }
 };
@@ -59,7 +60,7 @@ export const deviceByUserId = async (userId: number) => {
   try {
     return await ihttps.get(`admin/device-management/device/${userId}`);
   } catch (error) {
-    showToast(`Failed to fetch device by user id: ${error}`);
+    showToast(`Failed to fetch device by user id: ${errorMessage(error)}`);
     throw error;
   }
 };

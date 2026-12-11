@@ -1,5 +1,8 @@
 'use client';
-import React, { useEffect, useState } from 'react';
+import React, { Dispatch, SetStateAction, useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
+import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { DashboardNav } from '@/components/dashboard-nav';
 import { navItems } from '@/constants/data';
 import { cn } from '@/lib/utils';
@@ -15,7 +18,7 @@ import {
 } from '@/app/service/Redux/userDataSlice';
 import { showToast } from '@/backend/leaveManage';
 import { updateToken } from '@/backend/ihttp';
-import { MANAGED_LABELS, useMyAccess } from '@/hooks/useNavAccess';
+import { MANAGED_LABELS, useMyAccessState } from '@/hooks/useNavAccess';
 import { useBranding } from '@/hooks/useBranding';
 
 type SidebarProps = {
@@ -23,7 +26,25 @@ type SidebarProps = {
 };
 
 export default function Sidebar({ className }: SidebarProps) {
-  const { isMinimized, toggle } = useSidebar();
+  const {
+    isMinimized,
+    toggle,
+    isMobileOpen,
+    setMobileOpen,
+    addMenu,
+    removeMenu,
+    setAllowedLabels
+  } = useSidebar();
+  useEffect(() => {
+    addMenu();
+    return removeMenu;
+  }, [addMenu, removeMenu]);
+  const { t } = useI18n();
+  const pathname = usePathname();
+  // close the phone menu after moving to another page
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname, setMobileOpen]);
   const [status, setStatus] = useState(false);
   const { userSessionCustom } = useUserSession();
   const dispatch = useDispatch();
@@ -98,7 +119,7 @@ export default function Sidebar({ className }: SidebarProps) {
     }
   }, [user_token]);
 
-  const access = useMyAccess(user_token);
+  const { access, settled: accessSettled } = useMyAccessState(user_token);
   const brand = useBranding(user_token);
   const accessLabels = access?.labels ?? null;
 
@@ -216,6 +237,62 @@ export default function Sidebar({ className }: SidebarProps) {
           ...navItems.filter((i) => i.label === 'organization')
         ];
 
+  // The company: its logo when the menu is open, its icon when closed, else its name
+  const brandBlock = (min: boolean) => (
+    <div
+      className={cn(
+        'flex h-[72px] items-center border-b',
+        min ? 'justify-center px-1' : 'px-4'
+      )}
+    >
+      {!brand ? (
+        <div
+          className={cn(
+            'animate-pulse rounded-lg bg-gray-200',
+            min ? 'h-10 w-10' : 'h-9 w-36'
+          )}
+        />
+      ) : min ? (
+        brand.icon ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={brand.icon}
+            alt={brand.name || 'Company'}
+            title={brand.name}
+            className="h-10 w-10 rounded-lg object-contain"
+          />
+        ) : (
+          <span
+            title={brand.name}
+            className="line-clamp-3 w-full break-words px-1.5 text-center text-[10px] font-bold leading-tight text-gray-900 dark:text-gray-100"
+          >
+            {brand.name}
+          </span>
+        )
+      ) : brand.logo ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={brand.logo}
+          alt={brand.name || 'Company logo'}
+          title={brand.name}
+          className="max-h-11 max-w-full object-contain object-left"
+        />
+      ) : (
+        <span className="line-clamp-2 text-base font-bold leading-snug text-gray-900 dark:text-gray-100">
+          {brand.name}
+        </span>
+      )}
+    </div>
+  );
+
+  // Tell the page guard which menus this user may open, once roles and permissions are known.
+  const allowedKey = filteredNavItems.map((i) => i.label).join(',');
+  const ready = !isLoading && accessSettled && roleNavItems.length > 0;
+  useEffect(() => {
+    setAllowedLabels(ready ? new Set(allowedKey.split(',')) : null);
+  }, [ready, allowedKey, setAllowedLabels]);
+  useEffect(() => () => setAllowedLabels(null), [setAllowedLabels]);
+
   const handleToggle = () => {
     setStatus(true);
     toggle();
@@ -223,86 +300,58 @@ export default function Sidebar({ className }: SidebarProps) {
   };
 
   return (
-    <nav
-      className={cn(
-        'relative z-10 hidden h-screen flex-none flex-col border-r bg-white pt-16 dark:bg-background md:flex',
-        status && 'duration-500',
-        !isMinimized ? 'w-[248px]' : 'w-[76px]',
-        className
-      )}
-    >
-      <button
-        type="button"
-        aria-label={isMinimized ? 'Expand menu' : 'Collapse menu'}
-        onClick={handleToggle}
-        className="absolute -right-3 top-[88px] z-20 flex h-6 w-6 items-center justify-center rounded-full border bg-background text-gray-500 shadow-sm hover:text-indigo-600"
-      >
-        <ChevronLeft
-          size={14}
-          className={cn('transition-transform', isMinimized && 'rotate-180')}
-        />
-      </button>
-
-      {/* The company: its logo when the menu is open, its icon when closed, else its name */}
-      <div
+    <>
+      <nav
         className={cn(
-          'flex h-[72px] items-center border-b',
-          isMinimized ? 'justify-center px-1' : 'px-4'
+          'relative z-10 hidden h-screen flex-none flex-col border-r bg-white pt-16 dark:bg-background md:flex',
+          status && 'duration-500',
+          !isMinimized ? 'w-[248px]' : 'w-[76px]',
+          className
         )}
       >
-        {!brand ? (
-          <div
-            className={cn(
-              'animate-pulse rounded-lg bg-gray-200',
-              isMinimized ? 'h-10 w-10' : 'h-9 w-36'
-            )}
+        <button
+          type="button"
+          aria-label={isMinimized ? 'Expand menu' : 'Collapse menu'}
+          onClick={handleToggle}
+          className="absolute -right-3 top-[88px] z-20 flex h-6 w-6 items-center justify-center rounded-full border bg-background text-gray-500 shadow-sm hover:text-indigo-600"
+        >
+          <ChevronLeft
+            size={14}
+            className={cn('transition-transform', isMinimized && 'rotate-180')}
           />
-        ) : isMinimized ? (
-          brand.icon ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={brand.icon}
-              alt={brand.name || 'Company'}
-              title={brand.name}
-              className="h-10 w-10 rounded-lg object-contain"
-            />
-          ) : (
-            <span
-              title={brand.name}
-              className="line-clamp-3 w-full break-words px-1.5 text-center text-[10px] font-bold leading-tight text-gray-900 dark:text-gray-100"
-            >
-              {brand.name}
-            </span>
-          )
-        ) : brand.logo ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={brand.logo}
-            alt={brand.name || 'Company logo'}
-            title={brand.name}
-            className="max-h-11 max-w-full object-contain object-left"
-          />
-        ) : (
-          <span className="line-clamp-2 text-base font-bold leading-snug text-gray-900 dark:text-gray-100">
-            {brand.name}
-          </span>
-        )}
-      </div>
+        </button>
 
-      <div className="flex-1 overflow-y-auto px-3 py-4">
-        {isLoading ? (
-          <div className="space-y-2">
-            {[0, 1, 2, 3, 4].map((i) => (
-              <div
-                key={i}
-                className="h-10 w-full animate-pulse rounded-lg bg-gray-100"
-              />
-            ))}
+        {brandBlock(isMinimized)}
+
+        <div className="flex-1 overflow-y-auto px-3 py-4">
+          {isLoading ? (
+            <div className="space-y-2">
+              {[0, 1, 2, 3, 4].map((i) => (
+                <div
+                  key={i}
+                  className="h-10 w-full animate-pulse rounded-lg bg-gray-100"
+                />
+              ))}
+            </div>
+          ) : (
+            <DashboardNav items={filteredNavItems} isMinimized={isMinimized} />
+          )}
+        </div>
+      </nav>
+      {/* Small screens: the same menu in a drawer, opened from the top bar */}
+      <Sheet open={isMobileOpen} onOpenChange={setMobileOpen}>
+        <SheetContent side="left" className="flex w-[280px] flex-col p-0">
+          <SheetTitle className="sr-only">{t('nav.menu')}</SheetTitle>
+          {brandBlock(false)}
+          <div className="flex-1 overflow-y-auto px-3 py-4">
+            <DashboardNav
+              items={filteredNavItems}
+              isMobileNav
+              setOpen={setMobileOpen as Dispatch<SetStateAction<boolean>>}
+            />
           </div>
-        ) : (
-          <DashboardNav items={filteredNavItems} isMinimized={isMinimized} />
-        )}
-      </div>
-    </nav>
+        </SheetContent>
+      </Sheet>
+    </>
   );
 }

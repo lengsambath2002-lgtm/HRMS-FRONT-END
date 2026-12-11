@@ -35,6 +35,17 @@ export async function approveUser(login_id: string) {
     }
   });
 }
+// HR: approve a sign-up request in one step. The server creates the employee and the
+// login together, so a failure leaves neither half-done.
+export async function approveSignupRequest(employee: Record<string, any>) {
+  const token = localStorage.getItem('tid');
+  return api.post('/api/v1/auth/approve-request', employee, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json'
+    }
+  });
+}
 // HR: reject a sign-up request or remove an account's access
 export async function removeUserRequest(login_id: string) {
   const token = localStorage.getItem('tid');

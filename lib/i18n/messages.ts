@@ -24,7 +24,10 @@ const en = {
     showPassword: 'Show password',
     hidePassword: 'Hide password',
     emailInvalid: 'Enter a valid email',
-    passwordsMismatch: 'Passwords do not match.'
+    passwordsMismatch: 'Passwords do not match.',
+    actions: 'Actions',
+    edit: 'Edit',
+    delete: 'Delete'
   },
   auth: {
     badge: 'HR platform for growing companies',
@@ -839,7 +842,17 @@ const en = {
       duplicateSeconds: 'Repeat punch window',
       gpsAllowanceMeters: 'GPS allowance',
       remindCheckInMinutes: 'Check-in reminder',
-      remindCheckOutMinutes: 'Check-out reminder'
+      remindCheckOutMinutes: 'Check-out reminder',
+      penaltyMode: 'Late and missed check-ins',
+      lateGraceMinutes: 'Grace period',
+      lateMinorCount: 'Late under 15 min: times',
+      lateMinorDays: 'Late under 15 min: days',
+      lateMidCount: 'Late 15–60 min: times',
+      lateMidDays: 'Late 15–60 min: days',
+      lateMajorDays: 'Late over 1 hour',
+      missInDays: 'Missed check-in',
+      missOutDays: 'Missed check-out',
+      missBothDays: 'No check-in or check-out'
     },
     fieldHint: {
       sickMinDays:
@@ -857,15 +870,43 @@ const en = {
       remindCheckInMinutes:
         'Remind people who have not checked in this many minutes after their start time (0 = off).',
       remindCheckOutMinutes:
-        'Remind people who have not checked out this many minutes after their end time (0 = off).'
+        'Remind people who have not checked out this many minutes after their end time (0 = off).',
+      penaltyMode:
+        'What happens when someone arrives late or forgets to check in or out on a working day. Holidays, weekends, approved leave, attendance exceptions, today and days before the hire date never count.',
+      lateGraceMinutes:
+        'Arriving up to this many minutes after the start time is not late.',
+      lateMinorCount: 'How many short lates in a month count as one deduction.',
+      lateMinorDays: 'Days counted for each group of short lates.',
+      lateMidCount:
+        'How many lates of 15–60 minutes in a month count as one deduction.',
+      lateMidDays: 'Days counted for each group of 15–60 minute lates.',
+      lateMajorDays:
+        'Days counted each time someone arrives more than an hour late.',
+      missInDays: 'Days counted for a day with a check-out but no check-in.',
+      missOutDays: 'Days counted for a day with a check-in but no check-out.',
+      missBothDays:
+        'Days counted for a working day with neither (and no leave).'
     },
     unit: {
       days: 'days',
       hours: 'h',
       seconds: 's',
       meters: 'm',
-      minutes: 'min'
+      minutes: 'min',
+      times: 'times'
     },
+    penaltyMode: {
+      '0': 'Off',
+      '1': 'Warn only (recommended)',
+      '2': 'Deduct from annual leave'
+    },
+    penaltyModeHint: {
+      '0': 'Nothing is counted or shown.',
+      '1': 'Employees see the days on their Summary so they can fix missing check-ins; their leave balance is not reduced.',
+      '2': 'The days are taken off the annual leave balance.'
+    },
+    penaltyDeductCaution:
+      'Cambodian Labour Law (Art. 166) gives employees 1.5 days of paid annual leave per month of service. Taking it away as a penalty may not be allowed: check with your legal adviser, write the rule in your internal regulations, and tell employees before you switch this on.',
     range: 'Between {min} and {max}. Default {def}.',
     enterNumber: 'Enter a number for every rule.',
     saved: 'Policy saved. Employees see the change now.',
@@ -946,6 +987,15 @@ const en = {
       remindOut:
         'If you have not checked out {m} minutes after your end time, CO-HR reminds you.',
       late: 'Late, early and missed',
+      penaltyGrace:
+        'Up to {m} minutes after your start time is not counted as late.',
+      penaltyRates:
+        'Counted per month: late by less than 15 minutes, every {c1} times = {d1} day(s); late by 15–60 minutes, every {c2} times = {d2} day(s); late by more than an hour = {d3} day(s) each time; missed check-in = {mi} day(s); missed check-out = {mo} day(s); no check-in or check-out at all = {mb} day(s).',
+      penaltyWarn:
+        'These days are a **warning only**: you see them on your Summary, and they are **not** taken off your annual leave.',
+      penaltyDeduct: 'These days are **taken off your annual leave** balance.',
+      penaltyNever:
+        'Holidays, weekends, approved leave, attendance exceptions, today and days before your hire date never count. Forgot to check in or out? Ask HR to record an exception.',
       lateRule: 'Checking in after your start time counts as **late**.',
       earlyRule:
         'Checking out before your end time counts as **leaving early**.',
@@ -1012,7 +1062,8 @@ const en = {
     thisWeek: 'This Week',
     lastWeek: 'Last Week',
     leave: 'Leave',
-    noLeave: 'No leave records for this period'
+    noLeave: 'No leave records for this period',
+    signedIn: "You're in! Authorization complete"
   },
   sumc: {
     annual: 'Annual Leave',
@@ -1031,10 +1082,16 @@ const en = {
     notTaken: 'In {year}, you haven’t taken {name}.',
     takenOne: 'In {year}, you have taken {n} day of {name}.',
     taken: 'In {year}, you have taken {n} days of {name}.',
-    penaltyOne: '−{n} day for missed check-ins / check-outs',
-    penalty: '−{n} days for missed check-ins / check-outs',
+    penaltyOne: '−{n} day for late or missed check-ins / check-outs',
+    penalty: '−{n} days for late or missed check-ins / check-outs',
     penaltyHint:
-      'Days taken off annual leave for missed check-ins and check-outs'
+      'Days taken off annual leave for late arrivals and missed check-ins and check-outs (company attendance policy)',
+    penaltyWarnOne:
+      '{n} day counted for late or missed check-ins (not taken off your leave)',
+    penaltyWarn:
+      '{n} days counted for late or missed check-ins (not taken off your leave)',
+    penaltyWarnHint:
+      'A warning under the company attendance policy. Your leave balance is not reduced. If you forgot to check in or out, ask HR to correct it.'
   },
   today: {
     title: 'Today',
@@ -1381,7 +1438,198 @@ const en = {
     },
     related: { title: 'Related:', workflows: 'Approval workflows' }
   },
+  signupReq: {
+    approve: 'Approve',
+    reject: 'Reject',
+    rejectTitle: 'Reject sign-up request',
+    rejectConfirm:
+      'Reject the sign-up request from {name}? They will not get an account, and can sign up again later.',
+    rejected: 'Sign-up request from {name} rejected.',
+    rejectFailed: 'Could not reject the request.'
+  },
+  access: {
+    deniedTitle: "You don't have access to this page",
+    deniedBody:
+      'This page is for HR and managers. Ask your HR team if you need it.',
+    backToSummary: 'Back to Summary'
+  },
+  emp: {
+    addEmployee: 'Add employee',
+    manageInOrg: 'Manage in Organization',
+    joinWithCode: 'Employees join with company code',
+    copyCode: 'Copy code',
+    copyInvite: 'Copy invite link',
+    codeCopied: 'Company code copied',
+    inviteCopied: 'Invite link copied',
+    copyFailed: 'Could not copy',
+    loadFailed: 'Could not load employees.',
+    updated: 'Employee updated',
+    saveFailed: 'Could not save the employee.',
+    assignFailed: 'Could not open the assignment.',
+    deactivateConfirm:
+      'Deactivate {name}? They will no longer be able to sign in.',
+    deactivated: '{name} deactivated',
+    reactivated: '{name} reactivated',
+    sendPasswordConfirm: 'Send {name} a new temporary password by email?',
+    deptUpdated: 'Department updated',
+    deptCreated: 'Department created',
+    deptSaveFailed: 'Could not save the department.',
+    deptDeleteConfirm: 'Delete department "{name}"?',
+    deptDeleted: 'Department deleted',
+    tabEmployees: 'Employees ({n})',
+    tabDepartments: 'Departments ({n})',
+    tabAccounts: 'Accounts & sign-up requests',
+    searchPlaceholder: 'Search name, ID, email, number',
+    status: 'Status',
+    active: 'Active',
+    deactivatedFilter: 'Deactivated',
+    all: 'All',
+    department: 'Department',
+    allDepartments: 'All departments',
+    employeesTable: 'Employees',
+    departmentsTable: 'Departments',
+    col: {
+      name: 'NAME',
+      id: 'ID',
+      department: 'DEPARTMENT',
+      position: 'POSITION',
+      role: 'ROLE',
+      login: 'LOGIN',
+      code: 'CODE',
+      employees: 'EMPLOYEES'
+    },
+    noMatch: 'No employees match.',
+    noDepartments: 'No departments yet.',
+    numberShort: 'No. {n}',
+    employeeActions: 'Employee actions',
+    actOrg: 'Transfer / promote / history',
+    actLogin: 'Send temporary password',
+    actDeactivate: 'Deactivate',
+    actActivate: 'Reactivate',
+    deptMovedBefore: 'Departments, teams and branches now live in',
+    deptMovedAfter:
+      ', where you can nest them, drag them around, choose heads and drag people in.',
+    editTitle: 'Edit {name}',
+    loginId: 'Login ID',
+    loginIdHint: 'Used to sign in',
+    fullName: 'Full name',
+    email: 'Email',
+    emailHint: 'The temporary password is sent here',
+    phone: 'Phone',
+    role: 'Role',
+    position: 'Position',
+    employeeNo: 'Employee number',
+    gender: 'Gender',
+    male: 'Male',
+    female: 'Female',
+    other: 'Other',
+    hiredDate: 'Hired date',
+    dateOfBirth: 'Date of birth',
+    addAndEmail: 'Add and email password',
+    editDepartment: 'Edit department',
+    addDepartment: 'Add department',
+    name: 'Name',
+    code: 'Code',
+    codeHint: 'Optional. Defaults to the name in capitals.',
+    loginStatus: {
+      ACTIVE: 'Active',
+      MUST_CHANGE_PASSWORD: 'Temporary password',
+      NO_PASSWORD: 'No password',
+      NO_LOGIN: 'No login',
+      PENDING: 'Waiting approval',
+      LOCKED: 'Locked',
+      DISABLED: 'Disabled'
+    }
+  },
+  roles: {
+    newRole: 'New role',
+    pageSubtitle:
+      'Create roles for your company and choose what each one can manage.',
+    loadFailed: 'Could not load roles.',
+    updated: 'Role updated',
+    created: 'Role created',
+    saveFailed: 'Could not save the role.',
+    deleteConfirm: 'Delete the role "{name}"?',
+    deleted: 'Role deleted',
+    builtIn: 'Built-in',
+    accessLevel: 'Access level',
+    accessLevelValue: 'Access level: {level}',
+    personCount: '{n} person',
+    peopleCount: '{n} people',
+    alwaysAll: 'Always has every permission',
+    noManagement: 'No management access',
+    editTitle: 'Edit {name}',
+    roleName: 'Role name',
+    roleNamePlaceholder: 'e.g. Team Lead',
+    description: 'Description',
+    canSee: 'Can see',
+    defaultScope: 'Default for the access level',
+    defaultScopeHelp:
+      'Default for the access level: managers see their units and below, employees only themselves.',
+    canManage: 'Can manage',
+    baseHelp: {
+      USER: 'Own attendance, leave and overtime only.',
+      MANAGER_ADMIN: 'Can approve the requests of employees they manage.',
+      HR_ADMIN: 'Full HR access to the whole company.',
+      CEO: 'Company leadership view.'
+    },
+    systemDesc: {
+      USER: 'Regular employee: own attendance, leave and overtime.',
+      MANAGER_ADMIN: 'Approves the leave and overtime of their team.',
+      HR_ADMIN: "Full access to the company's HR.",
+      CEO: 'Company leadership.'
+    },
+    scope: {
+      COMPANY: 'Whole company',
+      UNIT_TREE: 'Their units and below',
+      OWN_UNIT: 'Own unit only',
+      SELF: 'Only themselves'
+    },
+    scopeHelp: {
+      COMPANY: 'Sees everyone in the company.',
+      UNIT_TREE:
+        'Units they head or belong to, every unit under them, and their reports.',
+      OWN_UNIT: 'Their own unit and their direct reports.',
+      SELF: 'Sees only their own records.'
+    },
+    perm: {
+      leave_manage: 'Manage leave requests',
+      overtime_manage: 'Manage overtime requests',
+      attendance_manage: 'Manage attendance',
+      leave_policy: 'Leave operations (balances & entitlements)',
+      overtime_policy: 'Overtime operations (balances & working days)',
+      attendance_policy:
+        'Attendance operations (schedules, locations, check-in methods)',
+      employees_manage: 'Employee management',
+      users_manage: 'User management (sign-ups, logins, locks)',
+      departments_manage: 'Organization structure (units, heads)',
+      jobs_manage: 'Job levels, career grades & positions',
+      workflows_manage: 'Approval workflows & delegations',
+      roles_manage: 'Roles & permissions',
+      devices_manage: 'Device approvals',
+      holidays_manage: 'Holidays & company events (calendar)',
+      policies_manage: 'Company policies (write & publish)',
+      settings_manage: 'Company settings (profile, sign-in)'
+    }
+  },
+  ums: {
+    tabs: 'Account lists',
+    tabRequest: 'Request',
+    tabApproved: 'Approved',
+    tabLocked: 'Locked'
+  },
+  a11y: {
+    prevSlide: 'Previous slide',
+    nextSlide: 'Next slide',
+    prevYear: 'Previous year',
+    nextYear: 'Next year',
+    openCalendar: 'Open calendar',
+    createAnnouncement: 'Create announcement',
+    pinned: 'Pinned'
+  },
   nav: {
+    menu: 'Menu',
+    openMenu: 'Open menu',
     calendar: 'Calendar',
     overtimeops: 'Overtime operations',
     attendanceops: 'Attendance operations',
@@ -1439,7 +1687,10 @@ const km: Messages = {
     showPassword: 'បង្ហាញពាក្យសម្ងាត់',
     hidePassword: 'លាក់ពាក្យសម្ងាត់',
     emailInvalid: 'សូមបញ្ចូលអ៊ីមែលឱ្យបានត្រឹមត្រូវ',
-    passwordsMismatch: 'ពាក្យសម្ងាត់មិនដូចគ្នាទេ។'
+    passwordsMismatch: 'ពាក្យសម្ងាត់មិនដូចគ្នាទេ។',
+    actions: 'សកម្មភាព',
+    edit: 'កែប្រែ',
+    delete: 'លុប'
   },
   auth: {
     badge: 'វេទិកាធនធានមនុស្សសម្រាប់ក្រុមហ៊ុនកំពុងរីកចម្រើន',
@@ -2252,7 +2503,17 @@ const km: Messages = {
       duplicateSeconds: 'រយៈពេលស្កេនដដែលៗ',
       gpsAllowanceMeters: 'ការអនុញ្ញាត GPS',
       remindCheckInMinutes: 'រំលឹកចុះវត្តមានចូល',
-      remindCheckOutMinutes: 'រំលឹកចុះវត្តមានចេញ'
+      remindCheckOutMinutes: 'រំលឹកចុះវត្តមានចេញ',
+      penaltyMode: 'ការមកយឺត និងការភ្លេចចុះវត្តមាន',
+      lateGraceMinutes: 'រយៈពេលអនុគ្រោះ',
+      lateMinorCount: 'យឺតក្រោម ១៥ នាទី៖ ចំនួនដង',
+      lateMinorDays: 'យឺតក្រោម ១៥ នាទី៖ ថ្ងៃ',
+      lateMidCount: 'យឺត ១៥–៦០ នាទី៖ ចំនួនដង',
+      lateMidDays: 'យឺត ១៥–៦០ នាទី៖ ថ្ងៃ',
+      lateMajorDays: 'យឺតលើស ១ ម៉ោង',
+      missInDays: 'ភ្លេចចុះវត្តមានចូល',
+      missOutDays: 'ភ្លេចចុះវត្តមានចេញ',
+      missBothDays: 'គ្មានចុះវត្តមានចូល ឬចេញ'
     },
     fieldHint: {
       sickMinDays: 'សំណើច្បាប់ឈឺត្រូវមានយ៉ាងហោចណាស់ចំនួនថ្ងៃធ្វើការនេះ។',
@@ -2268,15 +2529,44 @@ const km: Messages = {
       remindCheckInMinutes:
         'រំលឹកអ្នកដែលមិនទាន់ចុះវត្តមានចូល ប៉ុន្មាននាទីនេះក្រោយម៉ោងចាប់ផ្ដើម (0 = បិទ)។',
       remindCheckOutMinutes:
-        'រំលឹកអ្នកដែលមិនទាន់ចុះវត្តមានចេញ ប៉ុន្មាននាទីនេះក្រោយម៉ោងបញ្ចប់ (0 = បិទ)។'
+        'រំលឹកអ្នកដែលមិនទាន់ចុះវត្តមានចេញ ប៉ុន្មាននាទីនេះក្រោយម៉ោងបញ្ចប់ (0 = បិទ)។',
+      penaltyMode:
+        'អ្វីដែលកើតឡើង នៅពេលនរណាម្នាក់មកយឺត ឬភ្លេចចុះវត្តមានចូល ឬចេញ នៅថ្ងៃធ្វើការ។ ថ្ងៃឈប់សម្រាក ចុងសប្តាហ៍ ច្បាប់ដែលបានអនុម័ត ការលើកលែងវត្តមាន ថ្ងៃនេះ និងថ្ងៃមុនថ្ងៃចូលធ្វើការ មិនត្រូវបានរាប់ទេ។',
+      lateGraceMinutes:
+        'ការមកដល់ក្នុងរយៈពេលប៉ុន្មាននាទីនេះ បន្ទាប់ពីម៉ោងចាប់ផ្តើម មិនចាត់ទុកថាយឺតទេ។',
+      lateMinorCount: 'ចំនួនដងនៃការយឺតខ្លីក្នុងមួយខែ ដែលរាប់ជាការកាត់មួយដង។',
+      lateMinorDays: 'ចំនួនថ្ងៃដែលរាប់សម្រាប់ក្រុមនៃការយឺតខ្លីនីមួយៗ។',
+      lateMidCount:
+        'ចំនួនដងនៃការយឺត ១៥–៦០ នាទីក្នុងមួយខែ ដែលរាប់ជាការកាត់មួយដង។',
+      lateMidDays: 'ចំនួនថ្ងៃដែលរាប់សម្រាប់ក្រុមនៃការយឺត ១៥–៦០ នាទីនីមួយៗ។',
+      lateMajorDays: 'ចំនួនថ្ងៃដែលរាប់រាល់ពេលមកយឺតលើសមួយម៉ោង។',
+      missInDays:
+        'ចំនួនថ្ងៃដែលរាប់សម្រាប់ថ្ងៃដែលមានចុះវត្តមានចេញ ប៉ុន្តែគ្មានចូល។',
+      missOutDays:
+        'ចំនួនថ្ងៃដែលរាប់សម្រាប់ថ្ងៃដែលមានចុះវត្តមានចូល ប៉ុន្តែគ្មានចេញ។',
+      missBothDays:
+        'ចំនួនថ្ងៃដែលរាប់សម្រាប់ថ្ងៃធ្វើការដែលគ្មានទាំងពីរ (ហើយគ្មានច្បាប់)។'
     },
     unit: {
       days: 'ថ្ងៃ',
       hours: 'ម៉ោង',
       seconds: 'វិនាទី',
       meters: 'ម៉ែត្រ',
-      minutes: 'នាទី'
+      minutes: 'នាទី',
+      times: 'ដង'
     },
+    penaltyMode: {
+      '0': 'បិទ',
+      '1': 'ព្រមានតែប៉ុណ្ណោះ (ណែនាំ)',
+      '2': 'កាត់ពីច្បាប់ឈប់សម្រាកប្រចាំឆ្នាំ'
+    },
+    penaltyModeHint: {
+      '0': 'មិនរាប់ ឬបង្ហាញអ្វីទេ។',
+      '1': 'បុគ្គលិកឃើញចំនួនថ្ងៃនៅលើទំព័រសង្ខេប ដើម្បីកែតម្រូវការចុះវត្តមានដែលខ្វះ។ សមតុល្យច្បាប់របស់ពួកគេមិនត្រូវបានកាត់ទេ។',
+      '2': 'ចំនួនថ្ងៃត្រូវបានកាត់ចេញពីសមតុល្យច្បាប់ឈប់សម្រាកប្រចាំឆ្នាំ។'
+    },
+    penaltyDeductCaution:
+      'ច្បាប់ស្តីពីការងារនៃកម្ពុជា (មាត្រា ១៦៦) ផ្តល់ឱ្យបុគ្គលិកនូវច្បាប់ឈប់សម្រាកប្រចាំឆ្នាំដែលមានប្រាក់ឈ្នួល ១,៥ ថ្ងៃ ក្នុងមួយខែនៃការបម្រើការងារ។ ការដកវាចេញជាការពិន័យ ប្រហែលជាមិនត្រូវបានអនុញ្ញាតទេ៖ សូមពិគ្រោះជាមួយទីប្រឹក្សាច្បាប់ សរសេរវិធាននេះក្នុងបទបញ្ជាផ្ទៃក្នុង និងជូនដំណឹងដល់បុគ្គលិក មុនពេលបើកមុខងារនេះ។',
     range: 'ចន្លោះ {min} និង {max}។ លំនាំដើម {def}។',
     enterNumber: 'បញ្ចូលលេខសម្រាប់ច្បាប់នីមួយៗ។',
     saved: 'បានរក្សាទុកគោលការណ៍។ បុគ្គលិកឃើញការផ្លាស់ប្ដូរឥឡូវនេះ។',
@@ -2354,6 +2644,15 @@ const km: Messages = {
       remindOut:
         'បើអ្នកមិនទាន់ចុះវត្តមានចេញ {m} នាទីក្រោយម៉ោងបញ្ចប់ CO-HR នឹងរំលឹកអ្នក។',
       late: 'យឺត ចេញមុន និងខកខាន',
+      penaltyGrace: 'រហូតដល់ {m} នាទី បន្ទាប់ពីម៉ោងចាប់ផ្ដើម មិនរាប់ថាយឺតទេ។',
+      penaltyRates:
+        'រាប់ប្រចាំខែ៖ យឺតក្រោម ១៥ នាទី រាល់ {c1} ដង = {d1} ថ្ងៃ; យឺត ១៥–៦០ នាទី រាល់ {c2} ដង = {d2} ថ្ងៃ; យឺតលើសមួយម៉ោង = {d3} ថ្ងៃ ក្នុងមួយដង; ភ្លេចចុះវត្តមានចូល = {mi} ថ្ងៃ; ភ្លេចចុះវត្តមានចេញ = {mo} ថ្ងៃ; គ្មានចុះវត្តមានចូល ឬចេញសោះ = {mb} ថ្ងៃ។',
+      penaltyWarn:
+        'ថ្ងៃទាំងនេះគ្រាន់តែជា **ការព្រមាន**៖ អ្នកឃើញវានៅលើទំព័រសង្ខេប ហើយវា **មិន** ត្រូវបានកាត់ពីច្បាប់ឈប់សម្រាកប្រចាំឆ្នាំរបស់អ្នកទេ។',
+      penaltyDeduct:
+        'ថ្ងៃទាំងនេះ **ត្រូវបានកាត់ពីសមតុល្យច្បាប់ឈប់សម្រាកប្រចាំឆ្នាំ** របស់អ្នក។',
+      penaltyNever:
+        'ថ្ងៃឈប់សម្រាក ចុងសប្តាហ៍ ច្បាប់ដែលបានអនុម័ត ការលើកលែងវត្តមាន ថ្ងៃនេះ និងថ្ងៃមុនថ្ងៃចូលធ្វើការ មិនត្រូវបានរាប់ទេ។ ភ្លេចចុះវត្តមានចូល ឬចេញ? សូមស្នើឱ្យធនធានមនុស្សកត់ត្រាការលើកលែង។',
       lateRule: 'ចុះវត្តមានចូលក្រោយម៉ោងចាប់ផ្ដើម រាប់ថា **យឺត**។',
       earlyRule: 'ចុះវត្តមានចេញមុនម៉ោងបញ្ចប់ រាប់ថា **ចេញមុន**។',
       missedRule:
@@ -2420,7 +2719,8 @@ const km: Messages = {
     thisWeek: 'សប្ដាហ៍នេះ',
     lastWeek: 'សប្ដាហ៍មុន',
     leave: 'ច្បាប់ឈប់សម្រាក',
-    noLeave: 'មិនមានការឈប់សម្រាកក្នុងរយៈពេលនេះទេ'
+    noLeave: 'មិនមានការឈប់សម្រាកក្នុងរយៈពេលនេះទេ',
+    signedIn: 'អ្នកបានចូលប្រព័ន្ធដោយជោគជ័យ!'
   },
   sumc: {
     annual: 'ច្បាប់ប្រចាំឆ្នាំ',
@@ -2439,9 +2739,16 @@ const km: Messages = {
     notTaken: 'ក្នុងឆ្នាំ {year} អ្នកមិនទាន់បានប្រើ{name}ទេ។',
     takenOne: 'ក្នុងឆ្នាំ {year} អ្នកបានប្រើ{name} {n} ថ្ងៃ។',
     taken: 'ក្នុងឆ្នាំ {year} អ្នកបានប្រើ{name} {n} ថ្ងៃ។',
-    penaltyOne: '−{n} ថ្ងៃ ដោយសារខកខានចុះវត្តមាន',
-    penalty: '−{n} ថ្ងៃ ដោយសារខកខានចុះវត្តមាន',
-    penaltyHint: 'ថ្ងៃដែលកាត់ពីច្បាប់ប្រចាំឆ្នាំ ដោយសារខកខានចុះវត្តមានចូល/ចេញ'
+    penaltyOne: '−{n} ថ្ងៃ ដោយសារមកយឺត ឬខកខានចុះវត្តមាន',
+    penalty: '−{n} ថ្ងៃ ដោយសារមកយឺត ឬខកខានចុះវត្តមាន',
+    penaltyHint:
+      'ថ្ងៃដែលកាត់ពីច្បាប់ប្រចាំឆ្នាំ ដោយសារមកយឺត និងខកខានចុះវត្តមានចូល/ចេញ (គោលការណ៍វត្តមានរបស់ក្រុមហ៊ុន)',
+    penaltyWarnOne:
+      'រាប់ {n} ថ្ងៃ ដោយសារមកយឺត ឬខកខានចុះវត្តមាន (មិនកាត់ពីច្បាប់របស់អ្នកទេ)',
+    penaltyWarn:
+      'រាប់ {n} ថ្ងៃ ដោយសារមកយឺត ឬខកខានចុះវត្តមាន (មិនកាត់ពីច្បាប់របស់អ្នកទេ)',
+    penaltyWarnHint:
+      'ការព្រមានតាមគោលការណ៍វត្តមានរបស់ក្រុមហ៊ុន។ សមតុល្យច្បាប់របស់អ្នកមិនត្រូវបានកាត់ទេ។ ប្រសិនបើអ្នកភ្លេចចុះវត្តមានចូល ឬចេញ សូមស្នើឱ្យធនធានមនុស្សកែតម្រូវ។'
   },
   today: {
     title: 'ថ្ងៃនេះ',
@@ -2777,7 +3084,199 @@ const km: Messages = {
     },
     related: { title: 'ពាក់ព័ន្ធ៖', workflows: 'លំហូរការអនុម័ត' }
   },
+  signupReq: {
+    approve: 'អនុម័ត',
+    reject: 'បដិសេធ',
+    rejectTitle: 'បដិសេធសំណើចុះឈ្មោះ',
+    rejectConfirm:
+      'បដិសេធសំណើចុះឈ្មោះពី {name}? គាត់នឹងមិនទទួលបានគណនីទេ ហើយអាចចុះឈ្មោះម្ដងទៀតនៅពេលក្រោយ។',
+    rejected: 'បានបដិសេធសំណើចុះឈ្មោះពី {name}។',
+    rejectFailed: 'មិនអាចបដិសេធសំណើបានទេ។'
+  },
+  access: {
+    deniedTitle: 'អ្នកមិនមានសិទ្ធិចូលទំព័រនេះទេ',
+    deniedBody:
+      'ទំព័រនេះសម្រាប់ធនធានមនុស្ស និងអ្នកគ្រប់គ្រង។ សូមសួរក្រុមធនធានមនុស្សរបស់អ្នក ប្រសិនបើអ្នកត្រូវការវា។',
+    backToSummary: 'ត្រឡប់ទៅសង្ខេប'
+  },
+  emp: {
+    addEmployee: 'បន្ថែមបុគ្គលិក',
+    manageInOrg: 'គ្រប់គ្រងក្នុងស្ថាប័ន',
+    joinWithCode: 'បុគ្គលិកចុះឈ្មោះចូលដោយប្រើលេខកូដក្រុមហ៊ុន',
+    copyCode: 'ចម្លងលេខកូដ',
+    copyInvite: 'ចម្លងតំណអញ្ជើញ',
+    codeCopied: 'បានចម្លងលេខកូដក្រុមហ៊ុន',
+    inviteCopied: 'បានចម្លងតំណអញ្ជើញ',
+    copyFailed: 'មិនអាចចម្លងបានទេ',
+    loadFailed: 'មិនអាចផ្ទុកបញ្ជីបុគ្គលិកបានទេ។',
+    updated: 'បានកែប្រែព័ត៌មានបុគ្គលិក',
+    saveFailed: 'មិនអាចរក្សាទុកព័ត៌មានបុគ្គលិកបានទេ។',
+    assignFailed: 'មិនអាចបើកការចាត់តាំងបានទេ។',
+    deactivateConfirm:
+      'បិទដំណើរការគណនី {name}? គាត់នឹងមិនអាចចូលប្រព័ន្ធបានទៀតទេ។',
+    deactivated: 'បានបិទដំណើរការគណនី {name}',
+    reactivated: 'បានបើកដំណើរការគណនី {name} ឡើងវិញ',
+    sendPasswordConfirm: 'ផ្ញើពាក្យសម្ងាត់បណ្ដោះអាសន្នថ្មីទៅ {name} តាមអ៊ីមែល?',
+    deptUpdated: 'បានកែប្រែនាយកដ្ឋាន',
+    deptCreated: 'បានបង្កើតនាយកដ្ឋាន',
+    deptSaveFailed: 'មិនអាចរក្សាទុកនាយកដ្ឋានបានទេ។',
+    deptDeleteConfirm: 'លុបនាយកដ្ឋាន "{name}"?',
+    deptDeleted: 'បានលុបនាយកដ្ឋាន',
+    tabEmployees: 'បុគ្គលិក ({n})',
+    tabDepartments: 'នាយកដ្ឋាន ({n})',
+    tabAccounts: 'គណនី និងសំណើចុះឈ្មោះ',
+    searchPlaceholder: 'ស្វែងរកតាមឈ្មោះ លេខសម្គាល់ អ៊ីមែល លេខបុគ្គលិក',
+    status: 'ស្ថានភាព',
+    active: 'សកម្ម',
+    deactivatedFilter: 'បានបិទដំណើរការ',
+    all: 'ទាំងអស់',
+    department: 'នាយកដ្ឋាន',
+    allDepartments: 'នាយកដ្ឋានទាំងអស់',
+    employeesTable: 'បុគ្គលិក',
+    departmentsTable: 'នាយកដ្ឋាន',
+    col: {
+      name: 'ឈ្មោះ',
+      id: 'លេខសម្គាល់',
+      department: 'នាយកដ្ឋាន',
+      position: 'មុខតំណែង',
+      role: 'តួនាទី',
+      login: 'ការចូលប្រព័ន្ធ',
+      code: 'លេខកូដ',
+      employees: 'បុគ្គលិក'
+    },
+    noMatch: 'រកមិនឃើញបុគ្គលិកដែលត្រូវនឹងការស្វែងរកទេ។',
+    noDepartments: 'មិនទាន់មាននាយកដ្ឋាននៅឡើយទេ។',
+    numberShort: 'លេខ {n}',
+    employeeActions: 'សកម្មភាពលើបុគ្គលិក',
+    actOrg: 'ផ្ទេរ / ដំឡើងតំណែង / ប្រវត្តិ',
+    actLogin: 'ផ្ញើពាក្យសម្ងាត់បណ្ដោះអាសន្ន',
+    actDeactivate: 'បិទដំណើរការ',
+    actActivate: 'បើកដំណើរការឡើងវិញ',
+    deptMovedBefore: 'នាយកដ្ឋាន ក្រុម និងសាខា ឥឡូវនេះស្ថិតនៅក្នុង',
+    deptMovedAfter:
+      ' ដែលអ្នកអាចដាក់ពួកវាជាថ្នាក់ៗ អូសរៀបចំទីតាំង ជ្រើសរើសប្រធាន និងអូសបុគ្គលិកចូល។',
+    editTitle: 'កែប្រែ {name}',
+    loginId: 'លេខសម្គាល់ចូលប្រព័ន្ធ',
+    loginIdHint: 'ប្រើសម្រាប់ចូលប្រព័ន្ធ',
+    fullName: 'ឈ្មោះពេញ',
+    email: 'អ៊ីមែល',
+    emailHint: 'ពាក្យសម្ងាត់បណ្ដោះអាសន្ននឹងត្រូវផ្ញើទៅអ៊ីមែលនេះ',
+    phone: 'ទូរស័ព្ទ',
+    role: 'តួនាទី',
+    position: 'មុខតំណែង',
+    employeeNo: 'លេខបុគ្គលិក',
+    gender: 'ភេទ',
+    male: 'ប្រុស',
+    female: 'ស្រី',
+    other: 'ផ្សេងទៀត',
+    hiredDate: 'ថ្ងៃចូលធ្វើការ',
+    dateOfBirth: 'ថ្ងៃខែឆ្នាំកំណើត',
+    addAndEmail: 'បន្ថែម និងផ្ញើពាក្យសម្ងាត់តាមអ៊ីមែល',
+    editDepartment: 'កែប្រែនាយកដ្ឋាន',
+    addDepartment: 'បន្ថែមនាយកដ្ឋាន',
+    name: 'ឈ្មោះ',
+    code: 'លេខកូដ',
+    codeHint: 'មិនបំពេញក៏បាន។ បើទុកទទេ ប្រព័ន្ធនឹងប្រើឈ្មោះជាអក្សរធំ។',
+    loginStatus: {
+      ACTIVE: 'សកម្ម',
+      MUST_CHANGE_PASSWORD: 'ពាក្យសម្ងាត់បណ្ដោះអាសន្ន',
+      NO_PASSWORD: 'គ្មានពាក្យសម្ងាត់',
+      NO_LOGIN: 'គ្មានគណនីចូលប្រព័ន្ធ',
+      PENDING: 'កំពុងរង់ចាំការអនុម័ត',
+      LOCKED: 'ជាប់សោ',
+      DISABLED: 'បានបិទ'
+    }
+  },
+  roles: {
+    newRole: 'តួនាទីថ្មី',
+    pageSubtitle:
+      'បង្កើតតួនាទីសម្រាប់ក្រុមហ៊ុនរបស់អ្នក និងជ្រើសរើសអ្វីដែលតួនាទីនីមួយៗអាចគ្រប់គ្រង។',
+    loadFailed: 'មិនអាចផ្ទុកតួនាទីបានទេ។',
+    updated: 'បានកែប្រែតួនាទី',
+    created: 'បានបង្កើតតួនាទី',
+    saveFailed: 'មិនអាចរក្សាទុកតួនាទីបានទេ។',
+    deleteConfirm: 'លុបតួនាទី "{name}"?',
+    deleted: 'បានលុបតួនាទី',
+    builtIn: 'លំនាំដើម',
+    accessLevel: 'កម្រិតសិទ្ធិ',
+    accessLevelValue: 'កម្រិតសិទ្ធិ៖ {level}',
+    personCount: '{n} នាក់',
+    peopleCount: '{n} នាក់',
+    alwaysAll: 'មានសិទ្ធិទាំងអស់ជានិច្ច',
+    noManagement: 'គ្មានសិទ្ធិគ្រប់គ្រង',
+    editTitle: 'កែប្រែ {name}',
+    roleName: 'ឈ្មោះតួនាទី',
+    roleNamePlaceholder: 'ឧ. ប្រធានក្រុម',
+    description: 'ការពិពណ៌នា',
+    canSee: 'អាចមើលឃើញ',
+    defaultScope: 'លំនាំដើមតាមកម្រិតសិទ្ធិ',
+    defaultScopeHelp:
+      'លំនាំដើមតាមកម្រិតសិទ្ធិ៖ អ្នកគ្រប់គ្រងមើលឃើញអង្គភាពរបស់ខ្លួន និងអង្គភាពក្រោម ចំណែកបុគ្គលិកមើលឃើញតែខ្លួនឯង។',
+    canManage: 'អាចគ្រប់គ្រង',
+    baseHelp: {
+      USER: 'មើលតែវត្តមាន ច្បាប់ឈប់សម្រាក និងម៉ោងបន្ថែមរបស់ខ្លួនប៉ុណ្ណោះ។',
+      MANAGER_ADMIN: 'អាចអនុម័តសំណើរបស់បុគ្គលិកដែលខ្លួនគ្រប់គ្រង។',
+      HR_ADMIN: 'មានសិទ្ធិពេញលេញលើធនធានមនុស្សនៃក្រុមហ៊ុនទាំងមូល។',
+      CEO: 'ទិដ្ឋភាពសម្រាប់ថ្នាក់ដឹកនាំក្រុមហ៊ុន។'
+    },
+    systemDesc: {
+      USER: 'បុគ្គលិកធម្មតា៖ វត្តមាន ច្បាប់ឈប់សម្រាក និងម៉ោងបន្ថែមរបស់ខ្លួន។',
+      MANAGER_ADMIN: 'អនុម័តច្បាប់ឈប់សម្រាក និងម៉ោងបន្ថែមរបស់ក្រុមខ្លួន។',
+      HR_ADMIN: 'សិទ្ធិពេញលេញលើធនធានមនុស្សរបស់ក្រុមហ៊ុន។',
+      CEO: 'ថ្នាក់ដឹកនាំក្រុមហ៊ុន។'
+    },
+    scope: {
+      COMPANY: 'ក្រុមហ៊ុនទាំងមូល',
+      UNIT_TREE: 'អង្គភាពរបស់ខ្លួន និងអង្គភាពក្រោម',
+      OWN_UNIT: 'តែអង្គភាពរបស់ខ្លួន',
+      SELF: 'តែខ្លួនឯង'
+    },
+    scopeHelp: {
+      COMPANY: 'មើលឃើញមនុស្សគ្រប់គ្នាក្នុងក្រុមហ៊ុន។',
+      UNIT_TREE:
+        'អង្គភាពដែលខ្លួនជាប្រធាន ឬជាសមាជិក អង្គភាពទាំងអស់នៅក្រោម និងអ្នកក្រោមបង្គាប់។',
+      OWN_UNIT: 'អង្គភាពរបស់ខ្លួន និងអ្នកក្រោមបង្គាប់ផ្ទាល់។',
+      SELF: 'មើលឃើញតែកំណត់ត្រារបស់ខ្លួនឯង។'
+    },
+    perm: {
+      leave_manage: 'គ្រប់គ្រងសំណើច្បាប់ឈប់សម្រាក',
+      overtime_manage: 'គ្រប់គ្រងសំណើម៉ោងបន្ថែម',
+      attendance_manage: 'គ្រប់គ្រងវត្តមាន',
+      leave_policy: 'ប្រតិបត្តិការច្បាប់ (សមតុល្យ និងសិទ្ធិទទួលបានច្បាប់)',
+      overtime_policy: 'ប្រតិបត្តិការម៉ោងបន្ថែម (សមតុល្យ និងថ្ងៃធ្វើការ)',
+      attendance_policy:
+        'ប្រតិបត្តិការវត្តមាន (កាលវិភាគ ទីតាំង វិធីចុះវត្តមាន)',
+      employees_manage: 'គ្រប់គ្រងបុគ្គលិក',
+      users_manage:
+        'គ្រប់គ្រងអ្នកប្រើប្រាស់ (ការចុះឈ្មោះ ការចូលប្រព័ន្ធ ការចាក់សោ)',
+      departments_manage: 'រចនាសម្ព័ន្ធស្ថាប័ន (អង្គភាព ប្រធាន)',
+      jobs_manage: 'កម្រិតការងារ ថ្នាក់អាជីព និងមុខតំណែង',
+      workflows_manage: 'លំហូរការអនុម័ត និងការផ្ទេរសិទ្ធិ',
+      roles_manage: 'តួនាទី និងសិទ្ធិ',
+      devices_manage: 'ការអនុម័តឧបករណ៍',
+      holidays_manage: 'ថ្ងៃឈប់សម្រាក និងព្រឹត្តិការណ៍ក្រុមហ៊ុន (ប្រតិទិន)',
+      policies_manage: 'គោលការណ៍ក្រុមហ៊ុន (សរសេរ និងផ្សព្វផ្សាយ)',
+      settings_manage: 'ការកំណត់ក្រុមហ៊ុន (ព័ត៌មាន ការចូលប្រព័ន្ធ)'
+    }
+  },
+  ums: {
+    tabs: 'បញ្ជីគណនី',
+    tabRequest: 'សំណើ',
+    tabApproved: 'បានអនុម័ត',
+    tabLocked: 'ជាប់សោ'
+  },
+  a11y: {
+    prevSlide: 'ស្លាយមុន',
+    nextSlide: 'ស្លាយបន្ទាប់',
+    prevYear: 'ឆ្នាំមុន',
+    nextYear: 'ឆ្នាំបន្ទាប់',
+    openCalendar: 'បើកប្រតិទិន',
+    createAnnouncement: 'បង្កើតសេចក្ដីប្រកាស',
+    pinned: 'បានខ្ទាស់'
+  },
   nav: {
+    menu: 'ម៉ឺនុយ',
+    openMenu: 'បើកម៉ឺនុយ',
     calendar: 'ប្រតិទិន',
     overtimeops: 'ប្រតិបត្តិការម៉ោងបន្ថែម',
     attendanceops: 'ប្រតិបត្តិការវត្តមាន',

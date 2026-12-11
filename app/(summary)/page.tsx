@@ -21,6 +21,7 @@ import HRAnnouncements from '@/components/announcements/HRAnnouncements';
 import TodayCheckIn from '@/components/summary/TodayCheckIn';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import toast from 'react-hot-toast';
+import { getRules } from '@/backend/rules';
 
 const Page = () => {
   const { t } = useI18n();
@@ -40,13 +41,14 @@ const Page = () => {
       if (typeof window !== 'undefined') {
         const justLoggedIn = sessionStorage.getItem('justLoggedIn');
         if (justLoggedIn === 'true') {
-          toast.success("You're in! Authorization complete");
+          toast.success(t('sump.signedIn'));
           sessionStorage.removeItem('justLoggedIn'); // Remove flag so it doesn't show again
         }
       }
     };
 
     checkForFreshLogin();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // const [totalAttend, setTotalAttend] = useState<any>(0);
   const [totalSickLeave, setSickLeave] = useState<any>(0);
@@ -65,6 +67,16 @@ const Page = () => {
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
   const [attendancePenalty, setAttendancePenalty] = useState<any>(0);
+  const [annualLeaveDeducted, setAnnualLeaveDeducted] = useState(0);
+  // the company's rule: 0 = not counted, 1 = warning only, 2 = taken off annual leave
+  const [penaltyMode, setPenaltyMode] = useState<number>(1);
+  useEffect(() => {
+    getRules()
+      .then((r) =>
+        setPenaltyMode(Number(r.data?.payload?.attendance?.penaltyMode ?? 1))
+      )
+      .catch(() => setPenaltyMode(1));
+  }, []);
 
   // Keep penalty date range in sync with the currently selected year.
   useEffect(() => {
@@ -82,6 +94,13 @@ const Page = () => {
         );
         setAnnualLeaveTaken(
           response?.data?.payload?.leaveBalances?.annual_leave_taken
+        );
+        // days the company took off for late / missed check-ins (Deduct mode); part of the total, not "taken"
+        setAnnualLeaveDeducted(
+          Number(
+            response?.data?.payload?.leaveBalances
+              ?.annual_leave_attendance_deduction ?? 0
+          )
         );
         setSickLeave(
           response?.data?.payload?.leaveBalances?.sick_leave_available
@@ -160,7 +179,8 @@ const Page = () => {
                             type="annual_leave"
                             entitlement={
                               (totalAnnualLeave ?? 0) +
-                              (totalAnnualLeaveTaken ?? 0)
+                              (totalAnnualLeaveTaken ?? 0) +
+                              annualLeaveDeducted
                             }
                             remaining={totalAnnualLeave ?? 0}
                             takenValue={totalAnnualLeaveTaken}
@@ -169,6 +189,7 @@ const Page = () => {
                             year={currentYear}
                             onYearChange={setCurrentYear}
                             attendancePenalty={attendancePenalty}
+                            penaltyMode={penaltyMode}
                           />
                         </CarouselItem>
                         <CarouselItem className="pl-1 sm:pl-2">
@@ -185,6 +206,7 @@ const Page = () => {
                             year={currentYear}
                             onYearChange={setCurrentYear}
                             attendancePenalty={attendancePenalty}
+                            penaltyMode={penaltyMode}
                           />
                         </CarouselItem>
                         <CarouselItem className="pl-1 sm:pl-2">
@@ -201,6 +223,7 @@ const Page = () => {
                             year={currentYear}
                             onYearChange={setCurrentYear}
                             attendancePenalty={attendancePenalty}
+                            penaltyMode={penaltyMode}
                           />
                         </CarouselItem>
                       </CarouselContent>

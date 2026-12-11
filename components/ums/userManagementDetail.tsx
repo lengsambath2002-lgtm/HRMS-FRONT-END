@@ -4,7 +4,8 @@ import { confirmAction } from '@/components/ui/confirm';
 import Image from 'next/image';
 import { Button, Spinner } from '@nextui-org/react';
 import React, { useEffect, useState } from 'react';
-import { insertUser, listUserMoreDetail } from '@/backend/userManage';
+import { listUserMoreDetail } from '@/backend/userManage';
+import { errorMessage as apiErrorMessage } from '@/backend/management';
 import toast from 'react-hot-toast';
 import debounce from 'lodash.debounce';
 import { Profile2User } from 'iconsax-react';
@@ -21,7 +22,7 @@ import UpdateUserDialog from './update-user-info';
 import { findAllDepartment } from '@/backend/department';
 import { getAllContract } from '@/backend/contract';
 import {
-  approveUser,
+  approveSignupRequest,
   getUserRequestById,
   notifyTemporaryPassword,
   resetUserPassword
@@ -378,7 +379,8 @@ export default function UserManagementDetail({ param: { id, userType } }: any) {
   const handleApproveUser = async () => {
     try {
       const userData = {
-        userId: userInfo.userId,
+        // the sign-up request's login ID
+        userId: globalUserId || userInfo.userId,
         status: 'Y',
         activeStatus: 'Y',
         use_INTT_ID: userInfo.department?.organization?.id || '',
@@ -393,8 +395,7 @@ export default function UserManagementDetail({ param: { id, userType } }: any) {
         emp_NO: userInfo.internalId || '',
         etr_DT: new Date().toISOString().slice(0, 10).replace(/-/g, '')
       };
-      const insertResponse = await insertUser(userData);
-      const response = await approveUser(globalUserId);
+      const response = await approveSignupRequest(userData);
       if (response.status === 200) {
         showSuccessToast('User approved successfully');
         notifyTemporaryPassword(response.data?.payload, userInfo.fullName);
@@ -405,7 +406,7 @@ export default function UserManagementDetail({ param: { id, userType } }: any) {
         }, 2000); // 2-second delay
       }
     } catch (error: any) {
-      showErrorToast(error.data.message);
+      showErrorToast(apiErrorMessage(error, 'Failed to approve user'));
     }
   };
 

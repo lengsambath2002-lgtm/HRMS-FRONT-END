@@ -39,6 +39,7 @@ import {
 import { DatePickerInput } from '../datecustom/DatePickerInput';
 import { getAssetPath } from '@/lib/utils';
 import Image from 'next/image';
+import { errorMessage as apiErrorMessage } from '@/backend/management';
 
 const AddLeave = ({
   isOpen,
@@ -173,7 +174,7 @@ const AddLeave = ({
         setSelectedApprovers(existingManagerIds);
         setNoApprover(existingManagerIds.length === 0);
       } catch (error) {
-        showToast(`Error fetching manager approver: ${error}`);
+        showToast(`Error fetching manager approver: ${apiErrorMessage(error)}`);
         // console.error('Error fetching manager approver:', error);
       } finally {
         setLoading(false);

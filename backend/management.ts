@@ -1,5 +1,5 @@
 // Company sign-up, organization management, employee management, departments and company roles.
-import { sharedRequest } from '@/lib/sharedRequest';
+import { invalidateShared, sharedRequest } from '@/lib/sharedRequest';
 import ihttps from './ihttp';
 import { api } from './auth/inteceptor';
 
@@ -13,7 +13,14 @@ export const errorMessage = (
   error: any,
   fallback = 'Something went wrong.'
 ) => {
-  const d = error?.response?.data;
+  if (typeof error === 'string') return error.trim() || fallback;
+  // axios errors carry the response; the ihttps client rejects with the response itself
+  const res = error?.response ?? (error?.status ? error : undefined);
+  const d = res?.data;
+  // Older endpoints answer with Spring's default {status, error, path} and no message
+  if (!d?.message && res?.status === 403)
+    return 'You do not have permission to do this.';
+  if (!d?.message && res?.status === 404) return 'Not found.';
   const msg =
     d?.message ||
     d?.detail ||
@@ -131,9 +138,13 @@ export const removePlatformAdmin = (orgId: string, userId: string) =>
 
 // ------------------------------------------------------------ first-run setup
 
-export const getSetupStatus = () => api.get('/api/v1/setup/status');
+// /setup forwards to /signin, which asks again: share one answer for a few seconds.
+export const getSetupStatus = () =>
+  sharedRequest('setupStatus', () => api.get('/api/v1/setup/status'), 5_000);
 export const completeSetup = (body: Record<string, string>) =>
-  api.post('/api/v1/setup', body);
+  api
+    .post('/api/v1/setup', body)
+    .finally(() => invalidateShared('setupStatus'));
 
 // ------------------------------------------------------- employee management
 

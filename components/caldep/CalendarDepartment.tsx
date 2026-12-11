@@ -8,6 +8,7 @@ import { useSidebar } from '@/hooks/useSidebar';
 import { Spinner } from '@nextui-org/react';
 import { useTheme } from 'next-themes';
 import { showToast } from '@/backend/leaveManage';
+import { errorMessage } from '@/backend/management';
 
 const getStatusColor = (status: string) => {
   switch (status) {
@@ -176,7 +177,7 @@ const CalendarDepartment = ({
         }));
         setEvents(formattedEvents);
       } catch (error) {
-        showToast(`Error fetching calendar department: ${error}`);
+        showToast(`Error fetching calendar department: ${errorMessage(error)}`);
         // console.error(`Error fetching calendar department:`, error);
       } finally {
         setIsisLoadingFetchData(false);

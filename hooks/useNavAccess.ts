@@ -35,7 +35,13 @@ export type MyAccess = {
  * is unavailable (callers then keep the role-based menu).
  */
 export function useMyAccess(token: string | null) {
+  return useMyAccessState(token).access;
+}
+
+/** Like useMyAccess, plus whether the answer has arrived (settled stays false while loading). */
+export function useMyAccessState(token: string | null) {
   const [access, setAccess] = useState<MyAccess | null>(null);
+  const [settled, setSettled] = useState(false);
 
   useEffect(() => {
     if (!token) return;
@@ -58,13 +64,14 @@ export function useMyAccess(token: string | null) {
           platformAdmin: !!payload.platformAdmin
         });
       })
-      .catch(() => !cancelled && setAccess(null));
+      .catch(() => !cancelled && setAccess(null))
+      .finally(() => !cancelled && setSettled(true));
     return () => {
       cancelled = true;
     };
   }, [token]);
 
-  return access;
+  return { access, settled };
 }
 
 /** Which management menus the signed-in user may see (null while loading or unavailable). */

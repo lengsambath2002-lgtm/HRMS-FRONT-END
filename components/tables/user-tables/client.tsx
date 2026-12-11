@@ -110,12 +110,13 @@ import { findAllDepartment } from '@/backend/department';
 import { getRoles, getPositions } from '@/backend/getRoles';
 import {
   removeUserRequest,
-  approveUser,
+  approveSignupRequest,
   notifyTemporaryPassword,
   removeAuth,
   getListUsers
 } from '@/backend/ihttp';
-import { insertUser } from '@/backend/userManage';
+import { errorMessage as apiErrorMessage } from '@/backend/management';
+import { confirmAction } from '@/components/ui/confirm';
 import {
   getUserAttendanceDetailWithDetail,
   checkInAttendance,
@@ -251,7 +252,7 @@ export const UserClient = ({
   };
 }) => {
   // Khmer column headers and filter labels when Khmer is selected
-  const { lang } = useI18n();
+  const { lang, t } = useI18n();
   const tl = (label: any) => tableLabel(label, lang);
   const LeavemsApprove =
     require('../../../public/svg/leavemsapprove.svg').default;
@@ -2078,7 +2079,8 @@ export const UserClient = ({
     try {
       const originalData = userInfo.id;
       const userData = {
-        userId: originalData?.userId || originalData?.loginId,
+        // the sign-up request's login ID
+        userId: originalData?.loginId || originalData?.userId,
         status: 'Y',
         activeStatus: 'Y',
         use_INTT_ID: originalData?.use_INTT_ID || useInttId,
@@ -2094,10 +2096,7 @@ export const UserClient = ({
         etr_DT: new Date().toISOString().slice(0, 10).replace(/-/g, '')
       };
 
-      await insertUser(userData);
-      const approveRes = await approveUser(
-        originalData?.loginId || originalData?.userId
-      );
+      const approveRes = await approveSignupRequest(userData);
       // Temporary password: emailed to the employee, or shown here if email failed
       notifyTemporaryPassword(approveRes?.data?.payload, userData.flnm);
 
@@ -2110,11 +2109,36 @@ export const UserClient = ({
       refreshUmsPendingCount();
     } catch (error: any) {
       if (showToast) {
-        toast.error(error?.data?.message || 'Failed to approve user');
+        toast.error(apiErrorMessage(error, 'Failed to approve user'));
       }
       throw error;
     } finally {
       setUserLoading(userId, false);
+    }
+  };
+
+  // Reject a sign-up request: the request is deleted and no employee is created
+  const handleRejectUser = async (userInfo: any) => {
+    const loginId = userInfo.id?.loginId || userInfo.id?.userId;
+    const name = userInfo.id?.flnm || loginId;
+    if (
+      !(await confirmAction(t('signupReq.rejectConfirm', { name }), {
+        title: t('signupReq.rejectTitle'),
+        confirmLabel: t('signupReq.reject')
+      }))
+    )
+      return;
+    setUserLoading(userInfo.id?.userId, true);
+    try {
+      await removeUserRequest(loginId);
+      toast.success(t('signupReq.rejected', { name }));
+      if (refreshData) refreshData();
+      setIsReload(true);
+      refreshUmsPendingCount();
+    } catch (error: any) {
+      toast.error(apiErrorMessage(error, t('signupReq.rejectFailed')));
+    } finally {
+      setUserLoading(userInfo.id?.userId, false);
     }
   };
 
@@ -3607,6 +3631,7 @@ export const UserClient = ({
                         radius="full"
                         size="sm"
                         variant="light"
+                        aria-label={t('common.actions')}
                       >
                         <VerticalDotsIcon
                           className="text-default-400"
@@ -3649,8 +3674,19 @@ export const UserClient = ({
                     {isUserLoading ? (
                       <Loader2 className="h-5 w-5 animate-spin" />
                     ) : (
-                      'Approve '
+                      t('signupReq.approve')
                     )}
+                  </button>
+                  <button
+                    className="flex h-7 items-center rounded-lg border border-red-200 px-4 py-2 text-red-600 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:hover:bg-red-950"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      e.preventDefault();
+                      handleRejectUser(user);
+                    }}
+                    disabled={isUserLoading}
+                  >
+                    {t('signupReq.reject')}
                   </button>
                 </div>
               );
@@ -3666,6 +3702,7 @@ export const UserClient = ({
                       size="sm"
                       variant="light"
                       className="h-8 w-8 min-w-0 hover:bg-default-100"
+                      aria-label={t('common.actions')}
                     >
                       <VerticalDotsIcon
                         className="text-default-500"
@@ -4401,7 +4438,7 @@ export const UserClient = ({
                   <div className="flex items-center justify-between">
                     <div className="flex w-full flex-col">
                       <Tabs
-                        aria-label="Options"
+                        aria-label={t('ums.tabs')}
                         selectedKey={activeTab}
                         onSelectionChange={(key) => {
                           handleTabChange(key as string);
@@ -4416,7 +4453,7 @@ export const UserClient = ({
                           className="h-6"
                           title={
                             <div className="flex items-center gap-2">
-                              Request
+                              {t('ums.tabRequest')}
                               {newUsersInfo && newUsersInfo.length > 0 && (
                                 <span className="flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-xs text-white">
                                   {newUsersInfo.length > 99
@@ -4431,7 +4468,7 @@ export const UserClient = ({
                           key="user_approval"
                           tabIndex={0}
                           className="h-6"
-                          title="Approved"
+                          title={t('ums.tabApproved')}
                         />
                         <Tab
                           key="unlock_user"
@@ -4439,7 +4476,7 @@ export const UserClient = ({
                           className="h-6"
                           title={
                             <div className="flex items-center gap-2">
-                              Locked
+                              {t('ums.tabLocked')}
                               {lockedUsersInfo &&
                                 lockedUsersInfo.length > 0 && (
                                   <span className="flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-xs text-white">
@@ -6187,9 +6224,11 @@ export const UserClient = ({
             className="custom-scroll sticky-header-table overflow-auto rounded-lg border border-gray-300 shadow-sm" //border-[#F0F0F2]
             removeWrapper
             classNames={{
-              th: 'first:px-3 first:rounded-none last:rounded-none px-0 text-start py-0.5 h-8 text-[12px] text-start bg-table-header dark:text-white',
+              // Phones: keep columns readable and let the table scroll sideways instead of squeezing them
+              table: 'max-md:min-w-[720px]',
+              th: 'first:px-3 first:rounded-none last:rounded-none px-0 text-start py-0.5 h-8 text-[12px] text-start bg-table-header dark:text-white max-md:whitespace-nowrap max-md:pr-4',
               thead: '[&>tr]:first:rounded-none [&>tr]:first:shadow-none',
-              td: 'first:px-3 px-0 text-start py-0.5 h-8 text-[12px] text-start'
+              td: 'first:px-3 px-0 text-start py-0.5 h-8 text-[12px] text-start max-md:whitespace-nowrap max-md:pr-4'
             }}
             selectedKeys={selectedKeys}
             sortDescriptor={sortDescriptor}
@@ -7999,7 +8038,7 @@ export const UserClient = ({
                   Are you sure you want to update this user?
                 </p>
                 <p className="text-gray-500 dark:text-white">
-                  This creates a login account for every employee who doesn't
+                  This creates a login account for every employee who does not
                   have one yet.
                 </p>
               </ModalBody>

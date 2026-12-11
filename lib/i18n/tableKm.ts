@@ -296,3 +296,36 @@ export const KM_MONTHS = [
   'វិច្ឆិកា',
   'ធ្នូ'
 ];
+
+/** Khmer weekday names, Sunday first (Date.getDay() order). */
+export const KM_WEEKDAYS = [
+  'អាទិត្យ',
+  'ច័ន្ទ',
+  'អង្គារ',
+  'ពុធ',
+  'ព្រហស្បតិ៍',
+  'សុក្រ',
+  'សៅរ៍'
+];
+
+/**
+ * toLocaleDateString in the app language. In Khmer the names come from KM_MONTHS / KM_WEEKDAYS,
+ * because browsers fall back to English for 'km-KH'. Supports weekday, day, month and year.
+ */
+export function formatDate(
+  date: Date,
+  lang: string,
+  opts: Intl.DateTimeFormatOptions,
+  enLocale = 'en-GB'
+): string {
+  if (lang !== 'km') return date.toLocaleDateString(enLocale, opts);
+  const parts: string[] = [];
+  if (opts.weekday) {
+    const name = KM_WEEKDAYS[date.getDay()];
+    parts.push(opts.weekday === 'long' ? `ថ្ងៃ${name}` : name);
+  }
+  if (opts.day) parts.push(String(date.getDate()));
+  if (opts.month) parts.push(KM_MONTHS[date.getMonth()]);
+  if (opts.year) parts.push(String(date.getFullYear()));
+  return parts.join(' ');
+}

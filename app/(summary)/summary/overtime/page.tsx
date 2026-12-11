@@ -105,7 +105,7 @@ export default function Page({ searchParams }: paramsProps) {
     try {
       setIsisLoadingFetchData(true);
       const response = await myOverTime(request);
-      const transformedData = response?.data?.payload?.data?.map(
+      const transformedData = (response?.data?.payload?.data ?? []).map(
         (item: any) => {
           const manager1 =
             item.approver &&

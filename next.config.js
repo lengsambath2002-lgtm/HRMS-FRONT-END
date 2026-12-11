@@ -6,7 +6,65 @@ const imageDomains = process.env.NEXT_PUBLIC_IMAGE_DOMAINS?.split(',') || [];
 // calls paths like /api/v1/auth/credentials, so it needs the origin without the /api suffix.
 const backendOrigin = (process.env.API_URL || '').replace(/\/api\/?$/, '');
 
+// Old addresses kept for bookmarks and links. Redirecting here (before React loads) instead of calling
+// redirect() in a page: in Next 14.2 that sometimes fails on a full page load with "Rendered more hooks
+// than during the previous render" inside the app router.
+const ops = (from, area) => [
+  // ?tab=<x> on the old page becomes the sub-tab in Settings
+  {
+    source: from,
+    has: [{ type: 'query', key: 'tab', value: '(?<sub>.+)' }],
+    destination: `/admin/snp?tab=${area}&sub=:sub`,
+    permanent: false
+  },
+  { source: from, destination: `/admin/snp?tab=${area}`, permanent: false }
+];
+const oldPages = [
+  ...ops('/admin/attendance-ops', 'attendance'),
+  ...ops('/admin/leave-ops', 'leave'),
+  ...ops('/admin/overtime-ops', 'overtime'),
+  {
+    source: '/admin/leavebalances',
+    destination: '/admin/snp?tab=leave&sub=balances',
+    permanent: false
+  },
+  {
+    source: '/admin/sdw',
+    destination: '/admin/snp?tab=leave&sub=entitlements',
+    permanent: false
+  },
+  {
+    source: '/admin/roles',
+    destination: '/admin/snp?tab=roles',
+    permanent: false
+  },
+  {
+    source: '/admin/ums',
+    destination: '/admin/employees?tab=accounts',
+    permanent: false
+  },
+  { source: '/admin/holiday', destination: '/calendar', permanent: false },
+  {
+    source: '/summary/calendardep',
+    destination: '/calendar',
+    permanent: false
+  },
+  {
+    source: '/admin/addOT',
+    destination: '/summary/overtime',
+    permanent: false
+  },
+  {
+    source: '/summary/leavems',
+    destination: '/admin/leavems',
+    permanent: false
+  }
+];
+
 const nextConfig = {
+  async redirects() {
+    return oldPages;
+  },
   env: {
     apiUrl: backendOrigin,
     API_URL: process.env.API_URL,

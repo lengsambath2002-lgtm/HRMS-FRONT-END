@@ -16,7 +16,8 @@ test.describe('Khmer dialogs', () => {
       (await row.innerText()).includes('មិនមានទិន្នន័យ'),
       'no attendance rows'
     );
-    await row.getByText('Royal HR Admin').click();
+    // any employee's row (names differ between companies)
+    await row.locator('td').nth(1).click();
     // a detail dialog or the detail page, whichever this list opens
     await page.waitForTimeout(6000);
     await page.screenshot({ path: 'e2e-results/khmer-attendance-detail.png' });

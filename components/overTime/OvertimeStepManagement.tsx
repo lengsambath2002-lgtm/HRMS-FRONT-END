@@ -31,7 +31,8 @@ import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import Image from 'next/image';
 import no_data from '@/public/no_data.svg';
-import * as XLSX from 'xlsx';
+// types only: SheetJS (~300 KB) is loaded when a file is imported, not with the page
+import type * as XLSXTypes from 'xlsx';
 
 interface ValidationResult {
   rowNumber: number;
@@ -127,6 +128,10 @@ export const OvertimeStepManagement = ({
   const [isParsing, setIsParsing] = useState(false);
 
   const parseFile = async (file: File): Promise<ParsedFileData[]> => {
+    const xlsxModule: any = await import('xlsx');
+    const XLSX: typeof XLSXTypes = xlsxModule.read
+      ? xlsxModule
+      : xlsxModule.default;
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
 
@@ -138,7 +143,7 @@ export const OvertimeStepManagement = ({
             return;
           }
 
-          let workbook: XLSX.WorkBook;
+          let workbook: XLSXTypes.WorkBook;
           if (file.name.endsWith('.csv')) {
             // Parse CSV
             const text = data as string;

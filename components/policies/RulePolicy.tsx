@@ -15,7 +15,10 @@ import {
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 
 /** The number rules HR can change for each area, in the order they appear. */
-const FIELDS: Record<RuleArea, { key: string; unit: string }[]> = {
+const FIELDS: Record<
+  RuleArea,
+  { key: string; unit: string; penalty?: boolean }[]
+> = {
   leave: [
     { key: 'sickMinDays', unit: 'days' },
     { key: 'specialMaxDays', unit: 'days' }
@@ -29,9 +32,23 @@ const FIELDS: Record<RuleArea, { key: string; unit: string }[]> = {
     { key: 'duplicateSeconds', unit: 'seconds' },
     { key: 'gpsAllowanceMeters', unit: 'meters' },
     { key: 'remindCheckInMinutes', unit: 'minutes' },
-    { key: 'remindCheckOutMinutes', unit: 'minutes' }
+    { key: 'remindCheckOutMinutes', unit: 'minutes' },
+    // late arrivals and missed check-ins / check-outs
+    { key: 'penaltyMode', unit: 'mode' },
+    { key: 'lateGraceMinutes', unit: 'minutes', penalty: true },
+    { key: 'lateMinorCount', unit: 'times', penalty: true },
+    { key: 'lateMinorDays', unit: 'days', penalty: true },
+    { key: 'lateMidCount', unit: 'times', penalty: true },
+    { key: 'lateMidDays', unit: 'days', penalty: true },
+    { key: 'lateMajorDays', unit: 'days', penalty: true },
+    { key: 'missInDays', unit: 'days', penalty: true },
+    { key: 'missOutDays', unit: 'days', penalty: true },
+    { key: 'missBothDays', unit: 'days', penalty: true }
   ]
 };
+
+/** penaltyMode values (as saved by the server) */
+const PENALTY_MODES = ['0', '1', '2'] as const;
 
 /**
  * Settings → Leave / Overtime / Attendance → Policy: change the area's rules and write notes; the right side shows
@@ -112,6 +129,59 @@ export default function RulePolicy({ area }: { area: RuleArea }) {
         <p className="text-sm text-gray-500">{t(`rp.intro.${area}`)}</p>
         {FIELDS[area].map((f) => {
           const lim = rules.limits[`${area}.${f.key}`];
+          // the rates only matter while late / missed check-ins are counted
+          if (f.penalty && values.penaltyMode === '0') return null;
+          if (f.unit === 'mode')
+            return (
+              <div
+                key={f.key}
+                className="rounded-xl border border-gray-100 p-3 dark:border-gray-800"
+              >
+                <p className="text-sm font-medium text-gray-800 dark:text-gray-100">
+                  {t(`rp.field.${f.key}`)}
+                </p>
+                <p className="mb-2 text-xs text-gray-500">
+                  {t(`rp.fieldHint.${f.key}`)}
+                </p>
+                <div
+                  role="radiogroup"
+                  aria-label={t(`rp.field.${f.key}`)}
+                  className="space-y-1.5"
+                >
+                  {PENALTY_MODES.map((m) => (
+                    <label
+                      key={m}
+                      className="flex cursor-pointer items-start gap-2 rounded-lg p-1.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-900"
+                    >
+                      <input
+                        type="radio"
+                        name={f.key}
+                        value={m}
+                        className="mt-1"
+                        checked={values[f.key] === m}
+                        disabled={!canEdit}
+                        onChange={() =>
+                          setValues((x) => ({ ...x, [f.key]: m }))
+                        }
+                      />
+                      <span>
+                        <span className="font-medium text-gray-800 dark:text-gray-100">
+                          {t(`rp.penaltyMode.${m}`)}
+                        </span>
+                        <span className="block text-xs text-gray-500">
+                          {t(`rp.penaltyModeHint.${m}`)}
+                        </span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                {values[f.key] === '2' && (
+                  <p className="mt-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-200">
+                    {t('rp.penaltyDeductCaution')}
+                  </p>
+                )}
+              </div>
+            );
           return (
             <div
               key={f.key}
@@ -132,7 +202,7 @@ export default function RulePolicy({ area }: { area: RuleArea }) {
                 onValueChange={(v) => setValues((x) => ({ ...x, [f.key]: v }))}
                 min={lim?.min}
                 max={lim?.max}
-                step={f.unit === 'hours' ? 0.5 : 1}
+                step={f.unit === 'hours' ? 0.5 : f.unit === 'days' ? 0.25 : 1}
                 isDisabled={!canEdit}
                 endContent={
                   <span className="text-xs text-gray-400">

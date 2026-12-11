@@ -130,7 +130,7 @@ export default function Page() {
 
     try {
       const response: any = await allOverTimeRuquest(request);
-      const transformedData = response?.data?.payload?.data?.map(
+      const transformedData = (response?.data?.payload?.data ?? []).map(
         (item: any, index: any) => {
           const manager1 =
             item.approver &&

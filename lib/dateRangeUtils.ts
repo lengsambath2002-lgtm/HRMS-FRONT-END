@@ -1,3 +1,4 @@
+import { errorMessage } from '@/backend/management';
 /**
  * Shared date range validation and formatting for date range pickers.
  * - Any year input is allowed (1000-9999); API is called and empty/error is shown by the API.
@@ -101,11 +102,9 @@ export function getApiErrorMessage(
   error: any,
   fallback = 'Something went wrong'
 ): string {
-  if (error?.response?.data?.message)
-    return String(error.response.data.message);
-  if (error?.response?.data?.error) return String(error.response.data.error);
-  if (error?.message) return String(error.message);
-  return fallback;
+  // The server's explanation when there is one; never a JavaScript error's text
+  // (e.g. "Cannot read properties of undefined"), which means nothing to users.
+  return errorMessage(error, fallback);
 }
 
 /**

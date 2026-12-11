@@ -1,6 +1,7 @@
 import ihttps from './ihttp';
 import toast from 'react-hot-toast';
 import debounce from 'lodash.debounce';
+import { errorMessage } from './management';
 export const getleaveManage = async () => {
   try {
     const response = await ihttps.get(`manager/admin/leave/getAllLeaveRequest`);
@@ -35,7 +36,7 @@ export const getleavemsByID = async (leaveid: any, userId: any) => {
     );
     return response;
   } catch (error) {
-    showToast(`API is error: ${error}`);
+    showToast(`API is error: ${errorMessage(error)}`);
     // console.log('error', error);
     return error;
   }
@@ -47,7 +48,7 @@ export const deleteleavemsByID = async (leaveid: any, userId: any) => {
     );
     return response;
   } catch (error) {
-    showToast(`API is error: ${error}`);
+    showToast(`API is error: ${errorMessage(error)}`);
     // console.log('error', error);
     return error;
   }

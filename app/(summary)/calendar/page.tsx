@@ -33,6 +33,7 @@ import { getAllHolidays, syncPublicHoliday } from '@/backend/publicHoliday';
 import { calendarOfDepartment } from '@/backend/leave';
 import { errorMessage } from '@/backend/management';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { formatDate } from '@/lib/i18n/tableKm';
 
 type Layer = 'MEETING' | 'EVENT' | 'HOLIDAY' | 'LEAVE';
 const LAYERS: Layer[] = ['MEETING', 'EVENT', 'HOLIDAY', 'LEAVE'];
@@ -237,7 +238,7 @@ export default function CalendarPage() {
   };
 
   const weekdays = Array.from({ length: 7 }, (_, i) =>
-    new Date(2024, 0, 1 + i).toLocaleDateString(locale, { weekday: 'short' })
+    formatDate(new Date(2024, 0, 1 + i), lang, { weekday: 'short' }, locale)
   );
   const canManage = !!directory?.canManage;
 
@@ -336,9 +337,11 @@ export default function CalendarPage() {
                         style={{ background: i.color.bg, color: i.color.fg }}
                       >
                         <span className="text-[9px] font-semibold uppercase">
-                          {new Date(`${i.first}T00:00`).toLocaleDateString(
-                            locale,
-                            { month: 'short' }
+                          {formatDate(
+                            new Date(`${i.first}T00:00`),
+                            lang,
+                            { month: 'short' },
+                            locale
                           )}
                         </span>
                         <span className="text-sm font-bold leading-none">
@@ -368,10 +371,12 @@ export default function CalendarPage() {
         <section className="overflow-hidden rounded-2xl border border-gray-100 bg-white dark:border-gray-800 dark:bg-gray-900">
           <div className="flex flex-wrap items-center gap-2 border-b border-gray-100 px-4 py-3 dark:border-gray-800">
             <h2 className="mr-2 text-lg font-semibold capitalize">
-              {month.toLocaleDateString(locale, {
-                month: 'long',
-                year: 'numeric'
-              })}
+              {formatDate(
+                month,
+                lang,
+                { month: 'long', year: 'numeric' },
+                locale
+              )}
             </h2>
             <Button
               isIconOnly
@@ -570,11 +575,12 @@ function DayMore({
       >
         <ModalContent>
           <ModalHeader>
-            {date.toLocaleDateString(locale, {
-              weekday: 'long',
-              day: 'numeric',
-              month: 'long'
-            })}
+            {formatDate(
+              date,
+              locale === 'km-KH' ? 'km' : 'en',
+              { weekday: 'long', day: 'numeric', month: 'long' },
+              locale
+            )}
           </ModalHeader>
           <ModalBody className="pb-5">
             {items.map((i) => (

@@ -26,7 +26,8 @@ export interface UseDebouncedDateRangeEffectOptions {
  * Runs a fetch only when:
  * - isReady is true (component state fully initialized),
  * - date range has both start/end and allowed years (start > end still triggers API; API can return error).
- * Debounces rapid changes. When range is invalid/cleared, calls resetData and does not call fetch.
+ * Debounces rapid changes; the first fetch (page opened) runs at once, without the delay.
+ * When range is invalid/cleared, calls resetData and does not call fetch.
  */
 export function useDebouncedDateRangeEffect(
   date: DateRangeLike,
@@ -44,6 +45,7 @@ export function useDebouncedDateRangeEffect(
   const isMountedRef = useRef(true);
   const fetchRef = useRef(fetchFn);
   const resetRef = useRef(resetData);
+  const fetchedOnceRef = useRef(false);
   fetchRef.current = fetchFn;
   resetRef.current = resetData;
 
@@ -73,6 +75,12 @@ export function useDebouncedDateRangeEffect(
     }
 
     if (timerRef.current) clearTimeout(timerRef.current);
+    // Opening the page: load now. Only later changes (someone picking dates) wait for the debounce.
+    if (!fetchedOnceRef.current) {
+      fetchedOnceRef.current = true;
+      void Promise.resolve(fetchRef.current());
+      return;
+    }
     timerRef.current = setTimeout(() => {
       timerRef.current = null;
       if (!isMountedRef.current) return;

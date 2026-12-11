@@ -1,5 +1,6 @@
 'use client';
 import React from 'react';
+import { useI18n } from '@/lib/i18n/LanguageProvider';
 
 /** Title row used by the management pages (employees, roles, companies). */
 export default function PageHeader({
@@ -59,13 +60,19 @@ export function StatusPill({
   status: string;
   kind?: 'login' | 'company';
 }) {
+  const { t } = useI18n();
   const map = kind === 'company' ? COMPANY_STATUS : LOGIN_STATUS;
-  const s = map[status] || { label: status, className: 'bg-gray-100 text-gray-600' };
+  const s = map[status] || {
+    label: status,
+    className: 'bg-gray-100 text-gray-600'
+  };
   return (
     <span
       className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${s.className}`}
     >
-      {s.label}
+      {kind === 'login' && LOGIN_STATUS[status]
+        ? t(`emp.loginStatus.${status}`)
+        : s.label}
     </span>
   );
 }

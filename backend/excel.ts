@@ -1,5 +1,23 @@
-import ExcelJS from 'exceljs';
-import { saveAs } from 'file-saver';
+// Only types here: ExcelJS (~900 KB) and file-saver are loaded when someone exports, not with the page.
+import type ExcelJS from 'exceljs';
+
+const loadExcel = async () => {
+  const [excelModule, saverModule] = await Promise.all([
+    import('exceljs'),
+    import('file-saver')
+  ]);
+  // CommonJS packages: depending on the bundler the API is on the module or on its default export
+  const em: any = excelModule;
+  const sm: any = saverModule;
+  const Excel: typeof ExcelJS = em.Workbook ? em : em.default;
+  const saveAs: (data: Blob, filename?: string) => void =
+    typeof sm.saveAs === 'function'
+      ? sm.saveAs
+      : typeof sm.default === 'function'
+      ? sm.default
+      : sm.default.saveAs;
+  return { Excel, saveAs };
+};
 
 // Define styling options interface
 interface ExcelStyleOptions {
@@ -32,7 +50,8 @@ export const downloadExcel = async (
   fileName = 'reports.xlsx',
   styleOptions: ExcelStyleOptions = {}
 ) => {
-  const workbook = new ExcelJS.Workbook();
+  const { Excel, saveAs } = await loadExcel();
+  const workbook = new Excel.Workbook();
   const worksheet = workbook.addWorksheet('Sheet1');
 
   // Merge default and custom style options
@@ -206,7 +225,8 @@ export const downloadExcelWithDetail = async (
   fileName = 'reports.xlsx',
   styleOptions: ExcelStyleOptions = {}
 ) => {
-  const workbook = new ExcelJS.Workbook();
+  const { Excel, saveAs } = await loadExcel();
+  const workbook = new Excel.Workbook();
   const styles = { ...defaultStyleOptions, ...styleOptions };
 
   // Create summary sheet
@@ -251,7 +271,8 @@ export const downloadLeaveBalanceExcel = async (
   fileName = 'leave_balances.xlsx',
   styleOptions: ExcelStyleOptions = {}
 ) => {
-  const workbook = new ExcelJS.Workbook();
+  const { Excel, saveAs } = await loadExcel();
+  const workbook = new Excel.Workbook();
   const worksheet = workbook.addWorksheet('Leave Balances');
 
   // Merge default and custom style options

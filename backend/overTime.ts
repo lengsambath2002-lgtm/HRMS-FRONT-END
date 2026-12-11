@@ -1,5 +1,6 @@
 import ihttps from './ihttp';
 import { showToast } from './leaveManage';
+import { errorMessage } from './management';
 
 export const myOverTime = async (request: any) => {
   return ihttps.get(
@@ -15,7 +16,7 @@ export const allOverTimeRuquest = async (request: any) => {
     }
     return ihttps.get(query);
   } catch (error) {
-    showToast(`API is error: ${error}`);
+    showToast(`API is error: ${errorMessage(error)}`);
     // console.log('Error', error);
   }
 };

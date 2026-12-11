@@ -265,6 +265,7 @@ export default function HRAnnouncements() {
           className="border-none"
           onClick={handleClickCalendarButton}
           size="icon"
+          aria-label={t('a11y.openCalendar')}
         >
           {/* calendar icon */}
           <Calendar className="h-5 w-5 text-gray-500 dark:text-gray-400" />
@@ -301,7 +302,7 @@ export default function HRAnnouncements() {
               setFormOpen(true);
             }}
             className="flex items-center justify-center rounded-full bg-[#596AF4] p-1 text-white hover:bg-[#4956d4] dark:bg-[#7B8CF7] dark:hover:bg-[#8b9af8]"
-            aria-label="Create announcement"
+            aria-label={t('a11y.createAnnouncement')}
           >
             <PlusIcon className="h-4 w-4" />
           </button>
@@ -429,8 +430,8 @@ export default function HRAnnouncements() {
             {item.isPinned && (
               <span
                 className="shrink-0 pt-2 text-blue-500"
-                title="Pinned"
-                aria-label="Pinned"
+                title={t('a11y.pinned')}
+                aria-label={t('a11y.pinned')}
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -450,7 +451,7 @@ export default function HRAnnouncements() {
                     type="button"
                     onClick={(e) => e.stopPropagation()}
                     className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-gray-200 hover:text-gray-700 dark:hover:bg-gray-700 dark:hover:text-gray-200"
-                    aria-label="Actions"
+                    aria-label={t('common.actions')}
                   >
                     <svg
                       xmlns="http://www.w3.org/2000/svg"

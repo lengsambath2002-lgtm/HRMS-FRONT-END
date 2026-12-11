@@ -8,6 +8,7 @@ import { Profile2User } from 'iconsax-react';
 import { useEffect, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { getListUsers } from '@/backend/ihttp';
+import { invalidateShared, sharedRequest } from '@/lib/sharedRequest';
 import toast from 'react-hot-toast';
 import debounce from 'lodash.debounce';
 import { useUserSession } from '@/backend/auth/UserSession';
@@ -134,16 +135,23 @@ const UserAccountsPanel = () => {
 
   useEffect(() => {
     if (isReload) {
-      handleUsersManage();
+      handleUsersManage(true);
       setIsReload(false);
     }
   }, [isReload]);
 
-  const handleUsersManage = async () => {
+  // Shares the sidebar badge's requests on first load; a reload (after a change) asks again.
+  const handleUsersManage = async (fresh = false) => {
+    if (fresh) {
+      invalidateShared('badge:users');
+      invalidateShared('badge:locked');
+    }
     try {
       setIsisLoadingFetchData(true);
       const resUsersApproval = await getUseManage(useInttId);
-      const resNewUsers = await getListUsers();
+      const resNewUsers: any = await sharedRequest('badge:users', () =>
+        getListUsers()
+      );
 
       const resultMapDataUsersApproval =
         resUsersApproval?.data.payload.map(mapDataUsersApproval);
@@ -152,7 +160,9 @@ const UserAccountsPanel = () => {
       // Build locked users list via single API call
       try {
         const approvalRaw = resUsersApproval?.data?.payload || [];
-        const resLocked = await getLockAccount();
+        const resLocked: any = await sharedRequest('badge:locked', () =>
+          getLockAccount()
+        );
         const payload = resLocked?.data?.payload || [];
         const locked = payload
           .map((entry: any) => {

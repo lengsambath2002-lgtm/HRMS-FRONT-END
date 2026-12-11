@@ -20,6 +20,10 @@ test.describe('API', () => {
   test('check-in with an imprecise location is refused and nothing is saved', async () => {
     const setup = (await (await api.get(`${API}/v1/checkin/me`)).json())
       .payload;
+    test.skip(
+      !setup.locations?.length,
+      'this company has no check-in location (HR sets one in Settings)'
+    );
     const before = setup.today.length;
     const hq = setup.locations[0];
     const r = await api.post(`${API}/v1/checkin/mobile`, {

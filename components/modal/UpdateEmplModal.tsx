@@ -22,6 +22,7 @@ import Image from 'next/image';
 import { showToast } from '@/backend/leaveManage';
 import { SearchIcon } from 'lucide-react';
 import { Input } from '@nextui-org/react';
+import { errorMessage } from '@/backend/management';
 export interface User {
   id: number;
   name: string;
@@ -98,7 +99,7 @@ export const UpdateEmplModal = ({
         setLoading(false);
       })
       .catch((err) => {
-        showToast(`Error fetching users: ${err}`);
+        showToast(`Error fetching users: ${errorMessage(err)}`);
         setLoading(false);
       });
   }, [isOpen, selectedUser]);

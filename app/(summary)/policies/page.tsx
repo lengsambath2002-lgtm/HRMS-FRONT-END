@@ -38,11 +38,29 @@ function Policies() {
   useEffect(() => {
     let alive = true;
     (async () => {
+      let own: Doc[] = [];
+      let manager = false;
+      try {
+        const r = await listPolicies();
+        own = (r.data.payload.policies as Policy[]).filter(
+          (p) => p.status === 'PUBLISHED'
+        );
+        manager = !!r.data.payload.canManage;
+        setCanManage(manager);
+      } catch {
+        /* none */
+      }
       // the company's leave, overtime and attendance rules, written out as documents
       const builtIn: Doc[] = [];
       try {
         const rules = (await getRules()).data.payload;
-        const ctxs = await Promise.all(AREAS.map((a) => loadPolicyContext(a)));
+        // Leave types, overtime limits, schedules and check-in places are settings only
+        // HR can read; for everyone else those sections are left out without asking.
+        const ctxs = await Promise.all(
+          AREAS.map((a) =>
+            manager ? loadPolicyContext(a) : Promise.resolve({})
+          )
+        );
         AREAS.forEach((a, i) =>
           builtIn.push({
             id: a,
@@ -60,16 +78,6 @@ function Policies() {
         );
       } catch {
         /* rules not available: show only the written policies */
-      }
-      let own: Doc[] = [];
-      try {
-        const r = await listPolicies();
-        own = (r.data.payload.policies as Policy[]).filter(
-          (p) => p.status === 'PUBLISHED'
-        );
-        setCanManage(!!r.data.payload.canManage);
-      } catch {
-        /* none */
       }
       if (alive) setItems([...builtIn, ...own]);
     })();

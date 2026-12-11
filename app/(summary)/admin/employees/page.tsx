@@ -48,6 +48,7 @@ import {
   Person
 } from '@/backend/org';
 import { notifyTemporaryPassword } from '@/backend/ihttp';
+import { useI18n } from '@/lib/i18n/LanguageProvider';
 import {
   CompanyRole,
   Department,
@@ -98,6 +99,7 @@ const EMPTY_FORM: EmployeeForm = {
 
 /** Employee management: employee records, departments and the company code for sign-up. */
 export default function EmployeesPage() {
+  const { t } = useI18n();
   const params = useSearchParams();
   const [tab, setTab] = useState<string>(params.get('tab') || 'employees');
   // the Accounts tab (sign-up requests, approvals, locked accounts) was the User Management page
@@ -139,10 +141,11 @@ export default function EmployeesPage() {
       setDepartments(dept.data.payload || []);
       setRoles(role.data.payload || []);
     } catch (e) {
-      toast.error(errorMessage(e, 'Could not load employees.'));
+      toast.error(errorMessage(e, t('emp.loadFailed')));
     } finally {
       setLoading(false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -199,11 +202,11 @@ export default function EmployeesPage() {
       ? `${window.location.origin}/signup/employee?code=${company.code}`
       : '';
 
-  const copy = (text: string, what: string) => {
+  const copy = (text: string, done: string) => {
     navigator.clipboard
       .writeText(text)
-      .then(() => toast.success(`${what} copied`))
-      .catch(() => toast.error('Could not copy'));
+      .then(() => toast.success(done))
+      .catch(() => toast.error(t('emp.copyFailed')));
   };
 
   // ------------------------------------------------------------ employees
@@ -254,7 +257,7 @@ export default function EmployeesPage() {
     try {
       if (editing) {
         await updateEmployee(editing.id, body);
-        toast.success('Employee updated');
+        toast.success(t('emp.updated'));
       } else {
         const res = await createEmployee({ ...body, userId: form.userId });
         notifyTemporaryPassword(res.data.payload.login, form.fullName);
@@ -262,7 +265,7 @@ export default function EmployeesPage() {
       setFormOpen(false);
       load();
     } catch (e) {
-      toast.error(errorMessage(e, 'Could not save the employee.'));
+      toast.error(errorMessage(e, t('emp.saveFailed')));
     } finally {
       setSaving(false);
     }
@@ -277,15 +280,15 @@ export default function EmployeesPage() {
   const openAssignment = async (id: number) => {
     try {
       if (!orgData) {
-        const [t, p] = await Promise.all([orgTree(), orgPeople()]);
+        const [tree, p] = await Promise.all([orgTree(), orgPeople()]);
         setOrgData({
-          units: payloadOf<OrgTree>(t).units,
+          units: payloadOf<OrgTree>(tree).units,
           people: payloadOf<Person[]>(p) || []
         });
       }
       setOrgFor(id);
     } catch (err) {
-      toast.error(errorMessage(err, 'Could not open the assignment.'));
+      toast.error(errorMessage(err, t('emp.assignFailed')));
     }
   };
 
@@ -296,21 +299,21 @@ export default function EmployeesPage() {
       if (action === 'deactivate') {
         if (
           !(await confirmAction(
-            `Deactivate ${e.fullName}? They will no longer be able to sign in.`
+            t('emp.deactivateConfirm', { name: e.fullName })
           ))
         )
           return;
         await deactivateEmployee(e.id);
-        toast.success(`${e.fullName} deactivated`);
+        toast.success(t('emp.deactivated', { name: e.fullName }));
       }
       if (action === 'activate') {
         await activateEmployee(e.id);
-        toast.success(`${e.fullName} reactivated`);
+        toast.success(t('emp.reactivated', { name: e.fullName }));
       }
       if (action === 'login') {
         if (
           !(await confirmAction(
-            `Send ${e.fullName} a new temporary password by email?`
+            t('emp.sendPasswordConfirm', { name: e.fullName })
           ))
         )
           return;
@@ -339,25 +342,26 @@ export default function EmployeesPage() {
     try {
       if (deptEditing) {
         await updateDepartment(deptEditing.id, deptForm);
-        toast.success('Department updated');
+        toast.success(t('emp.deptUpdated'));
       } else {
         await createDepartment(deptForm);
-        toast.success('Department created');
+        toast.success(t('emp.deptCreated'));
       }
       setDeptOpen(false);
       load();
     } catch (e) {
-      toast.error(errorMessage(e, 'Could not save the department.'));
+      toast.error(errorMessage(e, t('emp.deptSaveFailed')));
     } finally {
       setSaving(false);
     }
   };
 
   const removeDept = async (d: Department) => {
-    if (!(await confirmAction(`Delete department "${d.name}"?`))) return;
+    if (!(await confirmAction(t('emp.deptDeleteConfirm', { name: d.name }))))
+      return;
     try {
       await deleteDepartment(d.id);
-      toast.success('Department deleted');
+      toast.success(t('emp.deptDeleted'));
       load();
     } catch (e) {
       toast.error(errorMessage(e));
@@ -379,7 +383,7 @@ export default function EmployeesPage() {
     <div className="h-full overflow-y-auto px-5 py-5">
       <PageHeader
         icon={<People size="24" variant="Bold" color="#596AF4" />}
-        title="Employee Management"
+        title={t('nav.employees')}
         subtitle={company ? company.name : undefined}
         actions={
           tab === 'employees' ? (
@@ -389,7 +393,7 @@ export default function EmployeesPage() {
               startContent={<Add size="18" color="currentColor" />}
               onPress={openAdd}
             >
-              Add employee
+              {t('emp.addEmployee')}
             </Button>
           ) : (
             <Button
@@ -397,7 +401,7 @@ export default function EmployeesPage() {
               href="/admin/snp?tab=org&sub=structure"
               color="primary"
             >
-              Manage in Organization
+              {t('emp.manageInOrg')}
             </Button>
           )
         }
@@ -406,7 +410,7 @@ export default function EmployeesPage() {
       {company?.code && (
         <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-blue-200 bg-[#F5F9FF] px-4 py-3 text-sm dark:border-gray-700 dark:bg-gray-900">
           <span className="text-gray-600 dark:text-gray-300">
-            Employees join with company code
+            {t('emp.joinWithCode')}
           </span>
           <span className="font-mono text-base font-bold tracking-wider text-blue-700">
             {company.code}
@@ -415,17 +419,17 @@ export default function EmployeesPage() {
             size="sm"
             variant="flat"
             startContent={<Copy size="14" color="#596AF4" />}
-            onPress={() => copy(company.code, 'Company code')}
+            onPress={() => copy(company.code, t('emp.codeCopied'))}
           >
-            Copy code
+            {t('emp.copyCode')}
           </Button>
           <Button
             size="sm"
             variant="flat"
             startContent={<Copy size="14" color="#596AF4" />}
-            onPress={() => copy(inviteLink, 'Invite link')}
+            onPress={() => copy(inviteLink, t('emp.inviteCopied'))}
           >
-            Copy invite link
+            {t('emp.copyInvite')}
           </Button>
         </div>
       )}
@@ -440,12 +444,15 @@ export default function EmployeesPage() {
           ...(access && !access.accounts ? ['accounts'] : [])
         ]}
       >
-        <Tab key="employees" title={`Employees (${employees.length})`}>
+        <Tab
+          key="employees"
+          title={t('emp.tabEmployees', { n: employees.length })}
+        >
           <div className="mb-4 flex flex-wrap gap-3">
             <Input
               className="max-w-xs"
               size="sm"
-              placeholder="Search name, ID, email, number"
+              placeholder={t('emp.searchPlaceholder')}
               startContent={<SearchNormal1 size="16" color="#9CA3AF" />}
               value={q}
               onChange={(e) => setQ(e.target.value)}
@@ -453,21 +460,21 @@ export default function EmployeesPage() {
             <Select
               className="max-w-[180px]"
               size="sm"
-              aria-label="Status"
+              aria-label={t('emp.status')}
               selectedKeys={[statusFilter || 'ALL']}
               onChange={(e) =>
                 setStatusFilter(e.target.value === 'ALL' ? '' : e.target.value)
               }
             >
-              <SelectItem key="Y">Active</SelectItem>
-              <SelectItem key="N">Deactivated</SelectItem>
-              <SelectItem key="ALL">All</SelectItem>
+              <SelectItem key="Y">{t('emp.active')}</SelectItem>
+              <SelectItem key="N">{t('emp.deactivatedFilter')}</SelectItem>
+              <SelectItem key="ALL">{t('emp.all')}</SelectItem>
             </Select>
             <Select
               className="max-w-[220px]"
               size="sm"
-              aria-label="Department"
-              placeholder="All departments"
+              aria-label={t('emp.department')}
+              placeholder={t('emp.allDepartments')}
               selectedKeys={deptFilter ? [deptFilter] : []}
               onChange={(e) => setDeptFilter(e.target.value)}
             >
@@ -476,20 +483,20 @@ export default function EmployeesPage() {
               ))}
             </Select>
           </div>
-          <Table aria-label="Employees" removeWrapper isStriped>
+          <Table aria-label={t('emp.employeesTable')} removeWrapper isStriped>
             <TableHeader>
-              <TableColumn>NAME</TableColumn>
-              <TableColumn>ID</TableColumn>
-              <TableColumn>DEPARTMENT</TableColumn>
-              <TableColumn>POSITION</TableColumn>
-              <TableColumn>ROLE</TableColumn>
-              <TableColumn>LOGIN</TableColumn>
+              <TableColumn>{t('emp.col.name')}</TableColumn>
+              <TableColumn>{t('emp.col.id')}</TableColumn>
+              <TableColumn>{t('emp.col.department')}</TableColumn>
+              <TableColumn>{t('emp.col.position')}</TableColumn>
+              <TableColumn>{t('emp.col.role')}</TableColumn>
+              <TableColumn>{t('emp.col.login')}</TableColumn>
               <TableColumn align="end"> </TableColumn>
             </TableHeader>
             <TableBody
               isLoading={loading}
               loadingContent={<Spinner />}
-              emptyContent={loading ? ' ' : 'No employees match.'}
+              emptyContent={loading ? ' ' : t('emp.noMatch')}
             >
               {visible.map((e) => (
                 <TableRow
@@ -504,7 +511,7 @@ export default function EmployeesPage() {
                     <div>{e.userId}</div>
                     {e.employeeNo && (
                       <div className="text-xs text-gray-500">
-                        No. {e.employeeNo}
+                        {t('emp.numberShort', { n: e.employeeNo })}
                       </div>
                     )}
                   </TableCell>
@@ -525,35 +532,41 @@ export default function EmployeesPage() {
                           isIconOnly
                           size="sm"
                           variant="light"
-                          aria-label="Actions"
+                          aria-label={t('common.actions')}
                         >
                           <More size="18" color="#6B7280" />
                         </Button>
                       </DropdownTrigger>
                       <DropdownMenu
-                        aria-label="Employee actions"
+                        aria-label={t('emp.employeeActions')}
                         items={
                           e.activeStatus === 'Y'
                             ? [
-                                { key: 'edit', label: 'Edit' },
+                                { key: 'edit', label: t('common.edit') },
                                 {
                                   key: 'org',
-                                  label: 'Transfer / promote / history'
+                                  label: t('emp.actOrg')
                                 },
                                 {
                                   key: 'login',
-                                  label: 'Send temporary password'
+                                  label: t('emp.actLogin')
                                 },
                                 // you cannot deactivate your own account
                                 ...((e as any).self
                                   ? []
                                   : [
-                                      { key: 'deactivate', label: 'Deactivate' }
+                                      {
+                                        key: 'deactivate',
+                                        label: t('emp.actDeactivate')
+                                      }
                                     ])
                               ]
                             : [
-                                { key: 'edit', label: 'Edit' },
-                                { key: 'activate', label: 'Reactivate' }
+                                { key: 'edit', label: t('common.edit') },
+                                {
+                                  key: 'activate',
+                                  label: t('emp.actActivate')
+                                }
                               ]
                         }
                         onAction={(k) => runAction(e, String(k))}
@@ -580,29 +593,31 @@ export default function EmployeesPage() {
           </Table>
         </Tab>
 
-        <Tab key="departments" title={`Departments (${departments.length})`}>
+        <Tab
+          key="departments"
+          title={t('emp.tabDepartments', { n: departments.length })}
+        >
           <div className="mb-3 rounded-xl border border-blue-100 bg-[#F5F9FF] px-4 py-3 text-sm text-gray-600 dark:border-gray-700 dark:bg-gray-900">
-            Departments, teams and branches now live in{' '}
+            {t('emp.deptMovedBefore')}{' '}
             <a
               href="/admin/snp?tab=org&sub=structure"
               className="font-medium text-[#596AF4] hover:underline"
             >
-              Organization
+              {t('nav.organization')}
             </a>
-            , where you can nest them, drag them around, choose heads and drag
-            people in.
+            {t('emp.deptMovedAfter')}
           </div>
-          <Table aria-label="Departments" removeWrapper isStriped>
+          <Table aria-label={t('emp.departmentsTable')} removeWrapper isStriped>
             <TableHeader>
-              <TableColumn>NAME</TableColumn>
-              <TableColumn>CODE</TableColumn>
-              <TableColumn>EMPLOYEES</TableColumn>
+              <TableColumn>{t('emp.col.name')}</TableColumn>
+              <TableColumn>{t('emp.col.code')}</TableColumn>
+              <TableColumn>{t('emp.col.employees')}</TableColumn>
               <TableColumn align="end"> </TableColumn>
             </TableHeader>
             <TableBody
               isLoading={loading}
               loadingContent={<Spinner />}
-              emptyContent={loading ? ' ' : 'No departments yet.'}
+              emptyContent={loading ? ' ' : t('emp.noDepartments')}
             >
               {departments.map((d) => (
                 <TableRow key={d.id}>
@@ -617,7 +632,7 @@ export default function EmployeesPage() {
                         isIconOnly
                         size="sm"
                         variant="light"
-                        aria-label="Edit"
+                        aria-label={t('common.edit')}
                         onPress={() => openDept(d)}
                       >
                         <Edit2 size="16" color="#596AF4" />
@@ -626,7 +641,7 @@ export default function EmployeesPage() {
                         isIconOnly
                         size="sm"
                         variant="light"
-                        aria-label="Delete"
+                        aria-label={t('common.delete')}
                         onPress={() => removeDept(d)}
                       >
                         <Trash size="16" color="#DC2626" />
@@ -638,7 +653,7 @@ export default function EmployeesPage() {
             </TableBody>
           </Table>
         </Tab>
-        <Tab key="accounts" title="Accounts & sign-up requests">
+        <Tab key="accounts" title={t('emp.tabAccounts')}>
           {access?.accounts !== false && tab === 'accounts' && (
             <UserAccountsPanel />
           )}
@@ -656,40 +671,38 @@ export default function EmployeesPage() {
           {(onClose) => (
             <>
               <ModalHeader>
-                {editing ? `Edit ${editing.fullName}` : 'Add employee'}
+                {editing
+                  ? t('emp.editTitle', { name: editing.fullName })
+                  : t('emp.addEmployee')}
               </ModalHeader>
               <ModalBody>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <Input
                     isRequired
-                    label="Login ID"
+                    label={t('emp.loginId')}
                     value={form.userId}
                     onChange={set('userId')}
                     isDisabled={!!editing}
-                    description={editing ? undefined : 'Used to sign in'}
+                    description={editing ? undefined : t('emp.loginIdHint')}
                   />
                   <Input
                     isRequired
-                    label="Full name"
+                    label={t('emp.fullName')}
                     value={form.fullName}
                     onChange={set('fullName')}
                   />
                   <Input
                     isRequired
                     type="email"
-                    label="Email"
+                    label={t('emp.email')}
                     value={form.email}
                     onChange={set('email')}
-                    description={
-                      editing
-                        ? undefined
-                        : 'The temporary password is sent here'
-                    }
+                    description={editing ? undefined : t('emp.emailHint')}
                   />
                   <Input
                     type="tel"
                     inputMode="tel"
-                    label="Phone"
+                    label={t('emp.phone')}
                     placeholder="+855 12 345 678"
                     value={form.phone}
                     // digits and phone punctuation only
@@ -702,7 +715,7 @@ export default function EmployeesPage() {
                   />
                   <Select
                     isRequired
-                    label="Department"
+                    label={t('emp.department')}
                     selectedKeys={form.departmentId ? [form.departmentId] : []}
                     onChange={(e) =>
                       setForm((f) => ({ ...f, departmentId: e.target.value }))
@@ -714,7 +727,7 @@ export default function EmployeesPage() {
                   </Select>
                   <Select
                     isRequired
-                    label="Role"
+                    label={t('emp.role')}
                     selectedKeys={form.roleId ? [form.roleId] : []}
                     onChange={(e) =>
                       setForm((f) => ({ ...f, roleId: e.target.value }))
@@ -725,36 +738,36 @@ export default function EmployeesPage() {
                     ))}
                   </Select>
                   <Input
-                    label="Position"
+                    label={t('emp.position')}
                     value={form.position}
                     onChange={set('position')}
                   />
                   <Input
-                    label="Employee number"
+                    label={t('emp.employeeNo')}
                     value={form.employeeNo}
                     onChange={set('employeeNo')}
                   />
                   <Select
-                    label="Gender"
+                    label={t('emp.gender')}
                     selectedKeys={form.gender ? [form.gender] : []}
                     onChange={(e) =>
                       setForm((f) => ({ ...f, gender: e.target.value }))
                     }
                   >
-                    <SelectItem key="Male">Male</SelectItem>
-                    <SelectItem key="Female">Female</SelectItem>
-                    <SelectItem key="Other">Other</SelectItem>
+                    <SelectItem key="Male">{t('emp.male')}</SelectItem>
+                    <SelectItem key="Female">{t('emp.female')}</SelectItem>
+                    <SelectItem key="Other">{t('emp.other')}</SelectItem>
                   </Select>
                   <Input
                     type="date"
-                    label="Hired date"
+                    label={t('emp.hiredDate')}
                     placeholder=" "
                     value={form.hiredDate}
                     onChange={set('hiredDate')}
                   />
                   <Input
                     type="date"
-                    label="Date of birth"
+                    label={t('emp.dateOfBirth')}
                     placeholder=" "
                     value={form.dateOfBirth}
                     onChange={set('dateOfBirth')}
@@ -763,7 +776,7 @@ export default function EmployeesPage() {
               </ModalBody>
               <ModalFooter>
                 <Button variant="light" onPress={onClose}>
-                  Cancel
+                  {t('common.cancel')}
                 </Button>
                 <Button
                   color="primary"
@@ -771,7 +784,7 @@ export default function EmployeesPage() {
                   isLoading={saving}
                   onPress={saveEmployee}
                 >
-                  {editing ? 'Save' : 'Add and email password'}
+                  {editing ? t('common.save') : t('emp.addAndEmail')}
                 </Button>
               </ModalFooter>
             </>
@@ -785,20 +798,20 @@ export default function EmployeesPage() {
           {(onClose) => (
             <>
               <ModalHeader>
-                {deptEditing ? 'Edit department' : 'Add department'}
+                {deptEditing ? t('emp.editDepartment') : t('emp.addDepartment')}
               </ModalHeader>
               <ModalBody>
                 <Input
                   isRequired
-                  label="Name"
+                  label={t('emp.name')}
                   value={deptForm.name}
                   onChange={(e) =>
                     setDeptForm((f) => ({ ...f, name: e.target.value }))
                   }
                 />
                 <Input
-                  label="Code"
-                  description="Optional. Defaults to the name in capitals."
+                  label={t('emp.code')}
+                  description={t('emp.codeHint')}
                   value={deptForm.departmentCode}
                   onChange={(e) =>
                     setDeptForm((f) => ({
@@ -810,7 +823,7 @@ export default function EmployeesPage() {
               </ModalBody>
               <ModalFooter>
                 <Button variant="light" onPress={onClose}>
-                  Cancel
+                  {t('common.cancel')}
                 </Button>
                 <Button
                   color="primary"
@@ -818,7 +831,7 @@ export default function EmployeesPage() {
                   isLoading={saving}
                   onPress={saveDept}
                 >
-                  Save
+                  {t('common.save')}
                 </Button>
               </ModalFooter>
             </>

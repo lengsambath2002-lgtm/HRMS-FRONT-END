@@ -32,14 +32,16 @@ import {
   listRoles,
   updateRole
 } from '@/backend/management';
+import { useI18n } from '@/lib/i18n/LanguageProvider';
 
 type Permission = { key: string; label: string };
 
-const BASE_ROLE_HELP: Record<string, string> = {
-  USER: 'Own attendance, leave and overtime only.',
-  MANAGER_ADMIN: 'Can approve the requests of employees they manage.',
-  HR_ADMIN: 'Full HR access to the whole company.',
-  CEO: 'Company leadership view.'
+/** Descriptions the server gives the built-in roles; shown translated while HR has not changed them. */
+const SYSTEM_DESC: Record<string, string> = {
+  USER: 'Regular employee: own attendance, leave and overtime.',
+  MANAGER_ADMIN: 'Approves the leave and overtime of their team.',
+  HR_ADMIN: "Full access to the company's HR.",
+  CEO: 'Company leadership.'
 };
 
 /**
@@ -51,6 +53,7 @@ export default function RolesSettings({
 }: {
   embedded?: boolean;
 }) {
+  const { t } = useI18n();
   const [roles, setRoles] = useState<CompanyRole[]>([]);
   const [permissions, setPermissions] = useState<Permission[]>([]);
   const [loading, setLoading] = useState(true);
@@ -72,18 +75,42 @@ export default function RolesSettings({
       setRoles(r.data.payload || []);
       setPermissions(p.data.payload || []);
     } catch (e) {
-      toast.error(errorMessage(e, 'Could not load roles.'));
+      toast.error(errorMessage(e, t('roles.loadFailed')));
     } finally {
       setLoading(false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     load();
   }, [load]);
 
-  const label = (key: string) =>
-    permissions.find((p) => p.key === key)?.label || key;
+  // permission, access level and scope names come from shared constants or the server: translated here by key
+  const label = (key: string) => {
+    const k = `roles.perm.${key.replace(/\./g, '_')}`;
+    const text = t(k);
+    return text !== k
+      ? text
+      : permissions.find((p) => p.key === key)?.label || key;
+  };
+  const baseLabel = (k: string) =>
+    BASE_ROLE_LABEL[k] ? t(`nav.role_${k}`) : k;
+  const scopeLabel = (k?: string | null) =>
+    DATA_SCOPES.some((d) => d.key === k) ? t(`roles.scope.${k}`) : undefined;
+  const scopeHelp = (k?: string | null) =>
+    DATA_SCOPES.some((d) => d.key === k)
+      ? t(`roles.scopeHelp.${k}`)
+      : undefined;
+  // built-in roles keep the names and descriptions the server gave them
+  const roleName = (r: CompanyRole) =>
+    r.system && r.name === BASE_ROLE_LABEL[r.baseRole]
+      ? baseLabel(r.baseRole)
+      : r.name;
+  const roleDesc = (r: CompanyRole) =>
+    r.system && r.description === SYSTEM_DESC[r.baseRole]
+      ? t(`roles.systemDesc.${r.baseRole}`)
+      : r.description;
 
   const open = (role: CompanyRole | null) => {
     setEditing(role);
@@ -105,28 +132,29 @@ export default function RolesSettings({
           ...form,
           dataScope: form.dataScope || null
         } as Partial<CompanyRole>);
-        toast.success('Role updated');
+        toast.success(t('roles.updated'));
       } else {
         await createRole({
           ...form,
           dataScope: form.dataScope || null
         } as Partial<CompanyRole>);
-        toast.success('Role created');
+        toast.success(t('roles.created'));
       }
       setOpen(false);
       load();
     } catch (e) {
-      toast.error(errorMessage(e, 'Could not save the role.'));
+      toast.error(errorMessage(e, t('roles.saveFailed')));
     } finally {
       setSaving(false);
     }
   };
 
   const remove = async (role: CompanyRole) => {
-    if (!(await confirmAction(`Delete the role "${role.name}"?`))) return;
+    if (!(await confirmAction(t('roles.deleteConfirm', { name: role.name }))))
+      return;
     try {
       await deleteRole(role.id);
-      toast.success('Role deleted');
+      toast.success(t('roles.deleted'));
       load();
     } catch (e) {
       toast.error(errorMessage(e));
@@ -145,21 +173,21 @@ export default function RolesSettings({
             startContent={<Add size="18" color="currentColor" />}
             onPress={() => open(null)}
           >
-            New role
+            {t('roles.newRole')}
           </Button>
         </div>
       ) : (
         <PageHeader
           icon={<ShieldTick size="24" variant="Bold" color="#596AF4" />}
-          title="Roles & Permissions"
-          subtitle="Create roles for your company and choose what each one can manage."
+          title={t('nav.roles')}
+          subtitle={t('roles.pageSubtitle')}
           actions={
             <Button
               color="primary"
               startContent={<Add size="18" color="currentColor" />}
               onPress={() => open(null)}
             >
-              New role
+              {t('roles.newRole')}
             </Button>
           }
         />
@@ -182,24 +210,32 @@ export default function RolesSettings({
                   <div>
                     <div className="flex items-center gap-2">
                       <p className="font-semibold text-gray-800 dark:text-white">
-                        {r.name}
+                        {roleName(r)}
                       </p>
                       {r.system && (
                         <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] text-gray-500">
-                          Built-in
+                          {t('roles.builtIn')}
                         </span>
                       )}
                     </div>
                     <p className="mt-0.5 text-xs text-gray-500">
-                      Access level: {BASE_ROLE_LABEL[r.baseRole]} ·{' '}
-                      {DATA_SCOPES.find((d) => d.key === r.effectiveScope)
-                        ?.label || 'Whole company'}{' '}
-                      · {r.members} {r.members === 1 ? 'person' : 'people'}
+                      {t('roles.accessLevelValue', {
+                        level: baseLabel(r.baseRole)
+                      })}{' '}
+                      ·{' '}
+                      {scopeLabel(r.effectiveScope) || t('roles.scope.COMPANY')}{' '}
+                      ·{' '}
+                      {t(
+                        r.members === 1
+                          ? 'roles.personCount'
+                          : 'roles.peopleCount',
+                        { n: r.members }
+                      )}
                     </p>
                   </div>
                   <div className="flex gap-1">
                     {r.system && r.baseRole === 'HR_ADMIN' ? (
-                      <span title="Always has every permission" className="p-2">
+                      <span title={t('roles.alwaysAll')} className="p-2">
                         <Lock1 size="16" color="#9CA3AF" />
                       </span>
                     ) : (
@@ -207,7 +243,7 @@ export default function RolesSettings({
                         isIconOnly
                         size="sm"
                         variant="light"
-                        aria-label="Edit"
+                        aria-label={t('common.edit')}
                         onPress={() => open(r)}
                       >
                         <Edit2 size="16" color="#596AF4" />
@@ -218,7 +254,7 @@ export default function RolesSettings({
                         isIconOnly
                         size="sm"
                         variant="light"
-                        aria-label="Delete"
+                        aria-label={t('common.delete')}
                         onPress={() => remove(r)}
                       >
                         <Trash size="16" color="#DC2626" />
@@ -227,12 +263,12 @@ export default function RolesSettings({
                   </div>
                 </div>
                 {r.description && (
-                  <p className="text-sm text-gray-600">{r.description}</p>
+                  <p className="text-sm text-gray-600">{roleDesc(r)}</p>
                 )}
                 <div className="flex flex-wrap gap-1.5">
                   {r.permissions.length === 0 ? (
                     <span className="text-xs text-gray-400">
-                      No management access
+                      {t('roles.noManagement')}
                     </span>
                   ) : (
                     r.permissions.map((p) => (
@@ -261,21 +297,23 @@ export default function RolesSettings({
           {(onClose) => (
             <>
               <ModalHeader>
-                {editing ? `Edit ${editing.name}` : 'New role'}
+                {editing
+                  ? t('roles.editTitle', { name: roleName(editing) })
+                  : t('roles.newRole')}
               </ModalHeader>
               <ModalBody>
                 <Input
                   isRequired
-                  label="Role name"
-                  placeholder="e.g. Team Lead"
-                  value={form.name}
+                  label={t('roles.roleName')}
+                  placeholder={t('roles.roleNamePlaceholder')}
+                  value={editing?.system ? roleName(editing) : form.name}
                   isDisabled={editing?.system || locked}
                   onChange={(e) =>
                     setForm((f) => ({ ...f, name: e.target.value }))
                   }
                 />
                 <Textarea
-                  label="Description"
+                  label={t('roles.description')}
                   minRows={2}
                   value={form.description}
                   onChange={(e) =>
@@ -284,8 +322,12 @@ export default function RolesSettings({
                 />
                 <Select
                   isRequired
-                  label="Access level"
-                  description={BASE_ROLE_HELP[form.baseRole]}
+                  label={t('roles.accessLevel')}
+                  description={
+                    BASE_ROLE_LABEL[form.baseRole]
+                      ? t(`roles.baseHelp.${form.baseRole}`)
+                      : undefined
+                  }
                   selectedKeys={[form.baseRole]}
                   isDisabled={editing?.system}
                   onChange={(e) =>
@@ -294,14 +336,13 @@ export default function RolesSettings({
                   }
                 >
                   {Object.keys(BASE_ROLE_LABEL).map((k) => (
-                    <SelectItem key={k}>{BASE_ROLE_LABEL[k]}</SelectItem>
+                    <SelectItem key={k}>{baseLabel(k)}</SelectItem>
                   ))}
                 </Select>
                 <Select
-                  label="Can see"
+                  label={t('roles.canSee')}
                   description={
-                    DATA_SCOPES.find((d) => d.key === form.dataScope)?.help ||
-                    'Default for the access level: managers see their units and below, employees only themselves.'
+                    scopeHelp(form.dataScope) || t('roles.defaultScopeHelp')
                   }
                   selectedKeys={[form.dataScope || 'DEFAULT']}
                   isDisabled={!!locked}
@@ -314,14 +355,17 @@ export default function RolesSettings({
                   }
                 >
                   {[
-                    { key: 'DEFAULT', label: 'Default for the access level' },
-                    ...DATA_SCOPES
+                    { key: 'DEFAULT', label: t('roles.defaultScope') },
+                    ...DATA_SCOPES.map((d) => ({
+                      key: d.key,
+                      label: scopeLabel(d.key) || d.label
+                    }))
                   ].map((d) => (
                     <SelectItem key={d.key}>{d.label}</SelectItem>
                   ))}
                 </Select>
                 <CheckboxGroup
-                  label="Can manage"
+                  label={t('roles.canManage')}
                   value={form.permissions}
                   onValueChange={(v) =>
                     setForm((f) => ({ ...f, permissions: v }))
@@ -331,7 +375,7 @@ export default function RolesSettings({
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {permissions.map((p) => (
                       <Checkbox key={p.key} value={p.key}>
-                        <span className="text-sm">{p.label}</span>
+                        <span className="text-sm">{label(p.key)}</span>
                       </Checkbox>
                     ))}
                   </div>
@@ -339,7 +383,7 @@ export default function RolesSettings({
               </ModalBody>
               <ModalFooter>
                 <Button variant="light" onPress={onClose}>
-                  Cancel
+                  {t('common.cancel')}
                 </Button>
                 <Button
                   color="primary"
@@ -347,7 +391,7 @@ export default function RolesSettings({
                   isLoading={saving}
                   onPress={save}
                 >
-                  Save
+                  {t('common.save')}
                 </Button>
               </ModalFooter>
             </>

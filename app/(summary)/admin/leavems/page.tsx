@@ -136,7 +136,7 @@ export default function Page() {
     try {
       const response: any = await leaveManagementList(request);
       // console.log('response', response);
-      const transformedData = response?.data?.payload?.data?.map(
+      const transformedData = (response?.data?.payload?.data ?? []).map(
         (item: any, index: any) => {
           // Extract manager information from approver array
           const manager1 =

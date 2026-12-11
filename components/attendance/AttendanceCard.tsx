@@ -27,7 +27,8 @@ const AttendanceCard = ({
   onMonthChange,
   year,
   onYearChange,
-  attendancePenalty
+  attendancePenalty,
+  penaltyMode = 1
 }: any) => {
   const router = useRouter();
   const { t, lang } = useI18n();
@@ -125,6 +126,7 @@ const AttendanceCard = ({
             <div className="flex items-center justify-end">
               <button
                 onClick={handlePrevYear}
+                aria-label={t('a11y.prevYear')}
                 className="rounded-full p-1 hover:bg-gray-200 dark:hover:bg-gray-700"
               >
                 <ChevronLeft className="h-5 w-5 text-gray-600 dark:text-gray-400" />
@@ -134,6 +136,7 @@ const AttendanceCard = ({
               </span>
               <button
                 onClick={handleNextYear}
+                aria-label={t('a11y.nextYear')}
                 className="rounded-full p-1 hover:bg-gray-200 dark:hover:bg-gray-700"
               >
                 <ChevronRight className="h-5 w-5 text-gray-600 dark:text-gray-400" />
@@ -169,16 +172,32 @@ const AttendanceCard = ({
             )}
           </p>
           {/* only when there is one, and say where it comes from */}
-          {!!attendancePenalty && attendancePenalty > 0 && (
-            <p
-              className="text-xs text-red-600 dark:text-red-400"
-              title={t('sumc.penaltyHint')}
-            >
-              {t(attendancePenalty === 1 ? 'sumc.penaltyOne' : 'sumc.penalty', {
-                n: attendancePenalty
-              })}
-            </p>
-          )}
+          {/* Deduct: already taken off Remaining. Warn: counted, the balance is not reduced. */}
+          {!!attendancePenalty &&
+            attendancePenalty > 0 &&
+            (penaltyMode === 2 ? (
+              <p
+                className="text-xs text-red-600 dark:text-red-400"
+                title={t('sumc.penaltyHint')}
+              >
+                {t(
+                  attendancePenalty === 1 ? 'sumc.penaltyOne' : 'sumc.penalty',
+                  { n: attendancePenalty }
+                )}
+              </p>
+            ) : (
+              <p
+                className="text-xs text-amber-600 dark:text-amber-400"
+                title={t('sumc.penaltyWarnHint')}
+              >
+                {t(
+                  attendancePenalty === 1
+                    ? 'sumc.penaltyWarnOne'
+                    : 'sumc.penaltyWarn',
+                  { n: attendancePenalty }
+                )}
+              </p>
+            ))}
         </CardContent>
       </Card>
     );
@@ -196,7 +215,8 @@ const AttendanceCard = ({
               <button
                 onClick={goToPreviousMonth}
                 className="rounded-full p-1 hover:bg-gray-200 dark:hover:bg-gray-700"
-                title="Previous month"
+                title={t('cal.prev')}
+                aria-label={t('cal.prev')}
               >
                 <ChevronLeft className="h-5 w-5 text-gray-600 dark:text-gray-400" />
               </button>
@@ -206,7 +226,8 @@ const AttendanceCard = ({
               <button
                 onClick={goToNextMonth}
                 className="rounded-full p-1 hover:bg-gray-200 dark:hover:bg-gray-700"
-                title="Next month"
+                title={t('cal.next')}
+                aria-label={t('cal.next')}
               >
                 <ChevronRight className="h-5 w-5 text-gray-600 dark:text-gray-400" />
               </button>

@@ -243,6 +243,25 @@ export function policyMarkdown(
       `- ${t('rp.att.flexRule')}`,
       ''
     );
+    // late / missed check-ins, as HR set them (0 = not counted, 1 = warning, 2 = taken off annual leave)
+    const mode = Number(r.penaltyMode ?? 1);
+    if (mode > 0)
+      out.push(
+        `- ${t('rp.att.penaltyGrace', { m: n(r.lateGraceMinutes) })}`,
+        `- ${t('rp.att.penaltyRates', {
+          c1: n(r.lateMinorCount),
+          d1: n(r.lateMinorDays),
+          c2: n(r.lateMidCount),
+          d2: n(r.lateMidDays),
+          d3: n(r.lateMajorDays),
+          mi: n(r.missInDays),
+          mo: n(r.missOutDays),
+          mb: n(r.missBothDays)
+        })}`,
+        `- ${t(mode === 2 ? 'rp.att.penaltyDeduct' : 'rp.att.penaltyWarn')}`,
+        `- ${t('rp.att.penaltyNever')}`,
+        ''
+      );
     out.push(`# ${t('rp.att.exceptions')}`, '', t('rp.att.exceptionsText'), '');
   }
   if (r.notes?.trim()) out.push(`# ${t('rp.notes')}`, '', r.notes.trim(), '');
