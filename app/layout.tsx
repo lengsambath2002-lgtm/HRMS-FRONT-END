@@ -1,7 +1,6 @@
 import Providers from '@/components/layout/providers';
 import { UserSessionProvider } from '@/backend/auth/UserSession';
 import { Toaster } from 'react-hot-toast';
-import '@uploadthing/react/styles.css';
 import type { Metadata } from 'next';
 import './globals.css';
 import Header from '@/components/layout/header';

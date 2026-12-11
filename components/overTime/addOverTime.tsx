@@ -448,7 +448,7 @@ const AddOverTime = ({
     <>
       {/* Main Overtime Request Dialog */}
       <Dialog open={isOpen} onOpenChange={closeModal} modal={true}>
-        <DialogContent className="backdrop-blur-xldark:bg-[#1c1c1e]/90 max-h-[90vh] overflow-hidden rounded-lg p-0 shadow-xl md:w-auto">
+        <DialogContent className="max-h-[90vh] w-[calc(100vw-1.5rem)] max-w-lg overflow-y-auto rounded-xl p-0 shadow-xl dark:bg-[#1c1c1e]/90 sm:w-full md:w-auto md:max-w-2xl">
           {/* Header */}
           {/* <DialogHeader className="w-full rounded-t-lg bg-[#F4F4F5] py-[16px] text-[16px] dark:bg-[#222222]">
             <div className="flex items-center justify-center">
@@ -494,8 +494,8 @@ const AddOverTime = ({
           {/* Body */}
           <div className="space-y-4 px-4">
             {/* Overtime Type Section */}
-            <div className="flex items-start">
-              <label className="min-w-[100px] pt-2 text-sm text-black dark:text-white">
+            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-0">
+              <label className="min-w-[100px] text-sm font-medium text-black dark:text-white sm:pt-2 sm:font-normal">
                 {t('rf.overtimeType')}
               </label>
               <div className="flex-1">
@@ -524,8 +524,8 @@ const AddOverTime = ({
             </div>
 
             {/* Date Section */}
-            <div className="flex items-start">
-              <label className="min-w-[100px] pt-2 text-sm text-black dark:text-white">
+            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-0">
+              <label className="min-w-[100px] text-sm font-medium text-black dark:text-white sm:pt-2 sm:font-normal">
                 {t('rf.selectDate')} <span className="text-red-500">*</span>
               </label>
               <div className="flex-1">
@@ -567,17 +567,17 @@ const AddOverTime = ({
             </div>
 
             {/* Select Time Section */}
-            <div className="mb-2 flex items-start">
-              <label className="min-w-[100px] pt-2 text-sm text-black dark:text-white">
+            <div className="mb-2 flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-0">
+              <label className="min-w-[100px] text-sm font-medium text-black dark:text-white sm:pt-2 sm:font-normal">
                 {t('rf.selectTime')} <span className="text-red-500">*</span>
               </label>
               <div className="flex-1">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-start gap-1">
                   {/* Start time */}
                   <div ref={startTimeRef} className="relative">
                     <div
                       ref={startTimeTriggerRef}
-                      className={`flex w-[140px] cursor-pointer items-center justify-between rounded-[8px] border px-[9px] ${
+                      className={`flex w-[128px] cursor-pointer items-center justify-between rounded-[8px] border px-[9px] sm:w-[140px] ${
                         validationErrors.startTime
                           ? 'border-red-500 bg-red-50'
                           : 'dark:bg-background'
@@ -597,7 +597,7 @@ const AddOverTime = ({
                         />
                       </div>
 
-                      <span className="w-[165px] py-1.5 text-end text-sm text-gray-500 dark:text-white">
+                      <span className="min-w-0 flex-1 py-1.5 text-end text-sm text-gray-500 dark:text-white">
                         {startTime || t('rf.pickTime')}
                       </span>
                     </div>
@@ -617,7 +617,7 @@ const AddOverTime = ({
                   <div ref={endTimeRef} className="relative">
                     <div
                       ref={endTimeTriggerRef}
-                      className={`flex w-[140px] cursor-pointer items-center justify-between rounded-[8px] border px-[9px] dark:bg-background ${
+                      className={`flex w-[128px] cursor-pointer items-center justify-between rounded-[8px] border px-[9px] dark:bg-background sm:w-[140px] ${
                         validationErrors.endTime
                           ? 'border-red-500 bg-red-50'
                           : 'dark:bg-background'
@@ -637,7 +637,7 @@ const AddOverTime = ({
                         />
                       </div>
 
-                      <span className="w-[165px] py-1.5 text-end text-sm text-gray-500 dark:text-white">
+                      <span className="min-w-0 flex-1 py-1.5 text-end text-sm text-gray-500 dark:text-white">
                         {endTime || t('rf.pickTime')}
                       </span>
                     </div>
@@ -670,12 +670,12 @@ const AddOverTime = ({
             </div>
 
             {/* Duration Section */}
-            <div className="flex items-start">
-              <label className="min-w-[100px] pt-2 text-sm text-black dark:text-white">
+            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-0">
+              <label className="min-w-[100px] text-sm font-medium text-black dark:text-white sm:pt-2 sm:font-normal">
                 {t('rf.duration')}
               </label>
               <div className="mb-1 flex-1">
-                <div className="flex items-center gap-4">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                   <div className="flex w-[140px] cursor-default items-center justify-between truncate rounded-lg border px-[10px] py-1.5 dark:bg-background">
                     <Image
                       src={getAssetPath('/svg/timeicon.svg')}
@@ -733,8 +733,8 @@ const AddOverTime = ({
             </div>
 
             {/* Approver Section */}
-            <div className="flex items-start">
-              <label className="min-w-[100px] pt-2 text-sm text-black dark:text-white">
+            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-0">
+              <label className="min-w-[100px] text-sm font-medium text-black dark:text-white sm:pt-2 sm:font-normal">
                 {t('rf.approver')}
               </label>
               <div className="flex-1">
@@ -784,8 +784,8 @@ const AddOverTime = ({
             </div>
 
             {/* Reason Section */}
-            <div className="flex items-start">
-              <label className="min-w-[100px] pt-2 text-sm text-black dark:text-white">
+            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-0">
+              <label className="min-w-[100px] text-sm font-medium text-black dark:text-white sm:pt-2 sm:font-normal">
                 {t('rf.reason')} <span className="text-red-500">*</span>
               </label>
               <div className="flex-1">

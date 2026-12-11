@@ -626,7 +626,7 @@ const AddLeave = ({
     <>
       {/* Main Leave Request Dialog */}
       <Dialog open={isOpen} onOpenChange={closeModal} modal={true}>
-        <DialogContent className="backdrop-blur-xldark:bg-[#1c1c1e]/90 max-h-[90vh] overflow-hidden rounded-lg p-0 shadow-xl md:w-auto">
+        <DialogContent className="max-h-[90vh] w-[calc(100vw-1.5rem)] max-w-lg overflow-y-auto rounded-xl p-0 shadow-xl dark:bg-[#1c1c1e]/90 sm:w-full md:w-auto md:max-w-2xl">
           {/* Header */}
           {/* <DialogHeader className="relative w-full rounded-t-lg bg-[#F4F4F5] py-[16px] text-[16px] dark:bg-[#222222]">
             <div className="flex items-center justify-center">
@@ -644,12 +644,12 @@ const AddLeave = ({
           {/* Body */}
           <div className="space-y-4 px-4">
             {/* Leave Type Section */}
-            <div className="flex items-start">
-              <label className="min-w-[100px] pt-2 text-sm text-black dark:text-white">
+            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-0">
+              <label className="min-w-[100px] text-sm font-medium text-black dark:text-white sm:pt-2 sm:font-normal">
                 {t('rf.leaveType')}
               </label>
-              <div className="flex w-full gap-4">
-                <div className="flex items-center gap-4">
+              <div className="flex w-full flex-wrap gap-x-4 gap-y-2">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                   <Select
                     value={leaveTypeVal}
                     onValueChange={(value) => {
@@ -697,12 +697,12 @@ const AddLeave = ({
             </div>
 
             {/* Start Date Section */}
-            <div className="flex items-start">
-              <label className="min-w-[100px] pt-2 text-sm text-black dark:text-white">
+            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-0">
+              <label className="min-w-[100px] text-sm font-medium text-black dark:text-white sm:pt-2 sm:font-normal">
                 {t('rf.startDate')} <span className="text-red-500">*</span>
               </label>
               <div className="flex-1">
-                <div className="flex items-center gap-4">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                   {/* <DatePickerDemo
                     value={selectedStartDate}
                     onValueChange={handleStartDateChange}
@@ -773,12 +773,12 @@ const AddLeave = ({
             </div>
 
             {/* End Date Section */}
-            <div className="flex items-start">
-              <label className="min-w-[100px] pt-2 text-sm text-black dark:text-white">
+            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-0">
+              <label className="min-w-[100px] text-sm font-medium text-black dark:text-white sm:pt-2 sm:font-normal">
                 {t('rf.endDate')} <span className="text-red-500">*</span>
               </label>
               <div className="flex-1">
-                <div className="flex items-center gap-4">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                   {/* <DatePickerDemo
                     value={selectedEndDate}
                     onValueChange={handleEndDateChange}
@@ -846,8 +846,8 @@ const AddLeave = ({
             </div>
 
             {/* Duration Section */}
-            <div className="flex items-start">
-              <label className="min-w-[100px] pt-2 text-sm text-black dark:text-white">
+            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-0">
+              <label className="min-w-[100px] text-sm font-medium text-black dark:text-white sm:pt-2 sm:font-normal">
                 {t('rf.duration')}
               </label>
               <div className="flex-1">
@@ -891,8 +891,8 @@ const AddLeave = ({
             </div>
 
             {/* Approver Section */}
-            <div className="flex items-start">
-              <label className="min-w-[100px] pt-2 text-sm text-black dark:text-white">
+            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-0">
+              <label className="min-w-[100px] text-sm font-medium text-black dark:text-white sm:pt-2 sm:font-normal">
                 {t('rf.approver')}
               </label>
               <div className="flex-1">
@@ -942,8 +942,8 @@ const AddLeave = ({
             </div>
 
             {/* Reason Section */}
-            <div className="flex items-start">
-              <label className="min-w-[100px] pt-2 text-sm text-black dark:text-white">
+            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-0">
+              <label className="min-w-[100px] text-sm font-medium text-black dark:text-white sm:pt-2 sm:font-normal">
                 {t('rf.reason')} <span className="text-red-500">*</span>
               </label>
               <div className="mb-1 flex-1">
@@ -969,8 +969,8 @@ const AddLeave = ({
             {/* File Upload Section - Only show for Sick Leave and Maternity Leave */}
             {(leaveTypeVal === 'SICK_LEAVE' ||
               leaveTypeVal === 'SPECIAL_LEAVE') && (
-              <div className="flex items-start">
-                <label className="min-w-[100px] pt-2 text-sm text-black dark:text-white">
+              <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-0">
+                <label className="min-w-[100px] text-sm font-medium text-black dark:text-white sm:pt-2 sm:font-normal">
                   {t('rf.attachment')} <span className="text-red-500">*</span>
                 </label>
                 <div className="flex-1 space-y-2">

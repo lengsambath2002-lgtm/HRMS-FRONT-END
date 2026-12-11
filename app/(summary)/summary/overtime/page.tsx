@@ -1,209 +1,205 @@
 'use client';
-import { myOverTime } from '@/backend/overTime';
-import BreadCrumb from '@/components/breadcrumb';
-import { DateValue, parseAbsoluteToLocal } from '@internationalized/date';
-import { UserClient } from '@/components/tables/user-tables/client';
-import { DateRangePicker } from '@nextui-org/react';
-import { DateRange } from 'react-day-picker';
-import { useCallback, useState } from 'react';
-import { RangeValue } from '@react-types/shared';
-import { ScrollArea } from '@/components/ui/scroll-area';
+/**
+ * My overtime: the employee's own overtime requests for a year, as cards on phones and a table on
+ * larger screens. Request new overtime or open one to see its approval line.
+ */
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Add, Timer1 } from 'iconsax-react';
 import toast from 'react-hot-toast';
+import PageHeader from '@/components/management/PageHeader';
+import ResponsiveList, { Column } from '@/components/lists/ResponsiveList';
 import {
-  isValidDateRange,
-  formatDateValueToYYYYMMDD,
-  getApiErrorMessage
-} from '@/lib/dateRangeUtils';
-import { useDebouncedDateRangeEffect } from '@/hooks/useDebouncedDateRangeEffect';
+  FilterChips,
+  PeriodStepper,
+  RequestStatus
+} from '@/components/lists/ListControls';
+import AddOverTime from '@/components/overTime/addOverTime';
+import OverTimeDetail from '@/components/overTime/overTimeDetail';
+import { myOverTime } from '@/backend/overTime';
+import { errorMessage } from '@/backend/management';
+import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { fmtDay, fmtTime, fmtWeekday } from '@/lib/listFormat';
 
-const breadcrumbItems = [{ title: 'Overtime', link: '/summary/overtime' }];
-
-type paramsProps = {
-  searchParams: {
-    [key: string]: string | string[] | undefined;
-  };
+type OtRow = {
+  id: number;
+  overtimeDate: string;
+  requestDate?: string;
+  startTime?: string;
+  endTime?: string;
+  duration?: string;
+  overTimeType?: 'WEEK_DAY' | 'WEEKEND' | 'HOLIDAY';
+  reason?: string;
+  status: string;
+  approver?: { loginId?: string; name?: string; fullName?: string }[];
 };
+type Filter = 'ALL' | 'REQUEST' | 'PENDING' | 'ACCEPTED' | 'REJECTED';
 
-const getCurrentDateValue = (): DateValue => {
-  const now = new Date();
-  const isoString = now.toISOString().split('T')[0]; // Format as YYYY-MM-DD
-  return parseAbsoluteToLocal(`${isoString}T00:00:00Z`);
-};
+export default function MyOvertimePage() {
+  const { t, lang } = useI18n();
+  const thisYear = new Date().getFullYear();
+  const [year, setYear] = useState(thisYear);
+  const [rows, setRows] = useState<OtRow[]>([]);
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState<Filter>('ALL');
+  const [adding, setAdding] = useState(false);
+  const [openId, setOpenId] = useState<number | null>(null);
+  const [reload, setReload] = useState(false);
 
-const getOneMonthBeforeCurrentDate = (): DateValue => {
-  const date = new Date();
-  date.setMonth(date.getMonth() - 1);
-  const isoString = date.toISOString().split('T')[0]; // Format as YYYY-MM-DD
-  return parseAbsoluteToLocal(`${isoString}T00:00:00Z`);
-};
-
-const formatDateValue = (date: DateValue): string => {
-  const year = date.year;
-  const month = String(date.month).padStart(2, '0'); // Month is 0-indexed
-  const day = String(date.day).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-};
-
-export default function Page({ searchParams }: paramsProps) {
-  const [isReload, setIsReload] = useState<boolean>(false);
-  const [myLeaveList, setDataMyleave] = useState<any>([]);
-  const [isLoadingFetchData, setIsisLoadingFetchData] = useState<boolean>(true);
-
-  const oneMonthPreviousDate = getOneMonthBeforeCurrentDate();
-  const currentDayOfMonth = getCurrentDateValue();
-  const defaultRange: RangeValue<DateValue> = {
-    start: oneMonthPreviousDate,
-    end: currentDayOfMonth
-  };
-
-  const [date, setDate] = useState<RangeValue<DateValue> | undefined>(
-    defaultRange
-  );
-  const [statusCounts, setStatusCounts] = useState({
-    All: 0,
-    Request: 0,
-    Pending: 0,
-    Accepted: 0,
-    Rejected: 0
-  });
-
-  const resetData = useCallback(() => {
-    setDataMyleave([]);
-    setStatusCounts((c) => ({
-      ...c,
-      All: 0,
-      Request: 0,
-      Pending: 0,
-      Accepted: 0,
-      Rejected: 0
-    }));
-  }, []);
-
-  const fetchData = useCallback(() => {
-    if (!date?.start || !date?.end) return;
-    handleMyOvertime({
-      startDate: formatDateValueToYYYYMMDD(date.start),
-      endDate: formatDateValueToYYYYMMDD(date.end)
-    });
-  }, [date]);
-
-  useDebouncedDateRangeEffect(date, fetchData, resetData, {
-    debounceMs: 400,
-    deps: [isReload]
-  });
-
-  const handleMyOvertime = async ({ startDate, endDate }: any) => {
-    const request = {
-      startDate,
-      endDate,
-      pageable: {
-        page: 0,
-        size: 30,
-        sort: ['']
-      }
-    };
+  const load = useCallback(async () => {
+    setLoading(true);
     try {
-      setIsisLoadingFetchData(true);
-      const response = await myOverTime(request);
-      const transformedData = (response?.data?.payload?.data ?? []).map(
-        (item: any) => {
-          const manager1 =
-            item.approver &&
-            Array.isArray(item.approver) &&
-            item.approver.length > 0
-              ? item.approver[0].fullName
-              : '';
-          const manager2 =
-            item.approver &&
-            Array.isArray(item.approver) &&
-            item.approver.length > 1
-              ? item.approver[1].fullName
-              : '';
-          const managerApproved = item.managerApproved || [];
-          const managerRejected = item.managerRejected || [];
-          let manager1Status = null;
-          let manager2Status = null;
-          if (item.approver && item.approver.length > 0) {
-            const manager1LoginId = item.approver[0].loginId;
-            if (managerApproved.includes(manager1LoginId)) {
-              manager1Status = 'ACCEPTED';
-            } else if (managerRejected.includes(manager1LoginId)) {
-              manager1Status = 'REJECTED';
-            }
-          }
-          if (item.approver && item.approver.length > 1) {
-            const manager2LoginId = item.approver[1].loginId;
-            if (managerApproved.includes(manager2LoginId)) {
-              manager2Status = 'ACCEPTED';
-            } else if (managerRejected.includes(manager2LoginId)) {
-              manager2Status = 'REJECTED';
-            }
-          }
-          return {
-            ...item,
-            leaveType: item.leaveType?.name,
-            manager1: manager1,
-            manager2: manager2,
-            manager1Status: manager1Status,
-            manager2Status: manager2Status
-          };
-        }
-      );
-      const updateData = transformedData.map((itemoverTimeTypeId: any) => {
-        switch (itemoverTimeTypeId.overTimeType) {
-          case 'WEEK_DAY':
-            return { ...itemoverTimeTypeId, overTimeType: 'Weekday ' };
-          case 'WEEKEND':
-            return { ...itemoverTimeTypeId, overTimeType: 'Weekend' };
-          case 'HOLIDAY':
-            return { ...itemoverTimeTypeId, overTimeType: 'Holiday' };
-          default:
-            return itemoverTimeTypeId;
-        }
+      const r: any = await myOverTime({
+        startDate: `${year}-01-01`,
+        endDate: `${year}-12-31`,
+        pageable: { page: 0, size: 500, sort: ['id'] }
       });
-      setDataMyleave(updateData);
-      setStatusCounts({
-        All: response?.data?.pagination?.total_elements || 0,
-        Request: response?.data?.payload?.request_count || 0,
-        Pending: response?.data?.payload?.pending_count || 0,
-        Accepted: response?.data?.payload?.accepted_count || 0,
-        Rejected: response?.data?.payload?.rejected_count || 0
+      const p = r?.data?.payload ?? {};
+      setRows(p.data ?? []);
+      setCounts({
+        ALL: p.total_count ?? (p.data ?? []).length,
+        REQUEST: p.request_count ?? 0,
+        PENDING: p.pending_count ?? 0,
+        ACCEPTED: p.accepted_count ?? 0,
+        REJECTED: p.rejected_count ?? 0
       });
-      return response;
-    } catch (error: any) {
-      toast.error(getApiErrorMessage(error, 'Error fetching overtime'));
+    } catch (e) {
+      setRows([]);
+      toast.error(t('list.loadFailed', { msg: errorMessage(e) }));
     } finally {
-      setIsisLoadingFetchData(false);
+      setLoading(false);
     }
-  };
+  }, [year, t]);
 
-  const handleDateChange = (newDateRange: any) => {
-    if (newDateRange?.start && newDateRange?.end) {
-      setDate(newDateRange);
-    } else {
-      setDate(undefined);
+  useEffect(() => {
+    load();
+  }, [load]);
+  useEffect(() => {
+    if (reload) {
+      setReload(false);
+      load();
     }
-  };
+  }, [reload, load]);
+
+  const shown = useMemo(
+    () =>
+      (filter === 'ALL' ? rows : rows.filter((r) => r.status === filter))
+        .slice()
+        .sort((a, b) =>
+          (b.overtimeDate || '').localeCompare(a.overtimeDate || '')
+        ),
+    [rows, filter]
+  );
+
+  const columns: Column<OtRow>[] = [
+    {
+      key: 'date',
+      header: t('my.date'),
+      phone: 'title',
+      cell: (r) => (
+        <span className="font-medium text-gray-900 dark:text-white">
+          {fmtWeekday(r.overtimeDate, lang)} {fmtDay(r.overtimeDate, lang)}
+        </span>
+      )
+    },
+    {
+      key: 'time',
+      header: t('my.time'),
+      className: 'whitespace-nowrap',
+      cell: (r) => `${fmtTime(r.startTime)} – ${fmtTime(r.endTime)}`
+    },
+    {
+      key: 'duration',
+      header: t('my.duration'),
+      cell: (r) => r.duration || '—'
+    },
+    {
+      key: 'type',
+      header: t('my.type'),
+      cell: (r) => (r.overTimeType ? t(`my.otType.${r.overTimeType}`) : '—')
+    },
+    {
+      key: 'reason',
+      header: t('my.reason'),
+      className: 'max-w-[260px] truncate text-gray-600',
+      cell: (r) => r.reason || '—'
+    },
+    {
+      key: 'status',
+      header: t('my.status'),
+      phone: 'aside',
+      cell: (r) => <RequestStatus status={r.status} />
+    }
+  ];
+
+  const statusOptions = (
+    ['ALL', 'REQUEST', 'PENDING', 'ACCEPTED', 'REJECTED'] as Filter[]
+  ).map((k) => ({
+    key: k,
+    label: k === 'ALL' ? t('list.all') : t(`list.status.${k}`),
+    count: counts[k]
+  }));
 
   return (
-    <div className="h-full bg-white dark:bg-transparent">
-      {/* <div className="h-full flex-1 px-9"> */}
-      <div className="space-y-4 px-5 pt-5">
-        {/* <BreadCrumb items={breadcrumbItems} /> */}
-        <div className="z-1 sticky top-0 bg-white dark:bg-background">
-          <div className="relative">
-            <UserClient
-              listType={{ uid: myLeaveList, type: 'overtime' }}
-              isLoadingFetchData={isLoadingFetchData}
-              setIsReload={setIsReload}
-              dateValue={date ?? defaultRange}
-              onDateChange={handleDateChange}
-              statusCounts={statusCounts}
-            />
-          </div>
-        </div>
+    <div className="h-full overflow-y-auto px-4 py-5 sm:px-5">
+      <PageHeader
+        icon={<Timer1 size={22} color="#596AF4" variant="Bold" />}
+        title={t('nav.overtime')}
+        subtitle={t('my.otSubtitle')}
+        actions={
+          <button
+            type="button"
+            onClick={() => setAdding(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+          >
+            <Add size={18} color="currentColor" />
+            {t('rf.requestOvertime')}
+          </button>
+        }
+      />
+
+      <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <FilterChips
+          label={t('my.status')}
+          options={statusOptions}
+          value={filter}
+          onChange={setFilter}
+        />
+        <PeriodStepper
+          label={String(year)}
+          onPrev={() => setYear((y) => y - 1)}
+          onNext={() => setYear((y) => y + 1)}
+          nextDisabled={year >= thisYear + 1}
+        />
       </div>
-      {/* </div> */}
+
+      <ResponsiveList
+        rows={shown}
+        columns={columns}
+        rowKey={(r) => r.id}
+        loading={loading}
+        empty={
+          filter === 'ALL' ? t('my.noOt', { year }) : t('list.noneWithStatus')
+        }
+        onOpen={(r) => setOpenId(r.id)}
+      />
+
+      {adding && (
+        <AddOverTime
+          isOpen={adding}
+          setIsOpen={setAdding}
+          setIsReload={setReload}
+        />
+      )}
+      {openId !== null && (
+        <OverTimeDetail
+          isOpen={openId !== null}
+          setIsOpen={(v: boolean) => !v && setOpenId(null)}
+          param={openId}
+          refreshData={load}
+          type="overtime"
+        />
+      )}
     </div>
   );
 }

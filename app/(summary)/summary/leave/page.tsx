@@ -1,241 +1,290 @@
 'use client';
-
-import { myLeave } from '@/backend/leave';
-import BreadCrumb from '@/components/breadcrumb';
-import { UserClient } from '@/components/tables/user-tables/client';
-import { DateValue, parseAbsoluteToLocal } from '@internationalized/date';
-import React, { useCallback, useState } from 'react';
-import { RangeValue } from '@react-types/shared';
-import { DateRangePicker } from '@nextui-org/react';
-import { DateRange } from 'react-day-picker';
-import { DatePickerWithRange } from '@/components/datecustom/calendar';
-import { showToast } from '@/backend/leaveManage';
-import { ScrollArea } from '@/components/ui/scroll-area';
+/**
+ * My leave: the employee's own leave requests for a year, as cards on phones and a table on larger
+ * screens. Request a new one, open one to see its approval line, or cancel one nobody has approved yet.
+ */
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { DocumentText } from 'iconsax-react';
+import toast from 'react-hot-toast';
+import { Add } from 'iconsax-react';
+import PageHeader from '@/components/management/PageHeader';
+import ResponsiveList, { Column } from '@/components/lists/ResponsiveList';
 import {
-  isValidDateRange,
-  formatDateValueToYYYYMMDD,
-  getApiErrorMessage
-} from '@/lib/dateRangeUtils';
-import { useDebouncedDateRangeEffect } from '@/hooks/useDebouncedDateRangeEffect';
+  FilterChips,
+  PeriodStepper,
+  RequestStatus
+} from '@/components/lists/ListControls';
+import AddLeave from '@/components/leave/addLeave';
+import LeaveDetail from '@/components/leave/leaveDetail';
+import {
+  cancelMyLeave,
+  leavesTypes as getLeaveTypes,
+  myLeave
+} from '@/backend/leave';
+import { errorMessage } from '@/backend/management';
+import { confirmAction } from '@/components/ui/confirm';
+import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { fmtDay, fmtRange } from '@/lib/listFormat';
 
-interface MyLeaveResponse {
-  data: {
-    payload: any;
-    pagination: any;
-  };
-}
-
-const breadcrumbItems = [{ title: 'Leave', link: '/summary/leave' }];
-
-const getCurrentDateValue = (): DateValue => {
-  const now = new Date();
-  now.setMonth(now.getMonth() + 1);
-  const isoString = now.toISOString().split('T')[0]; // Format as YYYY-MM-DD
-  return parseAbsoluteToLocal(`${isoString}T00:00:00Z`);
+type Person = { loginId?: string; name?: string; fullName?: string };
+type LeaveRow = {
+  id: number;
+  leaveTypeId: string;
+  startDate: string;
+  endDate: string;
+  startShiftName?: string;
+  endShiftName?: string;
+  workDayFraction?: number;
+  reason?: string;
+  status: string;
+  appliedDate?: string;
+  approver?: Person[];
+  managerApproved?: { loginId: string }[];
+  managerRejected?: { loginId: string }[];
 };
+type Filter = 'ALL' | 'REQUEST' | 'PENDING' | 'ACCEPTED' | 'REJECTED';
 
-const getOneMonthBeforeCurrentDate = (): DateValue => {
-  const date = new Date();
-  date.setMonth(date.getMonth() - 1);
-  const isoString = date.toISOString().split('T')[0]; // Format as YYYY-MM-DD
-  return parseAbsoluteToLocal(`${isoString}T00:00:00Z`);
-};
+export default function MyLeavePage() {
+  const { t, lang } = useI18n();
+  const thisYear = new Date().getFullYear();
+  const [year, setYear] = useState(thisYear);
+  const [rows, setRows] = useState<LeaveRow[]>([]);
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState<Filter>('ALL');
+  const [types, setTypes] = useState<Record<string, string>>({});
+  const [adding, setAdding] = useState(false);
+  const [openId, setOpenId] = useState<number | null>(null);
+  const [reload, setReload] = useState(false);
 
-// const formatDateValue = (date: Date) => {
-//   return date.toISOString().split('T')[0]; // Extract only YYYY-MM-DD
-// };
-
-const formatDateValue = (date: DateValue): string => {
-  const year = date.year;
-  const month = String(date.month).padStart(2, '0');
-  const day = String(date.day).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-};
-
-export default function Page() {
-  const [isReload, setIsReload] = useState<boolean>(false);
-  const [isLoadingFetchData, setIsisLoadingFetchData] = useState<boolean>(true);
-
-  const oneMonthPreviousDate = getOneMonthBeforeCurrentDate();
-  const currentDayOfMonth = getCurrentDateValue();
-  const defaultRange: RangeValue<DateValue> = {
-    start: oneMonthPreviousDate,
-    end: currentDayOfMonth
-  };
-
-  const [date, setDate] = useState<RangeValue<DateValue> | undefined>(
-    defaultRange
-  );
-  const [statusCounts, setStatusCounts] = useState({
-    All: 0,
-    Request: 0,
-    Pending: 0,
-    Accepted: 0,
-    Rejected: 0
-  });
-  const [dateList, setDateList] = useState<any>([]);
-
-  const resetData = useCallback(() => {
-    setDateList([]);
-    setStatusCounts((c) => ({
-      ...c,
-      All: 0,
-      Request: 0,
-      Pending: 0,
-      Accepted: 0,
-      Rejected: 0
-    }));
+  useEffect(() => {
+    getLeaveTypes()
+      .then((r: any) => {
+        const map: Record<string, string> = {};
+        (r?.data?.payload ?? []).forEach((x: any) => (map[x.id] = x.name));
+        setTypes(map);
+      })
+      .catch(() => {});
   }, []);
 
-  const fetchData = useCallback(() => {
-    if (!date?.start || !date?.end) return;
-    handleDataChange({
-      startDate: formatDateValueToYYYYMMDD(date.start),
-      endDate: formatDateValueToYYYYMMDD(date.end)
-    });
-  }, [date]);
-
-  useDebouncedDateRangeEffect(date, fetchData, resetData, {
-    debounceMs: 400,
-    deps: [isReload]
-  });
-
-  const handleDateChange = (newRange: any) => {
-    if (newRange?.start && newRange?.end) {
-      setDate(newRange);
-    } else {
-      setDate(undefined);
-    }
-  };
-
-  const handleDataChange = async ({ startDate, endDate }: any) => {
-    setIsisLoadingFetchData(true);
-
-    const request = {
-      startDate,
-      endDate,
-      pageable: {
-        page: 0,
-        size: 30,
-        sort: ['']
-      }
-    };
-
+  const load = useCallback(async () => {
+    setLoading(true);
     try {
-      const response = (await myLeave(request)) as MyLeaveResponse;
-      const mappedData = response?.data?.payload?.data || [];
-      // Update response value
-      const updateData = mappedData.map((itemleaveTypeId: any) => {
-        // Extract manager information from approver array
-        const manager1 =
-          itemleaveTypeId.approver && itemleaveTypeId.approver.length > 0
-            ? itemleaveTypeId.approver[0].name ||
-              itemleaveTypeId.approver[0].fullName ||
-              ''
-            : '';
-
-        const manager2 =
-          itemleaveTypeId.approver && itemleaveTypeId.approver.length > 1
-            ? itemleaveTypeId.approver[1].name ||
-              itemleaveTypeId.approver[1].fullName ||
-              ''
-            : '';
-
-        // Get manager approval/rejection status
-        const managerApproved = itemleaveTypeId.managerApproved || [];
-        const managerRejected = itemleaveTypeId.managerRejected || [];
-
-        // Determine status for manager1
-        let manager1Status = null;
-        if (itemleaveTypeId.approver && itemleaveTypeId.approver.length > 0) {
-          const manager1LoginId = itemleaveTypeId.approver[0].loginId;
-          if (managerApproved.includes(manager1LoginId)) {
-            manager1Status = 'ACCEPTED';
-          } else if (managerRejected.includes(manager1LoginId)) {
-            manager1Status = 'REJECTED';
-          }
-        }
-
-        // Determine status for manager2
-        let manager2Status = null;
-        if (itemleaveTypeId.approver && itemleaveTypeId.approver.length > 1) {
-          const manager2LoginId = itemleaveTypeId.approver[1].loginId;
-          if (managerApproved.includes(manager2LoginId)) {
-            manager2Status = 'ACCEPTED';
-          } else if (managerRejected.includes(manager2LoginId)) {
-            manager2Status = 'REJECTED';
-          }
-        }
-        // Use status directly from API (backend handles status calculation)
-        const overallStatus = itemleaveTypeId.status;
-
-        // Map leave type
-        let leaveTypeDisplay = itemleaveTypeId.leaveTypeId;
-        switch (itemleaveTypeId.leaveTypeId) {
-          case 'SICK_LEAVE':
-            leaveTypeDisplay = 'Sick Leave';
-            break;
-          case 'SPECIAL_LEAVE':
-            leaveTypeDisplay = 'Special leave';
-            break;
-          case 'ANNUAL_LEAVE':
-            leaveTypeDisplay = 'Annual leave';
-            break;
-          case 'MATERNITY_LEAVE':
-            leaveTypeDisplay = 'Maternity leave';
-            break;
-          case 'WORK_RELATED_LEAVE':
-            leaveTypeDisplay = 'Work related leave';
-            break;
-          default:
-            leaveTypeDisplay = itemleaveTypeId.leaveTypeId;
-        }
-
-        return {
-          ...itemleaveTypeId,
-          status: overallStatus, // Use calculated status
-          leaveTypeId: leaveTypeDisplay,
-          manager1: manager1,
-          manager2: manager2,
-          manager1Status: manager1Status,
-          manager2Status: manager2Status
-        };
+      const r: any = await myLeave({
+        startDate: `${year}-01-01`,
+        endDate: `${year}-12-31`,
+        pageable: { page: 0, size: 500, sort: ['id'] }
       });
-      setDateList(updateData);
-      setStatusCounts({
-        All: response?.data?.pagination?.total_elements || 0,
-        Request: response?.data?.payload?.request_count || 0,
-        Pending: response?.data?.payload?.pending_count || 0,
-        Accepted: response?.data?.payload?.accepted_count || 0,
-        Rejected: response?.data?.payload?.rejected_count || 0
+      if (r instanceof Error || !r?.data) throw r;
+      const p = r.data.payload ?? {};
+      setRows(p.data ?? []);
+      setCounts({
+        ALL: p.total_count ?? (p.data ?? []).length,
+        REQUEST: p.request_count ?? 0,
+        PENDING: p.pending_count ?? 0,
+        ACCEPTED: p.accepted_count ?? 0,
+        REJECTED: p.rejected_count ?? 0
       });
-    } catch (error: any) {
-      showToast(getApiErrorMessage(error, 'Error fetching leave'));
+    } catch (e) {
+      setRows([]);
+      toast.error(t('list.loadFailed', { msg: errorMessage(e) }));
     } finally {
-      setIsisLoadingFetchData(false);
+      setLoading(false);
+    }
+  }, [year, t]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+  useEffect(() => {
+    if (reload) {
+      setReload(false);
+      load();
+    }
+  }, [reload, load]);
+
+  const shown = useMemo(
+    () =>
+      (filter === 'ALL' ? rows : rows.filter((r) => r.status === filter))
+        .slice()
+        .sort((a, b) => (b.startDate || '').localeCompare(a.startDate || '')),
+    [rows, filter]
+  );
+
+  const typeName = (id: string) =>
+    types[id] ??
+    id
+      ?.replace(/_/g, ' ')
+      .toLowerCase()
+      .replace(/^\w/, (c) => c.toUpperCase());
+
+  const cancel = async (r: LeaveRow) => {
+    if (!(await confirmAction(t('leaveAct.cancelConfirm'), { danger: true })))
+      return;
+    try {
+      await cancelMyLeave(r.id);
+      toast.success(t('leaveAct.cancelled'));
+      load();
+    } catch (e) {
+      toast.error(t('leaveAct.failed', { msg: errorMessage(e) }));
     }
   };
 
-  return (
-    <div className="dz-1 dark:bg-backgroundark:bg-transparent sticky top-0 h-full bg-white dark:bg-background">
-      {/* <div className="h-full flex-1 px-9"> */}
-      <div className="space-y-4 px-5 pt-5">
-        {/* <BreadCrumb items={breadcrumbItems} /> */}
-        <div className="z-1 sticky top-0 bg-white dark:bg-background">
-          <div className="relative">
-            {/* Table component to display leave data */}
-            <UserClient
-              listType={{ uid: dateList, type: 'leave' }}
-              isLoadingFetchData={isLoadingFetchData}
-              setIsReload={setIsReload}
-              dateValue={date ?? defaultRange}
-              onDateChange={handleDateChange}
-              statusCounts={statusCounts}
-            />
+  const columns: Column<LeaveRow>[] = [
+    {
+      key: 'dates',
+      header: t('my.dates'),
+      phone: 'title',
+      cell: (r) => (
+        <div>
+          <div className="font-medium text-gray-900 dark:text-white">
+            {fmtRange(r.startDate, r.endDate, lang)}
+          </div>
+          <div className="text-xs font-normal text-gray-500 md:hidden">
+            {typeName(r.leaveTypeId)}
           </div>
         </div>
+      )
+    },
+    {
+      key: 'type',
+      header: t('my.type'),
+      phone: 'hide',
+      cell: (r) => typeName(r.leaveTypeId)
+    },
+    {
+      key: 'days',
+      header: t('my.days'),
+      cell: (r) => (r.workDayFraction ?? '—').toString()
+    },
+    {
+      key: 'approvers',
+      header: t('my.approvers'),
+      cell: (r) => <Approvers row={r} />
+    },
+    {
+      key: 'status',
+      header: t('my.status'),
+      phone: 'aside',
+      cell: (r) => <RequestStatus status={r.status} />
+    },
+    {
+      key: 'applied',
+      header: t('my.applied'),
+      className: 'whitespace-nowrap text-gray-500',
+      cell: (r) => fmtDay(r.appliedDate, lang)
+    }
+  ];
+
+  const statusOptions: { key: Filter; label: string; count?: number }[] = (
+    ['ALL', 'REQUEST', 'PENDING', 'ACCEPTED', 'REJECTED'] as Filter[]
+  ).map((k) => ({
+    key: k,
+    label: k === 'ALL' ? t('list.all') : t(`list.status.${k}`),
+    count: counts[k]
+  }));
+
+  return (
+    <div className="h-full overflow-y-auto px-4 py-5 sm:px-5">
+      <PageHeader
+        icon={<DocumentText size={22} color="#596AF4" variant="Bold" />}
+        title={t('nav.leave')}
+        subtitle={t('my.leaveSubtitle')}
+        actions={
+          <button
+            type="button"
+            onClick={() => setAdding(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+          >
+            <Add size={18} color="currentColor" />
+            {t('rf.requestLeave')}
+          </button>
+        }
+      />
+
+      <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <FilterChips
+          label={t('my.status')}
+          options={statusOptions}
+          value={filter}
+          onChange={setFilter}
+        />
+        <PeriodStepper
+          label={String(year)}
+          onPrev={() => setYear((y) => y - 1)}
+          onNext={() => setYear((y) => y + 1)}
+          nextDisabled={year >= thisYear + 1}
+        />
       </div>
-      {/* </div> */}
+
+      <ResponsiveList
+        rows={shown}
+        columns={columns}
+        rowKey={(r) => r.id}
+        loading={loading}
+        empty={
+          filter === 'ALL'
+            ? t('my.noLeave', { year })
+            : t('list.noneWithStatus')
+        }
+        onOpen={(r) => setOpenId(r.id)}
+        actions={[
+          {
+            label: t('leaveAct.cancel'),
+            danger: true,
+            show: (r) => r.status === 'REQUEST',
+            onPress: cancel
+          }
+        ]}
+      />
+
+      {adding && (
+        <AddLeave
+          isOpen={adding}
+          setIsOpen={setAdding}
+          setIsReload={setReload}
+        />
+      )}
+      {openId !== null && (
+        <LeaveDetail
+          isOpen={openId !== null}
+          setIsOpen={(v: boolean) => !v && setOpenId(null)}
+          param={openId}
+          mode="view"
+          setIsReload={setReload}
+          refreshData={load}
+          type="leave"
+        />
+      )}
     </div>
+  );
+}
+
+/** Approvers in order, with a mark for who approved or rejected. */
+function Approvers({ row }: { row: LeaveRow }) {
+  const ok = new Set((row.managerApproved ?? []).map((m) => m.loginId));
+  const no = new Set((row.managerRejected ?? []).map((m) => m.loginId));
+  const list = row.approver ?? [];
+  if (!list.length) return <span className="text-gray-400">—</span>;
+  return (
+    <span className="flex flex-wrap gap-x-2 gap-y-0.5">
+      {list.map((p) => {
+        const id = p.loginId ?? '';
+        const mark = ok.has(id) ? '✓' : no.has(id) ? '✕' : '…';
+        const color = ok.has(id)
+          ? 'text-green-600'
+          : no.has(id)
+          ? 'text-red-600'
+          : 'text-gray-400';
+        return (
+          <span key={id} className="whitespace-nowrap">
+            {p.fullName || p.name || id}{' '}
+            <span className={color} aria-hidden>
+              {mark}
+            </span>
+          </span>
+        );
+      })}
+    </span>
   );
 }
