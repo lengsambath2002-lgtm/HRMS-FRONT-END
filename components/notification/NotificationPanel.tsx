@@ -1053,6 +1053,8 @@ export default function NotificationPanel() {
                                         ? 'text-red-600 dark:text-white'
                                         : n.status === 'APPROVED'
                                         ? 'text-green-600 dark:text-white'
+                                        : n.status === 'CANCELLED'
+                                        ? 'text-gray-500 dark:text-white'
                                         : n.status === 'REQUEST'
                                         ? 'text-yellow-600 dark:text-white'
                                         : 'text-blue-600 dark:text-white'

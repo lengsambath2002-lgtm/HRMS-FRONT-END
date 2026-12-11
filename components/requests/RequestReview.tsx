@@ -37,6 +37,7 @@ import {
   refreshOvertimePendingCount
 } from '@/lib/deviceRefresh';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { usePhone } from '@/lib/device';
 import {
   fmtDay,
   fmtRange,
@@ -76,7 +77,13 @@ type Row = {
   overTimeType?: string;
   requestDate?: string;
 };
-type Filter = 'ALL' | 'REQUEST' | 'PENDING' | 'ACCEPTED' | 'REJECTED';
+type Filter =
+  | 'ALL'
+  | 'REQUEST'
+  | 'PENDING'
+  | 'ACCEPTED'
+  | 'REJECTED'
+  | 'CANCELLED';
 type Period = 'recent' | 'thisMonth' | 'lastMonth' | 'thisYear';
 
 const OPEN = new Set(['REQUEST', 'PENDING']);
@@ -101,9 +108,9 @@ const personName = (p?: Person) => p?.fullName || p?.name || p?.loginId || '—'
 
 export default function RequestReview({ kind }: { kind: Kind }) {
   const { t, lang } = useI18n();
+  const phone = usePhone(); // Excel export is a computer task
   const leave = kind === 'leave';
   const [rows, setRows] = useState<Row[]>([]);
-  const [counts, setCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<Filter>('ALL');
   const [period, setPeriod] = useState<Period>('recent');
@@ -156,13 +163,6 @@ export default function RequestReview({ kind }: { kind: Kind }) {
       const p = r.data.payload ?? {};
       const list: Row[] = p.data ?? [];
       setRows(list);
-      setCounts({
-        ALL: list.length, // the backend total leaves some statuses out
-        REQUEST: p.request_count ?? 0,
-        PENDING: p.pending_count ?? 0,
-        ACCEPTED: p.accepted_count ?? 0,
-        REJECTED: p.rejected_count ?? 0
-      });
       setSelected(new Set());
     } catch (e) {
       setRows([]);
@@ -175,6 +175,12 @@ export default function RequestReview({ kind }: { kind: Kind }) {
   useEffect(() => {
     load();
   }, [load]);
+
+  const counts = useMemo(() => {
+    const c: Record<string, number> = { ALL: rows.length };
+    rows.forEach((r) => (c[r.status] = (c[r.status] ?? 0) + 1));
+    return c;
+  }, [rows]);
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -377,12 +383,21 @@ export default function RequestReview({ kind }: { kind: Kind }) {
 
   const selectedIds = Array.from(selected).map(Number);
   const statusOptions = (
-    ['ALL', 'REQUEST', 'PENDING', 'ACCEPTED', 'REJECTED'] as Filter[]
-  ).map((k) => ({
-    key: k,
-    label: k === 'ALL' ? t('list.all') : t(`list.status.${k}`),
-    count: counts[k]
-  }));
+    [
+      'ALL',
+      'REQUEST',
+      'PENDING',
+      'ACCEPTED',
+      'REJECTED',
+      'CANCELLED'
+    ] as Filter[]
+  )
+    .filter((k) => k !== 'CANCELLED' || counts.CANCELLED)
+    .map((k) => ({
+      key: k,
+      label: k === 'ALL' ? t('list.all') : t(`list.status.${k}`),
+      count: counts[k]
+    }));
   const selectCls =
     'h-10 rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200';
 
@@ -399,17 +414,19 @@ export default function RequestReview({ kind }: { kind: Kind }) {
         title={t(leave ? 'nav.leavems' : 'nav.otms')}
         subtitle={t(leave ? 'review.leaveSubtitle' : 'review.otSubtitle')}
         actions={
-          <button
-            type="button"
-            onClick={exportExcel}
-            disabled={!shown.length}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"
-          >
-            <DocumentDownload size={18} color="currentColor" />
-            {selected.size
-              ? t('review.exportSelected', { n: selected.size })
-              : t('review.export')}
-          </button>
+          phone === false && (
+            <button
+              type="button"
+              onClick={exportExcel}
+              disabled={!shown.length}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"
+            >
+              <DocumentDownload size={18} color="currentColor" />
+              {selected.size
+                ? t('review.exportSelected', { n: selected.size })
+                : t('review.export')}
+            </button>
+          )
         }
       />
 

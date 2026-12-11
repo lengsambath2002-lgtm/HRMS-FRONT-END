@@ -5,11 +5,13 @@ import { Button } from '@nextui-org/react';
 import { ScanBarcode, TickCircle, Clock } from 'iconsax-react';
 import { myCheckIn, MyCheckIn } from '@/backend/checkin';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { usePhone } from '@/lib/device';
 
 const hhmm = (t?: string) => (t ? t.slice(0, 5) : '');
 
 /** Summary strip: today's check-in status with a shortcut to the Check in page. */
 export default function TodayCheckIn() {
+  const phone = usePhone();
   const { t } = useI18n();
   const [me, setMe] = useState<MyCheckIn | null>(null);
   const [failed, setFailed] = useState(false);
@@ -58,16 +60,23 @@ export default function TodayCheckIn() {
           {status || '…'}
         </p>
       </div>
-      <Button
-        as={Link}
-        href="/checkin"
-        size="sm"
-        color="primary"
-        className="bg-[#596AF4] text-white"
-        startContent={<ScanBarcode size={16} color="currentColor" />}
-      >
-        {checkedIn ? t('today.checkOut') : t('today.checkIn')}
-      </Button>
+      {phone ? (
+        <Button
+          as={Link}
+          href="/checkin"
+          size="sm"
+          color="primary"
+          className="bg-[#596AF4] text-white"
+          startContent={<ScanBarcode size={16} color="currentColor" />}
+        >
+          {checkedIn ? t('today.checkOut') : t('today.checkIn')}
+        </Button>
+      ) : (
+        // checking in is done from the phone app
+        <span className="text-right text-xs text-gray-400">
+          {t('device.checkInOnPhone')}
+        </span>
+      )}
     </div>
   );
 }

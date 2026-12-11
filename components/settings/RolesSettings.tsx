@@ -1,4 +1,5 @@
 'use client';
+import CompanyAdmins from '@/components/settings/CompanyAdmins';
 import { confirmAction } from '@/components/ui/confirm';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -165,6 +166,7 @@ export default function RolesSettings({
 
   return (
     <div className={embedded ? '' : 'h-full overflow-y-auto px-5 py-5'}>
+      <CompanyAdmins />
       {embedded ? (
         <div className="mb-4 flex justify-end">
           <Button

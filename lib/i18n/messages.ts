@@ -24,7 +24,8 @@ const en = {
       REQUEST: 'Waiting',
       PENDING: 'In approval',
       ACCEPTED: 'Approved',
-      REJECTED: 'Rejected'
+      REJECTED: 'Rejected',
+      CANCELLED: 'Cancelled'
     }
   },
   my: {
@@ -154,12 +155,121 @@ const en = {
       'Remove {n} phones? Their owners will need approval again.',
     s: { PENDING: 'Waiting', ACTIVE: 'Approved', INACTIVE: 'Inactive' }
   },
+  profile: {
+    title: 'My profile',
+    subtitle:
+      'Your details at the company. Keep your contact details up to date.',
+    menuLabel: 'My account',
+    accountMenu: 'Account & notifications',
+    contactTitle: 'Contact details',
+    contactHint: 'You can change these yourself.',
+    personalTitle: 'Personal details',
+    personalHint: 'HR checks a change before it is saved.',
+    jobTitle: 'Job details',
+    jobHint: 'Managed by HR. Ask HR if something is wrong.',
+    historyTitle: 'Recent change requests',
+    requestChange: 'Request a change',
+    requestHint:
+      'Change only what is wrong. HR checks it, usually against an official document.',
+    sendToHr: 'Send to HR ({n})',
+    nothingChanged: 'Nothing has changed.',
+    sent: 'Sent to HR. The answer will show on this page.',
+    saved: 'Contact details saved',
+    changePhoto: 'Change photo',
+    photoSaved: 'Photo updated',
+    photoType: 'Choose an image file.',
+    photoSize: 'The photo must be 5 MB or smaller.',
+    waitingHr: 'Waiting for HR: {v}',
+    withdraw: 'Withdraw',
+    withdrawConfirm: 'Withdraw this change request?',
+    withdrawn: 'Change request withdrawn',
+    hrNote: 'HR: {note}',
+    why: 'Reason (optional)',
+    whyPh: 'e.g. name spelled as on my ID card',
+    f: {
+      phone: 'Phone',
+      address: 'Address',
+      emergencyContactName: 'Emergency contact',
+      emergencyContactPhone: 'Emergency contact phone',
+      fullName: 'Full name',
+      khmerName: 'Name in Khmer',
+      koreanName: 'Name in Korean',
+      gender: 'Gender',
+      dateOfBirth: 'Date of birth',
+      email: 'Email',
+      edu: 'Education',
+      topikLevel: 'TOPIK level',
+      position: 'Position',
+      department: 'Department',
+      internalId: 'Employee number',
+      hiredDate: 'Start date',
+      jobType: 'Job type',
+      contract: 'Contract',
+      profilePhoto: 'Photo'
+    },
+    s: {
+      PENDING: 'Waiting',
+      APPROVED: 'Approved',
+      REJECTED: 'Rejected',
+      WITHDRAWN: 'Withdrawn'
+    }
+  },
+  pc: {
+    subtitle:
+      'Employees asked to correct personal details. Check them against their documents.',
+    employee: 'Employee',
+    detail: 'Detail',
+    change: 'Change',
+    note: 'Note',
+    sent: 'Sent',
+    approve: 'Approve',
+    reject: 'Reject',
+    approveConfirm: 'Change {field} of {name} to "{v}"?',
+    approved: 'Change approved and saved',
+    rejected: 'Change rejected',
+    rejectTitle: 'Reject the change for {name}',
+    reasonPh: 'Tell the employee why (they will see this)',
+    reasonNeeded: 'Write a reason.',
+    nonePending: 'No changes are waiting.',
+    none: 'No change requests.'
+  },
+  admins: {
+    title: 'Company admins',
+    hint: 'Admins have full HR access. The company always keeps at least one.',
+    add: 'Add admin',
+    make: 'Make admin',
+    searchPh: 'Search employees by name or ID',
+    noMatch: 'No matching active employee.',
+    you: 'You',
+    remove: 'Remove',
+    lastOne: 'The last admin cannot be removed. Add another admin first.',
+    addConfirm: 'Give {name} full HR access?',
+    added: '{name} is now an admin',
+    removeConfirm:
+      'Remove admin access from {name}? They keep their account as an employee.',
+    removeSelfConfirm:
+      'Remove your own admin access? You will lose the HR screens right away.',
+    removed: 'Admin access removed from {name}'
+  },
+  device: {
+    computerTitle: 'Use a computer for this',
+    computerBody:
+      'Company set-up is done on a computer. On the phone you can still approve requests and see team attendance.',
+    phoneTitle: 'Check in from the phone app',
+    phoneBody:
+      'Checking in uses your phone and its location. Open the CO-HR app on your phone.',
+    checkInOnPhone: 'Check in with the phone app'
+  },
   leaveAct: {
     delete: 'Delete',
     deleteConfirm: 'Delete the leave request of {name}? This cannot be undone.',
     deleted: 'Leave request deleted',
     cancel: 'Cancel request',
-    cancelConfirm: 'Cancel this leave request?',
+    cancelConfirm: 'Cancel this leave request? Your approvers will be told.',
+    sendAgain: 'Send again',
+    otCancelConfirm:
+      'Cancel this overtime request? Your approvers will be told.',
+    otCancelled: 'Overtime request cancelled',
     cancelled: 'Leave request cancelled',
     failed: 'Could not do that: {msg}'
   },
@@ -1840,6 +1950,7 @@ const en = {
     companies: 'Companies',
     organization: 'Organization',
     devicems: 'Device sign-ins',
+    profilechanges: 'Profile changes',
     leavebalances: 'Leave Balance',
     snp: 'Settings',
     admin: 'Admin',
@@ -1874,7 +1985,8 @@ const km: Messages = {
       REQUEST: 'កំពុងរង់ចាំ',
       PENDING: 'កំពុងអនុម័ត',
       ACCEPTED: 'បានអនុម័ត',
-      REJECTED: 'បានបដិសេធ'
+      REJECTED: 'បានបដិសេធ',
+      CANCELLED: 'បានបោះបង់'
     }
   },
   my: {
@@ -2002,12 +2114,120 @@ const km: Messages = {
     removeManyConfirm: 'ដកទូរស័ព្ទ {n}? ម្ចាស់ត្រូវការការអនុម័តម្តងទៀត។',
     s: { PENDING: 'កំពុងរង់ចាំ', ACTIVE: 'បានអនុម័ត', INACTIVE: 'អសកម្ម' }
   },
+  profile: {
+    title: 'ប្រវត្តិរូបរបស់ខ្ញុំ',
+    subtitle:
+      'ព័ត៌មានរបស់អ្នកនៅក្រុមហ៊ុន។ សូមធ្វើបច្ចុប្បន្នភាពព័ត៌មានទំនាក់ទំនងរបស់អ្នក។',
+    menuLabel: 'គណនីរបស់ខ្ញុំ',
+    accountMenu: 'គណនី និងការជូនដំណឹង',
+    contactTitle: 'ព័ត៌មានទំនាក់ទំនង',
+    contactHint: 'អ្នកអាចកែប្រែដោយខ្លួនឯង។',
+    personalTitle: 'ព័ត៌មានផ្ទាល់ខ្លួន',
+    personalHint: 'ធនធានមនុស្សពិនិត្យការផ្លាស់ប្ដូរ មុនពេលរក្សាទុក។',
+    jobTitle: 'ព័ត៌មានការងារ',
+    jobHint: 'គ្រប់គ្រងដោយធនធានមនុស្ស។ សូមសួរធនធានមនុស្ស ប្រសិនបើមានកំហុស។',
+    historyTitle: 'សំណើផ្លាស់ប្ដូរថ្មីៗ',
+    requestChange: 'ស្នើសុំផ្លាស់ប្ដូរ',
+    requestHint:
+      'កែតែអ្វីដែលខុស។ ធនធានមនុស្សនឹងពិនិត្យ ជាធម្មតាតាមឯកសារផ្លូវការ។',
+    sendToHr: 'ផ្ញើទៅធនធានមនុស្ស ({n})',
+    nothingChanged: 'មិនមានអ្វីផ្លាស់ប្ដូរទេ។',
+    sent: 'បានផ្ញើទៅធនធានមនុស្ស។ ចម្លើយនឹងបង្ហាញនៅទំព័រនេះ។',
+    saved: 'បានរក្សាទុកព័ត៌មានទំនាក់ទំនង',
+    changePhoto: 'ប្ដូររូបថត',
+    photoSaved: 'បានប្ដូររូបថត',
+    photoType: 'សូមជ្រើសឯកសាររូបភាព។',
+    photoSize: 'រូបថតត្រូវតែមិនលើស 5 MB។',
+    waitingHr: 'រង់ចាំធនធានមនុស្ស: {v}',
+    withdraw: 'ដកវិញ',
+    withdrawConfirm: 'ដកសំណើផ្លាស់ប្ដូរនេះវិញ?',
+    withdrawn: 'បានដកសំណើវិញ',
+    hrNote: 'ធនធានមនុស្ស: {note}',
+    why: 'មូលហេតុ (ស្រេចចិត្ត)',
+    whyPh: 'ឧ. ឈ្មោះសរសេរតាមអត្តសញ្ញាណប័ណ្ណ',
+    f: {
+      phone: 'ទូរស័ព្ទ',
+      address: 'អាសយដ្ឋាន',
+      emergencyContactName: 'អ្នកទំនាក់ទំនងបន្ទាន់',
+      emergencyContactPhone: 'ទូរស័ព្ទទំនាក់ទំនងបន្ទាន់',
+      fullName: 'ឈ្មោះពេញ',
+      khmerName: 'ឈ្មោះជាភាសាខ្មែរ',
+      koreanName: 'ឈ្មោះជាភាសាកូរ៉េ',
+      gender: 'ភេទ',
+      dateOfBirth: 'ថ្ងៃខែឆ្នាំកំណើត',
+      email: 'អ៊ីមែល',
+      edu: 'ការសិក្សា',
+      topikLevel: 'កម្រិត TOPIK',
+      position: 'តួនាទី',
+      department: 'នាយកដ្ឋាន',
+      internalId: 'លេខបុគ្គលិក',
+      hiredDate: 'ថ្ងៃចូលធ្វើការ',
+      jobType: 'ប្រភេទការងារ',
+      contract: 'កិច្ចសន្យា',
+      profilePhoto: 'រូបថត'
+    },
+    s: {
+      PENDING: 'កំពុងរង់ចាំ',
+      APPROVED: 'បានអនុម័ត',
+      REJECTED: 'បានបដិសេធ',
+      WITHDRAWN: 'បានដកវិញ'
+    }
+  },
+  pc: {
+    subtitle:
+      'បុគ្គលិកស្នើកែព័ត៌មានផ្ទាល់ខ្លួន។ សូមពិនិត្យជាមួយឯកសាររបស់ពួកគេ។',
+    employee: 'បុគ្គលិក',
+    detail: 'ព័ត៌មាន',
+    change: 'ការផ្លាស់ប្ដូរ',
+    note: 'កំណត់ចំណាំ',
+    sent: 'ថ្ងៃផ្ញើ',
+    approve: 'អនុម័ត',
+    reject: 'បដិសេធ',
+    approveConfirm: 'ប្ដូរ {field} របស់ {name} ទៅ "{v}"?',
+    approved: 'បានអនុម័ត និងរក្សាទុក',
+    rejected: 'បានបដិសេធ',
+    rejectTitle: 'បដិសេធការផ្លាស់ប្ដូររបស់ {name}',
+    reasonPh: 'ប្រាប់បុគ្គលិកពីមូលហេតុ (ពួកគេនឹងឃើញ)',
+    reasonNeeded: 'សូមសរសេរមូលហេតុ។',
+    nonePending: 'មិនមានការផ្លាស់ប្ដូរកំពុងរង់ចាំទេ។',
+    none: 'មិនមានសំណើផ្លាស់ប្ដូរទេ។'
+  },
+  admins: {
+    title: 'អ្នកគ្រប់គ្រងក្រុមហ៊ុន',
+    hint: 'អ្នកគ្រប់គ្រងមានសិទ្ធិធនធានមនុស្សពេញលេញ។ ក្រុមហ៊ុនត្រូវមានយ៉ាងហោចណាស់ម្នាក់។',
+    add: 'បន្ថែមអ្នកគ្រប់គ្រង',
+    make: 'ធ្វើជាអ្នកគ្រប់គ្រង',
+    searchPh: 'ស្វែងរកបុគ្គលិកតាមឈ្មោះ ឬលេខសម្គាល់',
+    noMatch: 'រកមិនឃើញបុគ្គលិកសកម្មដែលត្រូវគ្នា។',
+    you: 'អ្នក',
+    remove: 'ដកចេញ',
+    lastOne: 'មិនអាចដកអ្នកគ្រប់គ្រងចុងក្រោយបានទេ។ សូមបន្ថែមម្នាក់ទៀតជាមុន។',
+    addConfirm: 'ផ្ដល់សិទ្ធិធនធានមនុស្សពេញលេញដល់ {name}?',
+    added: '{name} ជាអ្នកគ្រប់គ្រងហើយ',
+    removeConfirm:
+      'ដកសិទ្ធិអ្នកគ្រប់គ្រងពី {name}? ពួកគេនៅតែមានគណនីជាបុគ្គលិក។',
+    removeSelfConfirm:
+      'ដកសិទ្ធិអ្នកគ្រប់គ្រងរបស់អ្នកផ្ទាល់? អ្នកនឹងបាត់ទំព័រធនធានមនុស្សភ្លាមៗ។',
+    removed: 'បានដកសិទ្ធិអ្នកគ្រប់គ្រងពី {name}'
+  },
+  device: {
+    computerTitle: 'សូមប្រើកុំព្យូទ័រសម្រាប់ការនេះ',
+    computerBody:
+      'ការកំណត់ក្រុមហ៊ុនធ្វើនៅលើកុំព្យូទ័រ។ នៅលើទូរស័ព្ទ អ្នកនៅតែអាចអនុម័តសំណើ និងមើលវត្តមានក្រុមបាន។',
+    phoneTitle: 'ចុះវត្តមានពីកម្មវិធីទូរស័ព្ទ',
+    phoneBody:
+      'ការចុះវត្តមានប្រើទូរស័ព្ទ និងទីតាំងរបស់អ្នក។ សូមបើកកម្មវិធី CO-HR នៅលើទូរស័ព្ទ។',
+    checkInOnPhone: 'ចុះវត្តមានដោយកម្មវិធីទូរស័ព្ទ'
+  },
   leaveAct: {
     delete: 'លុប',
     deleteConfirm: 'លុបសំណើច្បាប់របស់ {name}? មិនអាចត្រឡប់វិញបានទេ។',
     deleted: 'បានលុបសំណើច្បាប់',
     cancel: 'បោះបង់សំណើ',
-    cancelConfirm: 'បោះបង់សំណើច្បាប់នេះ?',
+    cancelConfirm: 'បោះបង់សំណើច្បាប់នេះ? អ្នកអនុម័តនឹងទទួលបានដំណឹង។',
+    sendAgain: 'ផ្ញើម្តងទៀត',
+    otCancelConfirm: 'បោះបង់សំណើម៉ោងបន្ថែមនេះ? អ្នកអនុម័តនឹងទទួលបានដំណឹង។',
+    otCancelled: 'បានបោះបង់សំណើម៉ោងបន្ថែម',
     cancelled: 'បានបោះបង់សំណើច្បាប់',
     failed: 'មិនអាចធ្វើបាន: {msg}'
   },
@@ -3674,6 +3894,7 @@ const km: Messages = {
     companies: 'ក្រុមហ៊ុន',
     organization: 'ស្ថាប័ន',
     devicems: 'ការចូលពីឧបករណ៍',
+    profilechanges: 'ការផ្លាស់ប្ដូរប្រវត្តិរូប',
     leavebalances: 'សមតុល្យច្បាប់ឈប់សម្រាក',
     snp: 'ការកំណត់',
     admin: 'អ្នកគ្រប់គ្រង',

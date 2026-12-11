@@ -35,14 +35,24 @@ import {
 } from '@/components/ui/select';
 import { getAssetPath } from '@/lib/utils';
 import Image from 'next/image';
+/** Values of an earlier (cancelled or rejected) request, to send it again. */
+export type OvertimePrefill = {
+  overtimeDate?: string;
+  startTime?: string;
+  endTime?: string;
+  reason?: string;
+};
+
 const AddOverTime = ({
   isOpen,
   setIsOpen,
-  setIsReload
+  setIsReload,
+  prefill
 }: {
   isOpen: boolean;
   setIsOpen: any;
   setIsReload: React.Dispatch<React.SetStateAction<boolean>>;
+  prefill?: OvertimePrefill | null;
 }) => {
   const { t } = useI18n();
   const [currentDate, setCurrentDate] = useState('');
@@ -321,6 +331,35 @@ const AddOverTime = ({
   useEffect(() => {
     calculateDuration();
   }, [startTime, endTime]);
+
+  // "Send again": start from the earlier request (the type follows from the date)
+  useEffect(() => {
+    if (!isOpen || !prefill) return;
+    if (prefill.overtimeDate) {
+      const [y, m, d] = prefill.overtimeDate
+        .split('T')[0]
+        .split('-')
+        .map(Number);
+      if (y && m && d) setSelectedDate(new Date(y, m - 1, d));
+    }
+    const hm = (t?: string) => {
+      const m = /^(\d{1,2}):(\d{2})/.exec(t ?? '');
+      return m ? `${m[1].padStart(2, '0')}:${m[2]}` : null;
+    };
+    const st = hm(prefill.startTime),
+      et = hm(prefill.endTime);
+    if (st) {
+      setStartTime(st);
+      setStartHour(st.split(':')[0]);
+      setStartMin(st.split(':')[1]);
+    }
+    if (et) {
+      setEndTime(et);
+      setEndHour(et.split(':')[0]);
+      setEndMin(et.split(':')[1]);
+    }
+    setTextValue(prefill.reason ?? '');
+  }, [isOpen, prefill]);
 
   // Format date function
   const formatDate = (date: Date | undefined): string => {
@@ -791,6 +830,7 @@ const AddOverTime = ({
               <div className="flex-1">
                 <Textarea
                   placeholder={t('rf.reasonOtPh')}
+                  value={textValue}
                   onChange={handleTextChange}
                   className={`flex-0 min-h-[80px] resize-y border border focus-visible:ring-0 focus-visible:ring-gray-200 dark:border dark:bg-background ${
                     validationErrors.reason

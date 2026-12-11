@@ -20,6 +20,7 @@ import { showToast } from '@/backend/leaveManage';
 import { updateToken } from '@/backend/ihttp';
 import { MANAGED_LABELS, useMyAccessState } from '@/hooks/useNavAccess';
 import { useBranding } from '@/hooks/useBranding';
+import { DESKTOP_ONLY_MENUS, usePhone } from '@/lib/device';
 
 type SidebarProps = {
   className?: string;
@@ -155,6 +156,7 @@ export default function Sidebar({ className }: SidebarProps) {
           'otms',
           'attms',
           'employees',
+          'profilechanges',
           'devicems',
           'calendar',
           'snp'
@@ -175,6 +177,7 @@ export default function Sidebar({ className }: SidebarProps) {
           'otms',
           'attms',
           'employees',
+          'profilechanges',
           'devicems',
           'calendar',
           'snp'
@@ -287,6 +290,11 @@ export default function Sidebar({ className }: SidebarProps) {
 
   // Tell the page guard which menus this user may open, once roles and permissions are known.
   const allowedKey = filteredNavItems.map((i) => i.label).join(',');
+  // Phones: no set-up screens; computers: no check-in (done from the phone)
+  const phone = usePhone();
+  const shownNavItems = filteredNavItems.filter((i) =>
+    phone ? !DESKTOP_ONLY_MENUS.has(i.label) : i.label !== 'checkin'
+  );
   const ready = !isLoading && accessSettled && roleNavItems.length > 0;
   useEffect(() => {
     setAllowedLabels(ready ? new Set(allowedKey.split(',')) : null);
@@ -334,7 +342,7 @@ export default function Sidebar({ className }: SidebarProps) {
               ))}
             </div>
           ) : (
-            <DashboardNav items={filteredNavItems} isMinimized={isMinimized} />
+            <DashboardNav items={shownNavItems} isMinimized={isMinimized} />
           )}
         </div>
       </nav>
@@ -345,7 +353,7 @@ export default function Sidebar({ className }: SidebarProps) {
           {brandBlock(false)}
           <div className="flex-1 overflow-y-auto px-3 py-4">
             <DashboardNav
-              items={filteredNavItems}
+              items={shownNavItems}
               isMobileNav
               setOpen={setMobileOpen as Dispatch<SetStateAction<boolean>>}
             />

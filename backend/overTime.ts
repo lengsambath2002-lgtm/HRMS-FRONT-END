@@ -21,6 +21,10 @@ export const allOverTimeRuquest = async (request: any) => {
   }
 };
 
+/** The employee withdraws their own overtime request before the final approval. */
+export const cancelMyOvertime = (overtimeId: number | string) =>
+  ihttps.post(`overtime/${overtimeId}/cancel`);
+
 export const addOverTime = async (requestBody: any) => {
   return ihttps.post(`overtime/request`, requestBody);
 };

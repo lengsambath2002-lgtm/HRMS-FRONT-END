@@ -41,16 +41,44 @@ test.describe('UI', () => {
     expect(errors, errors.join('\n')).toHaveLength(0);
   });
 
-  test("Summary shows today's check-in status with a Check in shortcut", async ({
+  test("Summary shows today's check-in status; checking in is phone-only", async ({
     page
   }) => {
+    // on a computer: status only, and a pointer to the phone app
     await open(page, '/');
     const strip = page.getByTestId('today-checkin');
     await expect(strip).toBeVisible();
     await expect(strip).toContainText(/not checked in yet|Checked in/);
-    await expect(strip.locator('a[href="/checkin"]')).toContainText(
-      /Check (in|out)/
-    );
+    await expect(strip.locator('a[href="/checkin"]')).toHaveCount(0);
+    await expect(strip).toContainText('Check in with the phone app');
+    await expect(page.locator('nav a[href="/checkin"]')).toHaveCount(0);
+    await page.goto('/checkin');
+    await expect(
+      page.getByRole('heading', { name: 'Check in from the phone app' })
+    ).toBeVisible();
+  });
+
+  test('phone: set-up screens ask for a computer, approvals stay', async ({
+    browser
+  }) => {
+    const ctx = await browser.newContext({
+      storageState: 'e2e/.auth/admin.json',
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true
+    });
+    const p = await ctx.newPage();
+    await p.goto('/admin/snp');
+    await expect(
+      p.getByRole('heading', { name: 'Use a computer for this' })
+    ).toBeVisible();
+    await p.goto('/admin/leavems');
+    await expect(p.getByText('Use a computer for this')).toHaveCount(0);
+    await p.goto('/');
+    await expect(
+      p.getByTestId('today-checkin').locator('a[href="/checkin"]')
+    ).toContainText(/Check (in|out)/);
+    await ctx.close();
   });
 
   test('"+" on Summary opens the announcement form, even with no announcements', async ({

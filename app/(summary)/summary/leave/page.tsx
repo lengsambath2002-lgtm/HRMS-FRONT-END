@@ -1,7 +1,7 @@
 'use client';
 /**
  * My leave: the employee's own leave requests for a year, as cards on phones and a table on larger
- * screens. Request a new one, open one to see its approval line, or cancel one nobody has approved yet.
+ * screens. Request a new one, open one to see its approval line, cancel one before the final approval, or send a cancelled / rejected one again.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { DocumentText } from 'iconsax-react';
@@ -14,7 +14,7 @@ import {
   PeriodStepper,
   RequestStatus
 } from '@/components/lists/ListControls';
-import AddLeave from '@/components/leave/addLeave';
+import AddLeave, { LeavePrefill } from '@/components/leave/addLeave';
 import LeaveDetail from '@/components/leave/leaveDetail';
 import {
   cancelMyLeave,
@@ -32,6 +32,8 @@ type LeaveRow = {
   leaveTypeId: string;
   startDate: string;
   endDate: string;
+  startShift?: string;
+  endShift?: string;
   startShiftName?: string;
   endShiftName?: string;
   workDayFraction?: number;
@@ -42,18 +44,28 @@ type LeaveRow = {
   managerApproved?: { loginId: string }[];
   managerRejected?: { loginId: string }[];
 };
-type Filter = 'ALL' | 'REQUEST' | 'PENDING' | 'ACCEPTED' | 'REJECTED';
+type Filter =
+  | 'ALL'
+  | 'REQUEST'
+  | 'PENDING'
+  | 'ACCEPTED'
+  | 'REJECTED'
+  | 'CANCELLED';
+/** the employee can still withdraw these */
+const OPEN = new Set(['REQUEST', 'PENDING']);
+/** these can be sent again */
+const CLOSED = new Set(['CANCELLED', 'REJECTED']);
 
 export default function MyLeavePage() {
   const { t, lang } = useI18n();
   const thisYear = new Date().getFullYear();
   const [year, setYear] = useState(thisYear);
   const [rows, setRows] = useState<LeaveRow[]>([]);
-  const [counts, setCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<Filter>('ALL');
   const [types, setTypes] = useState<Record<string, string>>({});
   const [adding, setAdding] = useState(false);
+  const [prefill, setPrefill] = useState<LeavePrefill | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
   const [reload, setReload] = useState(false);
 
@@ -78,13 +90,6 @@ export default function MyLeavePage() {
       if (r instanceof Error || !r?.data) throw r;
       const p = r.data.payload ?? {};
       setRows(p.data ?? []);
-      setCounts({
-        ALL: (p.data ?? []).length, // the backend total leaves some statuses out
-        REQUEST: p.request_count ?? 0,
-        PENDING: p.pending_count ?? 0,
-        ACCEPTED: p.accepted_count ?? 0,
-        REJECTED: p.rejected_count ?? 0
-      });
     } catch (e) {
       setRows([]);
       toast.error(t('list.loadFailed', { msg: errorMessage(e) }));
@@ -102,6 +107,24 @@ export default function MyLeavePage() {
       load();
     }
   }, [reload, load]);
+
+  const counts = useMemo(() => {
+    const c: Record<string, number> = { ALL: rows.length };
+    rows.forEach((r) => (c[r.status] = (c[r.status] ?? 0) + 1));
+    return c;
+  }, [rows]);
+
+  const sendAgain = (r: LeaveRow) => {
+    setPrefill({
+      leaveTypeId: r.leaveTypeId,
+      startDate: r.startDate,
+      endDate: r.endDate,
+      startShift: r.startShift,
+      endShift: r.endShift,
+      reason: r.reason
+    });
+    setAdding(true);
+  };
 
   const shown = useMemo(
     () =>
@@ -177,12 +200,21 @@ export default function MyLeavePage() {
   ];
 
   const statusOptions: { key: Filter; label: string; count?: number }[] = (
-    ['ALL', 'REQUEST', 'PENDING', 'ACCEPTED', 'REJECTED'] as Filter[]
-  ).map((k) => ({
-    key: k,
-    label: k === 'ALL' ? t('list.all') : t(`list.status.${k}`),
-    count: counts[k]
-  }));
+    [
+      'ALL',
+      'REQUEST',
+      'PENDING',
+      'ACCEPTED',
+      'REJECTED',
+      'CANCELLED'
+    ] as Filter[]
+  )
+    .filter((k) => k !== 'CANCELLED' || counts.CANCELLED)
+    .map((k) => ({
+      key: k,
+      label: k === 'ALL' ? t('list.all') : t(`list.status.${k}`),
+      count: counts[k]
+    }));
 
   return (
     <div className="h-full overflow-y-auto px-4 py-5 sm:px-5">
@@ -193,7 +225,10 @@ export default function MyLeavePage() {
         actions={
           <button
             type="button"
-            onClick={() => setAdding(true)}
+            onClick={() => {
+              setPrefill(null);
+              setAdding(true);
+            }}
             className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
           >
             <Add size={18} color="currentColor" />
@@ -232,8 +267,13 @@ export default function MyLeavePage() {
           {
             label: t('leaveAct.cancel'),
             danger: true,
-            show: (r) => r.status === 'REQUEST',
+            show: (r) => OPEN.has(r.status),
             onPress: cancel
+          },
+          {
+            label: t('leaveAct.sendAgain'),
+            show: (r) => CLOSED.has(r.status),
+            onPress: sendAgain
           }
         ]}
       />
@@ -243,6 +283,7 @@ export default function MyLeavePage() {
           isOpen={adding}
           setIsOpen={setAdding}
           setIsReload={setReload}
+          prefill={prefill}
         />
       )}
       {openId !== null && (

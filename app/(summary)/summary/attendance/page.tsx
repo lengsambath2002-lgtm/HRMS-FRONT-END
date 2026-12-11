@@ -5,6 +5,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { usePhone } from '@/lib/device';
 import { CalendarTick, ScanBarcode } from 'iconsax-react';
 import toast from 'react-hot-toast';
 import PageHeader from '@/components/management/PageHeader';
@@ -46,6 +47,7 @@ const minutes = (t?: string) => {
 };
 
 export default function MyAttendancePage() {
+  const phone = usePhone(); // checking in is done from the phone
   const { t, lang } = useI18n();
   const now = new Date();
   const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() });
@@ -196,13 +198,15 @@ export default function MyAttendancePage() {
         title={t('nav.attendance')}
         subtitle={t('my.attSubtitle')}
         actions={
-          <Link
-            href="/checkin"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
-          >
-            <ScanBarcode size={18} color="currentColor" />
-            {t('nav.checkin')}
-          </Link>
+          phone && (
+            <Link
+              href="/checkin"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+            >
+              <ScanBarcode size={18} color="currentColor" />
+              {t('nav.checkin')}
+            </Link>
+          )
         }
       />
 

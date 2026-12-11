@@ -1241,16 +1241,27 @@ export default function Header() {
                   />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent className="w-56">
-                  <DropdownMenuLabel>My Account</DropdownMenuLabel>
+                  <DropdownMenuLabel>
+                    {t('profile.menuLabel')}
+                  </DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   <DropdownMenuGroup>
+                    <DropdownMenuItem
+                      className="cursor-pointer"
+                      onClick={() => router.push('/profile')}
+                    >
+                      <span className="flex items-center gap-2 dark:text-white">
+                        <UserIcon className="h-4 w-4" />
+                        {t('profile.title')}
+                      </span>
+                    </DropdownMenuItem>
                     <DropdownMenuItem
                       className="cursor-pointer"
                       onClick={onOpen}
                     >
                       <span className="flex items-center gap-2 dark:text-white">
-                        <UserIcon className="h-4 w-4" />
-                        Profile
+                        <UserIcon className="h-4 w-4 opacity-0" />
+                        {t('profile.accountMenu')}
                       </span>
                     </DropdownMenuItem>
                   </DropdownMenuGroup>

@@ -16,6 +16,7 @@ import { findAllDepartment } from '@/backend/department';
 import { downloadExcel } from '@/backend/excel';
 import { errorMessage } from '@/backend/management';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { usePhone } from '@/lib/device';
 import { fmtRange, isoDay } from '@/lib/listFormat';
 
 type Raw = Record<string, any>;
@@ -92,6 +93,7 @@ const fmtDur = (sec: number) => {
 
 export default function TeamAttendance() {
   const { t, lang } = useI18n();
+  const phone = usePhone(); // Excel export is a computer task
   const router = useRouter();
   const params = useSearchParams();
   const urlFrom = params.get('from'),
@@ -313,15 +315,17 @@ export default function TeamAttendance() {
         title={t('nav.attms')}
         subtitle={t('team.subtitle')}
         actions={
-          <button
-            type="button"
-            onClick={exportExcel}
-            disabled={!shown.length}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"
-          >
-            <DocumentDownload size={18} color="currentColor" />
-            {t('review.export')}
-          </button>
+          phone === false && (
+            <button
+              type="button"
+              onClick={exportExcel}
+              disabled={!shown.length}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"
+            >
+              <DocumentDownload size={18} color="currentColor" />
+              {t('review.export')}
+            </button>
+          )
         }
       />
 

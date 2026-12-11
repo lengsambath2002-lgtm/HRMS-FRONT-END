@@ -90,6 +90,11 @@ export const navItems: any[] = [
     label: 'employees'
   },
   {
+    title: 'Profile changes',
+    href: '/admin/profile-changes',
+    label: 'profilechanges'
+  },
+  {
     title: 'Organization',
     href: '/admin/organization',
     label: 'organization'

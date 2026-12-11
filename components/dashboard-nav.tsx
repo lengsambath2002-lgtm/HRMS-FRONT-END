@@ -48,7 +48,8 @@ import {
   TimerPause,
   WatchStatus,
   ScanBarcode,
-  Book1
+  Book1,
+  UserEdit
 } from 'iconsax-react';
 import { DateValue, parseAbsoluteToLocal } from '@internationalized/date';
 import {
@@ -72,6 +73,7 @@ export function DashboardNav({
   const { isMinimized } = useSidebar();
   const [pendingDeviceCount, setPendingDeviceCount] = useState(0);
   const [pendingUmsCount, setPendingUmsCount] = useState(0);
+  const [pendingProfileCount, setPendingProfileCount] = useState(0);
   const [pendingLeaveCount, setPendingLeaveCount] = useState(0);
   const [pendingOvertimeCount, setPendingOvertimeCount] = useState(0);
   const [deviceCountLoaded, setDeviceCountLoaded] = useState(false);
@@ -102,6 +104,7 @@ export function DashboardNav({
         );
         const c = response?.data?.payload || {};
         setPendingDeviceCount(Number(c.pendingDevices) || 0);
+        setPendingProfileCount(Number(c.pendingProfileChanges) || 0);
         setPendingUmsCount(
           (Number(c.pendingSignups) || 0) + (Number(c.lockedAccounts) || 0)
         );
@@ -118,8 +121,11 @@ export function DashboardNav({
       return checkHrCounts();
     };
     setDevicePendingRefreshCallback(refresh as any);
+    // pages that change HR work (e.g. profile changes) ask for fresh numbers
+    window.addEventListener('cohr:hr-badges', refresh);
     setUmsPendingRefreshCallback(refresh as any);
     return () => {
+      window.removeEventListener('cohr:hr-badges', refresh);
       setDevicePendingRefreshCallback(() => {});
       setUmsPendingRefreshCallback(() => {});
     };
@@ -312,6 +318,12 @@ export function DashboardNav({
     // sign-up requests and locked accounts are handled on Employee Management → Accounts
     if (label === 'employees' && umsCountLoaded && pendingUmsCount > 0)
       return { count: pendingUmsCount };
+    if (
+      label === 'profilechanges' &&
+      deviceCountLoaded &&
+      pendingProfileCount > 0
+    )
+      return { count: pendingProfileCount };
     if (label === 'devicems' && deviceCountLoaded && pendingDeviceCount > 0)
       return { count: pendingDeviceCount };
     return null;
@@ -427,7 +439,7 @@ const NAV_SECTIONS: { key: string; labels: string[] }[] = [
   },
   // requests waiting for a decision, device sign-ins included
   { key: 'approvals', labels: ['leavems', 'otms', 'attms', 'devicems'] },
-  { key: 'people', labels: ['employees', 'ums'] },
+  { key: 'people', labels: ['employees', 'profilechanges', 'ums'] },
   // one Settings page: company profile, sign-in, roles, and leave / overtime / attendance operations
   { key: 'company', labels: ['snp', 'schedule'] },
   { key: 'platform', labels: ['companies'] }
@@ -456,6 +468,7 @@ const NAV_ICONS: Record<string, any> = {
   roles: ShieldTick,
   snp: Setting4,
   devicems: Mobile,
+  profilechanges: UserEdit,
   schedule: TimerStart,
   companies: Buildings2
 };

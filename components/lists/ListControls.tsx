@@ -103,7 +103,9 @@ const STATUS_STYLE: Record<string, string> = {
   ACCEPTED:
     'bg-green-50 text-green-700 ring-green-200 dark:bg-green-500/10 dark:text-green-300',
   REJECTED:
-    'bg-red-50 text-red-700 ring-red-200 dark:bg-red-500/10 dark:text-red-300'
+    'bg-red-50 text-red-700 ring-red-200 dark:bg-red-500/10 dark:text-red-300',
+  CANCELLED:
+    'bg-gray-100 text-gray-500 ring-gray-200 line-through decoration-gray-400 dark:bg-gray-800 dark:text-gray-400'
 };
 
 /** Status of a leave or overtime request, in words people use. */

@@ -15,6 +15,7 @@ import {
   EditIcon
 } from 'lucide-react';
 import { downloadExcel } from '@/backend/excel';
+import { usePhone } from '@/lib/device';
 import { subMonths, isWeekend } from 'date-fns';
 import UpdateWorkHoursModal from '../modal/UpdateWorkHoursModal';
 import {
@@ -91,6 +92,7 @@ export default function AttendanceDetail({
   param: { empl_id: string };
   initialDateRange?: { from: Date | undefined; to: Date | undefined };
 }) {
+  const phone = usePhone();
   const loginId = param?.empl_id;
 
   // Create the back link with URL parameters
@@ -617,9 +619,12 @@ export default function AttendanceDetail({
                     ))}
                   </DropdownMenu>
                 </Dropdown>
-                {/* Download Button */}
+                {/* Download Button (Excel is a computer task: not on phones) */}
                 <Button
-                  className="z-20 h-7 bg-white text-black dark:bg-transparent dark:text-white"
+                  aria-label={tx('Export Excel')}
+                  className={`z-20 h-7 bg-white text-black dark:bg-transparent dark:text-white ${
+                    phone ? 'hidden' : ''
+                  }`}
                   onClick={handleDownload}
                 >
                   <svg

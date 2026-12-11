@@ -41,14 +41,26 @@ import { getAssetPath } from '@/lib/utils';
 import Image from 'next/image';
 import { errorMessage as apiErrorMessage } from '@/backend/management';
 
+/** Values of an earlier (cancelled or rejected) request, to send it again. */
+export type LeavePrefill = {
+  leaveTypeId?: string;
+  startDate?: string;
+  endDate?: string;
+  startShift?: string;
+  endShift?: string;
+  reason?: string;
+};
+
 const AddLeave = ({
   isOpen,
   setIsOpen,
-  setIsReload
+  setIsReload,
+  prefill
 }: {
   isOpen: boolean;
   setIsOpen: any;
   setIsReload: React.Dispatch<React.SetStateAction<boolean>>;
+  prefill?: LeavePrefill | null;
 }) => {
   const { t } = useI18n();
   const [approvedata, setData] = useState<any>([]);
@@ -310,6 +322,28 @@ const AddLeave = ({
   );
 
   const closeModal = () => setIsOpen(false);
+
+  // "Send again": start from the earlier request
+  useEffect(() => {
+    if (!isOpen || !prefill) return;
+    const day = (iso?: string) => {
+      if (!iso) return undefined;
+      const [y, m, d] = iso.split('T')[0].split('-').map(Number);
+      return y && m && d ? new Date(y, m - 1, d) : undefined;
+    };
+    if (prefill.leaveTypeId) setleaveType(prefill.leaveTypeId);
+    setSelectedStartDate(day(prefill.startDate));
+    setselectedEndDate(day(prefill.endDate));
+    const ss = prefill.startShift === 'EVENING' ? 'EVENING' : 'MORNING';
+    const es = prefill.endShift === 'MORNING' ? 'MORNING' : 'EVENING';
+    setselectedStartShift(ss);
+    setIsMorningChecked(ss === 'MORNING');
+    setIsAfternoonChecked(ss === 'EVENING');
+    setselectedEndShift(es);
+    setMorningEndChecked(es === 'MORNING');
+    setAfternoonEndChecked(es === 'EVENING');
+    setReasonVal(prefill.reason ?? '');
+  }, [isOpen, prefill]);
 
   const handleCheckboxStartShift = (shift: 'MORNING' | 'EVENING') => {
     setselectedStartShift(shift);
@@ -949,6 +983,7 @@ const AddLeave = ({
               <div className="mb-1 flex-1">
                 <Textarea
                   placeholder={t('rf.reasonLeavePh')}
+                  value={reasonValue}
                   onChange={handleTextChange}
                   className={`min-h-[80px] resize-y focus-visible:ring-0 focus-visible:ring-gray-200 dark:bg-background ${
                     validationErrors.reason ? 'border-red-500 bg-red-50' : ''
