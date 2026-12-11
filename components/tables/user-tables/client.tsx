@@ -2,6 +2,13 @@
 import { useRouter } from 'next/navigation';
 import React, { useEffect, useState, useRef } from 'react';
 import {
+  UserData,
+  UserCellRenderer,
+  formatAssignRoleCurrentDisplay,
+  roleLabels
+} from './UserCell';
+import { useEthernetConnection } from './useEthernetConnection';
+import {
   Tab,
   Tabs,
   Table,
@@ -16,7 +23,6 @@ import {
   DropdownMenu,
   DropdownItem,
   Chip,
-  User,
   Pagination,
   Input,
   Modal,
@@ -137,53 +143,6 @@ import { useUserSession } from '@/backend/auth/UserSession';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { tableLabel } from '@/lib/i18n/tableKm';
 import { downloadSalaryImportTemplate } from '@/backend/salaryImport';
-// Custom hook to detect local network connection
-const useEthernetConnection = (type: string) => {
-  const [isEthernet, setIsEthernet] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    // Only check connection for attendance tab
-    if (type !== 'attendance') {
-      setIsEthernet(false);
-      setIsLoading(false);
-      return;
-    }
-
-    const checkConnection = async () => {
-      try {
-        // Check if user is on company network by verifying IP address
-        try {
-          const response = await fetch('https://api.ipify.org?format=json');
-          const data = await response.json();
-          const userIP = data.ip;
-
-          // Get company LAN IP from environment variable
-          const companyLAN = process.env.NEXT_PUBLIC_COMPANY_LAN;
-          const companyLAN2 = process.env.NEXT_PUBLIC_COMPANY_LAN2;
-
-          // Check if IP matches company network
-          const isCompanyNetwork = companyLAN ? userIP === companyLAN : false;
-          const isCompanyNetwork2 = companyLAN2
-            ? userIP === companyLAN2
-            : false;
-          setIsEthernet(isCompanyNetwork || isCompanyNetwork2);
-        } catch (ipError) {
-          setIsEthernet(false);
-        }
-      } catch (error) {
-        setIsEthernet(false);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    // Check only once when component mounts
-    checkConnection();
-  }, [type]);
-
-  return { isEthernet, isLoading };
-};
 
 export const UserClient = ({
   listType,
@@ -3013,159 +2972,6 @@ export const UserClient = ({
   }, [filteredItems, page, rowsPerPage]);
 
   const pages = Math.ceil(filteredItems.length / rowsPerPage);
-
-  // Define a type for the different user data structures
-  type UserData = {
-    // UMS API structure
-    userId?: string;
-    name?: string;
-    email?: string;
-    eml?: string;
-    prfl_PHTG?: string;
-    profilePhoto?: string;
-    role?: string;
-    // Additional properties from other APIs
-    [key: string]: any;
-  };
-
-  // Mapping function to normalize user data
-  const normalizeUserData = (
-    userData: UserData,
-    type: string,
-    activeTab: string
-  ): {
-    name: string;
-    email: string;
-    avatarSrc: string;
-  } => {
-    // Different normalization logic based on API type and active tab
-    if (type === 'ums') {
-      if (activeTab !== 'user_approval') {
-        return {
-          name: userData.name || userData.flnm || 'Unknown',
-          email: userData.email || userData.eml || '',
-          avatarSrc: userData.profilePhoto || userData.prfl_PHTG || ''
-        };
-      } else {
-        return {
-          name: userData.flnm || userData.name || 'Unknown',
-          email: userData.eml || userData.email || '',
-          avatarSrc: userData.prfl_PHTG || userData.profilePhoto || ''
-        };
-      }
-    }
-
-    // Default fallback for other types
-    return {
-      name: userData.name || 'Unknown',
-      email: userData.email || '',
-      avatarSrc: userData.profilePhoto || ''
-    };
-  };
-
-  // Role mapping for display
-  const roleLabels: Record<string, string> = {
-    HR_ADMIN: 'HR',
-    USER: 'User',
-    MANAGER_ADMIN: 'Manager'
-  };
-
-  // Format current role(s) for Assign Role modal (comma-separated labels)
-  const formatAssignRoleCurrentDisplay = (roles: string | string[]) => {
-    if (!roles) return '';
-    const arr = Array.isArray(roles) ? roles : [roles];
-    return arr
-      .map((r) => roleLabels[r] || r)
-      .filter(Boolean)
-      .join(', ');
-  };
-
-  // Helper: return list of role labels to show (HR, Manager). User role is hidden.
-  const getRoleDisplayList = (userData: UserData): string[] => {
-    const roleArray = userData.role;
-    if (!roleArray || !Array.isArray(roleArray) || roleArray.length === 0)
-      return [];
-    return roleArray
-      .map((r) => roleLabels[r] || r)
-      .filter((label) => label && label !== 'User');
-  };
-
-  // Helper function to get role display text (single, for backward compatibility)
-  const getRoleDisplay = (userData: UserData) => {
-    const list = getRoleDisplayList(userData);
-    return list.length > 0 ? list[0] : null;
-  };
-
-  // Flexible User Cell Renderer Component
-  const UserCellRenderer: React.FC<{
-    userData: UserData;
-    type: string;
-    activeTab: string;
-  }> = ({ userData, type, activeTab }) => {
-    if (type === 'attms') {
-      return (
-        <User
-          avatarProps={{
-            radius: 'full',
-            size: 'sm',
-            src: userData.profilePhoto || undefined,
-            classNames: {
-              base: 'rounded-full overflow-hidden',
-              img: 'object-cover'
-            }
-          }}
-          classNames={{
-            description: 'text-default-500',
-            name: 'truncate max-w-[240px] text-black font-normal dark:text-white'
-          }}
-          name={userData.name || userData.fullName}
-        />
-      );
-    }
-    const { name, email, avatarSrc } = normalizeUserData(
-      userData,
-      type,
-      activeTab
-    );
-    const roleDisplayList = type === 'ums' ? getRoleDisplayList(userData) : [];
-    return (
-      <div className="flex items-center gap-2">
-        <User
-          avatarProps={{
-            radius: 'full',
-            size: 'sm',
-            src: avatarSrc
-          }}
-          classNames={{
-            description: 'text-default-500',
-            name: ` ${
-              type === 'leavems' || type === 'otms'
-                ? 'text-black font-normal'
-                : type === 'attms' || type === 'ums'
-                ? 'text-black font-normal dark:text-white'
-                : 'text-default-600'
-            }`
-          }}
-          // description={email}
-          name={name}
-        >
-          {email}
-        </User>
-        {roleDisplayList.length > 0 && (
-          <span className="flex flex-wrap items-center gap-1">
-            {roleDisplayList.map((label) => (
-              <span
-                key={label}
-                className="inline-block rounded-md bg-green-100 px-2 py-1 text-xs font-medium text-green-700 dark:bg-green-900 dark:text-white"
-              >
-                {label}
-              </span>
-            ))}
-          </span>
-        )}
-      </div>
-    );
-  };
 
   const renderCell = React.useCallback(
     (user: UserData, columnKey: string | number) => {
