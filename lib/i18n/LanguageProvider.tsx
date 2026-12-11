@@ -21,7 +21,9 @@ type I18n = {
 const LanguageContext = createContext<I18n | null>(null);
 
 function lookup(messages: any, key: string): string | undefined {
-  const value = key.split('.').reduce((node, part) => (node == null ? node : node[part]), messages);
+  const value = key
+    .split('.')
+    .reduce((node, part) => (node == null ? node : node[part]), messages);
   return typeof value === 'string' ? value : undefined;
 }
 
@@ -57,7 +59,11 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   );
 
   const value = useMemo(() => ({ lang, setLang, t }), [lang, setLang, t]);
-  return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
+  return (
+    <LanguageContext.Provider value={value}>
+      {children}
+    </LanguageContext.Provider>
+  );
 }
 
 export function useI18n(): I18n {
@@ -69,7 +75,10 @@ export function useI18n(): I18n {
       setLang: () => {},
       t: (key, vars) => {
         let text = lookup(MESSAGES.en, key) ?? key;
-        if (vars) Object.entries(vars).forEach(([n, v]) => (text = text.split(`{${n}}`).join(String(v))));
+        if (vars)
+          Object.entries(vars).forEach(
+            ([n, v]) => (text = text.split(`{${n}}`).join(String(v)))
+          );
         return text;
       }
     };
@@ -77,9 +86,12 @@ export function useI18n(): I18n {
   return ctx;
 }
 
-/** Clears localStorage (sign-out, sign-in page) but keeps the language and theme choices. */
+/**
+ * Clears localStorage (sign-out, sign-in page) but keeps the language and theme choices and the
+ * "Remember me" user ID (never a password).
+ */
 export function clearLocalStorageKeepPreferences() {
-  const keep = ['lang', 'theme-preference'];
+  const keep = ['lang', 'theme-preference', 'rememberMe', 'user_id', 'isSave'];
   const saved = keep.map((k) => [k, localStorage.getItem(k)] as const);
   localStorage.clear();
   saved.forEach(([k, v]) => {

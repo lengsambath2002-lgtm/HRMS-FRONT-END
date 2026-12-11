@@ -501,14 +501,13 @@ const Signin = () => {
 
   const loginWithCredential = async (e: React.FormEvent) => {
     e.preventDefault();
+    // "Remember me" keeps the user ID only; a password is never stored in the browser.
     if (rememberMe) {
       localStorage.setItem('rememberMe', 'true');
-      localStorage.setItem('user_id', id);
-      localStorage.setItem('user_pwd', password);
+      localStorage.setItem('user_id', id.trim());
     } else {
       localStorage.removeItem('rememberMe');
       localStorage.removeItem('user_id');
-      localStorage.removeItem('user+pwd');
     }
     setLoadingBtn(true);
 
@@ -624,9 +623,6 @@ const Signin = () => {
       if (isForcedPasswordChange) {
         // Continue signing in with the new password
         setIsForcedPasswordChange(false);
-        if (localStorage.getItem('rememberMe') === 'true') {
-          localStorage.setItem('user_pwd', newPassword);
-        }
         setPassword(newPassword);
         const loginRes = await credentials({
           userId: id.trim(),
@@ -699,12 +695,13 @@ const Signin = () => {
 
   useEffect(() => {
     const checkSession = async () => {
+      // Older versions saved the password here in plain text: remove it.
+      localStorage.removeItem('user_pwd');
+      localStorage.removeItem('user+pwd');
       const remember = localStorage.getItem('rememberMe');
       if (remember == 'true') {
         const savedId = localStorage.getItem('user_id');
-        const savedPassword = localStorage.getItem('user_pwd');
         if (savedId) setId(savedId);
-        if (savedPassword) setPassword(savedPassword);
         setRememberMe(true);
       }
       if (userSessionCustom) {
