@@ -74,39 +74,45 @@ export function JobTypesGrid({
       {types.map((j) => (
         <div
           key={j.id}
-          className="rounded-2xl border border-slate-200 bg-white p-4"
+          className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900"
         >
           <div className="flex items-start justify-between gap-2">
             <div className="flex min-w-0 items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 dark:bg-amber-500/15">
                 <Briefcase size={20} variant="Bold" color="#D97706" />
               </span>
-              <p className="truncate font-semibold text-slate-900">{j.name}</p>
+              <p className="truncate font-semibold text-slate-900 dark:text-white">
+                {j.name}
+              </p>
             </div>
             {j.isDefault && (
-              <span className="flex shrink-0 items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700">
+              <span className="flex shrink-0 items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
                 <Star1 size={12} variant="Bold" color="currentColor" />{' '}
                 {t('jtypes.default')}
               </span>
             )}
           </div>
           <div className="mt-4 grid grid-cols-2 gap-3">
-            <div className="rounded-xl bg-slate-50 px-3 py-2">
-              <p className="text-lg font-semibold tabular-nums text-slate-900">
+            <div className="rounded-xl bg-slate-50 px-3 py-2 dark:bg-gray-800/60">
+              <p className="text-lg font-semibold tabular-nums text-slate-900 dark:text-white">
                 {t('jtypes.hours', { n: j.monthlyLimitHours })}
               </p>
-              <p className="text-xs text-slate-500">{t('jtypes.perMonth')}</p>
+              <p className="text-xs text-slate-500 dark:text-gray-400">
+                {t('jtypes.perMonth')}
+              </p>
             </div>
-            <div className="rounded-xl bg-slate-50 px-3 py-2">
-              <p className="text-lg font-semibold tabular-nums text-slate-900">
+            <div className="rounded-xl bg-slate-50 px-3 py-2 dark:bg-gray-800/60">
+              <p className="text-lg font-semibold tabular-nums text-slate-900 dark:text-white">
                 {t('jtypes.hours', { n: j.weekendMaxHours })}
               </p>
-              <p className="text-xs text-slate-500">{t('jtypes.weekendMax')}</p>
+              <p className="text-xs text-slate-500 dark:text-gray-400">
+                {t('jtypes.weekendMax')}
+              </p>
             </div>
           </div>
           <button
             type="button"
-            className="mt-3 flex items-center gap-1.5 text-sm text-slate-600 hover:text-indigo-600"
+            className="mt-3 flex items-center gap-1.5 text-sm text-slate-600 hover:text-indigo-600 dark:text-gray-300"
             onClick={() => onShowPeople(j.code)}
           >
             <People size={16} color="currentColor" />{' '}
@@ -114,7 +120,7 @@ export function JobTypesGrid({
               ? t('jtypes.peopleOne')
               : t('jtypes.peopleCount', { n: j.people })}
           </button>
-          <div className="mt-3 flex items-center gap-1 border-t border-slate-100 pt-3">
+          <div className="mt-3 flex items-center gap-1 border-t border-slate-100 pt-3 dark:border-gray-800">
             <Button
               size="sm"
               variant="light"
@@ -252,7 +258,9 @@ export function JobTypeDialog({
               endContent={<span className="text-xs text-slate-400">h</span>}
             />
           </div>
-          <p className="text-xs text-slate-500">{t('jtypes.rulesHint')}</p>
+          <p className="text-xs text-slate-500 dark:text-gray-400">
+            {t('jtypes.rulesHint')}
+          </p>
           {!editing?.isDefault && (
             <Checkbox
               size="sm"
@@ -353,8 +361,8 @@ export function JobTypePeopleTable({
   return (
     <div className="space-y-3">
       {picked.size > 0 && (
-        <div className="flex flex-wrap items-center gap-3 rounded-xl bg-indigo-50 px-4 py-2.5">
-          <span className="text-sm font-medium text-indigo-800">
+        <div className="flex flex-wrap items-center gap-3 rounded-xl bg-indigo-50 px-4 py-2.5 dark:bg-indigo-500/15">
+          <span className="text-sm font-medium text-indigo-800 dark:text-indigo-200">
             {t('jtypes.selected', { n: picked.size })}
           </span>
           <Select
@@ -380,9 +388,9 @@ export function JobTypePeopleTable({
           </Button>
         </div>
       )}
-      <div className="overflow-x-auto rounded-2xl border border-slate-200">
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-gray-800">
         <table className="w-full text-sm">
-          <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+          <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500 dark:bg-gray-800/60 dark:text-gray-400">
             <tr>
               <th className="w-10 px-4 py-2.5">
                 <Checkbox
@@ -408,7 +416,10 @@ export function JobTypePeopleTable({
               </tr>
             ) : (
               shown.map((p) => (
-                <tr key={p.id} className="border-t border-slate-100">
+                <tr
+                  key={p.id}
+                  className="border-t border-slate-100 dark:border-gray-800"
+                >
                   <td className="px-4 py-2.5">
                     <Checkbox
                       size="sm"
@@ -427,16 +438,16 @@ export function JobTypePeopleTable({
                     <div className="flex items-center gap-2.5">
                       <PersonAvatar name={p.name} photo={p.photo} size={30} />
                       <div className="min-w-0">
-                        <p className="truncate font-medium text-slate-900">
+                        <p className="truncate font-medium text-slate-900 dark:text-white">
                           {p.name}
                         </p>
-                        <p className="truncate text-xs text-slate-500">
+                        <p className="truncate text-xs text-slate-500 dark:text-gray-400">
                           {p.position || p.loginId}
                         </p>
                       </div>
                     </div>
                   </td>
-                  <td className="px-4 py-2.5 text-slate-600">
+                  <td className="px-4 py-2.5 text-slate-600 dark:text-gray-300">
                     {p.unitName || '—'}
                   </td>
                   <td className="px-4 py-2.5">

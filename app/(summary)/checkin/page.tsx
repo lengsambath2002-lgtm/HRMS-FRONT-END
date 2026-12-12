@@ -95,7 +95,11 @@ function CheckIn() {
     );
   const mobileOn = me.methods.includes('MOBILE');
   const qrOn = me.methods.includes('QR');
-  const checkedIn = me.next === 'CHECK_OUT';
+  const checkedOut = !!me.checkedOut;
+  const checkedIn = me.next === 'CHECK_OUT' && !checkedOut;
+  const lastOut = [...(me.today || [])]
+    .reverse()
+    .find((s) => s.status === 'CHECK_OUT');
   const locale = lang === 'km' ? 'km-KH' : 'en-GB';
   const card =
     'rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900';
@@ -129,17 +133,21 @@ function CheckIn() {
 
         <div
           className={`mx-auto mt-5 inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-medium ${
-            checkedIn
+            checkedIn || checkedOut
               ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
               : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300'
           }`}
         >
           <span
             className={`h-2 w-2 rounded-full ${
-              checkedIn ? 'bg-emerald-500' : 'bg-gray-400'
+              checkedIn || checkedOut ? 'bg-emerald-500' : 'bg-gray-400'
             }`}
           />
-          {checkedIn ? t('ckin.nextOut') : t('ckin.nextIn')}
+          {checkedOut
+            ? t('ckin.doneOut', { time: lastOut ? hhmm(lastOut.time) : '' })
+            : checkedIn
+            ? t('ckin.nextOut')
+            : t('ckin.nextIn')}
         </div>
 
         {qrBusy || busy ? (
@@ -167,7 +175,11 @@ function CheckIn() {
         {mobileOn && (
           <p className="mx-auto mt-5 flex max-w-xs items-center justify-center gap-2 rounded-xl bg-indigo-50 px-3 py-2.5 text-sm font-medium text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-200">
             <FingerScan size={18} color="currentColor" className="shrink-0" />
-            {checkedIn ? t('ckin.holdOut') : t('ckin.holdIn')}
+            {checkedOut
+              ? t('ckin.holdOutAgain')
+              : checkedIn
+              ? t('ckin.holdOut')
+              : t('ckin.holdIn')}
           </p>
         )}
         {position && (

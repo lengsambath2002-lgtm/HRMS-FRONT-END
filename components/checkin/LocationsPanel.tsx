@@ -48,11 +48,13 @@ export function LocationsGrid({
   if (!locations.length)
     return (
       <div className="flex flex-col items-center gap-3 py-16 text-center">
-        <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-500">
+        <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-500 dark:bg-rose-500/15">
           <Location size={24} variant="Bold" color="currentColor" />
         </span>
-        <p className="font-medium text-slate-800">{t('ckin.noLocations')}</p>
-        <p className="max-w-sm text-sm text-slate-500">
+        <p className="font-medium text-slate-800 dark:text-gray-100">
+          {t('ckin.noLocations')}
+        </p>
+        <p className="max-w-sm text-sm text-slate-500 dark:text-gray-400">
           {t('ckin.noLocationsHint')}
         </p>
         <Button
@@ -93,13 +95,13 @@ export function LocationsGrid({
       {locations.map((l) => (
         <div
           key={l.id}
-          className={`overflow-hidden rounded-2xl border bg-white ${
+          className={`overflow-hidden rounded-2xl border bg-white dark:bg-gray-900 ${
             l.active
-              ? 'border-slate-200'
-              : 'border-dashed border-slate-300 opacity-70'
+              ? 'border-slate-200 dark:border-gray-800'
+              : 'border-dashed border-slate-300 opacity-70 dark:border-gray-700'
           }`}
         >
-          <div className="relative h-36 overflow-hidden bg-slate-100">
+          <div className="relative h-36 overflow-hidden bg-slate-100 dark:bg-gray-800">
             <iframe
               title={l.name}
               src={mapEmbedUrl(l.lat, l.lng, l.radius)}
@@ -116,21 +118,22 @@ export function LocationsGrid({
           <div className="space-y-3 p-4">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="truncate font-semibold text-slate-900">
+                <p className="truncate font-semibold text-slate-900 dark:text-white">
                   {l.name}
                 </p>
-                <p className="truncate text-xs text-slate-500">
+                <p className="truncate text-xs text-slate-500 dark:text-gray-400">
                   {l.address || `${l.lat.toFixed(5)}, ${l.lng.toFixed(5)}`}
                 </p>
               </div>
               <Switch
                 size="sm"
+                color="success"
                 isSelected={l.active}
                 onValueChange={(v) => toggle(l, v)}
                 aria-label={t('ckin.active')}
               />
             </div>
-            <div className="flex items-center gap-1 border-t border-slate-100 pt-3">
+            <div className="flex items-center gap-1 border-t border-slate-100 pt-3 dark:border-gray-800">
               <Button
                 size="sm"
                 variant="light"
@@ -277,7 +280,7 @@ export function LocationDialog({
             />
           </div>
 
-          <div className="rounded-xl border border-slate-200 p-3">
+          <div className="rounded-xl border border-slate-200 p-3 dark:border-gray-800">
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 size="sm"
@@ -291,7 +294,7 @@ export function LocationDialog({
               >
                 {t('ckin.useMyLocation')}
               </Button>
-              <span className="text-xs text-slate-500">
+              <span className="text-xs text-slate-500 dark:text-gray-400">
                 {accuracy != null
                   ? t('ckin.accuracy', { n: accuracy })
                   : t('ckin.useMyLocationHint')}
@@ -342,13 +345,13 @@ export function LocationDialog({
                 }
                 endContent={<span className="text-xs text-slate-400">m</span>}
               />
-              <span className="text-xs text-slate-500">
+              <span className="text-xs text-slate-500 dark:text-gray-400">
                 {t('ckin.rangeHint')}
               </span>
             </div>
           </div>
 
-          <div className="h-56 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+          <div className="h-56 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-gray-800 dark:bg-gray-800/60">
             {hasPoint ? (
               <iframe
                 title="map"

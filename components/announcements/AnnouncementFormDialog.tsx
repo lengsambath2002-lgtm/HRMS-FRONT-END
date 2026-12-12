@@ -265,6 +265,7 @@ export default function AnnouncementFormDialog({
                 <div className="flex flex-wrap items-center gap-4 dark:border-gray-800 dark:bg-gray-900/30 dark:bg-transparent">
                   <div className="flex items-center gap-2.5">
                     <Switch
+                      color="success"
                       id={`${formIdPrefix}-active`}
                       checked={isActive}
                       onCheckedChange={setIsActive}
@@ -278,6 +279,7 @@ export default function AnnouncementFormDialog({
                   </div>
                   <div className="flex items-center gap-2.5">
                     <Switch
+                      color="success"
                       id={`${formIdPrefix}-pinned`}
                       checked={isPinned}
                       onCheckedChange={setIsPinned}

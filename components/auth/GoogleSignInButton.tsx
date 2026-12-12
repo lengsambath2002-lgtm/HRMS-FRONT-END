@@ -115,12 +115,14 @@ export default function GoogleSignInButton({
       aria-busy={disabled}
       className={disabled ? 'pointer-events-none opacity-60' : undefined}
     >
-      {/* A new element per language: Google keeps the text of a button it already drew. */}
+      {/* A new element per language: Google keeps the text of a button it already drew.
+          color-scheme light: Google's frame is a light page, and in dark mode the browser would
+          paint an opaque white box behind it; with matching schemes the frame stays transparent. */}
       <div
         key={locale}
         ref={containerRef}
         className="flex w-full justify-center"
-        style={{ minHeight: 44 }}
+        style={{ minHeight: 44, colorScheme: 'light' }}
       />
     </div>
   );

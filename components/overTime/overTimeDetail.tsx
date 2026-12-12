@@ -175,7 +175,7 @@ const OverTimeDetail = ({
 
     return (
       <div className="pointer-events-none flex w-full items-center justify-between rounded-[8px] border px-[10px] py-1.5 text-sm dark:border dark:bg-background">
-        <span className="w-[120px] truncate text-sm text-gray-500 dark:text-white">
+        <span className="min-w-0 truncate text-sm text-gray-500 dark:text-white">
           {formatted}
         </span>
       </div>

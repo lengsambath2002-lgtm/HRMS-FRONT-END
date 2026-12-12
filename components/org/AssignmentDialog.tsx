@@ -358,6 +358,7 @@ export default function AssignmentDialog({
                     onChange={(e) => set('reason', e.target.value)}
                   />
                   <Switch
+                    color="success"
                     className="sm:col-span-2"
                     size="sm"
                     isSelected={!form.primary}

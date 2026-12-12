@@ -92,7 +92,7 @@ export default function BottomNav() {
         href={tab.href}
         aria-current={active ? 'page' : undefined}
         className={cn(
-          'flex min-w-0 flex-1 flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-medium transition-colors',
+          'flex min-w-0 flex-1 flex-col items-center justify-end gap-1 pb-1.5 text-[11px] font-medium transition-colors',
           active
             ? 'text-indigo-600 dark:text-indigo-400'
             : 'text-gray-500 active:text-gray-700 dark:text-gray-400 dark:active:text-gray-200'
@@ -105,7 +105,7 @@ export default function BottomNav() {
             color="currentColor"
           />
           {!!tab.badge && (
-            <span className="absolute -right-2.5 -top-1.5 min-w-[18px] rounded-full bg-red-500 px-1 text-center text-[10px] font-semibold leading-[18px] text-white ring-2 ring-white dark:ring-gray-900">
+            <span className="absolute -right-2.5 -top-1.5 min-w-[18px] rounded-full bg-red-500 px-1 text-center text-[10px] font-semibold leading-[18px] text-white ring-2 ring-white dark:ring-background">
               {tab.badge > 99 ? '99+' : tab.badge}
             </span>
           )}
@@ -118,7 +118,7 @@ export default function BottomNav() {
   return (
     <nav
       aria-label={t('nav.menu')}
-      className="fixed inset-x-0 bottom-0 z-20 border-t border-gray-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur dark:border-gray-800 dark:bg-gray-900/95"
+      className="fixed inset-x-0 bottom-0 z-20 border-t border-gray-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur dark:border-white/10 dark:bg-background/95"
     >
       <div className="mx-auto flex h-16 max-w-lg items-stretch px-1">
         {left.map(renderTab)}

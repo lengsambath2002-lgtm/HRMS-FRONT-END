@@ -554,7 +554,11 @@ export function recordPunch(
   const time = opts.time || nowTime();
   const mine = scansOf(p.id, date);
   const last = mine[mine.length - 1];
-  const window = rule('attendance', 'duplicateSeconds');
+  // same as the server: the app's hold-to-punch button is always meant, so no repeat window for it
+  const window =
+    source === 'WEB' || source === 'MOBILE'
+      ? 0
+      : rule('attendance', 'duplicateSeconds');
   if (
     last &&
     Math.abs(toSec(time) - toSec(last.time)) < window &&
@@ -563,8 +567,8 @@ export function recordPunch(
     return { status: last.status, time: last.time, place, duplicate: true };
   }
   const status: Scan['status'] =
-    opts.forced ??
-    (!last || last.status === 'CHECK_OUT' ? 'CHECK_IN' : 'CHECK_OUT');
+    // one check-in a day; every later punch checks out (the last one counts)
+    opts.forced ?? (!last ? 'CHECK_IN' : 'CHECK_OUT');
   scans().push({ userId: p.id, date, time, status, source, place });
   saveScans();
   const out: any = {};

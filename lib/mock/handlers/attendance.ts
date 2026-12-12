@@ -569,7 +569,8 @@ route('GET', '/v1/checkin/me', ({ userId }) => {
       source: x.source,
       place: x.place
     })),
-    next: !last || last.status === 'CHECK_OUT' ? 'CHECK_IN' : 'CHECK_OUT'
+    next: last ? 'CHECK_OUT' : 'CHECK_IN',
+    checkedOut: last?.status === 'CHECK_OUT'
   };
 });
 

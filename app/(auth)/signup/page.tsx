@@ -31,7 +31,7 @@ const SignupChoicePage = () => {
           {t('signup.haveAccount')}{' '}
           <Link
             href="/signin"
-            className="font-semibold text-indigo-600 hover:text-indigo-700"
+            className="font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300"
           >
             {t('common.signIn')}
           </Link>
@@ -43,7 +43,7 @@ const SignupChoicePage = () => {
           <Link
             key={href}
             href={href}
-            className="group flex items-start gap-4 rounded-2xl border border-gray-200 bg-white p-5 transition hover:border-indigo-300 hover:shadow-lg hover:shadow-indigo-600/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-gray-700 dark:bg-gray-900"
+            className="group flex items-start gap-4 rounded-2xl border border-gray-200 bg-white p-5 transition hover:border-indigo-300 hover:shadow-lg hover:shadow-indigo-600/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-white/10 dark:bg-white/[0.04]"
           >
             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-indigo-50 transition group-hover:bg-indigo-600 dark:bg-indigo-950">
               <Icon

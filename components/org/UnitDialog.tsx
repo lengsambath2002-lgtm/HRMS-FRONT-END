@@ -230,6 +230,7 @@ export default function UnitDialog({
           />
           {unit && (
             <Switch
+              color="success"
               isSelected={form.active}
               onValueChange={(v) => setForm((f) => ({ ...f, active: v }))}
               size="sm"

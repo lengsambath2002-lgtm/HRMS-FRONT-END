@@ -275,6 +275,7 @@ export default function EventDialog({
                   </span>
                   {form.type !== 'HOLIDAY' && (
                     <Switch
+                      color="success"
                       size="sm"
                       isSelected={form.allDay}
                       onValueChange={(v) => set({ allDay: v })}
@@ -370,6 +371,7 @@ export default function EventDialog({
                     </span>
                     {canManage && (
                       <Switch
+                        color="success"
                         size="sm"
                         isSelected={form.everyone}
                         onValueChange={(v) => set({ everyone: v })}

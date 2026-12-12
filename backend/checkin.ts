@@ -41,6 +41,8 @@ export type Punch = {
   time: string;
   place?: string | null;
   duplicate?: boolean;
+  /** With duplicate: the time (HH:mm:ss) from which another punch is recorded. */
+  retryAt?: string;
   /** first check-in after the start (LATE) or after the missed cut-off (MISSED); limit = that time */
   lateness?: 'LATE' | 'MISSED';
   limit?: string;
@@ -55,6 +57,8 @@ export type MyCheckIn = {
     place?: string | null;
   }[];
   next: 'CHECK_IN' | 'CHECK_OUT';
+  /** Today's last punch was a check-out; checking out again updates the time. */
+  checkedOut?: boolean;
 };
 
 export const checkInSetup = () => ihttps.get('/v1/checkin/setup', auth());

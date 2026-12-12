@@ -127,7 +127,7 @@ const AttendanceCard = ({
               <button
                 onClick={handlePrevYear}
                 aria-label={t('a11y.prevYear')}
-                className="rounded-full p-1 hover:bg-gray-200 dark:hover:bg-gray-700"
+                className="-m-1 rounded-full p-2 hover:bg-gray-200 dark:hover:bg-gray-700"
               >
                 <ChevronLeft className="h-5 w-5 text-gray-600 dark:text-gray-400" />
               </button>
@@ -137,7 +137,7 @@ const AttendanceCard = ({
               <button
                 onClick={handleNextYear}
                 aria-label={t('a11y.nextYear')}
-                className="rounded-full p-1 hover:bg-gray-200 dark:hover:bg-gray-700"
+                className="-m-1 rounded-full p-2 hover:bg-gray-200 dark:hover:bg-gray-700"
               >
                 <ChevronRight className="h-5 w-5 text-gray-600 dark:text-gray-400" />
               </button>
@@ -214,7 +214,7 @@ const AttendanceCard = ({
             <div className="flex items-center gap-2">
               <button
                 onClick={goToPreviousMonth}
-                className="rounded-full p-1 hover:bg-gray-200 dark:hover:bg-gray-700"
+                className="-m-1 rounded-full p-2 hover:bg-gray-200 dark:hover:bg-gray-700"
                 title={t('cal.prev')}
                 aria-label={t('cal.prev')}
               >
@@ -225,7 +225,7 @@ const AttendanceCard = ({
               </span>
               <button
                 onClick={goToNextMonth}
-                className="rounded-full p-1 hover:bg-gray-200 dark:hover:bg-gray-700"
+                className="-m-1 rounded-full p-2 hover:bg-gray-200 dark:hover:bg-gray-700"
                 title={t('cal.next')}
                 aria-label={t('cal.next')}
               >
@@ -236,20 +236,21 @@ const AttendanceCard = ({
         </div>
       </CardHeader>
       <CardContent className="space-y-3 pb-4">
-        <div className="flex items-end justify-between gap-4 px-5">
-          <div className="space-y-0.5">
+        <div className="flex items-end justify-between gap-4 px-1 sm:px-5">
+          <div className="shrink-0 space-y-0.5">
             <p className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500">
               {t('sumc.hoursAccumulated')}
             </p>
-            <p className="whitespace-nowrap text-lg font-semibold uppercase tabular-nums text-[#596AF4] dark:text-[#7B8CF7]">
+            <p className="whitespace-nowrap text-base font-semibold uppercase tabular-nums text-[#596AF4] dark:text-[#7B8CF7] sm:text-lg">
               {entitlement ?? 0} {t('sumc.hours')}
             </p>
           </div>
-          <div className="space-y-0.5 text-right">
-            <p className="text-[11px] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500">
+          <div className="min-w-0 space-y-0.5 text-right">
+            <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500">
               {t('sumc.remaining')}
             </p>
-            <p className="whitespace-nowrap text-lg font-semibold uppercase tabular-nums text-[#596AF4] dark:text-[#7B8CF7]">
+            {/* a duration such as "12 hours 0 minutes" may wrap on a phone instead of running off the card */}
+            <p className="text-base font-semibold uppercase tabular-nums leading-tight text-[#596AF4] dark:text-[#7B8CF7] sm:text-lg">
               {remaining ?? 0}
             </p>
           </div>

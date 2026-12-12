@@ -42,9 +42,21 @@ const METHOD_META: Record<
   CheckInMethod,
   { icon: any; color: string; bg: string }
 > = {
-  MOBILE: { icon: Mobile, color: '#4F46E5', bg: 'bg-indigo-50' },
-  QR: { icon: ScanBarcode, color: '#0891B2', bg: 'bg-cyan-50' },
-  MACHINE: { icon: FingerScan, color: '#D97706', bg: 'bg-amber-50' }
+  MOBILE: {
+    icon: Mobile,
+    color: '#4F46E5',
+    bg: 'bg-indigo-50 dark:bg-indigo-500/15'
+  },
+  QR: {
+    icon: ScanBarcode,
+    color: '#0891B2',
+    bg: 'bg-cyan-50 dark:bg-cyan-500/15'
+  },
+  MACHINE: {
+    icon: FingerScan,
+    color: '#D97706',
+    bg: 'bg-amber-50 dark:bg-amber-500/15'
+  }
 };
 
 const copy = (text: string, done: string) => {
@@ -140,8 +152,8 @@ export function MethodsPanel({
               key={m}
               className={`rounded-2xl border p-4 transition ${
                 on
-                  ? 'border-indigo-200 bg-white shadow-sm'
-                  : 'border-slate-200 bg-slate-50/60'
+                  ? 'border-indigo-200 bg-white shadow-sm dark:border-indigo-500/40 dark:bg-gray-900'
+                  : 'border-slate-200 bg-slate-50/60 dark:border-gray-800 dark:bg-gray-800/40'
               }`}
             >
               <div className="flex items-start justify-between gap-3">
@@ -152,20 +164,21 @@ export function MethodsPanel({
                 </span>
                 <Switch
                   size="sm"
+                  color="success"
                   isSelected={on}
                   isDisabled={busy !== null}
                   onValueChange={(v) => toggle(m, v)}
                   aria-label={t(`ckin.method.${m}`)}
                 />
               </div>
-              <p className="mt-3 font-semibold text-slate-900">
+              <p className="mt-3 font-semibold text-slate-900 dark:text-white">
                 {t(`ckin.method.${m}`)}
               </p>
-              <p className="mt-1 text-xs leading-relaxed text-slate-500">
+              <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-gray-400">
                 {t(`ckin.methodHint.${m}`)}
               </p>
               {needsLocation && (
-                <p className="mt-2 text-xs font-medium text-amber-600">
+                <p className="mt-2 text-xs font-medium text-amber-600 dark:text-amber-300">
                   {t('ckin.needsLocation')}
                 </p>
               )}
@@ -177,8 +190,12 @@ export function MethodsPanel({
       <div>
         <div className="mb-3 flex items-center justify-between">
           <div>
-            <p className="font-semibold text-slate-900">{t('ckin.machines')}</p>
-            <p className="text-xs text-slate-500">{t('ckin.machinesHint')}</p>
+            <p className="font-semibold text-slate-900 dark:text-white">
+              {t('ckin.machines')}
+            </p>
+            <p className="text-xs text-slate-500 dark:text-gray-400">
+              {t('ckin.machinesHint')}
+            </p>
           </div>
           <Button
             size="sm"
@@ -191,13 +208,13 @@ export function MethodsPanel({
           </Button>
         </div>
         {!setup.machines.length ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 py-10 text-center text-sm text-slate-500">
+          <div className="rounded-2xl border border-dashed border-slate-300 py-10 text-center text-sm text-slate-500 dark:border-gray-700 dark:text-gray-400">
             {t('ckin.noMachines')}
           </div>
         ) : (
-          <div className="overflow-x-auto rounded-2xl border border-slate-200">
+          <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-gray-800">
             <table className="w-full text-sm">
-              <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+              <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500 dark:bg-gray-800/60 dark:text-gray-400">
                 <tr>
                   <th className="px-4 py-2.5 font-medium">
                     {t('ckin.machine')}
@@ -217,22 +234,29 @@ export function MethodsPanel({
               </thead>
               <tbody>
                 {setup.machines.map((m) => (
-                  <tr key={m.id} className="border-t border-slate-100">
+                  <tr
+                    key={m.id}
+                    className="border-t border-slate-100 dark:border-gray-800"
+                  >
                     <td className="px-4 py-3">
-                      <p className="font-medium text-slate-900">{m.name}</p>
+                      <p className="font-medium text-slate-900 dark:text-white">
+                        {m.name}
+                      </p>
                       {m.serialNo && (
-                        <p className="text-xs text-slate-500">{m.serialNo}</p>
+                        <p className="text-xs text-slate-500 dark:text-gray-400">
+                          {m.serialNo}
+                        </p>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-slate-600">
+                    <td className="px-4 py-3 text-slate-600 dark:text-gray-300">
                       {locName(m.locationId) || '—'}
                     </td>
                     <td className="px-4 py-3">
-                      <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">
+                      <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs dark:bg-gray-800">
                         {m.keyPrefix}…
                       </code>
                     </td>
-                    <td className="px-4 py-3 text-slate-600">
+                    <td className="px-4 py-3 text-slate-600 dark:text-gray-300">
                       {m.lastSeenAt ? (
                         <>
                           {new Date(m.lastSeenAt).toLocaleString(
@@ -254,6 +278,7 @@ export function MethodsPanel({
                     <td className="px-4 py-3">
                       <Switch
                         size="sm"
+                        color="success"
                         isSelected={m.active}
                         onValueChange={(v) => toggleMachine(m, v)}
                         aria-label={t('ckin.active')}
@@ -437,14 +462,14 @@ function MachineKeyDialog({
           {t('ckin.keyTitle', { name: machine?.name || '' })}
         </ModalHeader>
         <ModalBody className="gap-4">
-          <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-500/15 dark:text-amber-200">
             {t('ckin.keyOnce')}
           </p>
           <Field label={t('ckin.key')} value={machine?.key || ''} />
           <Field label={t('ckin.endpoint')} value={url} />
           <div>
             <div className="mb-1 flex items-center justify-between">
-              <p className="text-xs font-medium text-slate-500">
+              <p className="text-xs font-medium text-slate-500 dark:text-gray-400">
                 {t('ckin.example')}
               </p>
               <Button
@@ -459,7 +484,7 @@ function MachineKeyDialog({
             <pre className="overflow-x-auto rounded-xl bg-slate-900 p-3 text-xs leading-relaxed text-slate-100">
               {example}
             </pre>
-            <p className="mt-2 text-xs text-slate-500">
+            <p className="mt-2 text-xs text-slate-500 dark:text-gray-400">
               {t('ckin.exampleHint')}
             </p>
           </div>
@@ -478,9 +503,11 @@ function Field({ label, value }: { label: string; value: string }) {
   const { t } = useI18n();
   return (
     <div>
-      <p className="mb-1 text-xs font-medium text-slate-500">{label}</p>
-      <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-        <code className="min-w-0 flex-1 break-all text-sm text-slate-800">
+      <p className="mb-1 text-xs font-medium text-slate-500 dark:text-gray-400">
+        {label}
+      </p>
+      <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 dark:border-gray-800 dark:bg-gray-800/60">
+        <code className="min-w-0 flex-1 break-all text-sm text-slate-800 dark:text-gray-100">
           {value}
         </code>
         <Button

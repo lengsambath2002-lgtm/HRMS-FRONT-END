@@ -379,6 +379,65 @@ export default function EmployeesPage() {
     !!form.roleId &&
     (editing || !!form.userId.trim());
 
+  const actionsMenu = (e: (typeof visible)[number]) => (
+    <Dropdown>
+      <DropdownTrigger>
+        <Button
+          isIconOnly
+          size="sm"
+          variant="light"
+          aria-label={t('common.actions')}
+        >
+          <More size="18" color="#6B7280" />
+        </Button>
+      </DropdownTrigger>
+      <DropdownMenu
+        aria-label={t('emp.employeeActions')}
+        items={
+          e.activeStatus === 'Y'
+            ? [
+                { key: 'edit', label: t('common.edit') },
+                {
+                  key: 'org',
+                  label: t('emp.actOrg')
+                },
+                {
+                  key: 'login',
+                  label: t('emp.actLogin')
+                },
+                // you cannot deactivate your own account
+                ...((e as any).self
+                  ? []
+                  : [
+                      {
+                        key: 'deactivate',
+                        label: t('emp.actDeactivate')
+                      }
+                    ])
+              ]
+            : [
+                { key: 'edit', label: t('common.edit') },
+                {
+                  key: 'activate',
+                  label: t('emp.actActivate')
+                }
+              ]
+        }
+        onAction={(k) => runAction(e, String(k))}
+      >
+        {(item) => (
+          <DropdownItem
+            key={item.key}
+            color={item.key === 'deactivate' ? 'danger' : 'default'}
+            className={item.key === 'deactivate' ? 'text-danger' : ''}
+          >
+            {item.label}
+          </DropdownItem>
+        )}
+      </DropdownMenu>
+    </Dropdown>
+  );
+
   return (
     <div className="h-full overflow-y-auto px-5 py-5">
       <PageHeader
@@ -399,7 +458,7 @@ export default function EmployeesPage() {
             <Button
               as="a"
               href="/admin/snp?tab=org&sub=structure"
-              color="primary"
+              className="bg-[#596AF4] text-white"
             >
               {t('emp.manageInOrg')}
             </Button>
@@ -412,7 +471,7 @@ export default function EmployeesPage() {
           <span className="text-gray-600 dark:text-gray-300">
             {t('emp.joinWithCode')}
           </span>
-          <span className="font-mono text-base font-bold tracking-wider text-blue-700">
+          <span className="font-mono text-base font-bold tracking-wider text-blue-700 dark:text-indigo-300">
             {company.code}
           </span>
           <Button
@@ -450,7 +509,7 @@ export default function EmployeesPage() {
         >
           <div className="mb-4 flex flex-wrap gap-3">
             <Input
-              className="max-w-xs"
+              className="w-full sm:max-w-xs"
               size="sm"
               placeholder={t('emp.searchPlaceholder')}
               startContent={<SearchNormal1 size="16" color="#9CA3AF" />}
@@ -458,7 +517,7 @@ export default function EmployeesPage() {
               onChange={(e) => setQ(e.target.value)}
             />
             <Select
-              className="max-w-[180px]"
+              className="min-w-0 flex-1 sm:max-w-[180px] sm:flex-none"
               size="sm"
               aria-label={t('emp.status')}
               selectedKeys={[statusFilter || 'ALL']}
@@ -471,7 +530,7 @@ export default function EmployeesPage() {
               <SelectItem key="ALL">{t('emp.all')}</SelectItem>
             </Select>
             <Select
-              className="max-w-[220px]"
+              className="min-w-0 flex-1 sm:max-w-[220px] sm:flex-none"
               size="sm"
               aria-label={t('emp.department')}
               placeholder={t('emp.allDepartments')}
@@ -483,114 +542,112 @@ export default function EmployeesPage() {
               ))}
             </Select>
           </div>
-          <Table aria-label={t('emp.employeesTable')} removeWrapper isStriped>
-            <TableHeader>
-              <TableColumn>{t('emp.col.name')}</TableColumn>
-              <TableColumn>{t('emp.col.id')}</TableColumn>
-              <TableColumn>{t('emp.col.department')}</TableColumn>
-              <TableColumn>{t('emp.col.position')}</TableColumn>
-              <TableColumn>{t('emp.col.role')}</TableColumn>
-              <TableColumn>{t('emp.col.login')}</TableColumn>
-              <TableColumn align="end"> </TableColumn>
-            </TableHeader>
-            <TableBody
-              isLoading={loading}
-              loadingContent={<Spinner />}
-              emptyContent={loading ? ' ' : t('emp.noMatch')}
-            >
-              {visible.map((e) => (
-                <TableRow
+          {/* Phones: one card per person instead of a seven-column table */}
+          <ul
+            className="space-y-2 md:hidden"
+            aria-label={t('emp.employeesTable')}
+          >
+            {loading && visible.length === 0 ? (
+              <li className="flex justify-center py-8">
+                <Spinner />
+              </li>
+            ) : visible.length === 0 ? (
+              <li className="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+                {t('emp.noMatch')}
+              </li>
+            ) : (
+              visible.map((e) => (
+                <li
                   key={e.id}
-                  className={e.activeStatus === 'N' ? 'opacity-60' : ''}
+                  className={`flex items-start gap-3 rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-800 dark:bg-gray-900 ${
+                    e.activeStatus === 'N' ? 'opacity-60' : ''
+                  }`}
                 >
-                  <TableCell>
-                    <div className="font-medium">{e.fullName}</div>
-                    <div className="text-xs text-gray-500">{e.email}</div>
-                  </TableCell>
-                  <TableCell>
-                    <div>{e.userId}</div>
-                    {e.employeeNo && (
-                      <div className="text-xs text-gray-500">
-                        {t('emp.numberShort', { n: e.employeeNo })}
-                      </div>
-                    )}
-                  </TableCell>
-                  <TableCell>{e.departmentName || '-'}</TableCell>
-                  <TableCell>{e.position || '-'}</TableCell>
-                  <TableCell>{e.roleName || '-'}</TableCell>
-                  <TableCell>
-                    <StatusPill
-                      status={
-                        e.activeStatus === 'N' ? 'DISABLED' : e.loginStatus
-                      }
-                    />
-                  </TableCell>
-                  <TableCell>
-                    <Dropdown>
-                      <DropdownTrigger>
-                        <Button
-                          isIconOnly
-                          size="sm"
-                          variant="light"
-                          aria-label={t('common.actions')}
-                        >
-                          <More size="18" color="#6B7280" />
-                        </Button>
-                      </DropdownTrigger>
-                      <DropdownMenu
-                        aria-label={t('emp.employeeActions')}
-                        items={
-                          e.activeStatus === 'Y'
-                            ? [
-                                { key: 'edit', label: t('common.edit') },
-                                {
-                                  key: 'org',
-                                  label: t('emp.actOrg')
-                                },
-                                {
-                                  key: 'login',
-                                  label: t('emp.actLogin')
-                                },
-                                // you cannot deactivate your own account
-                                ...((e as any).self
-                                  ? []
-                                  : [
-                                      {
-                                        key: 'deactivate',
-                                        label: t('emp.actDeactivate')
-                                      }
-                                    ])
-                              ]
-                            : [
-                                { key: 'edit', label: t('common.edit') },
-                                {
-                                  key: 'activate',
-                                  label: t('emp.actActivate')
-                                }
-                              ]
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="truncate font-medium text-gray-900 dark:text-white">
+                        {e.fullName}
+                      </span>
+                      <StatusPill
+                        status={
+                          e.activeStatus === 'N' ? 'DISABLED' : e.loginStatus
                         }
-                        onAction={(k) => runAction(e, String(k))}
-                      >
-                        {(item) => (
-                          <DropdownItem
-                            key={item.key}
-                            color={
-                              item.key === 'deactivate' ? 'danger' : 'default'
-                            }
-                            className={
-                              item.key === 'deactivate' ? 'text-danger' : ''
-                            }
-                          >
-                            {item.label}
-                          </DropdownItem>
-                        )}
-                      </DropdownMenu>
-                    </Dropdown>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+                      />
+                    </div>
+                    <div className="truncate text-xs text-gray-500 dark:text-gray-400">
+                      {e.email || e.userId}
+                    </div>
+                    <div className="mt-1.5 text-xs text-gray-600 dark:text-gray-300">
+                      {[e.position, e.departmentName]
+                        .filter(Boolean)
+                        .join(' · ') || '-'}
+                    </div>
+                    <div className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                      {[
+                        e.userId,
+                        e.employeeNo
+                          ? t('emp.numberShort', { n: e.employeeNo })
+                          : null,
+                        e.roleName
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </div>
+                  </div>
+                  {actionsMenu(e)}
+                </li>
+              ))
+            )}
+          </ul>
+          <div className="hidden md:block">
+            <Table aria-label={t('emp.employeesTable')} removeWrapper isStriped>
+              <TableHeader>
+                <TableColumn>{t('emp.col.name')}</TableColumn>
+                <TableColumn>{t('emp.col.id')}</TableColumn>
+                <TableColumn>{t('emp.col.department')}</TableColumn>
+                <TableColumn>{t('emp.col.position')}</TableColumn>
+                <TableColumn>{t('emp.col.role')}</TableColumn>
+                <TableColumn>{t('emp.col.login')}</TableColumn>
+                <TableColumn align="end"> </TableColumn>
+              </TableHeader>
+              <TableBody
+                isLoading={loading}
+                loadingContent={<Spinner />}
+                emptyContent={loading ? ' ' : t('emp.noMatch')}
+              >
+                {visible.map((e) => (
+                  <TableRow
+                    key={e.id}
+                    className={e.activeStatus === 'N' ? 'opacity-60' : ''}
+                  >
+                    <TableCell>
+                      <div className="font-medium">{e.fullName}</div>
+                      <div className="text-xs text-gray-500">{e.email}</div>
+                    </TableCell>
+                    <TableCell>
+                      <div>{e.userId}</div>
+                      {e.employeeNo && (
+                        <div className="text-xs text-gray-500">
+                          {t('emp.numberShort', { n: e.employeeNo })}
+                        </div>
+                      )}
+                    </TableCell>
+                    <TableCell>{e.departmentName || '-'}</TableCell>
+                    <TableCell>{e.position || '-'}</TableCell>
+                    <TableCell>{e.roleName || '-'}</TableCell>
+                    <TableCell>
+                      <StatusPill
+                        status={
+                          e.activeStatus === 'N' ? 'DISABLED' : e.loginStatus
+                        }
+                      />
+                    </TableCell>
+                    <TableCell>{actionsMenu(e)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         </Tab>
 
         <Tab

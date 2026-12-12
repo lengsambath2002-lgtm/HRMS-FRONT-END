@@ -59,6 +59,10 @@ const en = {
     missedOut: 'No check-out',
     absent: 'No check-in or out',
     onTime: 'On time',
+    weekend: 'Weekend',
+    notYet: 'Not yet',
+    emptyPeriod: 'No check-in or check-out in this period.',
+    offHidden: 'Weekends and holidays without a check-in are not listed.',
     holiday: 'Holiday',
     excused: 'Excused',
     lateBy: '+{m} min',
@@ -1546,6 +1550,8 @@ const en = {
   ckin: {
     holdIn: 'Press and hold Check In/Out below to check in',
     holdOut: 'Press and hold Check In/Out below to check out',
+    holdOutAgain:
+      'Leaving later? Press and hold Check Out again to update your check-out time.',
     holdTip: 'Press and hold Check In/Out to record your time',
     holding: 'Keep holding…',
     sending: 'Recording…',
@@ -1634,12 +1640,17 @@ const en = {
     subtitle: 'Record when you start and finish work',
     nextIn: 'You are not checked in',
     nextOut: 'You are checked in',
+    doneOut: 'You checked out at {time}',
     checkIn: 'Check in',
     checkOut: 'Check out',
     locating: 'Finding your location…',
     checkedIn: 'Checked in at {time} · {place}',
     checkedOut: 'Checked out at {time} · {place}',
     already: 'Already recorded at {time}.',
+    alreadyIn:
+      'You checked in at {time} a moment ago. To check out, try again after {at}.',
+    alreadyOut:
+      'You checked out at {time} a moment ago. To update your check-out time, try again after {at}.',
     scanHint: 'Or scan the QR code at the entrance with your phone camera.',
     qrChecking: 'Checking the QR code…',
     today: 'Today',
@@ -2081,6 +2092,11 @@ const km: Messages = {
     missedOut: 'មិនបានស្កេនចេញ',
     absent: 'មិនបានស្កេនចូល ឬចេញ',
     onTime: 'ទាន់ពេល',
+    weekend: 'ចុងសប្តាហ៍',
+    notYet: 'មិនទាន់',
+    emptyPeriod: 'មិនមានការចុះវត្តមានចូល ឬចេញក្នុងរយៈពេលនេះទេ។',
+    offHidden:
+      'ថ្ងៃចុងសប្តាហ៍ និងថ្ងៃឈប់សម្រាកដែលគ្មានការចុះវត្តមាន មិនត្រូវបានបង្ហាញទេ។',
     holiday: 'ថ្ងៃឈប់សម្រាក',
     excused: 'បានលើកលែង',
     lateBy: '+{m} នាទី',
@@ -3561,6 +3577,8 @@ const km: Messages = {
   ckin: {
     holdIn: 'ចុចជាប់ប៊ូតុង ចូល/ចេញ ខាងក្រោម ដើម្បីចុះវត្តមានចូល',
     holdOut: 'ចុចជាប់ប៊ូតុង ចូល/ចេញ ខាងក្រោម ដើម្បីចុះវត្តមានចេញ',
+    holdOutAgain:
+      'ចេញយឺតជាងនេះ? ចុចជាប់ប៊ូតុង ចេញ ម្តងទៀត ដើម្បីកែម៉ោងចុះវត្តមានចេញ។',
     holdTip: 'ចុចជាប់ ចូល/ចេញ ដើម្បីចុះវត្តមាន',
     holding: 'កាន់ជាប់…',
     sending: 'កំពុងកត់ត្រា…',
@@ -3644,12 +3662,17 @@ const km: Messages = {
     subtitle: 'កត់ត្រាពេលអ្នកចាប់ផ្ដើម និងបញ្ចប់ការងារ',
     nextIn: 'អ្នកមិនទាន់ចុះវត្តមានចូល',
     nextOut: 'អ្នកបានចុះវត្តមានចូលហើយ',
+    doneOut: 'អ្នកបានចុះវត្តមានចេញនៅម៉ោង {time}',
     checkIn: 'ចុះវត្តមានចូល',
     checkOut: 'ចុះវត្តមានចេញ',
     locating: 'កំពុងរកទីតាំងរបស់អ្នក…',
     checkedIn: 'បានចូលនៅម៉ោង {time} · {place}',
     checkedOut: 'បានចេញនៅម៉ោង {time} · {place}',
     already: 'បានកត់ត្រារួចហើយនៅម៉ោង {time}។',
+    alreadyIn:
+      'អ្នកទើបតែចុះវត្តមានចូលនៅម៉ោង {time}។ ដើម្បីចុះវត្តមានចេញ សូមព្យាយាមម្តងទៀតក្រោយម៉ោង {at}។',
+    alreadyOut:
+      'អ្នកទើបតែចុះវត្តមានចេញនៅម៉ោង {time}។ ដើម្បីកែម៉ោងចុះវត្តមានចេញ សូមព្យាយាមម្តងទៀតក្រោយម៉ោង {at}។',
     scanHint: 'ឬស្កេនកូដ QR នៅច្រកចូលដោយកាមេរ៉ាទូរស័ព្ទ។',
     qrChecking: 'កំពុងពិនិត្យកូដ QR…',
     today: 'ថ្ងៃនេះ',

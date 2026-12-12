@@ -1,5 +1,6 @@
 'use client';
 import { tx } from '@/lib/i18n/tableKm';
+import { useI18n } from '@/lib/i18n/LanguageProvider';
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import BreadCrumb from '../breadcrumb';
 import { Note, FilterSearch } from 'iconsax-react';
@@ -135,7 +136,10 @@ export default function AttendanceDetail({
   const [date, setDate] = useState<typeof initialDateValue | undefined>(
     initialDateValue
   );
+  const { t } = useI18n();
   const [attendanceData, setAttendanceData] = useState<any[]>([]);
+  // weekends and holidays with no check-in are left out; say so when that empties the list
+  const [hiddenOff, setHiddenOff] = useState(0);
   const [isLoadingFetchData, setIsLoadingFetchData] = useState(false);
   const [userFullName, setUserFullName] = useState<string>('');
   const [userInternalId, setUserInternalId] = useState<string>('');
@@ -235,9 +239,11 @@ export default function AttendanceDetail({
         });
 
       setAttendanceData(filteredAttendances);
-      if (filteredAttendances.length > 0) {
-        setUserFullName(filteredAttendances[0]?.fullName || '');
-        setUserInternalId(filteredAttendances[0]?.internalId || '');
+      setHiddenOff(attendances.length - filteredAttendances.length);
+      // the name comes with every row, hidden ones too: show it even when the list is empty
+      if (attendances.length > 0) {
+        setUserFullName(attendances[0]?.fullName || '');
+        setUserInternalId(attendances[0]?.internalId || '');
       }
     } catch (error: any) {
       setAttendanceData([]);
@@ -444,6 +450,7 @@ export default function AttendanceDetail({
             });
 
           setAttendanceData(filteredAttendances);
+          setHiddenOff(attendances.length - filteredAttendances.length);
         } catch (error) {
         } finally {
           setIsLoadingFetchData(false);
@@ -762,7 +769,16 @@ export default function AttendanceDetail({
                           alt="No Record"
                           src={no_data}
                         />
-                        <p>{tx('No results available')}</p>
+                        <p>
+                          {hiddenOff > 0
+                            ? t('my.emptyPeriod')
+                            : tx('No results available')}
+                        </p>
+                        {hiddenOff > 0 && (
+                          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                            {t('my.offHidden')}
+                          </p>
+                        )}
                       </div>
                     ) : null
                   }

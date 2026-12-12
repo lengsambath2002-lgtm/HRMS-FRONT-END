@@ -284,7 +284,7 @@ function EmployeeSignup() {
             {t('signup.haveAccount')}{' '}
             <Link
               href="/signin"
-              className="font-semibold text-indigo-600 hover:text-indigo-700"
+              className="font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300"
             >
               {t('common.signIn')}
             </Link>
@@ -308,7 +308,7 @@ function EmployeeSignup() {
             onValueChange={(v) => setCompanyCode(v.toUpperCase())}
             classNames={{
               ...authInputClassNames,
-              input: 'font-mono tracking-wider'
+              input: `${authInputClassNames.input} font-mono tracking-wider`
             }}
             endContent={status(codeCheck)}
             isInvalid={codeCheck.state === 'bad'}
@@ -430,7 +430,7 @@ function EmployeeSignup() {
                   }}
                   classNames={{
                     ...authInputClassNames,
-                    input: 'font-mono tracking-[0.4em]'
+                    input: `${authInputClassNames.input} font-mono tracking-[0.4em]`
                   }}
                 />
                 <Button
@@ -496,7 +496,7 @@ function EmployeeSignup() {
               <button
                 type="button"
                 onClick={terms.onOpen}
-                className="font-medium text-indigo-600 hover:underline"
+                className="font-medium text-indigo-600 hover:underline dark:text-indigo-400"
               >
                 {t('common.terms')}
               </button>

@@ -650,6 +650,7 @@ export default function OrgStructure({
                 </h3>
                 <div className="flex items-center gap-3">
                   <Switch
+                    color="success"
                     size="sm"
                     isSelected={includeSub}
                     onValueChange={setIncludeSub}
@@ -796,6 +797,7 @@ export default function OrgStructure({
             />
             <div className="flex items-center justify-between">
               <Switch
+                color="success"
                 size="sm"
                 isSelected={onlyUnassigned}
                 onValueChange={setOnlyUnassigned}

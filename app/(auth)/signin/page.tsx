@@ -41,8 +41,10 @@ import toast from 'react-hot-toast';
 import { getSession } from '@/backend/ihttp';
 import AppLogo from '@/components/brand/AppLogo';
 import AuthShell, {
+  PasswordRules,
   authInputClassNames,
-  authPrimaryButton
+  authPrimaryButton,
+  passwordMeetsRules
 } from '@/components/auth/AuthShell';
 import { getSetupStatus } from '@/backend/management';
 import { sessionReq } from '@/backend/auth/session';
@@ -102,14 +104,10 @@ const Signin = () => {
   const [isForgotPasswordOtpFlow, setIsForgotPasswordOtpFlow] = useState(false);
   const [newPasswordModalOpen, setNewPasswordModalOpen] = useState(false);
   const [newPassword, setNewPassword] = useState('');
-  const [newPasswordError, setNewPasswordError] = useState('');
   const [isNewPasswordVisible, setIsNewPasswordVisible] = useState(false);
-  const [isConfirmPasswordVisible, setIsConfirmPasswordVisible] =
-    useState(false);
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [confirmPasswordError, setConfirmPasswordError] = useState('');
-  const [isButtonNewPasswordDisable, setIsButtonNewPasswordDisable] =
-    useState(true);
+  // Set by a save attempt: from then on, unmet rules and a mismatch are shown in red
+  const [newPasswordTried, setNewPasswordTried] = useState(false);
   const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
   // True when the user signed in with a temporary password and must choose a new one
   const [isForcedPasswordChange, setIsForcedPasswordChange] = useState(false);
@@ -228,12 +226,9 @@ const Signin = () => {
           setIsOtpVerifying(false);
           setNewPasswordModalOpen(true);
           setNewPassword('');
-          setNewPasswordError('');
           setConfirmPassword('');
-          setConfirmPasswordError('');
           setIsNewPasswordVisible(false);
-          setIsConfirmPasswordVisible(false);
-          setIsButtonNewPasswordDisable(true);
+          setNewPasswordTried(false);
           toast.success('OTP verified. Enter your new password.');
         } else {
           setIsOtpVerifying(false);
@@ -527,10 +522,8 @@ const Signin = () => {
         // Signed in with a temporary password: a new password is required first
         setIsForcedPasswordChange(true);
         setNewPassword('');
-        setNewPasswordError('');
         setConfirmPassword('');
-        setConfirmPasswordError('');
-        setIsButtonNewPasswordDisable(true);
+        setNewPasswordTried(false);
         setNewPasswordModalOpen(true);
         toast(response.data.message || 'Please set a new password.');
       } else if (response?.status === 200 && response?.data?.payload) {
@@ -545,72 +538,13 @@ const Signin = () => {
     }
   };
 
-  // Password validation (same as header)
-  const validatePasswordConditions = (password: string) => {
-    if (password.length < 6) {
-      return 'Password must be at least 6 characters.';
-    }
-    if (!/[a-z]/.test(password)) {
-      return 'Must include at least one lowercase letter.';
-    }
-    if (!/[A-Z]/.test(password)) {
-      return 'Must include at least one uppercase letter.';
-    }
-    if (!/\d/.test(password)) {
-      return 'Must include at least one number.';
-    }
-    if (!/[!@#$%^&*]/.test(password)) {
-      return 'Must include at least one special character (!@#$%^&*).';
-    }
-    return '';
-  };
-
-  const handleNewPasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-    setNewPassword(value);
-    if (!value.trim()) {
-      setNewPasswordError('');
-      setIsButtonNewPasswordDisable(true);
-      setConfirmPasswordError('');
-      return;
-    }
-    const error = validatePasswordConditions(value);
-    setNewPasswordError(error);
-    setIsButtonNewPasswordDisable(!!error);
-    if (confirmPassword) {
-      setConfirmPasswordError(
-        value !== confirmPassword ? t('common.passwordsMismatch') : ''
-      );
-    }
-  };
-
-  const handleConfirmPasswordChange = (
-    e: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    const value = e.target.value;
-    setConfirmPassword(value);
-    if (!value.trim()) {
-      setConfirmPasswordError('');
-      return;
-    }
-    setConfirmPasswordError(
-      value !== newPassword ? t('common.passwordsMismatch') : ''
-    );
-  };
-
   const handleSubmitNewPassword = async () => {
     if (!id?.trim()) {
       toast.error('Session expired. Please start again.');
       return;
     }
-    const error = validatePasswordConditions(newPassword);
-    if (error) {
-      setNewPasswordError(error);
-      return;
-    }
-    if (confirmPassword !== newPassword) {
-      setConfirmPasswordError(t('common.passwordsMismatch'));
-      toast.error(t('common.passwordsMismatch'));
+    setNewPasswordTried(true);
+    if (!passwordMeetsRules(newPassword) || confirmPassword !== newPassword) {
       return;
     }
     setIsUpdatingPassword(true);
@@ -638,11 +572,8 @@ const Signin = () => {
         toast.success(t('signin.passwordReset'));
       }
       setNewPassword('');
-      setNewPasswordError('');
       setConfirmPassword('');
-      setConfirmPasswordError('');
       setIsNewPasswordVisible(false);
-      setIsConfirmPasswordVisible(false);
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Failed to update password.');
     } finally {
@@ -722,7 +653,7 @@ const Signin = () => {
             {t('signin.noAccount')}{' '}
             <Link
               href="/signup"
-              className="font-semibold text-indigo-600 hover:text-indigo-700"
+              className="font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300"
             >
               {t('signin.createAccount')}
             </Link>
@@ -732,7 +663,7 @@ const Signin = () => {
         {/* Password / email-code switch */}
         <div
           role="tablist"
-          className="mb-6 grid grid-cols-2 rounded-xl bg-gray-100 p-1 text-sm font-medium dark:bg-gray-800"
+          className="mb-6 grid grid-cols-2 rounded-xl bg-gray-100 p-1 text-sm font-medium dark:bg-white/[0.06]"
         >
           {[
             { otp: false, label: t('signin.password') },
@@ -746,7 +677,7 @@ const Signin = () => {
               onClick={() => showOtpTab !== tab.otp && handleLoginIdClick()}
               className={`rounded-lg py-2 transition ${
                 showOtpTab === tab.otp
-                  ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-700 dark:text-white'
+                  ? 'bg-white text-gray-900 shadow-sm dark:bg-white/[0.12] dark:text-white'
                   : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'
               }`}
             >
@@ -827,7 +758,7 @@ const Signin = () => {
               </Checkbox>
               <button
                 type="button"
-                className="text-sm font-medium text-indigo-600 hover:text-indigo-700"
+                className="text-sm font-medium text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300"
                 onClick={handleForgotPassword}
               >
                 {t('signin.forgot')}
@@ -901,11 +832,11 @@ const Signin = () => {
         {process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID && googleMode !== 'none' && (
           <>
             <div className="my-6 flex items-center gap-3">
-              <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700" />
+              <div className="h-px flex-1 bg-gray-200 dark:bg-white/10" />
               <span className="text-xs font-medium uppercase tracking-wider text-gray-400">
                 {t('signin.or')}
               </span>
-              <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700" />
+              <div className="h-px flex-1 bg-gray-200 dark:bg-white/10" />
             </div>
             {googleMode === 'browser' && (
               <GoogleSignInButton
@@ -1000,7 +931,7 @@ const Signin = () => {
         isOpen={otpPopUp}
         onOpenChange={setOtpPopUp}
         hideCloseButton
-        className="w-[450px]"
+        className="w-full max-w-[450px]"
       >
         <ModalContent>
           {(onClose: any) => (
@@ -1076,7 +1007,7 @@ const Signin = () => {
         isOpen={forgotPasswordModalOpen}
         onOpenChange={setForgotPasswordModalOpen}
         hideCloseButton
-        className="w-[450px]"
+        className="w-full max-w-[450px]"
       >
         <ModalContent>
           {(onClose: any) => (
@@ -1128,103 +1059,113 @@ const Signin = () => {
         size="2xl"
         isOpen={newPasswordModalOpen}
         onOpenChange={setNewPasswordModalOpen}
-        className="w-[450px]"
+        className="w-full max-w-[450px]"
       >
         <ModalContent>
           {(onClose: any) => (
             <>
-              <ModalBody className="gap-4 pb-6">
-                <p className="text-center text-lg font-bold text-black dark:text-white">
-                  {t('signin.changeTitle')}
-                </p>
-                <p className="font-lg flex items-center justify-center text-[14px] text-black dark:text-white">
-                  {isForcedPasswordChange
-                    ? t('signin.forcedHint')
-                    : t('signin.updateHint')}
-                </p>
-                <div className="relative">
-                  <Input
-                    label={t('signin.newPassword')}
-                    size="md"
-                    type={isNewPasswordVisible ? 'text' : 'password'}
-                    fullWidth
-                    required
-                    className="rounded-medium focus:ring-2 focus:ring-blue-500 dark:border dark:bg-background"
-                    value={newPassword}
-                    onChange={handleNewPasswordChange}
-                    isInvalid={!!newPasswordError}
-                  />
-                  <div
-                    className="absolute inset-y-0 right-0 flex cursor-pointer items-center pr-3"
-                    onClick={() =>
-                      setIsNewPasswordVisible(!isNewPasswordVisible)
-                    }
-                  >
-                    {isNewPasswordVisible ? (
-                      <EyeOffIcon className="h-5 w-5 text-gray-500" />
-                    ) : (
-                      <Eye className="h-5 w-5 text-gray-500" />
-                    )}
+              <ModalBody className="pb-6 pt-6">
+                {/* A real form: Enter saves, and new-password fields keep the browser from
+                    filling in a saved (old) password that the page cannot see */}
+                <form
+                  noValidate
+                  className="flex flex-col gap-4"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!isUpdatingPassword) handleSubmitNewPassword();
+                  }}
+                >
+                  <div>
+                    <h2 className="text-lg font-bold text-gray-900 dark:text-white">
+                      {t('signin.changeTitle')}
+                    </h2>
+                    <p className="mt-1 text-sm leading-6 text-gray-500 dark:text-gray-400">
+                      {isForcedPasswordChange
+                        ? t('signin.forcedHint')
+                        : t('signin.updateHint')}
+                    </p>
                   </div>
-                </div>
-                {/* confirm password */}
-                <div className="relative">
+                  {/* the account, for password managers */}
+                  <input
+                    type="text"
+                    name="username"
+                    autoComplete="username"
+                    value={id}
+                    readOnly
+                    hidden
+                  />
+                  <div className="flex flex-col gap-2">
+                    <Input
+                      label={t('signin.newPassword')}
+                      name="new-password"
+                      type={isNewPasswordVisible ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      isRequired
+                      classNames={authInputClassNames}
+                      value={newPassword}
+                      onValueChange={setNewPassword}
+                      isInvalid={
+                        newPasswordTried && !passwordMeetsRules(newPassword)
+                      }
+                      endContent={
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setIsNewPasswordVisible(!isNewPasswordVisible)
+                          }
+                          aria-label={
+                            isNewPasswordVisible
+                              ? t('common.hidePassword')
+                              : t('common.showPassword')
+                          }
+                          className="text-gray-400 hover:text-gray-600"
+                        >
+                          {isNewPasswordVisible ? (
+                            <EyeOffIcon className="h-5 w-5" />
+                          ) : (
+                            <Eye className="h-5 w-5" />
+                          )}
+                        </button>
+                      }
+                    />
+                    <PasswordRules
+                      password={newPassword}
+                      showMissing={newPasswordTried}
+                    />
+                  </div>
                   <Input
                     label={t('signin.confirmPassword')}
-                    size="md"
-                    type={isConfirmPasswordVisible ? 'text' : 'password'}
-                    fullWidth
-                    required
-                    className="rounded-medium focus:ring-2 focus:ring-blue-500 dark:border dark:bg-background"
+                    name="confirm-password"
+                    type={isNewPasswordVisible ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    isRequired
+                    classNames={authInputClassNames}
                     value={confirmPassword}
-                    onChange={handleConfirmPasswordChange}
-                    isInvalid={!!confirmPasswordError}
+                    onValueChange={setConfirmPassword}
+                    isInvalid={
+                      (newPasswordTried || confirmPassword.length > 0) &&
+                      confirmPassword !== newPassword &&
+                      (newPasswordTried ||
+                        confirmPassword.length >= newPassword.length)
+                    }
+                    errorMessage={t('common.passwordsMismatch')}
                   />
-                  <div
-                    className="absolute inset-y-0 right-0 flex cursor-pointer items-center pr-3"
-                    onClick={() =>
-                      setIsConfirmPasswordVisible(!isConfirmPasswordVisible)
+                  <Button
+                    type="submit"
+                    isDisabled={isUpdatingPassword}
+                    className={`mt-1 ${authPrimaryButton}`}
+                    startContent={
+                      isUpdatingPassword ? (
+                        <Loader2
+                          className="h-5 w-5 shrink-0 animate-spin"
+                          aria-hidden
+                        />
+                      ) : undefined
                     }
                   >
-                    {isConfirmPasswordVisible ? (
-                      <EyeOffIcon className="h-5 w-5 text-gray-500" />
-                    ) : (
-                      <Eye className="h-5 w-5 text-gray-500" />
-                    )}
-                  </div>
-                </div>
-                {confirmPasswordError && (
-                  <p className="text-[12px] text-[#f31260]">
-                    {confirmPasswordError}
-                  </p>
-                )}
-                {newPasswordError && (
-                  <p className="text-[12px] text-[#f31260]">
-                    {newPasswordError}
-                  </p>
-                )}
-                <Button
-                  color="primary"
-                  size="lg"
-                  className="h-10 w-full rounded-lg py-3 font-semibold"
-                  isDisabled={
-                    !newPassword.trim() ||
-                    !!newPasswordError ||
-                    !confirmPassword.trim() ||
-                    !!confirmPasswordError ||
-                    isUpdatingPassword
-                  }
-                  onClick={handleSubmitNewPassword}
-                >
-                  {isUpdatingPassword ? (
-                    <Loader2
-                      className="h-4 w-4 shrink-0 animate-spin"
-                      aria-hidden
-                    />
-                  ) : (
-                    t('signin.saveNewPassword')
-                  )}
-                </Button>
+                    {t('signin.saveNewPassword')}
+                  </Button>
+                </form>
               </ModalBody>
             </>
           )}

@@ -90,14 +90,19 @@ export default function ResponsiveList<T>({
     selection?.onChange(allOn ? new Set() : new Set(selectable.map(rowKey)));
   const Check = ({ r }: { r: T }) =>
     canSelect(r) ? (
-      <input
-        type="checkbox"
-        className="h-4 w-4 cursor-pointer accent-indigo-600"
-        checked={!!selection?.selected.has(rowKey(r))}
-        onChange={() => toggle(r)}
+      // The padded label gives a finger-sized (40px) target around the small box.
+      <label
+        className="-m-2.5 flex shrink-0 cursor-pointer p-2.5"
         onClick={(e) => e.stopPropagation()}
-        aria-label={selection!.label(r)}
-      />
+      >
+        <input
+          type="checkbox"
+          className="h-5 w-5 cursor-pointer accent-indigo-600 md:h-4 md:w-4"
+          checked={!!selection?.selected.has(rowKey(r))}
+          onChange={() => toggle(r)}
+          aria-label={selection!.label(r)}
+        />
+      </label>
     ) : null;
 
   if (loading) {

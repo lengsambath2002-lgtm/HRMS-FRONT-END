@@ -601,6 +601,7 @@ function WorkflowDialog({
             </Button>
           )}
           <Switch
+            color="success"
             size="sm"
             isSelected={form.active}
             onValueChange={(v) => setForm((f) => ({ ...f, active: v }))}
@@ -736,6 +737,7 @@ function DelegationDialog({
           />
           {editing !== 'new' && (
             <Switch
+              color="success"
               size="sm"
               isSelected={!!form.active}
               onValueChange={(v) => set('active', v)}

@@ -138,3 +138,7 @@ route('GET', '/v1/setup/status', () => ({
   completed: true,
   steps: []
 }));
+// The demo company is already set up; a direct visit to /setup gets a clear answer instead of a silent no-op.
+route('POST', '/v1/setup', () =>
+  fail(409, 'The demo company is already set up. Sign in with a demo account.')
+);

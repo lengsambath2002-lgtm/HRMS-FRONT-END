@@ -101,7 +101,7 @@ export default function ScheduleKindsDialog({
   };
 
   const editor = (
-    <div className="flex flex-wrap items-end gap-2 rounded-xl border border-indigo-200 bg-indigo-50/40 p-3">
+    <div className="flex flex-wrap items-end gap-2 rounded-xl border border-indigo-200 bg-indigo-50/40 p-3 dark:border-indigo-500/40">
       <Input
         size="sm"
         autoFocus
@@ -158,7 +158,7 @@ export default function ScheduleKindsDialog({
       <ModalContent>
         <ModalHeader className="flex flex-col">
           {t('kinds.title')}
-          <span className="text-sm font-normal text-slate-500">
+          <span className="text-sm font-normal text-slate-500 dark:text-gray-400">
             {t('kinds.hint')}
           </span>
         </ModalHeader>
@@ -174,13 +174,13 @@ export default function ScheduleKindsDialog({
               ) : (
                 <div
                   key={k.id}
-                  className="flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5"
+                  className="flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5 dark:border-gray-800"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium text-slate-900">
+                    <p className="truncate font-medium text-slate-900 dark:text-white">
                       {kindLabel(k, t)}
                     </p>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-slate-500 dark:text-gray-400">
                       {t('kinds.basedOn', {
                         basis: t(`attops.type.${k.basis}`)
                       })}{' '}

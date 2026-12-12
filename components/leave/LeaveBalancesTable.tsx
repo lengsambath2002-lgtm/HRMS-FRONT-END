@@ -212,7 +212,7 @@ export default function LeaveBalancesTable({
       ) : (
         <div className="space-y-3">
           {!data.started && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-500/15 dark:text-amber-200">
               <span>{t('lbal.notStarted', { year })}</span>
               <Button
                 size="sm"
@@ -225,7 +225,7 @@ export default function LeaveBalancesTable({
             </div>
           )}
           {data.started && (
-            <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
+            <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600 dark:text-gray-300">
               <span>
                 {t('lbal.period', {
                   from: fmtDate(data.validFrom),
@@ -233,14 +233,14 @@ export default function LeaveBalancesTable({
                 })}
               </span>
               {expired && (
-                <span className="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-700">
+                <span className="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">
                   {t('lbal.expired')}
                 </span>
               )}
             </div>
           )}
           {data.started && !!data.missing?.length && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-500/15 dark:text-amber-200">
               <span>
                 {data.missing.length === 1
                   ? t('lbal.missingOne', { name: data.missing[0], year })
@@ -266,11 +266,11 @@ export default function LeaveBalancesTable({
               </Button>
             </div>
           )}
-          <div className="overflow-x-auto rounded-2xl border border-slate-200">
+          <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-gray-800">
             <table className="w-full text-sm">
-              <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+              <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500 dark:bg-gray-800/60 dark:text-gray-400">
                 <tr>
-                  <th className="sticky left-0 bg-slate-50 px-4 py-2.5 font-medium">
+                  <th className="sticky left-0 bg-slate-50 px-4 py-2.5 font-medium dark:bg-gray-800">
                     {t('lbal.employee')}
                   </th>
                   <th className="px-4 py-2.5 font-medium">{t('lbal.unit')}</th>
@@ -299,9 +299,9 @@ export default function LeaveBalancesTable({
                   shown.map((p) => (
                     <tr
                       key={p.id}
-                      className="border-t border-slate-100 hover:bg-slate-50/60"
+                      className="border-t border-slate-100 hover:bg-slate-50/60 dark:border-gray-800"
                     >
-                      <td className="sticky left-0 bg-white px-4 py-2.5">
+                      <td className="sticky left-0 bg-white px-4 py-2.5 dark:bg-gray-900">
                         <div className="flex items-center gap-2.5">
                           <PersonAvatar
                             name={p.name}
@@ -309,16 +309,16 @@ export default function LeaveBalancesTable({
                             size={30}
                           />
                           <div className="min-w-0">
-                            <p className="truncate font-medium text-slate-900">
+                            <p className="truncate font-medium text-slate-900 dark:text-white">
                               {p.name}
                             </p>
-                            <p className="truncate text-xs text-slate-500">
+                            <p className="truncate text-xs text-slate-500 dark:text-gray-400">
                               {p.position || p.loginId}
                             </p>
                           </div>
                         </div>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-2.5 text-slate-600">
+                      <td className="whitespace-nowrap px-4 py-2.5 text-slate-600 dark:text-gray-300">
                         {p.unitName || '—'}
                       </td>
                       {data.types.map((ty) => {
@@ -326,7 +326,9 @@ export default function LeaveBalancesTable({
                         return (
                           <td key={ty.id} className="px-3 py-2.5 text-center">
                             {c?.entitled == null ? (
-                              <span className="text-slate-300">—</span>
+                              <span className="text-slate-300 dark:text-gray-600">
+                                —
+                              </span>
                             ) : (
                               <div
                                 title={t('lbal.cellTitle', {
@@ -334,7 +336,7 @@ export default function LeaveBalancesTable({
                                   entitled: fmt(c.entitled)
                                 })}
                               >
-                                <span className="font-semibold tabular-nums text-slate-900">
+                                <span className="font-semibold tabular-nums text-slate-900 dark:text-white">
                                   {fmt(c.available)}
                                 </span>
                                 <span className="tabular-nums text-slate-400">
@@ -376,7 +378,7 @@ export default function LeaveBalancesTable({
         <ModalContent>
           <ModalHeader className="flex flex-col">
             {t('lbal.editTitle', { name: editing?.name || '' })}
-            <span className="text-sm font-normal text-slate-500">
+            <span className="text-sm font-normal text-slate-500 dark:text-gray-400">
               {t('lbal.editHint', { year })}
             </span>
           </ModalHeader>
@@ -386,8 +388,10 @@ export default function LeaveBalancesTable({
               return (
                 <div key={ty.id} className="flex items-center gap-3">
                   <div className="min-w-0 flex-1">
-                    <p className="font-medium text-slate-800">{ty.name}</p>
-                    <p className="text-xs text-slate-500">
+                    <p className="font-medium text-slate-800 dark:text-gray-100">
+                      {ty.name}
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-gray-400">
                       {t('lbal.takenSoFar', { n: fmt(c?.taken ?? 0) })}
                     </p>
                   </div>
@@ -433,7 +437,7 @@ export default function LeaveBalancesTable({
         <ModalContent>
           <ModalHeader>{t('lbal.yearTitle', { year })}</ModalHeader>
           <ModalBody>
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-slate-600 dark:text-gray-300">
               {data?.started
                 ? t('lbal.periodHintStarted')
                 : t('lbal.periodHint')}
@@ -458,7 +462,9 @@ export default function LeaveBalancesTable({
                 variant="bordered"
               />
             </div>
-            <p className="text-xs text-slate-500">{t('lbal.expiryRule')}</p>
+            <p className="text-xs text-slate-500 dark:text-gray-400">
+              {t('lbal.expiryRule')}
+            </p>
           </ModalBody>
           <ModalFooter>
             {data?.started && (

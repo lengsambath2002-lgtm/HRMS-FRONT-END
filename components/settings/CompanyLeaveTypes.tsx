@@ -159,6 +159,7 @@ export default function CompanyLeaveTypes() {
           className="flex flex-wrap items-center gap-4 rounded-xl border px-4 py-3 dark:border-gray-700"
         >
           <Switch
+            color="success"
             size="sm"
             isSelected={row.enabled}
             isDisabled={busy === row.id}

@@ -1546,6 +1546,7 @@ export default function Header() {
                           </span>
                         ) : (
                           <Switch
+                            color="success"
                             checked={isSubscribed}
                             onCheckedChange={async (checked) => {
                               try {

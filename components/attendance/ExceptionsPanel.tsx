@@ -85,17 +85,20 @@ export function ExceptionsTable({
     }
   };
   const chip: Record<string, string> = {
-    now: 'bg-emerald-50 text-emerald-700',
-    upcoming: 'bg-indigo-50 text-indigo-700',
-    past: 'bg-slate-100 text-slate-500'
+    now: 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+    upcoming:
+      'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300',
+    past: 'bg-slate-100 dark:bg-gray-800 text-slate-500 dark:text-gray-400'
   };
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-slate-500">{t('exc.hint')}</p>
-      <div className="overflow-x-auto rounded-2xl border border-slate-200">
+      <p className="text-sm text-slate-500 dark:text-gray-400">
+        {t('exc.hint')}
+      </p>
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-gray-800">
         <table className="w-full text-sm">
-          <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+          <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500 dark:bg-gray-800/60 dark:text-gray-400">
             <tr>
               <th className="px-4 py-2.5 font-medium">{t('exc.person')}</th>
               <th className="px-4 py-2.5 font-medium">{t('exc.dates')}</th>
@@ -113,31 +116,34 @@ export function ExceptionsTable({
               </tr>
             ) : (
               shown.map((e) => (
-                <tr key={e.id} className="border-t border-slate-100">
+                <tr
+                  key={e.id}
+                  className="border-t border-slate-100 dark:border-gray-800"
+                >
                   <td className="px-4 py-2.5">
                     <div className="flex items-center gap-2.5">
                       <PersonAvatar name={e.name} photo={e.photo} size={30} />
                       <div className="min-w-0">
-                        <p className="truncate font-medium text-slate-900">
+                        <p className="truncate font-medium text-slate-900 dark:text-white">
                           {e.name}
                         </p>
-                        <p className="truncate text-xs text-slate-500">
+                        <p className="truncate text-xs text-slate-500 dark:text-gray-400">
                           {e.unitName || e.position || e.loginId}
                         </p>
                       </div>
                     </div>
                   </td>
-                  <td className="whitespace-nowrap px-4 py-2.5 text-slate-700">
+                  <td className="whitespace-nowrap px-4 py-2.5 text-slate-700 dark:text-gray-200">
                     {e.startDate === e.endDate
                       ? fmt(e.startDate)
                       : `${fmt(e.startDate)} – ${fmt(e.endDate)}`}
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-slate-500 dark:text-gray-400">
                       {e.days === 1
                         ? t('exc.dayOne')
                         : t('exc.days', { n: e.days })}
                     </p>
                   </td>
-                  <td className="max-w-xs px-4 py-2.5 text-slate-700">
+                  <td className="max-w-xs px-4 py-2.5 text-slate-700 dark:text-gray-200">
                     <p className="line-clamp-2">{e.reason}</p>
                   </td>
                   <td className="px-4 py-2.5">
@@ -274,7 +280,7 @@ export function ExceptionDialog({
         <ModalHeader className="flex flex-col">
           {editing ? t('exc.editTitle') : t('exc.add')}
           {editing && (
-            <span className="text-sm font-normal text-slate-500">
+            <span className="text-sm font-normal text-slate-500 dark:text-gray-400">
               {editing.name}
             </span>
           )}
@@ -310,8 +316,8 @@ export function ExceptionDialog({
             maxLength={255}
           />
           {!editing && (
-            <div className="rounded-xl border border-slate-200">
-              <div className="flex items-center gap-2 border-b border-slate-100 px-3 py-2">
+            <div className="rounded-xl border border-slate-200 dark:border-gray-800">
+              <div className="flex items-center gap-2 border-b border-slate-100 px-3 py-2 dark:border-gray-800">
                 <Checkbox
                   size="sm"
                   isSelected={allPicked}
@@ -362,10 +368,10 @@ export function ExceptionDialog({
                         }
                       />
                       <PersonAvatar name={p.name} photo={p.photo} size={26} />
-                      <span className="truncate text-sm text-slate-800">
+                      <span className="truncate text-sm text-slate-800 dark:text-gray-100">
                         {p.name}
                       </span>
-                      <span className="ml-auto truncate text-xs text-slate-500">
+                      <span className="ml-auto truncate text-xs text-slate-500 dark:text-gray-400">
                         {p.unitName}
                       </span>
                     </label>

@@ -11,6 +11,7 @@ import PageHeader from '@/components/management/PageHeader';
 import ResponsiveList, { Column } from '@/components/lists/ResponsiveList';
 import { FilterChips, PeriodStepper } from '@/components/lists/ListControls';
 import { attendancesByUser } from '@/backend/attendances';
+import { usePunch } from '@/hooks/usePunch';
 import { errorMessage } from '@/backend/management';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import {
@@ -45,6 +46,84 @@ const minutes = (t?: string) => {
   return m ? Number(m[1]) * 60 + Number(m[2]) : 0;
 };
 
+type Punch = { key: string; tone: 'ok' | 'warn' | 'bad' | 'none'; m?: number };
+
+/**
+ * Status of one punch. Working days use the backend's flags (they also know about half-day leave);
+ * on a weekend or holiday nothing is counted, so the times are just compared with the schedule.
+ */
+function inStatus(d: Day, off: boolean): Punch | null {
+  if (!d.checkIn) {
+    return !off && d.missIn === 1 ? { key: 'my.missedIn', tone: 'bad' } : null;
+  }
+  if (!off) {
+    if (d.missIn === 1) return { key: 'my.missed', tone: 'bad' };
+    if (d.lateIn === 1)
+      return { key: 'my.lateBy', tone: 'warn', m: minutes(d.lateTime) };
+    return { key: 'my.onTime', tone: 'ok' };
+  }
+  if (!d.startTime) return null;
+  const late = minutes(d.checkIn) - minutes(d.startTime);
+  return late > 1
+    ? { key: 'my.lateBy', tone: 'warn', m: late }
+    : { key: 'my.onTime', tone: 'ok' };
+}
+
+function outStatus(d: Day, off: boolean, today: boolean): Punch | null {
+  if (!d.checkOut) {
+    if (today) return d.checkIn ? { key: 'my.notYet', tone: 'none' } : null;
+    return !off && d.missOut === 1
+      ? { key: 'my.missedOut', tone: 'bad' }
+      : null;
+  }
+  if (!off) {
+    if (d.missOut === 1) return { key: 'my.missed', tone: 'bad' };
+    if (d.earlyOut === 1)
+      return { key: 'my.earlyBy', tone: 'warn', m: minutes(d.earlyOutTime) };
+    return { key: 'my.onTime', tone: 'ok' };
+  }
+  if (!d.endTime) return null;
+  const early = minutes(d.endTime) - minutes(d.checkOut);
+  return early > 0
+    ? { key: 'my.earlyBy', tone: 'warn', m: early }
+    : { key: 'my.onTime', tone: 'ok' };
+}
+
+const PUNCH_TONE: Record<Punch['tone'], string> = {
+  ok: 'bg-green-50 text-green-700 dark:bg-green-500/15 dark:text-green-300',
+  warn: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
+  bad: 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300',
+  none: 'bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-300'
+};
+
+function PunchCell({
+  time,
+  status
+}: {
+  time?: string | null;
+  status: Punch | null;
+}) {
+  const { t } = useI18n();
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      {time ? fmtTime(time) : <span className="text-gray-400">—</span>}
+      {status && (
+        <span
+          className={`rounded-full px-1.5 py-0.5 text-[11px] font-medium leading-none ${
+            PUNCH_TONE[status.tone]
+          }`}
+        >
+          {status.key === 'my.lateBy'
+            ? `${t('my.late')} ${t('my.lateBy', { m: status.m ?? 0 })}`
+            : status.key === 'my.earlyBy'
+            ? `${t('my.early')} ${t('my.earlyBy', { m: status.m ?? 0 })}`
+            : t(status.key)}
+        </span>
+      )}
+    </span>
+  );
+}
+
 export default function MyAttendancePage() {
   const phone = usePhone(); // checking in is done from the phone
   const { t, lang } = useI18n();
@@ -56,42 +135,74 @@ export default function MyAttendancePage() {
 
   const isThisMonth = ym.y === now.getFullYear() && ym.m === now.getMonth();
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const start = new Date(ym.y, ym.m, 1);
-      const last = new Date(ym.y, ym.m + 1, 0);
-      const end = isThisMonth ? now : last; // the future has nothing to show
-      const r: any = await attendancesByUser({
-        startDate: isoDay(start),
-        endDate: isoDay(end)
-      });
-      const p = r?.data?.payload;
-      const list: Day[] = Array.isArray(p) ? p : p?.attendance ?? [];
-      // weekends and holidays only matter when the person actually punched
-      setRows(
-        list.filter((d) => {
-          const off = d.dayName === 'WEEKEND' || !!d.holiday;
-          return !off || d.checkIn || d.checkOut;
-        })
-      );
-    } catch (e) {
-      setRows([]);
-      toast.error(t('list.loadFailed', { msg: errorMessage(e) }));
-    } finally {
-      setLoading(false);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ym.y, ym.m, t]);
+  // quiet: refresh in place (after a punch, or every 30 s) without the loading state
+  const load = useCallback(
+    async (quiet = false) => {
+      if (!quiet) setLoading(true);
+      try {
+        const start = new Date(ym.y, ym.m, 1);
+        const last = new Date(ym.y, ym.m + 1, 0);
+        const end = isThisMonth ? new Date() : last; // the future has nothing to show
+        const r: any = await attendancesByUser({
+          startDate: isoDay(start),
+          endDate: isoDay(end)
+        });
+        const p = r?.data?.payload;
+        const list: Day[] = Array.isArray(p) ? p : p?.attendance ?? [];
+        // weekends and holidays only matter when the person actually punched
+        setRows(
+          list.filter((d) => {
+            const off = d.dayName === 'WEEKEND' || !!d.holiday;
+            return !off || d.checkIn || d.checkOut;
+          })
+        );
+      } catch (e) {
+        if (quiet) return; // keep what is shown; the next refresh tries again
+        setRows([]);
+        toast.error(t('list.loadFailed', { msg: errorMessage(e) }));
+      } finally {
+        setLoading(false);
+      }
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    },
+    [ym.y, ym.m, t]
+  );
 
   useEffect(() => {
     load();
   }, [load]);
 
+  // Live: show a check-in or check-out made with the Scan button straight away...
+  const punches = usePunch((s) => s.version);
+  useEffect(() => {
+    if (punches > 0) load(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [punches]);
+
+  // ...and ones made elsewhere (QR code, attendance machine, another device): refresh this month
+  // every 30 s while the page is on screen, and as soon as the person comes back to it.
+  useEffect(() => {
+    if (!isThisMonth) return;
+    const refresh = () => {
+      if (document.visibilityState === 'visible') load(true);
+    };
+    const timer = window.setInterval(refresh, 30_000);
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [isThisMonth, load]);
+
   const isLate = (d: Day) => d.lateIn === 1;
   const isEarly = (d: Day) => d.earlyOut === 1;
   const isMissed = (d: Day) => d.missIn === 1 || d.missOut === 1;
   const excused = (d: Day) => !!d.expDay || !!d.holiday;
+  // days nothing is counted on: weekends, holidays and excused days
+  const offDay = (d: Day) => d.dayName === 'WEEKEND' || excused(d);
+  const todayIso = isoDay(now);
 
   const counts = useMemo(
     () => ({
@@ -137,18 +248,7 @@ export default function MyAttendancePage() {
       header: t('my.checkIn'),
       className: 'whitespace-nowrap',
       cell: (d) => (
-        <span>
-          {d.checkIn ? (
-            fmtTime(d.checkIn)
-          ) : (
-            <span className="text-gray-400">—</span>
-          )}
-          {isLate(d) && (
-            <span className="ml-1.5 text-xs text-amber-600">
-              {t('my.lateBy', { m: minutes(d.lateTime) })}
-            </span>
-          )}
-        </span>
+        <PunchCell time={d.checkIn} status={inStatus(d, offDay(d))} />
       )
     },
     {
@@ -156,18 +256,10 @@ export default function MyAttendancePage() {
       header: t('my.checkOut'),
       className: 'whitespace-nowrap',
       cell: (d) => (
-        <span>
-          {d.checkOut ? (
-            fmtTime(d.checkOut)
-          ) : (
-            <span className="text-gray-400">—</span>
-          )}
-          {isEarly(d) && (
-            <span className="ml-1.5 text-xs text-amber-600">
-              {t('my.earlyBy', { m: minutes(d.earlyOutTime) })}
-            </span>
-          )}
-        </span>
+        <PunchCell
+          time={d.checkOut}
+          status={outStatus(d, offDay(d), d.date === todayIso)}
+        />
       )
     },
     {
@@ -253,6 +345,12 @@ function DayResult({ d }: { d: Day }) {
     tags.push({ label: t('my.holiday'), cls: 'bg-violet-50 text-violet-700' });
   else if (d.expDay)
     tags.push({ label: t('my.excused'), cls: 'bg-sky-50 text-sky-700' });
+  // weekends are not checked for late or early, so "On time" would be misleading
+  else if (d.dayName === 'WEEKEND')
+    tags.push({
+      label: t('my.weekend'),
+      cls: 'bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-300'
+    });
   else {
     if (d.missIn === 1 && d.missOut === 1)
       tags.push({ label: t('my.absent'), cls: 'bg-red-50 text-red-700' });

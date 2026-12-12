@@ -28,10 +28,16 @@ export default function ScanButton() {
   // what holding will do next: Check In or Check Out (reloaded after every punch)
   const version = usePunch((s) => s.version);
   const [next, setNext] = useState<'CHECK_IN' | 'CHECK_OUT' | null>(null);
+  // checked out today: still "Check Out" (a later check-out updates the time) but green, the day is done
+  const [done, setDone] = useState(false);
   useEffect(() => {
     let live = true;
     sharedRequest(`ckin:me:${version}`, myCheckIn, 5_000)
-      .then((r: any) => live && setNext(r.data.payload.next))
+      .then((r: any) => {
+        if (!live) return;
+        setNext(r.data.payload.next);
+        setDone(!!r.data.payload.checkedOut);
+      })
       .catch(() => {});
     return () => {
       live = false;
@@ -102,9 +108,9 @@ export default function ScanButton() {
   };
 
   const active = progress > 0 || !!busy;
-  // green: not checked in yet (hold to check in); red: checked in (hold to check out)
+  // green: not checked in yet, or already checked out today; red: at work (hold to check out)
   const tone =
-    next === 'CHECK_IN'
+    next === 'CHECK_IN' || (next === 'CHECK_OUT' && done)
       ? {
           bg: active ? 'bg-emerald-700' : 'bg-emerald-600',
           shadow: 'shadow-emerald-600/30',
@@ -126,7 +132,7 @@ export default function ScanButton() {
         };
 
   return (
-    <div className="flex flex-1 flex-col items-center justify-end pb-1">
+    <div className="flex flex-1 flex-col items-center justify-end pb-1.5">
       <button
         type="button"
         aria-label={t('ckin.holdTip')}
@@ -149,7 +155,7 @@ export default function ScanButton() {
             r={R}
             fill="none"
             strokeWidth="4"
-            className="stroke-white dark:stroke-gray-900"
+            className="stroke-white dark:stroke-background"
           />
           <circle
             cx="40"

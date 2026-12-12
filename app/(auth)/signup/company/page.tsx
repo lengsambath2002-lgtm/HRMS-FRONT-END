@@ -8,8 +8,10 @@ import TermsModal from '@/components/auth/TermsModal';
 import AuthShell, {
   AuthSection,
   AuthSteps,
+  PasswordRules,
   authInputClassNames,
-  authPrimaryButton
+  authPrimaryButton,
+  passwordMeetsRules
 } from '@/components/auth/AuthShell';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import {
@@ -19,16 +21,6 @@ import {
 } from '@/backend/management';
 
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-const PASSWORD_RULES = [
-  { test: (p: string) => p.length >= 6, label: 'companySignup.ruleLength' },
-  { test: (p: string) => /[A-Z]/.test(p), label: 'companySignup.ruleUpper' },
-  { test: (p: string) => /[a-z]/.test(p), label: 'companySignup.ruleLower' },
-  { test: (p: string) => /\d/.test(p), label: 'companySignup.ruleNumber' },
-  {
-    test: (p: string) => /[!@#$%^&*]/.test(p),
-    label: 'companySignup.ruleSymbol'
-  }
-];
 
 /**
  * Company sign-up:
@@ -66,7 +58,7 @@ const CompanySignupPage = () => {
       setForm((prev) => ({ ...prev, [key]: e.target.value }));
 
   const emailOk = EMAIL_PATTERN.test(form.eml.trim());
-  const passwordOk = PASSWORD_RULES.every((r) => r.test(form.password));
+  const passwordOk = passwordMeetsRules(form.password);
   const step1Ok =
     !!form.companyName.trim() &&
     !!form.flnm.trim() &&
@@ -172,7 +164,7 @@ const CompanySignupPage = () => {
               {t('signup.haveAccount')}{' '}
               <Link
                 href="/signin"
-                className="font-semibold text-indigo-600 hover:text-indigo-700"
+                className="font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300"
               >
                 {t('common.signIn')}
               </Link>
@@ -290,22 +282,8 @@ const CompanySignupPage = () => {
               />
             </div>
             {form.password && (
-              <div className="-mt-1 flex flex-wrap gap-1.5">
-                {PASSWORD_RULES.map((r) => {
-                  const ok = r.test(form.password);
-                  return (
-                    <span
-                      key={r.label}
-                      className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${
-                        ok
-                          ? 'bg-emerald-50 text-emerald-700'
-                          : 'bg-gray-100 text-gray-500'
-                      }`}
-                    >
-                      {ok ? '✓' : '•'} {t(r.label)}
-                    </span>
-                  );
-                })}
+              <div className="-mt-1">
+                <PasswordRules password={form.password} />
               </div>
             )}
             <Checkbox
@@ -319,7 +297,7 @@ const CompanySignupPage = () => {
                 <button
                   type="button"
                   onClick={terms.onOpen}
-                  className="font-medium text-indigo-600 hover:underline"
+                  className="font-medium text-indigo-600 hover:underline dark:text-indigo-400"
                 >
                   {t('common.terms')}
                 </button>
@@ -376,7 +354,7 @@ const CompanySignupPage = () => {
               </button>
               <button
                 type="button"
-                className="font-medium text-indigo-600 hover:text-indigo-700 disabled:text-gray-400"
+                className="font-medium text-indigo-600 hover:text-indigo-700 disabled:text-gray-400 dark:text-indigo-400 dark:hover:text-indigo-300"
                 disabled={busy}
                 onClick={sendCode}
               >

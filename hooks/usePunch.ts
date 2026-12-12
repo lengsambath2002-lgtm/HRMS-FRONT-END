@@ -31,7 +31,17 @@ type PunchState = {
 };
 
 export function announcePunch(p: Punch, t: T) {
-  if (p.duplicate) toast(t('ckin.already', { time: hhmm(p.time) }));
+  if (p.duplicate)
+    // A second tap right after a punch is taken as a double tap and not recorded: say when it will count
+    toast(
+      p.retryAt
+        ? t(p.status === 'CHECK_IN' ? 'ckin.alreadyIn' : 'ckin.alreadyOut', {
+            time: hhmm(p.time),
+            at: p.retryAt.slice(0, 8)
+          })
+        : t('ckin.already', { time: hhmm(p.time) }),
+      { icon: '⏳', duration: 7000 }
+    );
   else if (p.lateness)
     toast(
       t(p.lateness === 'MISSED' ? 'ckin.countsMissed' : 'ckin.countsLate', {

@@ -116,7 +116,7 @@ export default function SetupPage() {
             onValueChange={set('setupCode')}
             classNames={{
               ...authInputClassNames,
-              input: 'font-mono uppercase tracking-widest'
+              input: `${authInputClassNames.input} font-mono uppercase tracking-widest`
             }}
           />
           <AuthSection>Company</AuthSection>

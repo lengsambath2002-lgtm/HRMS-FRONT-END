@@ -3587,6 +3587,7 @@ export const UserClient = ({
                           Allow Check in/out on web
                         </span>
                         <Switch
+                          color="success"
                           checked={user.id?.availableChecking === 'Y'}
                           onCheckedChange={() =>
                             handleToggleAttendanceVisibility(user)
@@ -3602,6 +3603,7 @@ export const UserClient = ({
                       <div className="flex w-full items-center justify-between">
                         <span className="text-sm">Allow Multiple device</span>
                         <Switch
+                          color="success"
                           checked={user.id?.multiDevices === 'ON'}
                           onCheckedChange={() =>
                             handleToggleMultipleDevice(user)
@@ -6495,7 +6497,7 @@ export const UserClient = ({
             </TableBody>
           </Table>
           {/* Bottom Content */}
-          <div className="sticky bottom-0 z-10 bg-white pt-4 dark:bg-background">
+          <div className="bottom-0 z-10 bg-white pt-4 dark:bg-background max-md:static md:sticky">
             {bottomContentV2}
           </div>
         </div>
@@ -6770,7 +6772,7 @@ export const UserClient = ({
                     currentOvertimeStep === 2) ||
                   currentOvertimeStep === 3
                 ) && (
-                  <div className="sticky bottom-0 z-50 bg-white pt-4 dark:bg-background">
+                  <div className="bottom-0 z-50 bg-white pt-4 dark:bg-background max-md:static md:sticky">
                     {bottomContentV2}
                   </div>
                 )}
@@ -6946,7 +6948,7 @@ export const UserClient = ({
                     </Table>
                   </div>
                 </div>
-                <div className="sticky bottom-0 z-50 bg-white pt-4 dark:bg-background">
+                <div className="bottom-0 z-50 bg-white pt-4 dark:bg-background max-md:static md:sticky">
                   {bottomContentV2}
                 </div>
               </div>

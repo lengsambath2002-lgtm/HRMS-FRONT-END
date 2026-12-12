@@ -330,6 +330,7 @@ export default function OrgChart({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-4 py-3 dark:border-gray-800">
         <div className="flex flex-wrap items-center gap-4">
           <Switch
+            color="success"
             size="sm"
             isSelected={withMembers}
             onValueChange={setWithMembers}

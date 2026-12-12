@@ -185,7 +185,7 @@ export default function MyProfile() {
                 className="h-20 w-20 rounded-full object-cover"
               />
             ) : (
-              <div className="flex h-20 w-20 items-center justify-center rounded-full bg-indigo-50 text-2xl font-semibold text-indigo-600">
+              <div className="flex h-20 w-20 items-center justify-center rounded-full bg-indigo-50 text-2xl font-semibold text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
                 {(p.fullName || p.name || '?').slice(0, 1)}
               </div>
             )}

@@ -37,7 +37,7 @@ export default function TodayCheckIn() {
   const scans = me?.today || [];
   const firstIn = scans.find((s) => s.status === 'CHECK_IN');
   const lastOut = [...scans].reverse().find((s) => s.status === 'CHECK_OUT');
-  const working = me?.next === 'CHECK_OUT';
+  const working = me?.next === 'CHECK_OUT' && !me?.checkedOut;
   const state: 'loading' | 'none' | 'working' | 'done' =
     !me || !now
       ? 'loading'
