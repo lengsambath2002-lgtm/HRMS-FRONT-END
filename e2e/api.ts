@@ -1,15 +1,42 @@
 import { APIRequestContext, request } from '@playwright/test';
+import { existsSync, readFileSync } from 'node:fs';
 
 export const API = process.env.E2E_API_URL || 'http://localhost:8088/api';
 
-/** An API client signed in as the test user (bearer token from /v1/auth/credentials). */
+/** The bearer token the web app stored on its last sign-in (localStorage "tid" in e2e/.auth/admin.json). */
+function savedToken(): string | undefined {
+  const file = 'e2e/.auth/admin.json';
+  if (!existsSync(file)) return undefined;
+  const state = JSON.parse(readFileSync(file, 'utf8'));
+  for (const o of state.origins || [])
+    for (const item of o.localStorage || [])
+      if (item.name === 'tid' && item.value) return item.value;
+  return undefined;
+}
+
+/**
+ * An API client signed in as the test user: a fresh token from /v1/auth/credentials when E2E_USER and
+ * E2E_PASS are set, otherwise the token saved by the last sign-in.
+ */
 export async function apiAs(): Promise<APIRequestContext> {
-  const anon = await request.newContext();
-  const r = await anon.post(`${API}/v1/auth/credentials`, {
-    data: { userId: process.env.E2E_USER, password: process.env.E2E_PASS }
-  });
-  const token = (await r.json()).payload.token;
-  await anon.dispose();
+  let token: string | undefined;
+  if (process.env.E2E_USER && process.env.E2E_PASS) {
+    const anon = await request.newContext();
+    const r = await anon.post(`${API}/v1/auth/credentials`, {
+      data: { userId: process.env.E2E_USER, password: process.env.E2E_PASS }
+    });
+    const body = await r.json().catch(() => ({}));
+    await anon.dispose();
+    token = body?.payload?.token;
+    if (!token)
+      throw new Error(`Sign-in for the API tests failed (HTTP ${r.status()})`);
+  } else {
+    token = savedToken();
+    if (!token)
+      throw new Error(
+        'API tests need E2E_USER and E2E_PASS, or a saved session in e2e/.auth/admin.json'
+      );
+  }
   return request.newContext({
     extraHTTPHeaders: { Authorization: `Bearer ${token}` }
   });

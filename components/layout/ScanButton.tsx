@@ -135,6 +135,7 @@ export default function ScanButton() {
     <div className="flex flex-1 flex-col items-center justify-end pb-1.5">
       <button
         type="button"
+        data-testid="scan-button"
         aria-label={t('ckin.holdTip')}
         onPointerDown={down}
         onPointerUp={up}

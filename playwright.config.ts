@@ -3,6 +3,8 @@ import { defineConfig } from '@playwright/test';
 // Runs against the already-running dev servers (Next.js :3000, Spring Boot :8088) using the installed Chrome.
 export default defineConfig({
   testDir: './e2e',
+  // these have their own configs (computer audit, Android WebView, phone browser): see test:e2e:all
+  testIgnore: [/web-audit\.spec\.ts/, /webview\.spec\.ts/],
   timeout: 120_000,
   expect: { timeout: 30_000 },
   workers: 1,

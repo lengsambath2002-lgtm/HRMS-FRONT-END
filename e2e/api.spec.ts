@@ -5,7 +5,7 @@ let api: APIRequestContext;
 test.beforeAll(async () => {
   api = await apiAs();
 });
-test.afterAll(async () => api.dispose());
+test.afterAll(async () => api?.dispose());
 
 test.describe('API', () => {
   test('the company department list loads (nested units come back as plain JSON)', async () => {

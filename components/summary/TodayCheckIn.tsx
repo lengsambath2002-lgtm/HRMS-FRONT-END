@@ -1,10 +1,13 @@
 'use client';
 import React, { useEffect, useState } from 'react';
-import { Login, Logout, Timer1 } from 'iconsax-react';
+import { Login, Logout, Mobile, Timer1 } from 'iconsax-react';
 import { myCheckIn, MyCheckIn } from '@/backend/checkin';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { usePunch } from '@/hooks/usePunch';
 import { cn } from '@/lib/utils';
+import { Skeleton } from '@/components/ui/skeleton';
+import { formatDate } from '@/lib/i18n/tableKm';
+import { usePhone } from '@/lib/device';
 
 const hhmm = (t?: string) => (t ? t.slice(0, 5) : '');
 const minutesOf = (t?: string) => {
@@ -13,11 +16,15 @@ const minutesOf = (t?: string) => {
   return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : null;
 };
 
-/** Summary card: today's check in / check out and time worked (checking in is the Scan button). */
+/**
+ * Summary card: today's check in / check out and time worked. On a phone, checking in is the Scan
+ * button in the tab bar; on a computer the card points to the phone app (rules in lib/device.ts).
+ */
 export default function TodayCheckIn() {
   // reload after a check-in / check-out from the Scan button
   const version = usePunch((s) => s.version);
   const { t, lang } = useI18n();
+  const phone = usePhone();
   const [me, setMe] = useState<MyCheckIn | null>(null);
   const [failed, setFailed] = useState(false);
   // set on the phone only (the server's clock and time zone differ), then every 30 s
@@ -63,11 +70,9 @@ export default function TodayCheckIn() {
           m: String(worked % 60).padStart(2, '0')
         });
 
-  const dateText = now?.toLocaleDateString(lang === 'km' ? 'km-KH' : 'en-GB', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long'
-  });
+  const dateText = now
+    ? formatDate(now, lang, { weekday: 'long', day: 'numeric', month: 'long' })
+    : undefined;
 
   const chip = {
     loading: null,
@@ -131,7 +136,7 @@ export default function TodayCheckIn() {
             {chip.text}
           </span>
         ) : (
-          <span className="h-6 w-20 animate-pulse rounded-full bg-gray-100 dark:bg-gray-800" />
+          <Skeleton className="h-6 w-20 shrink-0 rounded-full" />
         )}
       </div>
 
@@ -145,19 +150,30 @@ export default function TodayCheckIn() {
               <Icon size={13} color="currentColor" />
               {label}
             </p>
-            <p
-              className={cn(
-                'mt-0.5 text-lg font-semibold tabular-nums',
-                value === '—'
-                  ? 'text-gray-300 dark:text-gray-600'
-                  : 'text-gray-900 dark:text-white'
-              )}
-            >
-              {state === 'loading' ? '…' : value}
-            </p>
+            {state === 'loading' ? (
+              <Skeleton className="mb-1 mt-1.5 h-5 w-12" />
+            ) : (
+              <p
+                className={cn(
+                  'mt-0.5 text-lg font-semibold tabular-nums',
+                  value === '—'
+                    ? 'text-gray-300 dark:text-gray-600'
+                    : 'text-gray-900 dark:text-white'
+                )}
+              >
+                {value}
+              </p>
+            )}
           </div>
         ))}
       </div>
+
+      {phone === false && (
+        <p className="mt-3 flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+          <Mobile size={14} color="currentColor" />
+          {t('device.checkInOnPhone')}
+        </p>
+      )}
     </section>
   );
 }

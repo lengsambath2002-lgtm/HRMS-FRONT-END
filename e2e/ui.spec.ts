@@ -48,10 +48,11 @@ test.describe('UI', () => {
     await open(page, '/');
     const strip = page.getByTestId('today-checkin');
     await expect(strip).toBeVisible();
-    await expect(strip).toContainText(/not checked in yet|Checked in/);
+    await expect(strip).toContainText(/Not checked in|Working|Done for today/);
     await expect(strip.locator('a[href="/checkin"]')).toHaveCount(0);
     await expect(strip).toContainText('Check in with the phone app');
     await expect(page.locator('nav a[href="/checkin"]')).toHaveCount(0);
+    await expect(page.getByTestId('scan-button')).toHaveCount(0);
     await page.goto('/checkin');
     await expect(
       page.getByRole('heading', { name: 'Check in from the phone app' })
@@ -74,10 +75,12 @@ test.describe('UI', () => {
     ).toBeVisible();
     await p.goto('/admin/leavems');
     await expect(p.getByText('Use a computer for this')).toHaveCount(0);
+    // on a phone: checking in is the hold-to-scan button in the tab bar; the card is status only
     await p.goto('/');
-    await expect(
-      p.getByTestId('today-checkin').locator('a[href="/checkin"]')
-    ).toContainText(/Check (in|out)/);
+    const card = p.getByTestId('today-checkin');
+    await expect(card).toContainText(/Not checked in|Working|Done for today/);
+    await expect(card).not.toContainText('Check in with the phone app');
+    await expect(p.getByTestId('scan-button')).toBeVisible();
     await ctx.close();
   });
 
