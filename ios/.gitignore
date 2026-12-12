@@ -14,3 +14,4 @@ App/App/config.xml
 
 # Recreated by `npx cap sync`
 App/CapApp-SPM/symlinks/
+App/build-device/
