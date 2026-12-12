@@ -1,0 +1,25 @@
+import type { CapacitorConfig } from '@capacitor/cli';
+
+// The app is a WebView that loads the deployed CO-HR site.
+// Change CAP_SERVER_URL to point a build at another deployment.
+const serverUrl =
+  process.env.CAP_SERVER_URL ?? 'https://hrms-front-end-lac.vercel.app';
+
+const config: CapacitorConfig = {
+  appId: 'com.cohr.app',
+  appName: 'CO-HR',
+  // Shown only if the site can't be loaded (offline fallback).
+  webDir: 'mobile/www',
+  server: {
+    url: serverUrl,
+    cleartext: false
+  },
+  ios: {
+    contentInset: 'never'
+  },
+  android: {
+    allowMixedContent: false
+  }
+};
+
+export default config;
