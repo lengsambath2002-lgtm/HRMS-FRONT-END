@@ -2,20 +2,44 @@ apply plugin: 'com.android.application'
 
 def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
 def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def androidxCredentialsVersion = '1.3.0'
+def googleIdVersion = '1.1.1'
 def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
 def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+// Google sign-in (GoogleSignInBridge.java) asks for ID tokens for the WEB OAuth client ID, the one the
+// backend checks (app.auth.google.client-id). Taken from, in order: env COHR_GOOGLE_WEB_CLIENT_ID,
+// gradle property cohrGoogleWebClientId, then GOOGLE_CLIENT_ID in the site's .env. Empty = feature off.
+// A client ID is public, not a secret.
+def googleWebClientId = {
+    def v = System.getenv('COHR_GOOGLE_WEB_CLIENT_ID') ?: project.findProperty('cohrGoogleWebClientId')
+    if (v) return v.toString().trim()
+    def envFile = rootProject.file('../.env')
+    if (envFile.exists()) {
+        def line = envFile.readLines().find { it.trim().startsWith('GOOGLE_CLIENT_ID=') }
+        if (line) {
+            v = line.substring(line.indexOf('=') + 1).trim().replaceAll(/^["']|["']$/, '')
+            if (v && v != 'CHANGE_ME') return v
+        }
+    }
+    return ''
+}()
+
 android {
     namespace = "com.cohr.app"
     compileSdk = rootProject.ext.compileSdkVersion
+    buildFeatures {
+        resValues = true   // google_web_client_id below
+    }
     defaultConfig {
         applicationId "com.cohr.app"
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode 1
         versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        resValue "string", "google_web_client_id", googleWebClientId
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
@@ -36,6 +60,10 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
+    // Native Google sign-in (GoogleSignInBridge.java)
+    implementation "androidx.credentials:credentials:$androidxCredentialsVersion"
+    implementation "androidx.credentials:credentials-play-services-auth:$androidxCredentialsVersion"
+    implementation "com.google.android.libraries.identity.googleid:googleid:$googleIdVersion"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

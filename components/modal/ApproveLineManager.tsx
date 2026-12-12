@@ -12,9 +12,9 @@ import {
   TableColumn,
   TableBody,
   TableRow,
-  TableCell,
-  Spinner
+  TableCell
 } from '@nextui-org/react';
+import { Skeleton } from '@/components/ui/skeleton';
 import Image from 'next/image';
 import { toast } from 'react-hot-toast';
 import { UpdateEmplModal, type User } from './UpdateEmplModal';
@@ -279,18 +279,20 @@ export default function ApprovalModal({
 
                 <TableBody>
                   {isFetchingManagers ? (
-                    <TableRow>
-                      <TableCell className="text-center">
-                        <div className="flex items-center justify-center py-4">
-                          <div
-                            className="h-6 w-6 animate-spin rounded-full border-b-2 border-blue-600"
-                            aria-hidden
-                          />
-                        </div>
-                      </TableCell>
-                      <TableCell>-</TableCell>
-                      <TableCell>-</TableCell>
-                    </TableRow>
+                    // manager rows while the current list loads
+                    [0, 1].map((i) => (
+                      <TableRow key={`loading-${i}`} aria-busy="true">
+                        <TableCell>
+                          <Skeleton className="h-4 w-6" />
+                        </TableCell>
+                        <TableCell>
+                          <Skeleton className="h-4 w-40" />
+                        </TableCell>
+                        <TableCell>
+                          <Skeleton className="h-8 w-28 rounded-lg" />
+                        </TableCell>
+                      </TableRow>
+                    ))
                   ) : selectedManagers.length === 0 ? (
                     <TableRow>
                       <TableCell className="text-center text-gray-500">

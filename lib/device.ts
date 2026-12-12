@@ -30,6 +30,17 @@ export function usePhone(): boolean | null {
   return phone;
 }
 
+/**
+ * True inside the CO-HR mobile app (the site in a WebView); false in any browser, and on the server
+ * and first render. Use it to hide what makes no sense in the app, such as "download the app" or
+ * browser web push (WebViews have no Push API).
+ */
+export function useInApp(): boolean {
+  const [inApp, setInApp] = useState(false);
+  useEffect(() => setInApp(isEmbeddedWebView()), []);
+  return inApp;
+}
+
 /** Menu labels of screens that are set up on a computer (hidden on phones). */
 export const DESKTOP_ONLY_MENUS = new Set([
   'snp',

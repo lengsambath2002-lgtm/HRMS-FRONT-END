@@ -108,9 +108,8 @@ export async function getUserRequestById(userId: string) {
 export async function getSession() {
   try {
     const tid = localStorage.getItem('tid');
-    if (!tid) {
-      throw new Error('No authentication token found');
-    }
+    // signed out (sign-in and sign-up pages): no session, and nothing wrong
+    if (!tid) return null;
     // several components ask for the session while a page loads: one request per token, shared for 10 s
     return await sharedRequest(
       `session:${tid}`,

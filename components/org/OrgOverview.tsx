@@ -1,6 +1,5 @@
 'use client';
 import React, { useEffect, useState } from 'react';
-import { Spinner } from '@nextui-org/react';
 import toast from 'react-hot-toast';
 import { errorMessage } from '@/backend/management';
 import {
@@ -16,6 +15,7 @@ import {
 } from '@/backend/org';
 import { EmptyState, PersonAvatar, StatCard, UnitTypeIcon } from './common';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { PanelSkeleton, StatCardsSkeleton } from '@/components/ui/skeletons';
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -64,8 +64,16 @@ export default function OrgOverview({ goTo }: { goTo: (tab: string) => void }) {
 
   if (!summary) {
     return (
-      <div className="flex justify-center py-20">
-        <Spinner />
+      <div className="space-y-4">
+        <StatCardsSkeleton
+          count={6}
+          className="grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6"
+        />
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+          <PanelSkeleton rows={4} />
+          <PanelSkeleton rows={4} />
+          <PanelSkeleton rows={4} />
+        </div>
       </div>
     );
   }

@@ -6,6 +6,7 @@ import {
   unsubscribeFromWebPush
 } from '@/backend/notification';
 import { getServiceWorkerPath } from '@/lib/utils';
+import { isEmbeddedWebView } from '@/lib/appBridge';
 
 type WebPushError = string | null;
 
@@ -24,7 +25,9 @@ export const useWebPush = () => {
       setIsSupported(false);
       return;
     }
+    // The mobile app's WebView cannot receive web push even where the APIs exist
     const supported =
+      !isEmbeddedWebView() &&
       'serviceWorker' in navigator &&
       'PushManager' in window &&
       'Notification' in window;

@@ -20,9 +20,10 @@ import {
   ZoomIn,
   ZoomOut,
   Download,
-  Maximize2,
-  Loader2
+  Maximize2
 } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Loading, SkeletonLines } from '@/components/ui/skeletons';
 
 /** Returns true if url is our API (requires auth); need to fetch with token to show thumbnail. */
 function isApiUrl(url: string): boolean {
@@ -113,7 +114,7 @@ function ImageAttachment({
         className="flex h-24 w-24 flex-col items-center justify-center gap-1 rounded-lg border border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-800/50"
       >
         {loading ? (
-          <Loader2 className="h-6 w-6 shrink-0 animate-spin text-gray-400" />
+          <Skeleton className="h-full w-full rounded-lg" />
         ) : (
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -484,7 +485,7 @@ function ImageViewerOverlay({
               onLoad={handleImageLoad}
             />
           ) : isApi ? (
-            <div className="h-12 w-12 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+            <Skeleton className="h-[60vh] w-[min(80vw,48rem)] rounded-lg bg-white/10" />
           ) : null}
         </div>
         <button
@@ -610,12 +611,18 @@ export default function AnnouncementDetailModal({
         </DialogHeader>
 
         {isLoading ? (
-          <div className="flex h-full min-h-[200px] items-center justify-center">
-            <div
-              className="h-6 w-6 animate-spin rounded-full border-b-2 border-blue-600"
-              aria-hidden
-            />
-          </div>
+          // same layout as the loaded post: author row, title, text
+          <Loading className="px-6 pb-4 pt-3">
+            <div className="flex items-center gap-3 border-b border-gray-100 pb-4 dark:border-gray-800">
+              <Skeleton className="h-9 w-9 shrink-0 rounded-full" />
+              <div className="flex-1 space-y-2">
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className="h-3 w-24" />
+              </div>
+            </div>
+            <Skeleton className="mt-4 h-6 w-2/3" />
+            <SkeletonLines lines={4} className="mt-4" />
+          </Loading>
         ) : error ? (
           <div className="px-8 py-12">
             <p className="text-center text-sm text-red-500 dark:text-red-400">

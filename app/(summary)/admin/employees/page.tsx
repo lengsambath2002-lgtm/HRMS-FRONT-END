@@ -22,9 +22,9 @@ import {
   Dropdown,
   DropdownItem,
   DropdownMenu,
-  DropdownTrigger,
-  Spinner
+  DropdownTrigger
 } from '@nextui-org/react';
+import { ListSkeleton } from '@/components/ui/skeletons';
 import toast from 'react-hot-toast';
 import {
   Add,
@@ -548,8 +548,8 @@ export default function EmployeesPage() {
             aria-label={t('emp.employeesTable')}
           >
             {loading && visible.length === 0 ? (
-              <li className="flex justify-center py-8">
-                <Spinner />
+              <li>
+                <ListSkeleton rows={5} />
               </li>
             ) : visible.length === 0 ? (
               <li className="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
@@ -600,53 +600,60 @@ export default function EmployeesPage() {
             )}
           </ul>
           <div className="hidden md:block">
-            <Table aria-label={t('emp.employeesTable')} removeWrapper isStriped>
-              <TableHeader>
-                <TableColumn>{t('emp.col.name')}</TableColumn>
-                <TableColumn>{t('emp.col.id')}</TableColumn>
-                <TableColumn>{t('emp.col.department')}</TableColumn>
-                <TableColumn>{t('emp.col.position')}</TableColumn>
-                <TableColumn>{t('emp.col.role')}</TableColumn>
-                <TableColumn>{t('emp.col.login')}</TableColumn>
-                <TableColumn align="end"> </TableColumn>
-              </TableHeader>
-              <TableBody
-                isLoading={loading}
-                loadingContent={<Spinner />}
-                emptyContent={loading ? ' ' : t('emp.noMatch')}
+            {loading && visible.length === 0 ? (
+              <ListSkeleton rows={6} columns={7} />
+            ) : (
+              <Table
+                aria-label={t('emp.employeesTable')}
+                removeWrapper
+                isStriped
               >
-                {visible.map((e) => (
-                  <TableRow
-                    key={e.id}
-                    className={e.activeStatus === 'N' ? 'opacity-60' : ''}
-                  >
-                    <TableCell>
-                      <div className="font-medium">{e.fullName}</div>
-                      <div className="text-xs text-gray-500">{e.email}</div>
-                    </TableCell>
-                    <TableCell>
-                      <div>{e.userId}</div>
-                      {e.employeeNo && (
-                        <div className="text-xs text-gray-500">
-                          {t('emp.numberShort', { n: e.employeeNo })}
-                        </div>
-                      )}
-                    </TableCell>
-                    <TableCell>{e.departmentName || '-'}</TableCell>
-                    <TableCell>{e.position || '-'}</TableCell>
-                    <TableCell>{e.roleName || '-'}</TableCell>
-                    <TableCell>
-                      <StatusPill
-                        status={
-                          e.activeStatus === 'N' ? 'DISABLED' : e.loginStatus
-                        }
-                      />
-                    </TableCell>
-                    <TableCell>{actionsMenu(e)}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                <TableHeader>
+                  <TableColumn>{t('emp.col.name')}</TableColumn>
+                  <TableColumn>{t('emp.col.id')}</TableColumn>
+                  <TableColumn>{t('emp.col.department')}</TableColumn>
+                  <TableColumn>{t('emp.col.position')}</TableColumn>
+                  <TableColumn>{t('emp.col.role')}</TableColumn>
+                  <TableColumn>{t('emp.col.login')}</TableColumn>
+                  <TableColumn align="end"> </TableColumn>
+                </TableHeader>
+                <TableBody
+                  isLoading={loading}
+                  emptyContent={loading ? ' ' : t('emp.noMatch')}
+                >
+                  {visible.map((e) => (
+                    <TableRow
+                      key={e.id}
+                      className={e.activeStatus === 'N' ? 'opacity-60' : ''}
+                    >
+                      <TableCell>
+                        <div className="font-medium">{e.fullName}</div>
+                        <div className="text-xs text-gray-500">{e.email}</div>
+                      </TableCell>
+                      <TableCell>
+                        <div>{e.userId}</div>
+                        {e.employeeNo && (
+                          <div className="text-xs text-gray-500">
+                            {t('emp.numberShort', { n: e.employeeNo })}
+                          </div>
+                        )}
+                      </TableCell>
+                      <TableCell>{e.departmentName || '-'}</TableCell>
+                      <TableCell>{e.position || '-'}</TableCell>
+                      <TableCell>{e.roleName || '-'}</TableCell>
+                      <TableCell>
+                        <StatusPill
+                          status={
+                            e.activeStatus === 'N' ? 'DISABLED' : e.loginStatus
+                          }
+                        />
+                      </TableCell>
+                      <TableCell>{actionsMenu(e)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
           </div>
         </Tab>
 
@@ -664,51 +671,58 @@ export default function EmployeesPage() {
             </a>
             {t('emp.deptMovedAfter')}
           </div>
-          <Table aria-label={t('emp.departmentsTable')} removeWrapper isStriped>
-            <TableHeader>
-              <TableColumn>{t('emp.col.name')}</TableColumn>
-              <TableColumn>{t('emp.col.code')}</TableColumn>
-              <TableColumn>{t('emp.col.employees')}</TableColumn>
-              <TableColumn align="end"> </TableColumn>
-            </TableHeader>
-            <TableBody
-              isLoading={loading}
-              loadingContent={<Spinner />}
-              emptyContent={loading ? ' ' : t('emp.noDepartments')}
+          {loading && departments.length === 0 ? (
+            <ListSkeleton rows={5} columns={4} />
+          ) : (
+            <Table
+              aria-label={t('emp.departmentsTable')}
+              removeWrapper
+              isStriped
             >
-              {departments.map((d) => (
-                <TableRow key={d.id}>
-                  <TableCell className="font-medium">{d.name}</TableCell>
-                  <TableCell className="font-mono text-xs">
-                    {d.departmentCode}
-                  </TableCell>
-                  <TableCell>{memberCount[d.id] || 0}</TableCell>
-                  <TableCell>
-                    <div className="flex justify-end gap-1">
-                      <Button
-                        isIconOnly
-                        size="sm"
-                        variant="light"
-                        aria-label={t('common.edit')}
-                        onPress={() => openDept(d)}
-                      >
-                        <Edit2 size="16" color="#596AF4" />
-                      </Button>
-                      <Button
-                        isIconOnly
-                        size="sm"
-                        variant="light"
-                        aria-label={t('common.delete')}
-                        onPress={() => removeDept(d)}
-                      >
-                        <Trash size="16" color="#DC2626" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              <TableHeader>
+                <TableColumn>{t('emp.col.name')}</TableColumn>
+                <TableColumn>{t('emp.col.code')}</TableColumn>
+                <TableColumn>{t('emp.col.employees')}</TableColumn>
+                <TableColumn align="end"> </TableColumn>
+              </TableHeader>
+              <TableBody
+                isLoading={loading}
+                emptyContent={loading ? ' ' : t('emp.noDepartments')}
+              >
+                {departments.map((d) => (
+                  <TableRow key={d.id}>
+                    <TableCell className="font-medium">{d.name}</TableCell>
+                    <TableCell className="font-mono text-xs">
+                      {d.departmentCode}
+                    </TableCell>
+                    <TableCell>{memberCount[d.id] || 0}</TableCell>
+                    <TableCell>
+                      <div className="flex justify-end gap-1">
+                        <Button
+                          isIconOnly
+                          size="sm"
+                          variant="light"
+                          aria-label={t('common.edit')}
+                          onPress={() => openDept(d)}
+                        >
+                          <Edit2 size="16" color="#596AF4" />
+                        </Button>
+                        <Button
+                          isIconOnly
+                          size="sm"
+                          variant="light"
+                          aria-label={t('common.delete')}
+                          onPress={() => removeDept(d)}
+                        >
+                          <Trash size="16" color="#DC2626" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
         </Tab>
         <Tab key="accounts" title={t('emp.tabAccounts')}>
           {access?.accounts !== false && tab === 'accounts' && (

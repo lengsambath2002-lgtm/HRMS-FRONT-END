@@ -8,8 +8,7 @@ import {
   ModalBody,
   ModalContent,
   ModalFooter,
-  ModalHeader,
-  Spinner
+  ModalHeader
 } from '@nextui-org/react';
 import toast from 'react-hot-toast';
 import { Edit2 } from 'iconsax-react';
@@ -23,6 +22,7 @@ import {
 } from '@/backend/leaveBalances';
 import { PersonAvatar } from '@/components/org/common';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { ListSkeleton } from '@/components/ui/skeletons';
 
 type Cell = {
   entitled: number | null;
@@ -206,9 +206,7 @@ export default function LeaveBalancesTable({
   return (
     <>
       {!data ? (
-        <div className="flex justify-center py-16">
-          <Spinner />
-        </div>
+        <ListSkeleton rows={6} columns={6} />
       ) : (
         <div className="space-y-3">
           {!data.started && (

@@ -19,6 +19,7 @@ import {
 import { errorMessage } from '@/backend/management';
 import { refreshDevicePendingCount } from '@/lib/deviceRefresh';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { formatDateTime } from '@/lib/i18n/tableKm';
 
 type Device = {
   id: number;
@@ -128,15 +129,7 @@ export default function DeviceSignins() {
   };
 
   const when = (iso?: string) =>
-    iso
-      ? new Date(iso).toLocaleString(lang === 'km' ? 'km-KH' : 'en-GB', {
-          day: 'numeric',
-          month: 'short',
-          year: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit'
-        })
-      : '—';
+    iso ? formatDateTime(new Date(iso), lang) : '—';
 
   const badge = (d: Device) => {
     const s = statusOf(d);

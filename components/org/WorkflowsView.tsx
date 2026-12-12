@@ -12,7 +12,6 @@ import {
   ModalHeader,
   Select,
   SelectItem,
-  Spinner,
   Switch
 } from '@nextui-org/react';
 import toast from 'react-hot-toast';
@@ -47,6 +46,7 @@ import {
   UnitTypeIcon
 } from './common';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { PanelSkeleton } from '@/components/ui/skeletons';
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -131,8 +131,9 @@ export default function WorkflowsView({ canEdit }: { canEdit: boolean }) {
 
   if (!workflows) {
     return (
-      <div className="flex justify-center py-20">
-        <Spinner />
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <PanelSkeleton rows={4} />
+        <PanelSkeleton rows={3} />
       </div>
     );
   }

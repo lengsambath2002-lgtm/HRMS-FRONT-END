@@ -13,6 +13,7 @@ import { updateAnnualLeaveBalanceMultiple } from '@/backend/leaveManage';
 import { showToast } from '@/backend/leaveManage';
 import { listUserMoreDetail } from '@/backend/userManage';
 import { Loader2, Minus, Plus } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
 import toast from 'react-hot-toast';
 
 interface SetAnnualLeaveModalProps {
@@ -180,9 +181,14 @@ export const SetAnnualLeaveModal = ({
 
                   {/* Number Display */}
                   <div className="w-12 text-center">
-                    <span className="text-lg font-medium text-gray-900 dark:text-white">
-                      {annualLeaveDays}
-                    </span>
+                    {/* the current balance is still loading */}
+                    {isLoadingBalance ? (
+                      <Skeleton className="mx-auto h-6 w-8" />
+                    ) : (
+                      <span className="text-lg font-medium text-gray-900 dark:text-white">
+                        {annualLeaveDays}
+                      </span>
+                    )}
                   </div>
 
                   {/* Increase Button */}

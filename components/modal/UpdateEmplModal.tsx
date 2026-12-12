@@ -13,8 +13,7 @@ import {
   TableBody,
   TableRow,
   TableCell,
-  Pagination,
-  Spinner
+  Pagination
 } from '@nextui-org/react';
 import React, { useEffect, useState } from 'react';
 import type { Key } from '@react-types/shared';
@@ -23,6 +22,7 @@ import { showToast } from '@/backend/leaveManage';
 import { SearchIcon } from 'lucide-react';
 import { Input } from '@nextui-org/react';
 import { errorMessage } from '@/backend/management';
+import { ListSkeleton } from '@/components/ui/skeletons';
 export interface User {
   id: number;
   name: string;
@@ -138,7 +138,7 @@ export const UpdateEmplModal = ({
           </div>
           <ModalBody>
             {loading ? (
-              <Spinner />
+              <ListSkeleton rows={5} columns={5} />
             ) : (
               <>
                 <Table aria-label={tx('User list')}>

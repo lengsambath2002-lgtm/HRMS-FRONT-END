@@ -330,3 +330,16 @@ export function formatDate(
   if (opts.year) parts.push(String(date.getFullYear()));
   return parts.join(' ');
 }
+
+/** "12 Dec 2026, 18:54" in the app language (24-hour time), Khmer-safe like formatDate. */
+export function formatDateTime(date: Date, lang: string): string {
+  const day = formatDate(date, lang, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric'
+  });
+  const time = `${String(date.getHours()).padStart(2, '0')}:${String(
+    date.getMinutes()
+  ).padStart(2, '0')}`;
+  return `${day}, ${time}`;
+}

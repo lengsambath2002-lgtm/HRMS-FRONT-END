@@ -2,7 +2,8 @@
 import { tx } from '@/lib/i18n/tableKm';
 import { confirmAction } from '@/components/ui/confirm';
 import Image from 'next/image';
-import { Button, Spinner } from '@nextui-org/react';
+import { Button } from '@nextui-org/react';
+import { DetailSkeleton } from '@/components/ui/skeletons';
 import React, { useEffect, useState } from 'react';
 import { listUserMoreDetail } from '@/backend/userManage';
 import { errorMessage as apiErrorMessage } from '@/backend/management';
@@ -524,12 +525,7 @@ export default function UserManagementDetail({ param: { id, userType } }: any) {
   return (
     <>
       {loading ? (
-        <div className="flex h-screen items-center justify-center">
-          <div
-            className="h-2 w-2 animate-spin rounded-full border-b-2 border-blue-600"
-            aria-hidden
-          />
-        </div>
+        <DetailSkeleton lines={8} />
       ) : (
         <div className="">
           {/* Header */}

@@ -9,6 +9,7 @@ import { useRouter } from 'next/navigation';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { KM_MONTHS } from '@/lib/i18n/tableKm';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
 
 // Helper function to pluralize 'time' based on count
 const pluralize = (count: number, singular: string, plural: string) =>
@@ -28,10 +29,14 @@ const AttendanceCard = ({
   year,
   onYearChange,
   attendancePenalty,
-  penaltyMode = 1
+  penaltyMode = 1,
+  loading = false
 }: any) => {
   const router = useRouter();
   const { t, lang } = useI18n();
+  // while the numbers load: a placeholder of the same height instead of a misleading 0
+  const num = (node: React.ReactNode, width = 'w-20') =>
+    loading ? <Skeleton className={`my-1 h-5 ${width}`} /> : node;
   const [currentMonth, setCurrentMonth] = useState(
     propCurrentMonth || new Date()
   );
@@ -150,27 +155,37 @@ const AttendanceCard = ({
               <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500">
                 {t('sumc.total')}
               </p>
-              <p className="text-lg font-semibold uppercase tabular-nums text-[#596AF4] dark:text-[#7B8CF7]">
-                {entitlement ?? 0} {t('sumc.days')}
-              </p>
+              {num(
+                <p className="text-lg font-semibold uppercase tabular-nums text-[#596AF4] dark:text-[#7B8CF7]">
+                  {entitlement ?? 0} {t('sumc.days')}
+                </p>
+              )}
             </div>
             <div className="space-y-0.5 text-right">
               <p className="text-[11px] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500">
                 {t('sumc.remaining')}
               </p>
-              <p className="text-lg font-semibold uppercase tabular-nums text-[#596AF4] dark:text-[#7B8CF7]">
-                {remaining ?? 0} {t('sumc.days')}
-              </p>
+              <div className="flex justify-end">
+                {num(
+                  <p className="text-lg font-semibold uppercase tabular-nums text-[#596AF4] dark:text-[#7B8CF7]">
+                    {remaining ?? 0} {t('sumc.days')}
+                  </p>
+                )}
+              </div>
             </div>
           </div>
           <div className="h-px bg-gray-200 dark:bg-gray-700" />
-          <p className="text-xs text-gray-600 dark:text-gray-400">
-            {getLeaveSummaryText(
-              displayYear,
-              takenValue,
-              lang === 'km' ? title : title.toLowerCase()
-            )}
-          </p>
+          {loading ? (
+            <Skeleton className="h-3.5 w-3/4" />
+          ) : (
+            <p className="text-xs text-gray-600 dark:text-gray-400">
+              {getLeaveSummaryText(
+                displayYear,
+                takenValue,
+                lang === 'km' ? title : title.toLowerCase()
+              )}
+            </p>
+          )}
           {/* only when there is one, and say where it comes from */}
           {/* Deduct: already taken off Remaining. Warn: counted, the balance is not reduced. */}
           {!!attendancePenalty &&
@@ -241,32 +256,43 @@ const AttendanceCard = ({
             <p className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500">
               {t('sumc.hoursAccumulated')}
             </p>
-            <p className="whitespace-nowrap text-base font-semibold uppercase tabular-nums text-[#596AF4] dark:text-[#7B8CF7] sm:text-lg">
-              {entitlement ?? 0} {t('sumc.hours')}
-            </p>
+            {num(
+              <p className="whitespace-nowrap text-base font-semibold uppercase tabular-nums text-[#596AF4] dark:text-[#7B8CF7] sm:text-lg">
+                {entitlement ?? 0} {t('sumc.hours')}
+              </p>
+            )}
           </div>
           <div className="min-w-0 space-y-0.5 text-right">
             <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500">
               {t('sumc.remaining')}
             </p>
             {/* a duration such as "12 hours 0 minutes" may wrap on a phone instead of running off the card */}
-            <p className="text-base font-semibold uppercase tabular-nums leading-tight text-[#596AF4] dark:text-[#7B8CF7] sm:text-lg">
-              {remaining ?? 0}
-            </p>
+            <div className="flex justify-end">
+              {num(
+                <p className="text-base font-semibold uppercase tabular-nums leading-tight text-[#596AF4] dark:text-[#7B8CF7] sm:text-lg">
+                  {remaining ?? 0}
+                </p>,
+                'w-12'
+              )}
+            </div>
           </div>
         </div>
         <div className="h-px bg-gray-200 dark:bg-gray-700" />
-        {takenValue !== undefined && (
-          <p className="text-xs text-gray-600 dark:text-gray-400">
-            {t('sumc.used')}{' '}
-            <span className="font-bold text-amber-600 dark:text-amber-400">
-              {takenValue ?? 0}
-            </span>
-            {/* a duration ("2 hours 30 minutes") needs no "times" after it */}
-            {typeof takenValue === 'number'
-              ? ` ${t(takenValue === 1 ? 'sumc.time' : 'sumc.times')}`
-              : ''}
-          </p>
+        {loading ? (
+          <Skeleton className="h-3.5 w-1/3" />
+        ) : (
+          takenValue !== undefined && (
+            <p className="text-xs text-gray-600 dark:text-gray-400">
+              {t('sumc.used')}{' '}
+              <span className="font-bold text-amber-600 dark:text-amber-400">
+                {takenValue ?? 0}
+              </span>
+              {/* a duration ("2 hours 30 minutes") needs no "times" after it */}
+              {typeof takenValue === 'number'
+                ? ` ${t(takenValue === 1 ? 'sumc.time' : 'sumc.times')}`
+                : ''}
+            </p>
+          )
         )}
       </CardContent>
     </Card>

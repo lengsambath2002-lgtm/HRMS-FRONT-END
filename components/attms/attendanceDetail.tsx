@@ -32,9 +32,10 @@ import {
   DropdownTrigger,
   DropdownMenu,
   DropdownItem,
-  Tooltip,
-  Spinner
+  Tooltip
 } from '@nextui-org/react';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Loading } from '@/components/ui/skeletons';
 import { ChevronDownIconbold } from '../tables/table/ChevronDownIcon';
 import { DatePickerWithRange } from '../datecustom/calendar';
 import { DateRange } from 'react-day-picker';
@@ -554,6 +555,7 @@ export default function AttendanceDetail({
                     <Input
                       isClearable
                       placeholder={tx('Search...')}
+                      aria-label={tx('Search...')}
                       variant="bordered"
                       classNames={{
                         base: 'max-w-full',
@@ -729,14 +731,26 @@ export default function AttendanceDetail({
                 isStriped
                 bottomContent={
                   isLoadingFetchData ? (
-                    <div className="flex min-h-[200px] flex-col items-center justify-center gap-3 py-12">
-                      <div className="flex h-full min-h-[200px] items-center justify-center">
+                    // table rows while the days load (the header stays above)
+                    <Loading className="divide-y divide-gray-100 dark:divide-gray-800">
+                      {Array.from({ length: 8 }).map((_, r) => (
                         <div
-                          className="h-6 w-6 animate-spin rounded-full border-b-2 border-blue-600"
-                          aria-hidden
-                        />
-                      </div>
-                    </div>
+                          key={r}
+                          className="flex items-center gap-6 px-3 py-3"
+                        >
+                          {Array.from({ length: 8 }).map((_, c) => (
+                            <Skeleton
+                              key={c}
+                              className={
+                                c === 0
+                                  ? 'h-4 flex-1'
+                                  : 'h-4 max-w-[70%] flex-1'
+                              }
+                            />
+                          ))}
+                        </div>
+                      ))}
+                    </Loading>
                   ) : (
                     <></>
                   )

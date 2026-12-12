@@ -11,8 +11,7 @@ import {
   ModalFooter,
   ModalHeader,
   Select,
-  SelectItem,
-  Spinner
+  SelectItem
 } from '@nextui-org/react';
 import toast from 'react-hot-toast';
 import {
@@ -74,6 +73,7 @@ import ScheduleKindsDialog, {
   kindLabel
 } from '@/components/schedules/ScheduleKindsDialog';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { ListSkeleton, StatCardsSkeleton } from '@/components/ui/skeletons';
 
 const TABS: OpsTab[] = [
   {
@@ -391,7 +391,7 @@ function SchedulesGrid({
   onShowPeople: (id: number) => void;
 }) {
   const { t } = useI18n();
-  if (!overview) return <Spinner className="m-6" />;
+  if (!overview) return <StatCardsSkeleton count={3} />;
 
   const makeDefault = async (s: Schedule) => {
     try {
@@ -582,7 +582,7 @@ function PeopleTable({
     }
   };
 
-  if (!people) return <Spinner className="m-6" />;
+  if (!people) return <ListSkeleton rows={6} columns={4} />;
   const allPicked = shown.length > 0 && shown.every((p) => picked.has(p.id));
 
   return (

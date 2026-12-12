@@ -4,6 +4,10 @@ import React from 'react';
 import { Button } from '@/components/ui/button';
 
 export default function TermsAndConditionsPage() {
+  // this page has no top bar, which sets the tab title elsewhere
+  React.useEffect(() => {
+    document.title = 'Terms and Conditions · CO-HR';
+  }, []);
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Main Content */}

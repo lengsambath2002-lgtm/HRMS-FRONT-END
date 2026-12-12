@@ -21,6 +21,7 @@ import {
 } from '@/backend/announcements';
 import { uploadFile, buildFileUrl } from '@/backend/files';
 import { toast } from 'react-hot-toast';
+import { FormSkeleton } from '@/components/ui/skeletons';
 
 function parseBool(
   value: unknown,
@@ -209,12 +210,7 @@ export default function AnnouncementFormDialog({
         </DialogHeader>
 
         {isEdit && isLoading ? (
-          <div className="flex h-full min-h-[200px] items-center justify-center">
-            <div
-              className="h-6 w-6 animate-spin rounded-full border-b-2 border-blue-600"
-              aria-hidden
-            />
-          </div>
+          <FormSkeleton fields={4} buttons={false} className="px-6 py-4" />
         ) : (
           <div className="custom-scroll flex-1 overflow-y-auto px-6 py-4">
             <form

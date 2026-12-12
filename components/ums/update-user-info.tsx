@@ -19,8 +19,7 @@ import {
   Input,
   ModalHeader,
   Select,
-  SelectItem,
-  Spinner
+  SelectItem
 } from '@nextui-org/react';
 import { DateValue } from '@react-types/datepicker';
 import { useState, useRef } from 'react';
@@ -32,6 +31,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { getAssetPath } from '@/lib/utils';
 import TimePicker from '@/components/ui/time-picker';
 import { Loader2 } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
 
 interface UpdateUserDialogProps {
   isOpen: boolean;
@@ -1795,7 +1795,7 @@ const UpdateUserDialog: React.FC<UpdateUserDialogProps> = ({
                       <div className="">
                         <Label className="mb-1 block text-xs">Work type</Label>
                         {isLoadingWorkTypes ? (
-                          <Spinner size="sm" />
+                          <Skeleton className="h-8 w-full rounded-lg" />
                         ) : (
                           <Select
                             items={workTypes}

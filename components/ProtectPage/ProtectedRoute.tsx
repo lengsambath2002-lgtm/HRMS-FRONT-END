@@ -8,6 +8,7 @@ import LoadingModal from '@/app/loading/page';
 import { getSession } from '@/backend/ihttp';
 import { showToast } from '@/backend/leaveManage';
 import { useSessionManagement } from '@/backend/userSessionLMS';
+import { RouteSkeleton } from '@/components/ui/skeletons';
 
 const ProtectedRoute = (WrappedComponent: any) => {
   const ComponentWithAuth = (props: any) => {
@@ -135,8 +136,9 @@ const ProtectedRoute = (WrappedComponent: any) => {
 
         {/* Show loading while checking authentication */}
         {isLoading || sessionLoading ? (
-          <div className="flex min-h-screen items-center justify-center">
-            <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-gray-900"></div>
+          // the page's skeleton below the top bar, instead of a spinner on a blank screen
+          <div className="h-screen overflow-hidden pt-[calc(4rem+env(safe-area-inset-top))]">
+            <RouteSkeleton />
           </div>
         ) : (
           /* Render wrapped component if authenticated */

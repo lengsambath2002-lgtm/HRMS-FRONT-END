@@ -5,7 +5,7 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import Header from '@/components/layout/header';
 import { getServerSession } from 'next-auth/next';
-import { authOptions } from './api/auth/[...nextauth]/route';
+import { authOptions } from '@/lib/authOptions';
 import ConditionalHeader from '../components/layout/ConditionalHeader';
 import NextTopLoader from 'nextjs-toploader';
 import { ConfirmHost } from '@/components/ui/confirm';

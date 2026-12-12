@@ -10,8 +10,7 @@ import {
   ModalFooter,
   ModalHeader,
   Select,
-  SelectItem,
-  Spinner
+  SelectItem
 } from '@nextui-org/react';
 import toast from 'react-hot-toast';
 import { Add, Edit2, TickCircle, Trash } from 'iconsax-react';
@@ -23,6 +22,8 @@ import {
   scheduleKinds
 } from '@/backend/schedules';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Loading } from '@/components/ui/skeletons';
 
 export const kindLabel = (
   k: Pick<ScheduleKind, 'name' | 'basis'> | null | undefined,
@@ -164,9 +165,12 @@ export default function ScheduleKindsDialog({
         </ModalHeader>
         <ModalBody className="gap-2">
           {!kinds ? (
-            <div className="flex justify-center py-8">
-              <Spinner />
-            </div>
+            // one row per kind
+            <Loading className="space-y-2">
+              {[0, 1, 2].map((i) => (
+                <Skeleton key={i} className="h-[60px] w-full rounded-xl" />
+              ))}
+            </Loading>
           ) : (
             kinds.map((k) =>
               edit?.id === k.id ? (

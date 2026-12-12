@@ -2,12 +2,7 @@
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { calendarOfDepartment } from '@/backend/leave';
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
-import {
-  Spinner,
-  DateRangePicker,
-  Select,
-  SelectItem
-} from '@nextui-org/react';
+import { DateRangePicker, Select, SelectItem } from '@nextui-org/react';
 import {
   format,
   startOfWeek,
@@ -23,6 +18,8 @@ import { DateValue, parseDate } from '@internationalized/date';
 import { RangeValue } from '@react-types/shared';
 import Image from 'next/image';
 import no_data from '@/public/no_data.svg';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Loading } from '@/components/ui/skeletons';
 interface LeaveItem {
   user: {
     fullName: string;
@@ -358,11 +355,18 @@ export default function CalendarListComponent() {
     return (
       <div className="flex h-full min-h-0 w-full flex-col rounded-2xl bg-white p-4 shadow-md dark:border dark:bg-transparent lg:p-5">
         {filter}
-        <div
-          className={`flex flex-1 items-center justify-center py-12 ${contentMinHeight}`}
-        >
-          <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-gray-900"></div>
-        </div>
+        {/* rows like the loaded list: name, then dates */}
+        <Loading className={`mt-3 flex-1 space-y-1 ${contentMinHeight}`}>
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div
+              key={i}
+              className="space-y-2 border-l-4 border-gray-100 py-2.5 pl-3 dark:border-gray-800"
+            >
+              <Skeleton className={i % 2 ? 'h-4 w-1/2' : 'h-4 w-2/3'} />
+              <Skeleton className="h-3 w-40" />
+            </div>
+          ))}
+        </Loading>
       </div>
     );
   }

@@ -502,15 +502,24 @@ const AddOverTime = ({
             </DialogTitle>
 
             <Popover open={isShowDuration} onOpenChange={setIsShowDuration}>
+              {/* hover with a mouse, tap on a touch screen. Pointer events, not mouse events: a tap
+                  also fires a fake mouseenter, which opened the hint just before the tap closed it. */}
               <PopoverTrigger
                 asChild
-                onMouseEnter={() => setIsShowDuration(true)}
-                onMouseLeave={() => setIsShowDuration(false)}
+                onPointerEnter={(e) =>
+                  e.pointerType === 'mouse' && setIsShowDuration(true)
+                }
+                onPointerLeave={(e) =>
+                  e.pointerType === 'mouse' && setIsShowDuration(false)
+                }
               >
-                <InfoCircle
-                  size="20"
-                  className="cursor-pointer text-gray-400 hover:text-[#596AF4]"
-                />
+                <button
+                  type="button"
+                  aria-label={t('rf.otDayHint')}
+                  className="rounded-full p-0.5 text-gray-400 hover:text-[#596AF4]"
+                >
+                  <InfoCircle size="20" />
+                </button>
               </PopoverTrigger>
 
               <PopoverContent
@@ -518,13 +527,18 @@ const AddOverTime = ({
                 align="start"
                 sideOffset={6}
                 alignOffset={-8}
-                onMouseEnter={() => setIsShowDuration(true)}
-                onMouseLeave={() => setIsShowDuration(false)}
-                className="relative w-fit rounded-lg border bg-white px-3 py-2 text-sm shadow-md"
+                collisionPadding={12}
+                onPointerEnter={(e) =>
+                  e.pointerType === 'mouse' && setIsShowDuration(true)
+                }
+                onPointerLeave={(e) =>
+                  e.pointerType === 'mouse' && setIsShowDuration(false)
+                }
+                className="relative w-fit max-w-[280px] rounded-lg border bg-white px-3 py-2 text-sm shadow-md"
               >
                 <div className="absolute -top-1.5 left-4 h-3 w-3 rotate-45 border-l border-t bg-white" />
-                <span className="whitespace-nowrap dark:bg-background dark:text-white">
-                  0.125 for 1h if you work 8h/day
+                <span className="dark:bg-background dark:text-white">
+                  {t('rf.otDayHint')}
                 </span>
               </PopoverContent>
             </Popover>
@@ -723,8 +737,9 @@ const AddOverTime = ({
                       height={16}
                       className="dark:invert"
                     />
+                    {/* in working days (1 h = 0.125 day); the hours are shown next to it */}
                     <span className="text-sm text-gray-500 dark:text-white">
-                      {duration}
+                      {t('rf.otDays', { n: duration })}
                     </span>
                   </div>
 
@@ -753,7 +768,7 @@ const AddOverTime = ({
 
                             // Invalid range: end before start → show 0, consistent with duration "0.00"
                             if (endDate <= startDate) {
-                              return '0 hours 0 minutes';
+                              return t('rf.otHoursMinutes', { h: 0, m: 0 });
                             }
 
                             const diffMs =
@@ -762,9 +777,12 @@ const AddOverTime = ({
                             const hours = Math.floor(diffMinutes / 60);
                             const minutes = Math.floor(diffMinutes % 60);
 
-                            return `${hours} hours ${minutes} minutes`;
+                            return t('rf.otHoursMinutes', {
+                              h: hours,
+                              m: minutes
+                            });
                           })()
-                        : '0 hours 0 minutes'}
+                        : t('rf.otHoursMinutes', { h: 0, m: 0 })}
                     </p>
                   </div>
                 </div>

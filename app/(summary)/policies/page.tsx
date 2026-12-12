@@ -2,7 +2,7 @@
 import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Button, Input, Spinner } from '@nextui-org/react';
+import { Button, Input } from '@nextui-org/react';
 import { Book1, Edit2, Printer, SearchNormal1 } from 'iconsax-react';
 import PageHeader from '@/components/management/PageHeader';
 import { listPolicies, Policy } from '@/backend/policies';
@@ -13,13 +13,41 @@ import {
 } from '@/components/policies/policyText';
 import PolicyDocument from '@/components/policies/PolicyDocument';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Loading, SkeletonLines } from '@/components/ui/skeletons';
 
 /** Company policies for everyone: the published ones as documents, grouped by category. */
 export default function PoliciesPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense
+      fallback={
+        <div className="px-5 py-5">
+          <PoliciesSkeleton />
+        </div>
+      }
+    >
       <Policies />
     </Suspense>
+  );
+}
+
+/** While loading: the policy list on the left, a document on the right. */
+function PoliciesSkeleton() {
+  return (
+    <Loading className="grid grid-cols-1 gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
+      <div className="space-y-3">
+        <Skeleton className="h-8 w-full rounded-xl" />
+        <Skeleton className="h-3 w-24" />
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} className="h-12 w-full rounded-xl" />
+        ))}
+      </div>
+      <div className="mx-auto w-full max-w-3xl space-y-4 rounded-2xl border border-gray-100 bg-white p-6 dark:border-gray-800 dark:bg-gray-900">
+        <Skeleton className="h-7 w-1/2" />
+        <Skeleton className="h-4 w-1/3" />
+        <SkeletonLines lines={8} />
+      </div>
+    </Loading>
   );
 }
 
@@ -120,9 +148,7 @@ function Policies() {
         />
       </div>
       {!items ? (
-        <div className="flex justify-center py-20">
-          <Spinner />
-        </div>
+        <PoliciesSkeleton />
       ) : !items.length ? (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-gray-200 bg-white py-16 text-center dark:border-gray-700 dark:bg-gray-900">
           <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50">

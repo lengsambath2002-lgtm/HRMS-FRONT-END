@@ -12,6 +12,18 @@
 #   public *;
 #}
 
+# window.CoHRApp.googleSignIn() is only called from the page's JavaScript (GoogleSignInBridge.java)
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+-keepattributes JavascriptInterface
+
+# Credential Manager finds its Play Services provider by reflection
+-if class androidx.credentials.CredentialManager
+-keep class androidx.credentials.playservices.** {
+  *;
+}
+
 # Uncomment this to preserve the line number information for
 # debugging stack traces.
 #-keepattributes SourceFile,LineNumberTable

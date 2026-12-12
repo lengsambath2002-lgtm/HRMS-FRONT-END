@@ -21,6 +21,8 @@ import { updateToken } from '@/backend/ihttp';
 import { MANAGED_LABELS, useMyAccessState } from '@/hooks/useNavAccess';
 import { useBranding } from '@/hooks/useBranding';
 import { DESKTOP_ONLY_MENUS, usePhone } from '@/lib/device';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Loading } from '@/components/ui/skeletons';
 
 type SidebarProps = {
   className?: string;
@@ -249,11 +251,8 @@ export default function Sidebar({ className }: SidebarProps) {
       )}
     >
       {!brand ? (
-        <div
-          className={cn(
-            'animate-pulse rounded-lg bg-gray-200',
-            min ? 'h-10 w-10' : 'h-9 w-36'
-          )}
+        <Skeleton
+          className={cn('rounded-lg', min ? 'h-10 w-10' : 'h-9 w-36')}
         />
       ) : min ? (
         brand.icon ? (
@@ -333,14 +332,25 @@ export default function Sidebar({ className }: SidebarProps) {
 
         <div className="flex-1 overflow-y-auto px-3 py-4">
           {isLoading ? (
-            <div className="space-y-2">
-              {[0, 1, 2, 3, 4].map((i) => (
+            // menu rows like DashboardNav: icon, then the label when the menu is open
+            <Loading className="space-y-0.5">
+              {[0, 1, 2, 3, 4, 5].map((i) => (
                 <div
                   key={i}
-                  className="h-10 w-full animate-pulse rounded-lg bg-gray-100"
-                />
+                  className={cn(
+                    'flex h-10 items-center gap-3 px-3',
+                    isMinimized && 'justify-center px-0'
+                  )}
+                >
+                  <Skeleton className="h-5 w-5 shrink-0" />
+                  {!isMinimized && (
+                    <Skeleton
+                      className={cn('h-3.5', i % 2 ? 'w-24' : 'w-32')}
+                    />
+                  )}
+                </div>
               ))}
-            </div>
+            </Loading>
           ) : (
             <DashboardNav items={shownNavItems} isMinimized={isMinimized} />
           )}

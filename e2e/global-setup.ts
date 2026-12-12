@@ -1,12 +1,19 @@
 import { chromium, FullConfig } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 
 /** Signs in once and saves the session for every test. Credentials come from E2E_USER / E2E_PASS. */
 export default async function globalSetup(config: FullConfig) {
   const base = config.projects[0].use.baseURL!;
   const user = process.env.E2E_USER;
   const pass = process.env.E2E_PASS;
-  if (!user || !pass) throw new Error('Set E2E_USER and E2E_PASS');
+  if (!user || !pass) {
+    // no credentials: reuse the session saved by an earlier run, if there is one
+    if (existsSync('e2e/.auth/admin.json')) {
+      console.log('E2E_USER/E2E_PASS not set: reusing e2e/.auth/admin.json');
+      return;
+    }
+    throw new Error('Set E2E_USER and E2E_PASS');
+  }
   mkdirSync('e2e/.auth', { recursive: true });
   const browser = await chromium.launch({ channel: 'chrome' });
   const page = await browser.newPage();

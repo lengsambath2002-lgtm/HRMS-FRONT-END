@@ -21,6 +21,7 @@ import { buildFileUrl, uploadFile } from '@/backend/files';
 import { errorMessage } from '@/backend/management';
 import { confirmAction } from '@/components/ui/confirm';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { DetailSkeleton } from '@/components/ui/skeletons';
 import { fmtDay } from '@/lib/listFormat';
 
 const CONTACT = [
@@ -151,13 +152,8 @@ export default function MyProfile() {
 
   if (loading)
     return (
-      <div className="space-y-3 p-5">
-        {[0, 1, 2].map((i) => (
-          <div
-            key={i}
-            className="h-24 animate-pulse rounded-2xl bg-gray-100 dark:bg-gray-800"
-          />
-        ))}
+      <div className="h-full overflow-hidden px-4 py-5 sm:px-5">
+        <DetailSkeleton lines={8} />
       </div>
     );
 

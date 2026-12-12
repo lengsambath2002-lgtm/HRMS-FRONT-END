@@ -10,7 +10,6 @@ import {
   ModalContent,
   ModalFooter,
   ModalHeader,
-  Spinner,
   Switch,
   Textarea
 } from '@nextui-org/react';
@@ -25,6 +24,7 @@ import {
   updateCompanyLeaveType
 } from '@/backend/management';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { PanelSkeleton } from '@/components/ui/skeletons';
 
 type Draft = {
   id?: string;
@@ -129,12 +129,7 @@ export default function CompanyLeaveTypes() {
   };
 
   if (error) return <p className="text-sm text-red-500">{error}</p>;
-  if (!rows)
-    return (
-      <div className="flex justify-center py-10">
-        <Spinner />
-      </div>
-    );
+  if (!rows) return <PanelSkeleton rows={4} />;
 
   return (
     <div className="flex flex-col gap-3">

@@ -6,7 +6,6 @@ import {
   Input,
   Select,
   SelectItem,
-  Spinner,
   Table,
   TableBody,
   TableCell,
@@ -14,6 +13,7 @@ import {
   TableHeader,
   TableRow
 } from '@nextui-org/react';
+import { ListSkeleton } from '@/components/ui/skeletons';
 import toast from 'react-hot-toast';
 import {
   Company,
@@ -125,48 +125,53 @@ export default function PlatformAdmins({
         </Button>
       </div>
 
-      <Table aria-label="Platform admins" removeWrapper isStriped>
-        <TableHeader>
-          <TableColumn>NAME</TableColumn>
-          <TableColumn>LOGIN ID</TableColumn>
-          <TableColumn>COMPANY</TableColumn>
-          <TableColumn>LAST SIGN-IN</TableColumn>
-          <TableColumn align="end"> </TableColumn>
-        </TableHeader>
-        <TableBody
-          isLoading={loading}
-          loadingContent={<Spinner />}
-          emptyContent={loading ? ' ' : 'No platform admins.'}
-        >
-          {admins.map((a) => (
-            <TableRow key={`${a.orgId}:${a.userId}`}>
-              <TableCell>
-                <div className="font-medium">
-                  {a.fullName || a.userId}{' '}
-                  {a.me && <span className="text-xs text-gray-500">(you)</span>}
-                </div>
-                <div className="text-xs text-gray-500">{a.email}</div>
-              </TableCell>
-              <TableCell className="font-mono text-xs">{a.userId}</TableCell>
-              <TableCell>{a.companyName || a.orgId}</TableCell>
-              <TableCell>{fmt(a.lastLoginAt)}</TableCell>
-              <TableCell>
-                <div className="flex justify-end">
-                  <Button
-                    size="sm"
-                    color="danger"
-                    variant="light"
-                    isDisabled={busy || admins.length <= 1}
-                    onPress={() => remove(a)}
-                  >
-                    Remove
-                  </Button>
-                </div>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+      {loading && admins.length === 0 ? (
+        <ListSkeleton rows={3} columns={5} />
+      ) : (
+        <Table aria-label="Platform admins" removeWrapper isStriped>
+          <TableHeader>
+            <TableColumn>NAME</TableColumn>
+            <TableColumn>LOGIN ID</TableColumn>
+            <TableColumn>COMPANY</TableColumn>
+            <TableColumn>LAST SIGN-IN</TableColumn>
+            <TableColumn align="end"> </TableColumn>
+          </TableHeader>
+          <TableBody
+            isLoading={loading}
+            emptyContent={loading ? ' ' : 'No platform admins.'}
+          >
+            {admins.map((a) => (
+              <TableRow key={`${a.orgId}:${a.userId}`}>
+                <TableCell>
+                  <div className="font-medium">
+                    {a.fullName || a.userId}{' '}
+                    {a.me && (
+                      <span className="text-xs text-gray-500">(you)</span>
+                    )}
+                  </div>
+                  <div className="text-xs text-gray-500">{a.email}</div>
+                </TableCell>
+                <TableCell className="font-mono text-xs">{a.userId}</TableCell>
+                <TableCell>{a.companyName || a.orgId}</TableCell>
+                <TableCell>{fmt(a.lastLoginAt)}</TableCell>
+                <TableCell>
+                  <div className="flex justify-end">
+                    <Button
+                      size="sm"
+                      color="danger"
+                      variant="light"
+                      isDisabled={busy || admins.length <= 1}
+                      onPress={() => remove(a)}
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
     </div>
   );
 }

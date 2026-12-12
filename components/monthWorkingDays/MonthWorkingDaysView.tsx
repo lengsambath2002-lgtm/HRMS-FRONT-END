@@ -26,7 +26,8 @@ import {
   DropdownItem
 } from '@nextui-org/react';
 import { Pagination } from '@/components/pagination/Pagination';
-import { Loader2, Lightbulb, Save, Trash2 } from 'lucide-react';
+import { Lightbulb, Save, Trash2 } from 'lucide-react';
+import { ListSkeleton } from '@/components/ui/skeletons';
 import Image from 'next/image';
 import toast from 'react-hot-toast';
 import {
@@ -244,12 +245,7 @@ export default function MonthWorkingDaysView({
     <div className="w-full space-y-6 pt-2">
       <div className="custom-scroll sticky-header-table rounded-lg border shadow-sm">
         {loading ? (
-          <div className="flex justify-center py-12">
-            <div
-              className="h-6 w-6 animate-spin rounded-full border-b-2 border-blue-600"
-              aria-hidden
-            />
-          </div>
+          <ListSkeleton rows={6} columns={4} bare />
         ) : (
           <Table
             aria-label="Month working days"

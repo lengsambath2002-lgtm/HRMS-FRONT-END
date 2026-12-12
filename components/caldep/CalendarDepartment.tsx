@@ -5,7 +5,8 @@ import { useEffect, useState, useRef, useCallback } from 'react';
 import FullCalendar from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import { useSidebar } from '@/hooks/useSidebar';
-import { Spinner } from '@nextui-org/react';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Loading } from '@/components/ui/skeletons';
 import { useTheme } from 'next-themes';
 import { showToast } from '@/backend/leaveManage';
 import { errorMessage } from '@/backend/management';
@@ -345,12 +346,17 @@ const CalendarDepartment = ({
       style={{ height: `${calendarHeight}px` }}
     >
       {isLoadingFetchData && (
-        <div className="absolute inset-0 z-10 flex items-center justify-center bg-white dark:bg-background">
-          <div
-            className="h-6 w-6 animate-spin rounded-full border-b-2 border-blue-600"
-            aria-hidden
-          />
-        </div>
+        // the month grid (weekday names, then 5 weeks) while events load
+        <Loading className="absolute inset-0 z-10 bg-white p-1 dark:bg-background">
+          <div className="grid h-full grid-cols-7 grid-rows-[auto_repeat(5,1fr)] gap-1.5">
+            {Array.from({ length: 7 }).map((_, i) => (
+              <Skeleton key={`h${i}`} className="mx-auto my-1 h-3 w-8" />
+            ))}
+            {Array.from({ length: 35 }).map((_, i) => (
+              <Skeleton key={i} className="h-full w-full rounded-lg" />
+            ))}
+          </div>
+        </Loading>
       )}
       <div className="holiday-calendar h-full w-full dark:bg-background">
         <FullCalendar

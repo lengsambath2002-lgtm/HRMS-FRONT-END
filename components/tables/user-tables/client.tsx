@@ -30,7 +30,6 @@ import {
   ModalHeader,
   ModalBody,
   ModalFooter,
-  Spinner,
   user,
   Tooltip
 } from '@nextui-org/react';
@@ -129,7 +128,9 @@ import {
   toggleMultipleDevice
 } from '@/backend/attendances';
 import { DateValue, parseAbsoluteToLocal } from '@internationalized/date';
-import AttendanceScan from '@/app/attendance-scan/page';
+import AttendanceScan from '@/components/attendance/AttendanceScanModal';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Loading } from '@/components/ui/skeletons';
 import { cancelMyLeave, deleteFile, getFile } from '@/backend/leave';
 import CalendarDepartment from '@/components/caldep/CalendarDepartment';
 import FullCalendar from '@fullcalendar/react';
@@ -3639,13 +3640,13 @@ export const UserClient = ({
               return (
                 <div className="space-x-2">
                   <div
+                    // while approving / rejecting: dimmed and not clickable (no double taps)
                     className={`flex gap-2 ${
-                      approveLoading || rejecteLoading ? (
-                        <Loader2 className="h-5 w-5 animate-spin text-gray-500" />
-                      ) : (
-                        ''
-                      )
+                      approveLoading || rejecteLoading
+                        ? 'pointer-events-none opacity-50'
+                        : ''
                     }`}
+                    aria-busy={approveLoading || rejecteLoading}
                   >
                     <button
                       className="cursor-pointer transition hover:opacity-80"
@@ -5613,17 +5614,21 @@ export const UserClient = ({
     handleImportSalaryFile
   ]);
 
-  // Shared loading UI for table — border spinner style (animate-spin rounded-full border-b-2 border-blue-600)
+  // Shared loading UI for the tables: placeholder rows under the header
   const tableLoadingContent = React.useMemo(
     () => (
-      <div className="flex min-h-[200px] flex-col items-center justify-center gap-3 py-12">
-        <div className="flex h-full min-h-[200px] items-center justify-center">
-          <div
-            className="h-6 w-6 animate-spin rounded-full border-b-2 border-blue-600"
-            aria-hidden
-          />
-        </div>
-      </div>
+      <Loading className="divide-y divide-gray-100 dark:divide-gray-800">
+        {Array.from({ length: 8 }).map((_, r) => (
+          <div key={r} className="flex items-center gap-6 px-3 py-3">
+            {Array.from({ length: 6 }).map((_, c) => (
+              <Skeleton
+                key={c}
+                className={c === 0 ? 'h-4 flex-1' : 'h-4 max-w-[70%] flex-1'}
+              />
+            ))}
+          </div>
+        ))}
+      </Loading>
     ),
     []
   );

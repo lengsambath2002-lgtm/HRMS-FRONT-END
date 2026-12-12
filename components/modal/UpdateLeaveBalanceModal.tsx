@@ -6,14 +6,15 @@ import {
   ModalHeader,
   ModalBody,
   ModalFooter,
-  Button,
-  Spinner
+  Button
 } from '@nextui-org/react';
 import React, { useState, useEffect } from 'react';
 import { updateLeaveBalance } from '@/backend/leaveBalances';
 import { leavesTypes } from '@/backend/leave';
 import toast from 'react-hot-toast';
-import { Loader2, Minus, Plus } from 'lucide-react';
+import { Minus, Plus } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Loading } from '@/components/ui/skeletons';
 
 interface LeaveBalance {
   leave_type_id: string;
@@ -335,9 +336,18 @@ export const UpdateLeaveBalanceModal = ({
             <ModalBody>
               <div className="flex flex-col gap-4">
                 {isLoadingLeaveTypes ? (
-                  <div className="flex justify-center py-8">
-                    <Loader2 size="sm" />
-                  </div>
+                  // one row per leave type: name, then the - / number / + control
+                  <Loading className="flex flex-col gap-4">
+                    {Array.from({ length: 3 }).map((_, i) => (
+                      <div
+                        key={i}
+                        className="flex items-center justify-between rounded-lg bg-gray-50 p-4 dark:bg-gray-800"
+                      >
+                        <Skeleton className="h-4 w-28" />
+                        <Skeleton className="h-7 w-28" />
+                      </div>
+                    ))}
+                  </Loading>
                 ) : (
                   leaveTypesToDisplay.map((leaveTypeId) => {
                     const leaveTypeName = getLeaveTypeName(leaveTypeId);

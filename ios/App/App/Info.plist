@@ -52,6 +52,24 @@
 	<string>CO-HR uses your location to confirm you are at the workplace when you check in.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>CO-HR lets you choose a photo for your profile or attachments.</string>
+	<!-- Native Google sign-in (CapacitorView.swift). Set these build settings on the App target
+	     (Build Settings > + > Add User-Defined Setting); while empty, the feature is off:
+	     GOOGLE_IOS_CLIENT_ID   = the iOS OAuth client ID
+	     GOOGLE_WEB_CLIENT_ID   = the web OAuth client ID (GOOGLE_CLIENT_ID in the site's .env)
+	     GOOGLE_IOS_URL_SCHEME  = the iOS client ID reversed (com.googleusercontent.apps.xxxx) -->
+	<key>GIDClientID</key>
+	<string>$(GOOGLE_IOS_CLIENT_ID)</string>
+	<key>GIDServerClientID</key>
+	<string>$(GOOGLE_WEB_CLIENT_ID)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>$(GOOGLE_IOS_URL_SCHEME)</string>
+			</array>
+		</dict>
+	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
 </dict>

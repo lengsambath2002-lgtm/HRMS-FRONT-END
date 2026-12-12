@@ -11,7 +11,6 @@ import {
   ModalHeader,
   Select,
   SelectItem,
-  Spinner,
   Switch
 } from '@nextui-org/react';
 import toast from 'react-hot-toast';
@@ -37,6 +36,9 @@ import {
   saveMachine
 } from '@/backend/checkin';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Loading, PanelSkeleton } from '@/components/ui/skeletons';
+import { formatDateTime } from '@/lib/i18n/tableKm';
 
 const METHOD_META: Record<
   CheckInMethod,
@@ -81,11 +83,28 @@ export function MethodsPanel({
   const { t, lang } = useI18n();
   const [busy, setBusy] = useState<CheckInMethod | null>(null);
   const [revealed, setRevealed] = useState<Machine | null>(null);
+  // while loading: the three method cards, then the machines list
   if (!setup)
     return (
-      <div className="flex justify-center py-16">
-        <Spinner />
-      </div>
+      <Loading className="space-y-6">
+        <div className="grid gap-3 md:grid-cols-3">
+          {[0, 1, 2].map((i) => (
+            <div
+              key={i}
+              className="rounded-2xl border border-slate-200 p-4 dark:border-gray-800"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <Skeleton className="h-10 w-10 rounded-xl" />
+                <Skeleton className="h-5 w-10 rounded-full" />
+              </div>
+              <Skeleton className="mt-3 h-4 w-1/2" />
+              <Skeleton className="mt-2 h-3 w-full" />
+              <Skeleton className="mt-1.5 h-3 w-3/4" />
+            </div>
+          ))}
+        </div>
+        <PanelSkeleton rows={2} />
+      </Loading>
     );
 
   const toggle = async (m: CheckInMethod, on: boolean) => {
@@ -259,10 +278,7 @@ export function MethodsPanel({
                     <td className="px-4 py-3 text-slate-600 dark:text-gray-300">
                       {m.lastSeenAt ? (
                         <>
-                          {new Date(m.lastSeenAt).toLocaleString(
-                            lang === 'km' ? 'km-KH' : 'en-GB',
-                            { dateStyle: 'medium', timeStyle: 'short' }
-                          )}
+                          {formatDateTime(new Date(m.lastSeenAt), lang)}
                           <p className="text-xs text-slate-400">
                             {m.punchCount === 1
                               ? t('ckin.punchOne')

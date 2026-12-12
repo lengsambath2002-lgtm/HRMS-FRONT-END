@@ -15,13 +15,13 @@ import {
   TableRow,
   TableCell,
   Pagination,
-  Spinner,
   Input
 } from '@nextui-org/react';
 import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
-import { Loader2, SearchIcon } from 'lucide-react';
+import { SearchIcon } from 'lucide-react';
 import no_data from '@/public/no_data.svg';
+import { ListSkeleton } from '@/components/ui/skeletons';
 
 export interface User {
   id: number;
@@ -139,12 +139,7 @@ export const ListManagerModal = ({
           </div>
           <ModalBody>
             {loading ? (
-              <div className="flex items-center justify-center py-4">
-                <div
-                  className="h-6 w-6 animate-spin rounded-full border-b-2 border-blue-600"
-                  aria-hidden
-                />
-              </div>
+              <ListSkeleton rows={5} columns={5} />
             ) : filteredUsers.length === 0 ? (
               <div className="my-12 flex flex-col items-center justify-center gap-2">
                 <Image

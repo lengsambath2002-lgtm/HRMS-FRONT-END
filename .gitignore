@@ -56,3 +56,14 @@ e2e-report/
 # demo-mode dev server and test build folders
 /.next-mock/
 /.next-build/
+
+e2e-results-webview/
+e2e-report-webview/
+e2e-webview-screens/
+.playwright-cli/
+e2e-results-web/
+e2e-report-web/
+e2e-web-screens/
+e2e-results-mobileweb/
+e2e-report-mobileweb/
+e2e-mobileweb-screens/

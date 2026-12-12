@@ -5,6 +5,7 @@ import { Monitor, ShieldAlert, Smartphone } from 'lucide-react';
 import { isDesktopOnlyPath, isPhoneOnlyPath, usePhone } from '@/lib/device';
 import { useSidebar } from '@/hooks/useSidebar';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { RouteSkeleton } from '@/components/ui/skeletons';
 
 /**
  * The menu a management page belongs to. A user may open the page only if that menu is in their
@@ -68,11 +69,7 @@ export default function RouteAccessGuard({
   if (!needs) return <>{children}</>;
   if (!allowed) {
     // Roles are still loading: wait rather than start requests that may be refused.
-    return (
-      <div className="flex h-full items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-indigo-500 border-t-transparent" />
-      </div>
-    );
+    return <RouteSkeleton />;
   }
   if (needs.some((m) => allowed.has(m))) return <>{children}</>;
 

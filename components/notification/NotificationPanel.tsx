@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import {
   getNotifications,
   markNotificationRead,
@@ -21,6 +22,8 @@ import {
 import toast from 'react-hot-toast';
 import Image from 'next/image';
 import { getAssetPath } from '@/lib/utils';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Loading } from '@/components/ui/skeletons';
 import LeaveDetail from '../leave/leaveDetail';
 import { useRouter } from 'next/navigation';
 import OverTimeDetail from '../overTime/overTimeDetail';
@@ -798,317 +801,332 @@ export default function NotificationPanel() {
         )}
       </button>
 
-      {/* Notification Panel */}
-      {isOpen && (
-        <>
-          <div
-            className="fixed inset-0 z-[9998]"
-            onClick={() => setIsOpen(false)}
-          ></div>
-          <div
-            ref={panelRef}
-            role="dialog"
-            aria-label="Notifications"
-            // phones: full screen over the top bar and tab bar; larger screens: a panel under the header
-            className="fixed inset-0 z-[9999] flex h-[100dvh] w-full flex-col bg-white pt-[env(safe-area-inset-top)] transition-transform duration-300 dark:bg-background dark:text-white sm:inset-auto sm:right-0 sm:top-10 sm:mt-6 sm:h-[calc(100vh-4rem)] sm:w-[450px] sm:border-1 sm:border-gray-200 sm:pt-0 sm:shadow-lg sm:dark:border-gray-700"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Header: title, then search / mark all read / close */}
-            <div className="flex items-center gap-1 px-4 pb-2 pt-3">
-              <h3 className="flex-1 text-xl font-semibold tracking-tight">
-                {t('notif.title')}
-              </h3>
-              <button
-                type="button"
-                onClick={() =>
-                  isSearchOpen ? clearSearch() : setIsSearchOpen(true)
-                }
-                aria-label={t('notif.search')}
-                className={`rounded-full p-2 text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800 ${
-                  isSearchOpen ? 'bg-gray-100 dark:bg-gray-800' : ''
-                }`}
-              >
-                <Search className="h-5 w-5" />
-              </button>
-              <button
-                type="button"
-                onClick={markAllAsRead}
-                disabled={unreadCount === 0}
-                aria-label={t('notif.markAllRead')}
-                title={t('notif.markAllRead')}
-                className="rounded-full p-2 text-gray-600 hover:bg-gray-100 disabled:pointer-events-none disabled:opacity-40 dark:text-gray-300 dark:hover:bg-gray-800"
-              >
-                <CheckCheck className="h-5 w-5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsOpen(false)}
-                aria-label={t('notif.close')}
-                className="rounded-full p-2 text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
+      {/* Notification Panel. Rendered in <body>: inside the header it was trapped in the header's
+          stacking context, so the phone tab bar (z-20) covered it. z-40 = above the tab bar, below
+          the leave / overtime detail dialogs (z-50) that open from a notification. */}
+      {isOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <>
+            <div
+              className="fixed inset-0 z-40"
+              onClick={() => setIsOpen(false)}
+            ></div>
+            <div
+              ref={panelRef}
+              role="dialog"
+              aria-label="Notifications"
+              // phones: full screen over the top bar and tab bar; larger screens: a panel under the header
+              className="fixed inset-0 z-40 flex h-[100dvh] w-full flex-col bg-white pt-[env(safe-area-inset-top)] transition-transform duration-300 dark:bg-background dark:text-white sm:inset-auto sm:right-0 sm:top-10 sm:mt-6 sm:h-[calc(100vh-4rem)] sm:w-[450px] sm:border-1 sm:border-gray-200 sm:pt-0 sm:shadow-lg sm:dark:border-gray-700"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Header: title, then search / mark all read / close */}
+              <div className="flex items-center gap-1 px-4 pb-2 pt-3">
+                <h3 className="flex-1 text-xl font-semibold tracking-tight">
+                  {t('notif.title')}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() =>
+                    isSearchOpen ? clearSearch() : setIsSearchOpen(true)
+                  }
+                  aria-label={t('notif.search')}
+                  className={`rounded-full p-2 text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800 ${
+                    isSearchOpen ? 'bg-gray-100 dark:bg-gray-800' : ''
+                  }`}
+                >
+                  <Search className="h-5 w-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={markAllAsRead}
+                  disabled={unreadCount === 0}
+                  aria-label={t('notif.markAllRead')}
+                  title={t('notif.markAllRead')}
+                  className="rounded-full p-2 text-gray-600 hover:bg-gray-100 disabled:pointer-events-none disabled:opacity-40 dark:text-gray-300 dark:hover:bg-gray-800"
+                >
+                  <CheckCheck className="h-5 w-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  aria-label={t('notif.close')}
+                  className="rounded-full p-2 text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
 
-            {/* Search, or one row of filter pills */}
-            <div className="border-b border-gray-100 px-4 pb-3 dark:border-gray-800">
-              {isSearchOpen ? (
-                <div className="relative">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-                  <input
-                    type="search"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder={t('notif.searchPlaceholder')}
-                    autoFocus
-                    className="w-full rounded-full bg-gray-100 py-2 pl-9 pr-4 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-800 dark:text-white"
-                  />
-                </div>
-              ) : (
-                <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                  {/* read state: works with every category */}
-                  <div
-                    role="tablist"
-                    className="flex shrink-0 rounded-full bg-gray-100 p-0.5 dark:bg-gray-800"
-                  >
-                    {(['unread', 'all'] as const).map((tab) => {
-                      const on = activeTab === tab;
+              {/* Search, or one row of filter pills */}
+              <div className="border-b border-gray-100 px-4 pb-3 dark:border-gray-800">
+                {isSearchOpen ? (
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                    <input
+                      type="search"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder={t('notif.searchPlaceholder')}
+                      autoFocus
+                      className="w-full rounded-full bg-gray-100 py-2 pl-9 pr-4 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-800 dark:text-white"
+                    />
+                  </div>
+                ) : (
+                  <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    {/* read state: works with every category */}
+                    <div
+                      role="tablist"
+                      className="flex shrink-0 rounded-full bg-gray-100 p-0.5 dark:bg-gray-800"
+                    >
+                      {(['unread', 'all'] as const).map((tab) => {
+                        const on = activeTab === tab;
+                        return (
+                          <button
+                            key={tab}
+                            type="button"
+                            role="tab"
+                            aria-selected={on}
+                            onClick={() => {
+                              setActiveTab(tab);
+                              setHasUserSelectedTab(true);
+                            }}
+                            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium transition ${
+                              on
+                                ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-950 dark:text-white'
+                                : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'
+                            }`}
+                          >
+                            {tab === 'unread'
+                              ? t('notif.unread')
+                              : t('notif.all')}
+                            {tab === 'unread' && !!unreadHere && (
+                              <span className="rounded-full bg-red-500 px-1.5 text-[11px] font-semibold leading-[18px] text-white">
+                                {unreadHere > 99 ? '99+' : unreadHere}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <span
+                      className="h-5 w-px shrink-0 bg-gray-200 dark:bg-gray-700"
+                      aria-hidden
+                    />
+                    {/* category: tap again to show everything */}
+                    {(
+                      [
+                        { key: 'my-request', label: t('notif.myRequests') },
+                        { key: 'department', label: t('notif.department') }
+                      ] as const
+                    ).map((c) => {
+                      const on = activeFilter === c.key;
                       return (
                         <button
-                          key={tab}
+                          key={c.key}
                           type="button"
-                          role="tab"
-                          aria-selected={on}
-                          onClick={() => {
-                            setActiveTab(tab);
-                            setHasUserSelectedTab(true);
-                          }}
-                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium transition ${
+                          aria-pressed={on}
+                          onClick={() => setActiveFilter(on ? 'all' : c.key)}
+                          className={`shrink-0 rounded-full border px-3 py-1 text-sm font-medium transition ${
                             on
-                              ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-950 dark:text-white'
-                              : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'
+                              ? 'border-gray-900 bg-gray-900 text-white dark:border-white dark:bg-white dark:text-gray-900'
+                              : 'border-gray-200 text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800'
                           }`}
                         >
-                          {tab === 'unread'
-                            ? t('notif.unread')
-                            : t('notif.all')}
-                          {tab === 'unread' && !!unreadHere && (
-                            <span className="rounded-full bg-red-500 px-1.5 text-[11px] font-semibold leading-[18px] text-white">
-                              {unreadHere > 99 ? '99+' : unreadHere}
-                            </span>
-                          )}
+                          {c.label}
                         </button>
                       );
                     })}
                   </div>
-                  <span
-                    className="h-5 w-px shrink-0 bg-gray-200 dark:bg-gray-700"
-                    aria-hidden
-                  />
-                  {/* category: tap again to show everything */}
-                  {(
-                    [
-                      { key: 'my-request', label: t('notif.myRequests') },
-                      { key: 'department', label: t('notif.department') }
-                    ] as const
-                  ).map((c) => {
-                    const on = activeFilter === c.key;
-                    return (
-                      <button
-                        key={c.key}
-                        type="button"
-                        aria-pressed={on}
-                        onClick={() => setActiveFilter(on ? 'all' : c.key)}
-                        className={`shrink-0 rounded-full border px-3 py-1 text-sm font-medium transition ${
-                          on
-                            ? 'border-gray-900 bg-gray-900 text-white dark:border-white dark:bg-white dark:text-gray-900'
-                            : 'border-gray-200 text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800'
-                        }`}
-                      >
-                        {c.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+                )}
+              </div>
 
-            {/* List, grouped into Today and Earlier */}
-            <div
-              ref={scrollContainerRef}
-              className="custom-scroll flex-1 overflow-y-auto pb-[calc(5rem+env(safe-area-inset-bottom))] sm:pb-0"
-            >
-              {loading ? (
-                <div className="space-y-1 p-2">
-                  {[0, 1, 2].map((i) => (
-                    <div key={i} className="flex gap-3 p-2">
-                      <div className="h-11 w-11 animate-pulse rounded-full bg-gray-100 dark:bg-gray-800" />
-                      <div className="flex-1 space-y-2 py-1">
-                        <div className="h-3 w-2/3 animate-pulse rounded bg-gray-100 dark:bg-gray-800" />
-                        <div className="h-3 w-full animate-pulse rounded bg-gray-100 dark:bg-gray-800" />
+              {/* List, grouped into Today and Earlier */}
+              <div
+                ref={scrollContainerRef}
+                className="custom-scroll flex-1 overflow-y-auto pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-0"
+              >
+                {loading ? (
+                  // same shape as a notification row: icon, title + time, two text lines, status pill
+                  <Loading className="pt-3">
+                    {Array.from({ length: 5 }).map((_, i) => (
+                      <div key={i} className="flex items-start gap-3 px-4 py-3">
+                        <Skeleton className="h-11 w-11 shrink-0 rounded-full" />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-start gap-2">
+                            <Skeleton
+                              className={`h-4 ${i % 2 ? 'w-1/2' : 'w-2/3'}`}
+                            />
+                            <Skeleton className="ml-auto h-3 w-10 shrink-0" />
+                          </div>
+                          <Skeleton className="mt-2 h-3 w-full" />
+                          <Skeleton className="mt-1.5 h-3 w-4/5" />
+                          <Skeleton className="mt-2 h-5 w-16 rounded-full" />
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
-              ) : filteredNotifications.length === 0 ? (
-                <div className="flex min-h-[260px] flex-col items-center justify-center px-8 text-center">
-                  <span className="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-gray-100 text-gray-400 dark:bg-gray-800">
-                    {searchQuery ? (
-                      <Search className="h-6 w-6" />
-                    ) : (
-                      <BellOff className="h-6 w-6" />
-                    )}
-                  </span>
-                  <p className="font-medium text-gray-900 dark:text-white">
-                    {searchQuery
-                      ? t('notif.noResults')
-                      : activeTab === 'unread'
-                      ? t('notif.caughtUp')
-                      : t('notif.empty')}
-                  </p>
-                  {!searchQuery && activeTab === 'unread' && (
-                    <p className="mt-1 text-sm text-gray-500">
-                      {t('notif.caughtUpHint')}
+                    ))}
+                  </Loading>
+                ) : filteredNotifications.length === 0 ? (
+                  <div className="flex min-h-[260px] flex-col items-center justify-center px-8 text-center">
+                    <span className="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-gray-100 text-gray-400 dark:bg-gray-800">
+                      {searchQuery ? (
+                        <Search className="h-6 w-6" />
+                      ) : (
+                        <BellOff className="h-6 w-6" />
+                      )}
+                    </span>
+                    <p className="font-medium text-gray-900 dark:text-white">
+                      {searchQuery
+                        ? t('notif.noResults')
+                        : activeTab === 'unread'
+                        ? t('notif.caughtUp')
+                        : t('notif.empty')}
                     </p>
-                  )}
-                </div>
-              ) : (
-                <>
-                  {(['today', 'earlier'] as const).map((group) => {
-                    const items = filteredNotifications.filter((n) => {
-                      const d = n.createdDate ? new Date(n.createdDate) : null;
-                      const today = !!d && isValid(d) && isToday(d);
-                      return group === 'today' ? today : !today;
-                    });
-                    if (!items.length) return null;
-                    return (
-                      <section key={group}>
-                        <h4 className="px-4 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                          {group === 'today'
-                            ? t('notif.today')
-                            : t('notif.earlier')}
-                        </h4>
-                        {items.map((n) => {
-                          const when = n.createdDate
-                            ? formatNotificationRelativeTime(n.createdDate)
-                            : '';
-                          const dept = activeFilter === 'department';
-                          const heading = dept
-                            ? n.sender?.fullName || '—'
-                            : n.status === 'REQUEST'
-                            ? formatTypeStatus(n.type) ||
-                              n.type?.toLowerCase().replace(/_/g, ' ')
-                            : n.title;
-                          const body = dept
-                            ? [
-                                formatTypeStatus(n.type),
-                                n.startDate && n.endDate
-                                  ? `${format(
-                                      new Date(n.startDate),
-                                      'dd MMM'
-                                    )} – ${format(
-                                      new Date(n.endDate),
-                                      'dd MMM yyyy'
-                                    )}`
-                                  : ''
-                              ]
-                                .filter(Boolean)
-                                .join(' · ')
-                            : n.content;
-                          const showPhoto = dept || n.status === 'REQUEST';
-                          return (
-                            <button
-                              key={n.notificationId}
-                              type="button"
-                              // also marks it as read
-                              onClick={() => handleNotificationClick(n)}
-                              className={`relative flex w-full items-start gap-3 px-4 py-3 text-left transition hover:bg-gray-50 dark:hover:bg-gray-800/60 ${
-                                !n.isRead
-                                  ? 'bg-indigo-50/60 dark:bg-indigo-500/10'
-                                  : ''
-                              }`}
-                            >
-                              <span className="relative shrink-0">
-                                {showPhoto ? (
-                                  <img
-                                    src={
-                                      n.sender?.profilePhoto &&
-                                      n.sender.profilePhoto.trim() !== ''
-                                        ? n.sender.profilePhoto
-                                        : getAssetPath('/default_profile.png')
-                                    }
-                                    alt=""
-                                    className="h-11 w-11 rounded-full object-cover"
-                                  />
-                                ) : (
-                                  <span
-                                    className={`flex h-11 w-11 items-center justify-center rounded-full ${getBgColor(
-                                      n.type
-                                    )} dark:bg-gray-800`}
-                                  >
-                                    {getTypeIcon(n.type) || (
-                                      <Bell className="h-5 w-5 text-gray-500" />
-                                    )}
-                                  </span>
-                                )}
-                              </span>
-                              <span className="min-w-0 flex-1">
-                                <span className="flex items-start gap-2">
-                                  <span
-                                    className={`min-w-0 flex-1 text-sm leading-snug ${
-                                      n.isRead
-                                        ? 'text-gray-700 dark:text-gray-300'
-                                        : 'font-semibold text-gray-900 dark:text-white'
-                                    }`}
-                                  >
-                                    {heading}
-                                  </span>
-                                  <span className="shrink-0 pt-0.5 text-xs text-gray-400">
-                                    {when}
-                                  </span>
+                    {!searchQuery && activeTab === 'unread' && (
+                      <p className="mt-1 text-sm text-gray-500">
+                        {t('notif.caughtUpHint')}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    {(['today', 'earlier'] as const).map((group) => {
+                      const items = filteredNotifications.filter((n) => {
+                        const d = n.createdDate
+                          ? new Date(n.createdDate)
+                          : null;
+                        const today = !!d && isValid(d) && isToday(d);
+                        return group === 'today' ? today : !today;
+                      });
+                      if (!items.length) return null;
+                      return (
+                        <section key={group}>
+                          <h4 className="px-4 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                            {group === 'today'
+                              ? t('notif.today')
+                              : t('notif.earlier')}
+                          </h4>
+                          {items.map((n) => {
+                            const when = n.createdDate
+                              ? formatNotificationRelativeTime(n.createdDate)
+                              : '';
+                            const dept = activeFilter === 'department';
+                            const heading = dept
+                              ? n.sender?.fullName || '—'
+                              : n.status === 'REQUEST'
+                              ? formatTypeStatus(n.type) ||
+                                n.type?.toLowerCase().replace(/_/g, ' ')
+                              : n.title;
+                            const body = dept
+                              ? [
+                                  formatTypeStatus(n.type),
+                                  n.startDate && n.endDate
+                                    ? `${format(
+                                        new Date(n.startDate),
+                                        'dd MMM'
+                                      )} – ${format(
+                                        new Date(n.endDate),
+                                        'dd MMM yyyy'
+                                      )}`
+                                    : ''
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')
+                              : n.content;
+                            const showPhoto = dept || n.status === 'REQUEST';
+                            return (
+                              <button
+                                key={n.notificationId}
+                                type="button"
+                                // also marks it as read
+                                onClick={() => handleNotificationClick(n)}
+                                className={`relative flex w-full items-start gap-3 px-4 py-3 text-left transition hover:bg-gray-50 dark:hover:bg-gray-800/60 ${
+                                  !n.isRead
+                                    ? 'bg-indigo-50/60 dark:bg-indigo-500/10'
+                                    : ''
+                                }`}
+                              >
+                                <span className="relative shrink-0">
+                                  {showPhoto ? (
+                                    <img
+                                      src={
+                                        n.sender?.profilePhoto &&
+                                        n.sender.profilePhoto.trim() !== ''
+                                          ? n.sender.profilePhoto
+                                          : getAssetPath('/default_profile.png')
+                                      }
+                                      alt=""
+                                      className="h-11 w-11 rounded-full object-cover"
+                                    />
+                                  ) : (
+                                    <span
+                                      className={`flex h-11 w-11 items-center justify-center rounded-full ${getBgColor(
+                                        n.type
+                                      )} dark:bg-gray-800`}
+                                    >
+                                      {getTypeIcon(n.type) || (
+                                        <Bell className="h-5 w-5 text-gray-500" />
+                                      )}
+                                    </span>
+                                  )}
                                 </span>
-                                {body && (
-                                  <span className="mt-0.5 line-clamp-2 block text-sm text-gray-500 dark:text-gray-400">
-                                    {body}
+                                <span className="min-w-0 flex-1">
+                                  <span className="flex items-start gap-2">
+                                    <span
+                                      className={`min-w-0 flex-1 text-sm leading-snug ${
+                                        n.isRead
+                                          ? 'text-gray-700 dark:text-gray-300'
+                                          : 'font-semibold text-gray-900 dark:text-white'
+                                      }`}
+                                    >
+                                      {heading}
+                                    </span>
+                                    <span className="shrink-0 pt-0.5 text-xs text-gray-400">
+                                      {when}
+                                    </span>
+                                  </span>
+                                  {body && (
+                                    <span className="mt-0.5 line-clamp-2 block text-sm text-gray-500 dark:text-gray-400">
+                                      {body}
+                                    </span>
+                                  )}
+                                  {n.status && !dept && (
+                                    <span
+                                      className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${statusPill(
+                                        n.status
+                                      )}`}
+                                    >
+                                      {t(`notif.status.${n.status}`) ===
+                                      `notif.status.${n.status}`
+                                        ? n.status.charAt(0) +
+                                          n.status.slice(1).toLowerCase()
+                                        : t(`notif.status.${n.status}`)}
+                                    </span>
+                                  )}
+                                </span>
+                                {/* unread shows as the tinted row; no dot (screen readers still hear it) */}
+                                {!n.isRead && (
+                                  <span className="sr-only">
+                                    {t('notif.unread')}
                                   </span>
                                 )}
-                                {n.status && !dept && (
-                                  <span
-                                    className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${statusPill(
-                                      n.status
-                                    )}`}
-                                  >
-                                    {t(`notif.status.${n.status}`) ===
-                                    `notif.status.${n.status}`
-                                      ? n.status.charAt(0) +
-                                        n.status.slice(1).toLowerCase()
-                                      : t(`notif.status.${n.status}`)}
-                                  </span>
-                                )}
-                              </span>
-                              {!n.isRead && (
-                                <span
-                                  className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-indigo-600 dark:bg-indigo-400"
-                                  aria-label={t('notif.unread')}
-                                />
-                              )}
-                            </button>
-                          );
-                        })}
-                      </section>
-                    );
-                  })}
-                  {isLoadingMore && (
-                    <div className="flex items-center justify-center py-4">
-                      <div className="h-6 w-6 animate-spin rounded-full border-b-2 border-indigo-600"></div>
-                    </div>
-                  )}
-                </>
-              )}
+                              </button>
+                            );
+                          })}
+                        </section>
+                      );
+                    })}
+                    {isLoadingMore && (
+                      <div className="flex items-center justify-center py-4">
+                        <div className="h-6 w-6 animate-spin rounded-full border-b-2 border-indigo-600"></div>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
             </div>
-          </div>
-        </>
-      )}
+          </>,
+          document.body
+        )}
       {/* Leave Detail Modal - type="leavems" so Approve/Reject buttons show for managers */}
       {selectedRequestId && selectedRequestType === 'leave' && (
         <LeaveDetail

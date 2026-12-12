@@ -6,6 +6,7 @@ import { orgTree, OrgUnit, UnitType } from '@/backend/org';
 import { UnitTypeIcon } from '@/components/org/common';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { YEARS } from './OpsShell';
+import { formatDate } from '@/lib/i18n/tableKm';
 
 export function SearchBox({
   value,
@@ -120,9 +121,8 @@ export function MonthSelect({
   onChange: (m: number) => void;
 }) {
   const { t, lang } = useI18n() as any;
-  const locale = lang === 'km' ? 'km-KH' : 'en-GB';
   const name = (m: number) =>
-    new Date(2024, m - 1, 1).toLocaleDateString(locale, { month: 'long' });
+    formatDate(new Date(2024, m - 1, 1), lang, { month: 'long' });
   return (
     <Select
       size="sm"

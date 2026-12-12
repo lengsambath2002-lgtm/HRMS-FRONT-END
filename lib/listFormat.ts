@@ -1,7 +1,9 @@
 /** Date and time formatting for the list pages, in the chosen language. */
 import type { Lang } from '@/lib/i18n/messages';
+import { formatDate } from '@/lib/i18n/tableKm';
 
-const locale = (lang: Lang | string) => (lang === 'km' ? 'km-KH' : 'en-GB');
+// Khmer goes through formatDate: Chrome and Android WebView have no Khmer date data and would
+// show US English ("Sat, Dec 12, 2026") for toLocaleDateString('km-KH').
 
 /** "2026-12-11" → a Date at local midnight (no time-zone shift). */
 export function parseDay(iso?: string | null): Date | null {
@@ -18,7 +20,7 @@ export function fmtDay(
 ) {
   const d = parseDay(iso);
   if (!d) return '—';
-  return d.toLocaleDateString(locale(lang), {
+  return formatDate(d, lang, {
     day: 'numeric',
     month: 'short',
     ...(withYear ? { year: 'numeric' } : {})
@@ -31,7 +33,7 @@ export function fmtWeekday(
   lang: Lang | string
 ) {
   const d = parseDay(iso);
-  return d ? d.toLocaleDateString(locale(lang), { weekday: 'short' }) : '';
+  return d ? formatDate(d, lang, { weekday: 'short' }) : '';
 }
 
 /** "11 – 14 Dec 2026", or one day when start = end. */
@@ -58,7 +60,7 @@ export function fmtTime(t?: string | null) {
 
 /** Month label, e.g. "December 2026". */
 export function fmtMonth(year: number, month0: number, lang: Lang | string) {
-  return new Date(year, month0, 1).toLocaleDateString(locale(lang), {
+  return formatDate(new Date(year, month0, 1), lang, {
     month: 'long',
     year: 'numeric'
   });

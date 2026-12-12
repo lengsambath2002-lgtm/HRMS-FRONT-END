@@ -53,14 +53,13 @@ import {
   RotateCcw,
   MapPin,
   Menu,
-  Monitor,
-  Moon,
   Smartphone,
-  Sun,
   UserIcon
 } from 'lucide-react';
-import { useTheme } from 'next-themes';
-import { usePhone } from '@/lib/device';
+import { useInApp, usePhone } from '@/lib/device';
+import { useAccountMenu } from '@/hooks/useAccountMenu';
+import MobileAppDialog from '@/components/layout/MobileAppDialog';
+import { useTabTitle } from '@/hooks/useTabTitle';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { navItems } from '@/constants/data';
 import { useUserSession } from '@/backend/auth/UserSession';
@@ -72,7 +71,6 @@ import {
 import Approval from '@/app/(auth)/approval/page';
 import toast from 'react-hot-toast';
 import { getSession } from '@/backend/ihttp';
-import LocationSettingsModal from '@/components/modal/LocationSettingsModal';
 import { getLoggedInUserSummary } from '@/backend/login';
 import { getRules } from '@/backend/rules';
 import { removeAccount } from '@/backend/userManage';
@@ -88,17 +86,6 @@ import {
   PopoverContent
 } from '@/components/ui/popover';
 import { InfoCircle } from 'iconsax-react';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle
-} from '@/components/ui/dialog';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import {
-  listPublicAppVersion,
-  type ListPublicAppVersionResponse
-} from '@/backend/kosignstore';
 import { errorMessage as apiErrorMessage } from '@/backend/management';
 /** Renders **bold** parts of a translated sentence. */
 function boldText(text: string) {
@@ -125,7 +112,6 @@ export default function Header() {
   const [otpId, setOtpId] = useState('');
   const [otpPopUp, setOtpPopUp] = useState(false);
   const [removeAccountOtpPopUp, setRemoveAccountOtpPopUp] = useState(false);
-  const [locationSettingsOpen, setLocationSettingsOpen] = useState(false);
   const [mloading, setMLoading] = useState(false);
   const [attempt, setAttempt] = useState(5);
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
@@ -173,29 +159,7 @@ export default function Header() {
   }, [isPoliciesOpen, leaveRules]);
   const [isPasswordFocused, setIsPasswordFocused] = useState(false);
   const [mobileAppOpen, setMobileAppOpen] = useState(false);
-  const [appVersionData, setAppVersionData] = useState<
-    ListPublicAppVersionResponse['data'] | null
-  >(null);
-  const [appVersionLoading, setAppVersionLoading] = useState(false);
-
-  const fetchAppVersion = async () => {
-    setAppVersionLoading(true);
-    try {
-      const res = await listPublicAppVersion({ app_id: 19, os_type: 'web' });
-      if (res?.status && res?.data) setAppVersionData(res.data);
-      else setAppVersionData(null);
-    } catch {
-      setAppVersionData(null);
-      toast.error('Failed to load app versions');
-    } finally {
-      setAppVersionLoading(false);
-    }
-  };
-
-  const openMobileAppPopup = () => {
-    setMobileAppOpen(true);
-    if (!appVersionData) fetchAppVersion();
-  };
+  const openMobileAppPopup = () => setMobileAppOpen(true);
 
   // Web push notification hook
   const {
@@ -319,11 +283,12 @@ export default function Header() {
       setIsRemoveAccountConfirmed(false);
     }
   };
+  // Check-in locations (several, each with its own range and QR code) are set up in Settings.
+  // The old single company location dialog edited a field check-in no longer reads.
   const openLocationSettings = () => {
     setIsDropdownOpen(false);
-    setLocationSettingsOpen(true);
+    router.push('/admin/snp?tab=attendance&sub=locations');
   };
-  const closeLocationSettings = () => setLocationSettingsOpen(false);
   const dispatch = useDispatch();
 
   // Check role - use Redux state if available, otherwise fall back to local state
@@ -1093,6 +1058,8 @@ export default function Header() {
 
   // Phones: the top bar shows the page name (from the page's own header, else its menu item).
   const phone = usePhone();
+  // Inside the mobile app: no "download the app", no browser web push
+  const inApp = useInApp();
   const pageTitle = usePageTitle((s) => s.title);
   const navMatch = (navItems as { href: string; label: string }[])
     .filter((i) =>
@@ -1105,10 +1072,83 @@ export default function Header() {
     pageTitle ||
     (pathname === '/profile' || pathname.startsWith('/profile/')
       ? t('profile.title')
+      : pathname === '/approvals'
+      ? t('nav.approval') // known before the menu (and its roles) has loaded
       : navMatch
       ? t(`nav.${navMatch.label}`)
       : '');
-  const { theme, setTheme } = useTheme();
+  // Browser tab "<page> · CO-HR", so open tabs and the history can be told apart
+  const tabTitle =
+    phoneTitle ||
+    (pathname.startsWith('/signin')
+      ? t('common.signIn')
+      : pathname === '/signup/company'
+      ? t('signup.companyTitle')
+      : pathname === '/signup/employee'
+      ? t('signup.employeeTitle')
+      : pathname.startsWith('/signup')
+      ? t('common.signUp')
+      : pathname === '/account'
+      ? t('profile.settingsTitle')
+      : '');
+  useTabTitle(tabTitle);
+  // The phone Settings page (app/(summary)/account) shows who is signed in and calls these
+  // actions; they stay here, where their dialogs live. A ref keeps the store free of re-renders.
+  const accountActions = useRef({
+    handleLogout,
+    onOpen,
+    openMobileAppPopup,
+    t
+  });
+  accountActions.current = { handleLogout, onOpen, openMobileAppPopup, t };
+  const setAccountMenu = useAccountMenu((s) => s.setMenu);
+  const accountPhoto =
+    imageError || !currentUserData?.prfl_PHTG
+      ? '/default_profile.png'
+      : currentUserData.prfl_PHTG;
+  const accountRole =
+    reduxUserRoles && reduxUserRoles.length > 0
+      ? (reduxUserRoles.includes('HR_ADMIN') ? 'HR' : reduxUserRoles[0])?.split(
+          '_'
+        )[0] || 'USER'
+      : 'USER';
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setAccountMenu(null);
+      return;
+    }
+    const a = accountActions.current;
+    setAccountMenu({
+      name: currentUserData?.flnm || 'User',
+      email: currentUserData?.eml,
+      role: accountRole,
+      photo: accountPhoto,
+      openAccount: () => accountActions.current.onOpen(),
+      logout: () => accountActions.current.handleLogout(),
+      openAllMenus: showMenuButton ? () => setMobileOpen(true) : undefined,
+      openMobileApp: inApp
+        ? undefined
+        : () => accountActions.current.openMobileAppPopup(),
+      resetDemo: MOCK_MODE
+        ? () => {
+            // demo only: back to the sample data, then sign in again
+            resetMockData();
+            toast.success(a.t('demo.resetDone'));
+            accountActions.current.handleLogout();
+          }
+        : undefined
+    });
+  }, [
+    isAuthenticated,
+    currentUserData?.flnm,
+    currentUserData?.eml,
+    accountRole,
+    accountPhoto,
+    showMenuButton,
+    inApp,
+    setAccountMenu,
+    setMobileOpen
+  ]);
 
   if (sessionLoading) {
     return (
@@ -1226,7 +1266,7 @@ export default function Header() {
           {isAuthenticated ? (
             <>
               {/* Mobile App Download (phones: in the profile menu) */}
-              {!phone && (
+              {!phone && !inApp && (
                 <button
                   type="button"
                   onClick={openMobileAppPopup}
@@ -1246,219 +1286,164 @@ export default function Header() {
               {/* Notification Panel */}
               <NotificationPanel />
 
-              {/* Profile Dropdown */}
-              <DropdownMenu
-                open={isDropdownOpen}
-                onOpenChange={setIsDropdownOpen}
-              >
-                <DropdownMenuTrigger asChild>
-                  <User
-                    as="button"
-                    avatarProps={{
-                      isBordered: false,
-                      className: 'flex-shrink-0',
-                      src:
-                        imageError || !currentUserData?.prfl_PHTG
-                          ? '/default_profile.png'
-                          : currentUserData.prfl_PHTG,
-                      showFallback: !imageLoaded || imageError,
-                      fallback:
-                        currentUserData?.flnm?.charAt(0)?.toUpperCase() || 'U'
-                    }}
-                    classNames={{
-                      base: 'max-w-[180px]',
-                      name: 'truncate block w-full',
-                      // phones: the photo only, so the top bar fits
-                      wrapper: 'hidden min-w-0 flex-1 sm:inline-flex'
-                    }}
-                    name={currentUserData?.flnm || 'User'}
-                    description={
-                      reduxUserRoles && reduxUserRoles.length > 0
-                        ? (reduxUserRoles.includes('HR_ADMIN')
-                            ? 'HR'
-                            : reduxUserRoles[0]
-                          )?.split('_')[0] || 'USER'
-                        : 'USER'
+              {/* Phones: the avatar opens the Settings page, as in mobile apps */}
+              {phone ? (
+                <Link
+                  href="/account"
+                  aria-label={t('profile.settingsTitle')}
+                  className="flex-shrink-0 rounded-full"
+                >
+                  <Avatar
+                    className="flex-shrink-0"
+                    src={accountPhoto}
+                    showFallback={!imageLoaded || imageError}
+                    name={
+                      currentUserData?.flnm?.charAt(0)?.toUpperCase() || 'U'
                     }
                   />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-64 p-1.5">
-                  {/* Who is signed in */}
-                  <DropdownMenuLabel className="flex items-center gap-3 px-2 py-2 font-normal">
-                    <Avatar
-                      size="sm"
-                      className="flex-shrink-0"
-                      src={
-                        imageError || !currentUserData?.prfl_PHTG
-                          ? '/default_profile.png'
-                          : currentUserData.prfl_PHTG
-                      }
-                      showFallback={!imageLoaded || imageError}
-                      name={
-                        currentUserData?.flnm?.charAt(0)?.toUpperCase() || 'U'
+                </Link>
+              ) : (
+                /* Computers: profile dropdown */
+                <DropdownMenu
+                  open={isDropdownOpen}
+                  onOpenChange={setIsDropdownOpen}
+                >
+                  <DropdownMenuTrigger asChild>
+                    <User
+                      as="button"
+                      avatarProps={{
+                        isBordered: false,
+                        className: 'flex-shrink-0',
+                        src:
+                          imageError || !currentUserData?.prfl_PHTG
+                            ? '/default_profile.png'
+                            : currentUserData.prfl_PHTG,
+                        showFallback: !imageLoaded || imageError,
+                        fallback:
+                          currentUserData?.flnm?.charAt(0)?.toUpperCase() || 'U'
+                      }}
+                      classNames={{
+                        base: 'max-w-[180px]',
+                        name: 'truncate block w-full',
+                        // phones: the photo only, so the top bar fits
+                        wrapper: 'hidden min-w-0 flex-1 sm:inline-flex'
+                      }}
+                      name={currentUserData?.flnm || 'User'}
+                      description={
+                        reduxUserRoles && reduxUserRoles.length > 0
+                          ? (reduxUserRoles.includes('HR_ADMIN')
+                              ? 'HR'
+                              : reduxUserRoles[0]
+                            )?.split('_')[0] || 'USER'
+                          : 'USER'
                       }
                     />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-gray-900 dark:text-white">
-                        {currentUserData?.flnm || 'User'}
-                      </p>
-                      {currentUserData?.eml && (
-                        <p className="truncate text-xs text-gray-500 dark:text-gray-400">
-                          {currentUserData.eml}
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-64 p-1.5">
+                    {/* Who is signed in */}
+                    <DropdownMenuLabel className="flex items-center gap-3 px-2 py-2 font-normal">
+                      <Avatar
+                        size="sm"
+                        className="flex-shrink-0"
+                        src={
+                          imageError || !currentUserData?.prfl_PHTG
+                            ? '/default_profile.png'
+                            : currentUserData.prfl_PHTG
+                        }
+                        showFallback={!imageLoaded || imageError}
+                        name={
+                          currentUserData?.flnm?.charAt(0)?.toUpperCase() || 'U'
+                        }
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-gray-900 dark:text-white">
+                          {currentUserData?.flnm || 'User'}
                         </p>
-                      )}
-                    </div>
-                  </DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuGroup>
-                    <DropdownMenuItem
-                      className="cursor-pointer gap-2.5 px-2 py-2"
-                      onClick={() => router.push('/profile')}
-                    >
-                      <UserIcon className="h-4 w-4 text-gray-500 dark:text-gray-400" />
-                      <span className="dark:text-white">
-                        {t('profile.title')}
-                      </span>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      className="cursor-pointer gap-2.5 px-2 py-2"
-                      onClick={onOpen}
-                    >
-                      <Bell className="h-4 w-4 text-gray-500 dark:text-gray-400" />
-                      <span className="dark:text-white">
-                        {t('profile.accountMenu')}
-                      </span>
-                    </DropdownMenuItem>
-                    {hasRole('HR_ADMIN') && (
+                        {currentUserData?.eml && (
+                          <p className="truncate text-xs text-gray-500 dark:text-gray-400">
+                            {currentUserData.eml}
+                          </p>
+                        )}
+                      </div>
+                    </DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuGroup>
                       <DropdownMenuItem
                         className="cursor-pointer gap-2.5 px-2 py-2"
-                        onClick={openLocationSettings}
+                        onClick={() => router.push('/profile')}
                       >
-                        <MapPin className="h-4 w-4 text-gray-500 dark:text-gray-400" />
+                        <UserIcon className="h-4 w-4 text-gray-500 dark:text-gray-400" />
                         <span className="dark:text-white">
-                          {t('profile.companyLocation')}
+                          {t('profile.title')}
                         </span>
                       </DropdownMenuItem>
-                    )}
-                  </DropdownMenuGroup>
-                  {phone && (
-                    <>
-                      <DropdownMenuSeparator />
-                      {/* the menu button is gone from the phone top bar; the full menu opens from here */}
-                      {showMenuButton && (
+                      <DropdownMenuItem
+                        className="cursor-pointer gap-2.5 px-2 py-2"
+                        onClick={onOpen}
+                      >
+                        <Bell className="h-4 w-4 text-gray-500 dark:text-gray-400" />
+                        <span className="dark:text-white">
+                          {t('profile.accountMenu')}
+                        </span>
+                      </DropdownMenuItem>
+                      {/* set-up: done on a computer (lib/device.ts), so not on phones */}
+                      {hasRole('HR_ADMIN') && !phone && (
                         <DropdownMenuItem
                           className="cursor-pointer gap-2.5 px-2 py-2"
-                          onClick={() => setMobileOpen(true)}
+                          onClick={openLocationSettings}
                         >
-                          <Menu className="h-4 w-4 text-gray-500 dark:text-gray-400" />
+                          <MapPin className="h-4 w-4 text-gray-500 dark:text-gray-400" />
                           <span className="dark:text-white">
-                            {t('nav.allMenus')}
+                            {t('profile.companyLocation')}
                           </span>
                         </DropdownMenuItem>
                       )}
+                    </DropdownMenuGroup>
+                    {MOCK_MODE && (
                       <DropdownMenuItem
-                        className="cursor-pointer gap-2.5 px-2 py-2"
-                        onClick={openMobileAppPopup}
+                        className="cursor-pointer gap-2 py-2"
+                        onClick={() => {
+                          // demo only: back to the sample data, then sign in again
+                          resetMockData();
+                          toast.success(t('demo.resetDone'));
+                          handleLogout();
+                        }}
                       >
-                        <Smartphone className="h-4 w-4 text-gray-500 dark:text-gray-400" />
-                        <span className="dark:text-white">
-                          {t('common.mobileApp')}
-                        </span>
+                        <RotateCcw className="h-4 w-4" />
+                        <span>{t('demo.reset')}</span>
                       </DropdownMenuItem>
-                      {/* Language and theme: segmented choices, the menu stays open */}
-                      <div className="flex items-center justify-between gap-3 px-2 py-2">
-                        <span className="text-sm text-gray-700 dark:text-gray-200">
-                          {t('common.language')}
-                        </span>
-                        <LanguageSwitcher />
-                      </div>
-                      <div className="flex items-center justify-between gap-3 px-2 py-2">
-                        <span className="text-sm text-gray-700 dark:text-gray-200">
-                          {t('common.theme')}
-                        </span>
-                        <div
-                          role="radiogroup"
-                          aria-label={t('common.theme')}
-                          className="flex items-center rounded-full border border-gray-200 bg-white p-0.5 shadow-sm dark:border-gray-700 dark:bg-gray-800"
-                        >
-                          {(
-                            [
-                              ['light', Sun, t('common.themeLight')],
-                              ['dark', Moon, t('common.themeDark')],
-                              ['system', Monitor, t('common.themeSystem')]
-                            ] as const
-                          ).map(([value, Icon, label]) => {
-                            const active = (theme || 'system') === value;
-                            return (
-                              <button
-                                key={value}
-                                type="button"
-                                role="radio"
-                                aria-checked={active}
-                                aria-label={label}
-                                title={label}
-                                onClick={() => setTheme(value)}
-                                className={cn(
-                                  'flex h-8 w-9 items-center justify-center rounded-full transition-colors',
-                                  active
-                                    ? 'bg-[#4F46E5] text-white'
-                                    : 'text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white'
-                                )}
-                              >
-                                <Icon className="h-4 w-4" />
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </>
-                  )}
-                  {MOCK_MODE && (
+                    )}
+                    <DropdownMenuSeparator />
                     <DropdownMenuItem
-                      className="cursor-pointer gap-2 py-2"
-                      onClick={() => {
-                        // demo only: back to the sample data, then sign in again
-                        resetMockData();
-                        toast.success(t('demo.resetDone'));
-                        handleLogout();
-                      }}
+                      className="cursor-pointer gap-2.5 px-2 py-2 text-red-600 focus:bg-red-50 focus:text-red-700 dark:text-red-400 dark:focus:bg-red-950/40 dark:focus:text-red-300"
+                      onClick={handleLogout}
                     >
-                      <RotateCcw className="h-4 w-4" />
-                      <span>{t('demo.reset')}</span>
+                      <LogOut className="h-4 w-4" />
+                      <span>{t('profile.logOut')}</span>
                     </DropdownMenuItem>
-                  )}
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    className="cursor-pointer gap-2.5 px-2 py-2 text-red-600 focus:bg-red-50 focus:text-red-700 dark:text-red-400 dark:focus:bg-red-950/40 dark:focus:text-red-300"
-                    onClick={handleLogout}
-                  >
-                    <LogOut className="h-4 w-4" />
-                    <span>{t('profile.logOut')}</span>
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-                {/* <div className='flex items-center gap-2'> */}
-                {!phone && (
+                  </DropdownMenuContent>
                   <div className="flex flex-col items-center justify-center">
                     <ThemeToggle />
                   </div>
-                )}
-                {/* </div> */}
-              </DropdownMenu>
+                </DropdownMenu>
+              )}
             </>
           ) : (
             // If no session, show Mobile App, Sign In and Sign Up buttons
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={openMobileAppPopup}
-                aria-label={t('common.mobileApp')}
-                className="flex items-center gap-2 rounded-full border border-gray-200 bg-white px-2.5 py-2 text-sm font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700 sm:px-4"
-              >
-                <Smartphone className="h-4 w-4" />
-                <span className="hidden sm:inline">
-                  {t('common.mobileApp')}
-                </span>
-              </button>
+              {!inApp && (
+                <button
+                  type="button"
+                  onClick={openMobileAppPopup}
+                  aria-label={t('common.mobileApp')}
+                  className="flex items-center gap-2 rounded-full border border-gray-200 bg-white px-2.5 py-2 text-sm font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700 sm:px-4"
+                >
+                  <Smartphone className="h-4 w-4" />
+                  <span className="hidden sm:inline">
+                    {t('common.mobileApp')}
+                  </span>
+                </button>
+              )}
               <LanguageSwitcher />
             </div>
           )}
@@ -1535,44 +1520,47 @@ export default function Header() {
                         {managers[1]?.managerName || '-'}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-[14px] font-normal text-[#666666]">
-                        Push Notifications
-                      </span>
-                      <div className="flex items-center gap-2">
-                        {!isSupported ? (
-                          <span className="text-[12px] text-[#999999] dark:text-gray-400">
-                            Not supported
-                          </span>
-                        ) : (
-                          <Switch
-                            color="success"
-                            checked={isSubscribed}
-                            onCheckedChange={async (checked) => {
-                              try {
-                                if (checked) {
-                                  await subscribe();
-                                  toast.success(
-                                    'Web push subscription registered successfully.'
-                                  );
-                                } else {
-                                  await unsubscribe();
-                                  toast.success(
-                                    'Web push subscription unregistered successfully.'
+                    {/* Browser web push; the mobile app cannot receive it, so the row is hidden there */}
+                    {!inApp && (
+                      <div className="flex items-center justify-between">
+                        <span className="text-[14px] font-normal text-[#666666]">
+                          Push Notifications
+                        </span>
+                        <div className="flex items-center gap-2">
+                          {!isSupported ? (
+                            <span className="text-[12px] text-[#999999] dark:text-gray-400">
+                              Not supported
+                            </span>
+                          ) : (
+                            <Switch
+                              color="success"
+                              checked={isSubscribed}
+                              onCheckedChange={async (checked) => {
+                                try {
+                                  if (checked) {
+                                    await subscribe();
+                                    toast.success(
+                                      'Web push subscription registered successfully.'
+                                    );
+                                  } else {
+                                    await unsubscribe();
+                                    toast.success(
+                                      'Web push subscription unregistered successfully.'
+                                    );
+                                  }
+                                } catch (error: any) {
+                                  toast.error(
+                                    error?.message ||
+                                      'Failed to update push notifications'
                                   );
                                 }
-                              } catch (error: any) {
-                                toast.error(
-                                  error?.message ||
-                                    'Failed to update push notifications'
-                                );
-                              }
-                            }}
-                            disabled={isPushLoading}
-                          />
-                        )}
+                              }}
+                              disabled={isPushLoading}
+                            />
+                          )}
+                        </div>
                       </div>
-                    </div>
+                    )}
 
                     <div className="space-y-2">
                       <Divider className="my-2" />
@@ -1834,215 +1822,7 @@ export default function Header() {
           </ModalContent>
         </Modal>
 
-        {/* Mobile App Download Dialog */}
-        <Dialog open={mobileAppOpen} onOpenChange={setMobileAppOpen}>
-          <DialogContent className="max-w-md border bg-white p-0 dark:bg-gray-900">
-            <DialogHeader className="border-b border-gray-200 px-6 py-4 dark:border-gray-700">
-              <DialogTitle className="text-left text-lg font-semibold tracking-tight text-gray-900 dark:text-white">
-                Download Now
-              </DialogTitle>
-            </DialogHeader>
-            <div className="px-6 pb-6 pt-1">
-              {appVersionLoading ? (
-                <div className="flex min-h-[280px] items-center justify-center">
-                  <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
-                </div>
-              ) : appVersionData ? (
-                <Tabs defaultValue="aos" className="w-full">
-                  <TabsList className="mb-4 grid h-10 w-full grid-cols-2 rounded-lg border border-gray-200 bg-gray-100/80 px-1 dark:border-gray-700 dark:bg-gray-800/50">
-                    <TabsTrigger
-                      value="aos"
-                      className="rounded-md px-4 py-1 text-sm font-medium transition-all data-[state=active]:bg-white data-[state=active]:font-semibold data-[state=active]:text-green-700 data-[state=active]:shadow-sm dark:data-[state=active]:bg-gray-800 dark:data-[state=active]:text-green-400"
-                    >
-                      <span className="flex items-center gap-2">
-                        <svg
-                          className="h-4 w-4"
-                          viewBox="0 0 24 24"
-                          fill="currentColor"
-                        >
-                          <path d="M6 18c0 .55.45 1 1 1h1v3.5c0 .83.67 1.5 1.5 1.5s1.5-.67 1.5-1.5V19h2v3.5c0 .83.67 1.5 1.5 1.5s1.5-.67 1.5-1.5V19h1c.55 0 1-.45 1-1V8H6v10zM3.5 8C2.67 8 2 8.67 2 9.5v7c0 .83.67 1.5 1.5 1.5S5 17.33 5 16.5v-7C5 8.67 4.33 8 3.5 8zm17 0c-.83 0-1.5.67-1.5 1.5v7c0 .83.67 1.5 1.5 1.5s1.5-.67 1.5-1.5v-7c0-.83-.67-1.5-1.5-1.5zm-4.5-5.5c0 1.38-1.12 2.5-2.5 2.5S11 3.88 11 2.5 12.12 0 13.5 0 16 1.12 16 2.5z" />
-                        </svg>
-                        Android
-                      </span>
-                    </TabsTrigger>
-                    <TabsTrigger
-                      value="ios"
-                      className="rounded-md px-4 py-1 text-sm font-medium transition-all data-[state=active]:bg-white data-[state=active]:font-semibold data-[state=active]:text-gray-900 data-[state=active]:shadow-sm dark:data-[state=active]:bg-gray-800 dark:data-[state=active]:text-white"
-                    >
-                      <span className="flex items-center gap-2">
-                        <svg
-                          className="h-4 w-4"
-                          viewBox="0 0 24 24"
-                          fill="currentColor"
-                        >
-                          <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z" />
-                        </svg>
-                        iOS
-                      </span>
-                    </TabsTrigger>
-                  </TabsList>
-                  <TabsContent value="aos" className="mt-0">
-                    {(() => {
-                      const playStoreUrl =
-                        process.env.NEXT_PUBLIC_PLAY_STORE_URL || '';
-                      const systemEnv = process.env.SYSTEM_ENV;
-
-                      let link = playStoreUrl;
-
-                      // SYSTEM_ENV = 0 → use first dev build from kosignstore response
-                      if (systemEnv === '0' && appVersionData?.aos?.length) {
-                        const firstWithDev = appVersionData.aos.find(
-                          (item) => item.develop?.file_path
-                        );
-                        const target =
-                          firstWithDev ?? appVersionData.aos[0] ?? null;
-
-                        if (target) {
-                          link =
-                            target.develop?.file_path ??
-                            target.real?.file_path ??
-                            playStoreUrl;
-                        }
-                      }
-
-                      const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(
-                        link
-                      )}`;
-
-                      return (
-                        <div className="flex flex-col items-center rounded-xl border border-gray-200 bg-green-50/50 py-6 dark:border-gray-700 dark:bg-green-950/20">
-                          {/* eslint-disable-next-line @next/next/no-img-element -- external QR API URL */}
-                          <img
-                            src={qrUrl}
-                            alt="Android QR Code"
-                            className="mb-4 h-[180px] w-[180px] rounded-lg border border-gray-200 bg-white shadow-sm"
-                          />
-                          <a
-                            href={link}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex w-full max-w-[240px] items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-green-500 to-green-600 px-4 py-3 text-sm font-semibold text-white shadow transition hover:from-green-600 hover:to-green-700"
-                          >
-                            <svg
-                              className="h-5 w-5"
-                              viewBox="0 0 24 24"
-                              fill="currentColor"
-                            >
-                              <path d="M6 18c0 .55.45 1 1 1h1v3.5c0 .83.67 1.5 1.5 1.5s1.5-.67 1.5-1.5V19h2v3.5c0 .83.67 1.5 1.5 1.5s1.5-.67 1.5-1.5V19h1c.55 0 1-.45 1-1V8H6v10zM3.5 8C2.67 8 2 8.67 2 9.5v7c0 .83.67 1.5 1.5 1.5S5 17.33 5 16.5v-7C5 8.67 4.33 8 3.5 8zm17 0c-.83 0-1.5.67-1.5 1.5v7c0 .83.67 1.5 1.5 1.5s1.5-.67 1.5-1.5v-7c0-.83-.67-1.5-1.5-1.5zm-4.5-5.5c0 1.38-1.12 2.5-2.5 2.5S11 3.88 11 2.5 12.12 0 13.5 0 16 1.12 16 2.5z" />
-                            </svg>
-                            AOS
-                          </a>
-                        </div>
-                      );
-                    })()}
-                  </TabsContent>
-                  <TabsContent value="ios" className="mt-0">
-                    {(() => {
-                      const systemEnv = process.env.SYSTEM_ENV;
-
-                      // SYSTEM_ENV = 1 → always use App Store link
-                      if (systemEnv === '1') {
-                        const appStoreUrl =
-                          'https://apps.apple.com/us/app/wehr-mobile/id6753329018';
-                        const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(
-                          appStoreUrl
-                        )}`;
-
-                        return (
-                          <div className="flex flex-col items-center rounded-xl border border-gray-200 bg-gray-50/80 py-6 dark:border-gray-700 dark:bg-gray-800/50">
-                            {/* eslint-disable-next-line @next/next/no-img-element -- external QR API URL */}
-                            <img
-                              src={qrUrl}
-                              alt="iOS App Store QR Code"
-                              className="mb-4 h-[180px] w-[180px] rounded-lg border border-gray-200 bg-white shadow-sm"
-                            />
-                            <a
-                              href={appStoreUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="flex w-full max-w-[240px] items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-gray-700 to-gray-900 px-4 py-3 text-sm font-semibold text-white shadow transition hover:from-gray-800 hover:to-gray-950 dark:from-gray-600 dark:to-gray-800"
-                            >
-                              <svg
-                                className="h-5 w-5"
-                                viewBox="0 0 24 24"
-                                fill="currentColor"
-                              >
-                                <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z" />
-                              </svg>
-                              iOS
-                            </a>
-                          </div>
-                        );
-                      }
-
-                      // SYSTEM_ENV = 0 → use first dev build from kosignstore response
-                      const firstIos = appVersionData.ios?.[0];
-                      if (!firstIos) {
-                        return (
-                          <p className="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
-                            No iOS version available.
-                          </p>
-                        );
-                      }
-
-                      const link =
-                        firstIos.develop?.file_path ?? firstIos.real?.file_path;
-
-                      if (!link) {
-                        return (
-                          <p className="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
-                            No iOS version available.
-                          </p>
-                        );
-                      }
-
-                      const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(
-                        link
-                      )}`;
-
-                      return (
-                        <div className="flex flex-col items-center rounded-xl border border-gray-200 bg-gray-50/80 py-6 dark:border-gray-700 dark:bg-gray-800/50">
-                          {/* eslint-disable-next-line @next/next/no-img-element -- external QR API URL */}
-                          <img
-                            src={qrUrl}
-                            alt="iOS QR Code"
-                            className="mb-4 h-[180px] w-[180px] rounded-lg border border-gray-200 bg-white shadow-sm"
-                          />
-                          <a
-                            href={link}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex w-full max-w-[240px] items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-gray-700 to-gray-900 px-4 py-3 text-sm font-semibold text-white shadow transition hover:from-gray-800 hover:to-gray-950 dark:from-gray-600 dark:to-gray-800"
-                          >
-                            <svg
-                              className="h-5 w-5"
-                              viewBox="0 0 24 24"
-                              fill="currentColor"
-                            >
-                              <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z" />
-                            </svg>
-                            iOS
-                          </a>
-                        </div>
-                      );
-                    })()}
-                  </TabsContent>
-                </Tabs>
-              ) : (
-                <p className="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
-                  No app versions available.
-                </p>
-              )}
-            </div>
-          </DialogContent>
-        </Dialog>
-
-        {/* Location Settings Modal */}
-        <LocationSettingsModal
-          isOpen={locationSettingsOpen}
-          onOpenChange={setLocationSettingsOpen}
-          token={userSessionCustom?.token}
-        />
+        <MobileAppDialog open={mobileAppOpen} onOpenChange={setMobileAppOpen} />
       </>
     </div>
   );

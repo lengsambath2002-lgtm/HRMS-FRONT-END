@@ -10,9 +10,10 @@ import {
   Button,
   Input,
   Select,
-  SelectItem,
-  Spinner
+  SelectItem
 } from '@nextui-org/react';
+import { Skeleton } from '@/components/ui/skeleton';
+import { FormSkeleton } from '@/components/ui/skeletons';
 import { updateAttendanceWorkHours } from '@/backend/attendances';
 import toast from 'react-hot-toast';
 import {
@@ -415,12 +416,7 @@ export default function UpdateWorkHoursModal({
         </ModalHeader>
         <ModalBody>
           {isLoadingHourSets ? (
-            <div className="flex justify-center py-4">
-              <div
-                className="h-4 w-4 animate-spin rounded-full border-b-2 border-blue-600"
-                aria-hidden
-              />
-            </div>
+            <FormSkeleton fields={2} buttons={false} className="mb-2" />
           ) : (
             <div className="mb-2 space-y-2">
               {/* Hour Set Selection */}
@@ -571,12 +567,7 @@ export default function UpdateWorkHoursModal({
                             {tx('Work Type')}
                           </label>
                           {isLoadingWorkTypes ? (
-                            <div className="flex justify-center py-2">
-                              <div
-                                className="h-4 w-4 animate-spin rounded-full border-b-2 border-blue-600"
-                                aria-hidden
-                              />
-                            </div>
+                            <Skeleton className="h-10 w-full rounded-xl" />
                           ) : (
                             <Select
                               items={workTypes}

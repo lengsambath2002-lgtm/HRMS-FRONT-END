@@ -11,8 +11,7 @@ import {
   ModalFooter,
   ModalHeader,
   Select,
-  SelectItem,
-  Spinner
+  SelectItem
 } from '@nextui-org/react';
 import toast from 'react-hot-toast';
 import { Briefcase, Edit2, People, Star1, Trash } from 'iconsax-react';
@@ -27,6 +26,7 @@ import {
 } from '@/backend/jobTypes';
 import { PersonAvatar } from '@/components/org/common';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { ListSkeleton, StatCardsSkeleton } from '@/components/ui/skeletons';
 
 /** The company's job types as cards: monthly overtime limit, weekend/holiday maximum, headcount. */
 export function JobTypesGrid({
@@ -43,9 +43,10 @@ export function JobTypesGrid({
   const { t } = useI18n();
   if (!types)
     return (
-      <div className="flex justify-center py-16">
-        <Spinner />
-      </div>
+      <StatCardsSkeleton
+        count={3}
+        className="gap-4 md:grid-cols-2 xl:grid-cols-3"
+      />
     );
 
   const makeDefault = async (j: JobType) => {
@@ -349,12 +350,7 @@ export function JobTypePeopleTable({
     }
   };
 
-  if (!people)
-    return (
-      <div className="flex justify-center py-16">
-        <Spinner />
-      </div>
-    );
+  if (!people) return <ListSkeleton rows={6} columns={4} />;
   const allPicked = shown.length > 0 && shown.every((p) => picked.has(p.id));
   const typeItems = types.map((j) => ({ key: j.code, text: j.name }));
 

@@ -11,7 +11,6 @@ import {
   ModalHeader,
   Select,
   SelectItem,
-  Spinner,
   Switch,
   Textarea
 } from '@nextui-org/react';
@@ -54,6 +53,7 @@ import {
 } from '@/backend/org';
 import { EmptyState, UnitPicker } from './common';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { PanelSkeleton } from '@/components/ui/skeletons';
 
 type Editing =
   | { kind: 'level'; item: JobLevel | null }
@@ -134,8 +134,9 @@ export default function JobCatalog({ canEdit }: { canEdit: boolean }) {
 
   if (!levels) {
     return (
-      <div className="flex justify-center py-20">
-        <Spinner />
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <PanelSkeleton rows={5} />
+        <PanelSkeleton rows={5} />
       </div>
     );
   }

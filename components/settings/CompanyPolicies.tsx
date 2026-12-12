@@ -1,9 +1,10 @@
 'use client';
 import React, { useEffect, useState } from 'react';
-import { Button, Chip, Input, Spinner } from '@nextui-org/react';
+import { Button, Chip, Input } from '@nextui-org/react';
 import toast from 'react-hot-toast';
 import { errorMessage } from '@/backend/management';
 import { getBranding, saveBranding } from '@/hooks/useBranding';
+import { FormSkeleton } from '@/components/ui/skeletons';
 
 const DOMAIN = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 
@@ -51,7 +52,7 @@ export default function CompanyPolicies() {
     }
   };
 
-  if (!loaded) return <Spinner size="sm" />;
+  if (!loaded) return <FormSkeleton fields={1} className="max-w-xl" />;
   const changed = domains.join(',') !== saved.join(',');
 
   return (

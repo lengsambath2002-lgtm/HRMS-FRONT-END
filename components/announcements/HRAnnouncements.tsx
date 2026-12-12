@@ -16,6 +16,8 @@ import {
 } from '@/backend/announcements';
 import { API_URL } from '@/backend/ihttp';
 import no_data from '@/public/no_data.svg';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Loading } from '@/components/ui/skeletons';
 import { PlusIcon } from '@/components/tables/table/PlusIcon';
 import {
   DropdownMenu,
@@ -275,6 +277,7 @@ export default function HRAnnouncements() {
         <Input
           type="text"
           placeholder={t('sump.search')}
+          aria-label={t('sump.search')}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="h-8 min-w-0 flex-1 rounded-lg border-gray-200 text-sm dark:border-gray-700 dark:bg-gray-800/50 sm:max-w-[200px]"
@@ -315,11 +318,18 @@ export default function HRAnnouncements() {
     return (
       <div className="flex h-full min-h-0 w-full flex-col rounded-2xl bg-white p-4 shadow-md dark:border dark:bg-transparent lg:p-5">
         {filter}
-        <div
-          className={`flex flex-1 items-center justify-center py-12 ${contentMinHeight}`}
-        >
-          <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-gray-900 dark:border-gray-100" />
-        </div>
+        {/* rows like the loaded list: title, then date */}
+        <Loading className={`mt-3 flex-1 space-y-5 ${contentMinHeight}`}>
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div
+              key={i}
+              className="space-y-2 border-b border-gray-100 pb-3 last:border-0 dark:border-gray-800"
+            >
+              <Skeleton className={i % 2 ? 'h-4 w-1/2' : 'h-4 w-3/4'} />
+              <Skeleton className="h-3 w-24" />
+            </div>
+          ))}
+        </Loading>
       </div>
     );
   }

@@ -10,6 +10,8 @@ import { useSidebar } from '@/hooks/useSidebar';
 import { useApprovalCounts } from '@/hooks/useApprovalCounts';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { cn } from '@/lib/utils';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ListSkeleton } from '@/components/ui/skeletons';
 
 type Kind = 'leave' | 'overtime';
 
@@ -33,8 +35,8 @@ export default function ApprovalsHub() {
   if (allowed === null) {
     return (
       <div className="space-y-3 p-4">
-        <div className="h-11 animate-pulse rounded-xl bg-gray-100 dark:bg-gray-800" />
-        <div className="h-32 animate-pulse rounded-2xl bg-gray-100 dark:bg-gray-800" />
+        <Skeleton className="h-11 rounded-xl" />
+        <ListSkeleton rows={4} />
       </div>
     );
   }

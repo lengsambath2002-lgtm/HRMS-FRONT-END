@@ -20,7 +20,7 @@ import {
   useSensor,
   useSensors
 } from '@dnd-kit/core';
-import { Button, Spinner, Switch } from '@nextui-org/react';
+import { Button, Switch } from '@nextui-org/react';
 import { Add, Buildings2, Minus, Refresh2 } from 'iconsax-react';
 import toast from 'react-hot-toast';
 import { errorMessage } from '@/backend/management';
@@ -41,6 +41,8 @@ import {
   UnitTypeIcon
 } from './common';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Loading } from '@/components/ui/skeletons';
 
 const CHART_CSS = `
         .org-chart ul.oc-children {
@@ -410,9 +412,15 @@ export default function OrgChart({
             style={{ maxHeight: 'calc(100vh - 260px)' }}
           >
             {!chart ? (
-              <div className="flex justify-center py-20">
-                <Spinner />
-              </div>
+              // a top unit with three units under it
+              <Loading className="flex flex-col items-center gap-10 py-6">
+                <Skeleton className="h-20 w-56 rounded-2xl" />
+                <div className="flex gap-6">
+                  {[0, 1, 2].map((i) => (
+                    <Skeleton key={i} className="h-20 w-48 rounded-2xl" />
+                  ))}
+                </div>
+              </Loading>
             ) : chart.units.length === 0 ? (
               <EmptyState
                 title={t('org.noUnits')}

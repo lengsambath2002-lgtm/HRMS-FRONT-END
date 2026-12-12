@@ -1,6 +1,6 @@
 'use client';
 import React, { useEffect, useRef, useState } from 'react';
-import { Button, Spinner } from '@nextui-org/react';
+import { Button } from '@nextui-org/react';
 import toast from 'react-hot-toast';
 import { errorMessage } from '@/backend/management';
 import {
@@ -10,6 +10,8 @@ import {
   getBranding,
   saveBranding
 } from '@/hooks/useBranding';
+import { Skeleton } from '@/components/ui/skeleton';
+import { FormSkeleton } from '@/components/ui/skeletons';
 
 const PRESETS = [
   '#4F46E5',
@@ -85,7 +87,14 @@ export default function CompanyBranding() {
     }
   };
 
-  if (!brand) return <Spinner size="sm" />;
+  // while loading: the image and colour settings, then the preview
+  if (!brand)
+    return (
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1fr)_320px]">
+        <FormSkeleton fields={3} buttons={false} />
+        <Skeleton className="h-64 w-full rounded-2xl" />
+      </div>
+    );
   const changed =
     (logo || null) !== (brand.logo || null) ||
     (icon || null) !== (brand.icon || null) ||

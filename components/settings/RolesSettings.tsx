@@ -16,12 +16,12 @@ import {
   ModalHeader,
   Select,
   SelectItem,
-  Spinner,
   Textarea
 } from '@nextui-org/react';
 import toast from 'react-hot-toast';
 import { Add, Edit2, Lock1, ShieldTick, Trash } from 'iconsax-react';
 import PageHeader from '@/components/management/PageHeader';
+import { StatCardsSkeleton } from '@/components/ui/skeletons';
 import {
   BASE_ROLE_LABEL,
   CompanyRole,
@@ -196,9 +196,12 @@ export default function RolesSettings({
       )}
 
       {loading ? (
-        <div className="flex justify-center py-16">
-          <Spinner />
-        </div>
+        <StatCardsSkeleton
+          count={3}
+          className={`gap-4 md:grid-cols-2 ${
+            embedded ? 'xl:grid-cols-2 2xl:grid-cols-3' : 'xl:grid-cols-3'
+          }`}
+        />
       ) : (
         <div
           className={`grid grid-cols-1 gap-4 md:grid-cols-2 ${

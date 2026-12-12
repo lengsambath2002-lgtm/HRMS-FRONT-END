@@ -12,6 +12,7 @@ import {
 import { Employee, errorMessage, listEmployees } from '@/backend/management';
 import { confirmAction } from '@/components/ui/confirm';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { PanelSkeleton } from '@/components/ui/skeletons';
 
 export default function CompanyAdmins() {
   const { t } = useI18n();
@@ -177,7 +178,7 @@ export default function CompanyAdmins() {
       )}
 
       {loading ? (
-        <div className="h-12 animate-pulse rounded-xl bg-gray-100 dark:bg-gray-800" />
+        <PanelSkeleton rows={2} bare className="py-2.5" />
       ) : (
         <ul className="divide-y divide-gray-50 dark:divide-gray-800">
           {admins.map((a) => (

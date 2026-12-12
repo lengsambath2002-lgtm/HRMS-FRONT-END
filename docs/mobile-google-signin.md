@@ -19,7 +19,11 @@ None of this needs the Google **client secret**. The backend checks the Google I
 
 ## B. Native sign-in (recommended)
 
-1. In Google Cloud, create an **Android** OAuth client (package `com.kosign.wehrmanagement` and the
+The CO-HR Capacitor app in `android/` and `ios/` already does this; see
+[Setting it up in the CO-HR app](#setting-it-up-in-the-co-hr-app) below. The steps here are the
+general contract for any app.
+
+1. In Google Cloud, create an **Android** OAuth client (package `com.cohr.app` and the
    SHA-1 of the release and debug signing keys) and/or an **iOS** client. No secret is used.
 2. In the app, sign in with Google (Android Credential Manager / Google Sign-In, iOS GoogleSignIn)
    and request an ID token with **`serverClientId` = the web client ID** (the same value as
@@ -56,3 +60,45 @@ None of this needs the Google **client secret**. The backend checks the Google I
 
 Google ID tokens are valid for about one hour and only for this client ID; the fragment (`#...`) is
 never sent to any server.
+
+## Setting it up in the CO-HR app
+
+The code is in place; each platform stays off (no Google button in the app) until it is configured.
+Both hand the token only to a page on the configured site (`server.url` in `capacitor.config.ts`).
+
+### Google Cloud (once)
+
+In the project that owns the web client ID, **APIs & Services > Credentials > Create OAuth client ID**:
+
+- **Android**: package `com.cohr.app`, SHA-1 of each signing key. Get them with
+  `cd android && ./gradlew signingReport` (debug key) and from Play Console > App integrity (release
+  key, when Google Play signs the app). One Android client per SHA-1.
+- **iOS**: bundle ID `com.cohr.app`. Note its client ID and its "iOS URL scheme".
+
+### Android
+
+`android/app/src/main/java/com/cohr/app/GoogleSignInBridge.java` (Credential Manager), registered in
+`MainActivity`. It needs only the **web** client ID, taken at build time from the first of:
+env `COHR_GOOGLE_WEB_CLIENT_ID`, gradle property `cohrGoogleWebClientId`, or `GOOGLE_CLIENT_ID` in
+the site's `.env`. The Android OAuth client is not referenced in code: Google matches it by package
+and signing key, so sign-in fails with "no credentials" until that client exists.
+
+### iOS
+
+`ios/App/App/CapacitorView.swift` (GoogleSignIn SDK). In Xcode:
+
+1. **File > Add Package Dependencies**: `https://github.com/google/GoogleSignIn-iOS`, product
+   `GoogleSignIn`, target **App**.
+2. App target > **Build Settings > + > Add User-Defined Setting**:
+
+   - `GOOGLE_IOS_CLIENT_ID` = the iOS client ID
+   - `GOOGLE_WEB_CLIENT_ID` = the web client ID (same as `GOOGLE_CLIENT_ID` in `.env`)
+   - `GOOGLE_IOS_URL_SCHEME` = the iOS URL scheme (`com.googleusercontent.apps.…`)
+
+   `Info.plist` reads them as `GIDClientID`, `GIDServerClientID` and the URL scheme.
+
+### Testing against a local site
+
+`CAP_SERVER_URL=http://10.0.2.2:3000 npx cap sync android` (emulator) or your PC's LAN address for a
+phone, with `server.cleartext: true` for plain http. The Google button then appears on the app's
+sign-in page.

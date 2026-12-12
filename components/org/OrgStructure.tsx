@@ -18,7 +18,6 @@ import {
   Checkbox,
   Chip,
   Input,
-  Spinner,
   Switch,
   Tooltip
 } from '@nextui-org/react';
@@ -66,6 +65,7 @@ import UnitDialog from './UnitDialog';
 import AssignmentDialog from './AssignmentDialog';
 import { AddPeopleDialog, MoveToUnitDialog } from './PeopleDialogs';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { PanelSkeleton } from '@/components/ui/skeletons';
 
 type DropPos = 'before' | 'inside' | 'after';
 type Indicator = { overId: string; pos: DropPos } | null;
@@ -362,9 +362,11 @@ export default function OrgStructure({
   }, [people, peopleQuery, onlyUnassigned]);
 
   if (!tree) {
+    // the unit tree on the left, the chosen unit on the right
     return (
-      <div className="flex justify-center py-20">
-        <Spinner />
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[320px_minmax(0,1fr)]">
+        <PanelSkeleton rows={6} className="min-h-[420px]" />
+        <PanelSkeleton rows={5} />
       </div>
     );
   }
@@ -682,9 +684,7 @@ export default function OrgStructure({
               </div>
               <div className="mt-2 divide-y divide-gray-50 dark:divide-gray-800">
                 {members === null ? (
-                  <div className="flex justify-center py-6">
-                    <Spinner size="sm" />
-                  </div>
+                  <PanelSkeleton rows={3} bare className="py-3" />
                 ) : members.length === 0 ? (
                   <div className="flex flex-col items-center gap-3 rounded-xl border-2 border-dashed border-gray-200 py-8 text-center dark:border-gray-700">
                     <UserOctagon size="28" color="#9CA3AF" />

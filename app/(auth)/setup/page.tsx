@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Button, Input, Spinner } from '@nextui-org/react';
+import { Button, Input } from '@nextui-org/react';
 import toast from 'react-hot-toast';
 import { Eye, EyeSlash, TickCircle } from 'iconsax-react';
 import AuthShell, {
@@ -10,6 +10,7 @@ import AuthShell, {
   authInputClassNames,
   authPrimaryButton
 } from '@/components/auth/AuthShell';
+import { PageSkeleton } from '@/components/ui/skeletons';
 import {
   completeSetup,
   errorMessage,
@@ -71,7 +72,7 @@ export default function SetupPage() {
   if (checking) {
     return (
       <section className="flex min-h-screen items-center justify-center">
-        <Spinner />
+        <PageSkeleton kind="auth" />
       </section>
     );
   }

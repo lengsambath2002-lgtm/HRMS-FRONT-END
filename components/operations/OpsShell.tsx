@@ -1,7 +1,8 @@
 'use client';
 import React, { useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Spinner } from '@nextui-org/react';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ListSkeleton } from '@/components/ui/skeletons';
 import PageHeader from '@/components/management/PageHeader';
 import { MyAccess, useMyAccess } from '@/hooks/useNavAccess';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
@@ -71,10 +72,16 @@ export default function OpsShell({
   const view = access && tab ? render(tab, { ...access, can, go }) : null;
 
   if (embedded) {
+    // while loading: the tab row, then a list
     if (!access)
       return (
-        <div className="flex h-40 items-center justify-center">
-          <Spinner />
+        <div>
+          <div className="-mx-4 -mt-4 mb-4 flex gap-4 overflow-hidden border-b border-gray-100 px-3 py-3.5 dark:border-gray-800 sm:-mx-6 sm:-mt-5 sm:px-5">
+            {[0, 1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-5 w-24 flex-shrink-0" />
+            ))}
+          </div>
+          <ListSkeleton rows={4} />
         </div>
       );
     if (!allowed.length)
@@ -135,8 +142,23 @@ export default function OpsShell({
     <div className="h-full overflow-y-auto px-5 py-5">
       <PageHeader icon={icon} title={title} subtitle={subtitle} />
       {!access ? (
-        <div className="flex h-60 items-center justify-center">
-          <Spinner />
+        // the tab cards, then a list
+        <div>
+          <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {[0, 1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="flex items-start gap-3 rounded-2xl bg-white p-4 ring-1 ring-gray-100 dark:bg-gray-900 dark:ring-gray-800"
+              >
+                <Skeleton className="h-10 w-10 flex-shrink-0 rounded-xl" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-4 w-1/2" />
+                  <Skeleton className="h-3 w-4/5" />
+                </div>
+              </div>
+            ))}
+          </div>
+          <ListSkeleton rows={5} />
         </div>
       ) : allowed.length === 0 ? (
         <p className="rounded-2xl border border-gray-100 p-10 text-center text-gray-500 dark:border-gray-800">

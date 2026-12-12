@@ -1,7 +1,7 @@
 'use client';
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Button, Input, Spinner, Textarea } from '@nextui-org/react';
+import { Button, Input, Textarea } from '@nextui-org/react';
 import toast from 'react-hot-toast';
 import { Eye } from 'iconsax-react';
 import { errorMessage } from '@/backend/management';
@@ -13,6 +13,8 @@ import {
   PolicyContext
 } from '@/components/policies/policyText';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { Skeleton } from '@/components/ui/skeleton';
+import { FormSkeleton, SkeletonLines } from '@/components/ui/skeletons';
 
 /** The number rules HR can change for each area, in the order they appear. */
 const FIELDS: Record<
@@ -90,10 +92,15 @@ export default function RulePolicy({ area }: { area: RuleArea }) {
     return r;
   }, [rules, area, values, notes]);
 
+  // while loading: the fields on the left, the policy text on the right
   if (!rules)
     return (
-      <div className="flex justify-center py-16">
-        <Spinner />
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
+        <FormSkeleton fields={4} />
+        <div className="space-y-4 rounded-2xl border border-gray-100 bg-white p-6 dark:border-gray-800 dark:bg-gray-900">
+          <Skeleton className="h-6 w-1/2" />
+          <SkeletonLines lines={8} />
+        </div>
       </div>
     );
   const canEdit = rules.canManage[area];

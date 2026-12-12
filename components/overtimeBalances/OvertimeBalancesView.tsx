@@ -33,6 +33,7 @@ import {
 } from '@/backend/overtimeBalances';
 import Image from 'next/image';
 import { EditIcon, Loader2 } from 'lucide-react';
+import { ListSkeleton } from '@/components/ui/skeletons';
 
 const MONTH_NAMES_FOR_DELETE = [
   'January',
@@ -402,12 +403,7 @@ export default function OvertimeBalancesView({
       )}
       <div className="custom-scroll sticky-header-table rounded-lg border shadow-sm">
         {loading ? (
-          <div className="flex justify-center py-12">
-            <div
-              className="h-6 w-6 animate-spin rounded-full border-b-2 border-blue-600"
-              aria-hidden
-            />
-          </div>
+          <ListSkeleton rows={6} columns={7} bare />
         ) : (
           <Table
             aria-label="Overtime balances"

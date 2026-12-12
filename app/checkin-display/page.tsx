@@ -7,12 +7,14 @@ import React, {
   useState
 } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Button, Spinner } from '@nextui-org/react';
+import { Button } from '@nextui-org/react';
 import { QRCodeSVG } from 'qrcode.react';
 import { errorMessage } from '@/backend/management';
 import { locationQr } from '@/backend/checkin';
 import { useBranding } from '@/hooks/useBranding';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Loading } from '@/components/ui/skeletons';
 
 /**
  * Full-screen QR for a tablet or TV at the entrance (opened by HR from Attendance operations).
@@ -101,7 +103,12 @@ function CheckInDisplay() {
           </Button>
         </div>
       ) : !token ? (
-        <Spinner size="lg" />
+        // the QR card and the line under it
+        <Loading className="flex flex-col items-center">
+          <Skeleton className="aspect-square w-[368px] max-w-[80vw] rounded-[2rem] bg-slate-200" />
+          <Skeleton className="mt-6 h-7 w-56 bg-slate-200" />
+          <Skeleton className="mt-2 h-4 w-72 bg-slate-200" />
+        </Loading>
       ) : (
         <>
           <div className="rounded-[2rem] bg-white p-6 shadow-xl ring-1 ring-slate-200">

@@ -10,7 +10,6 @@ import {
   ModalContent,
   ModalFooter,
   ModalHeader,
-  Spinner,
   Textarea
 } from '@nextui-org/react';
 import toast from 'react-hot-toast';
@@ -25,6 +24,7 @@ import {
 import { SchedulePerson } from '@/backend/schedules';
 import { PersonAvatar } from '@/components/org/common';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { ListSkeleton, PanelSkeleton } from '@/components/ui/skeletons';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const fmt = (d: string) =>
@@ -66,12 +66,7 @@ export function ExceptionsTable({
     );
   }, [items, search, unitCode]);
 
-  if (!items)
-    return (
-      <div className="flex justify-center py-16">
-        <Spinner />
-      </div>
-    );
+  if (!items) return <ListSkeleton rows={5} columns={5} />;
 
   const remove = async (e: AttendanceException) => {
     if (!(await confirmAction(t('exc.deleteConfirm', { name: e.name }))))
@@ -346,9 +341,7 @@ export function ExceptionDialog({
               </div>
               <div className="max-h-56 overflow-y-auto py-1">
                 {!people ? (
-                  <div className="flex justify-center py-6">
-                    <Spinner size="sm" />
-                  </div>
+                  <PanelSkeleton rows={3} bare className="px-3 py-2" />
                 ) : (
                   list.map((p) => (
                     <label

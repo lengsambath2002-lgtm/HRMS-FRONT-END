@@ -20,6 +20,7 @@ import {
   TickCircle
 } from 'iconsax-react';
 import PageHeader from '@/components/management/PageHeader';
+import { PageSkeleton } from '@/components/ui/skeletons';
 import { errorMessage } from '@/backend/management';
 import {
   distanceMeters,
@@ -29,6 +30,7 @@ import {
 } from '@/backend/checkin';
 import { localDay, usePunch } from '@/hooks/usePunch';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { formatDate } from '@/lib/i18n/tableKm';
 
 const fmtDistance = (m: number) =>
   m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`;
@@ -37,7 +39,7 @@ const hhmm = (t: string) => t.slice(0, 5);
 /** The signed-in person's check-in: from the phone's location, or from a scanned QR code (?t=). */
 export default function CheckInPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<PageSkeleton kind="checkin" />}>
       <CheckIn />
     </Suspense>
   );
@@ -87,12 +89,7 @@ function CheckIn() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params]);
 
-  if (!me || !now)
-    return (
-      <div className="flex justify-center py-24">
-        <Spinner />
-      </div>
-    );
+  if (!me || !now) return <PageSkeleton kind="checkin" />;
   const mobileOn = me.methods.includes('MOBILE');
   const qrOn = me.methods.includes('QR');
   const checkedOut = !!me.checkedOut;
@@ -100,7 +97,6 @@ function CheckIn() {
   const lastOut = [...(me.today || [])]
     .reverse()
     .find((s) => s.status === 'CHECK_OUT');
-  const locale = lang === 'km' ? 'km-KH' : 'en-GB';
   const card =
     'rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900';
 
@@ -124,7 +120,7 @@ function CheckIn() {
           </span>
         </p>
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          {now.toLocaleDateString(locale, {
+          {formatDate(now, lang, {
             weekday: 'long',
             day: 'numeric',
             month: 'long'

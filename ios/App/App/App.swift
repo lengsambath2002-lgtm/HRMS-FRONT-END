@@ -1,5 +1,8 @@
 import SwiftUI
 import Capacitor
+#if canImport(GoogleSignIn)
+import GoogleSignIn
+#endif
 
 @main
 struct CapacitorApp: App {
@@ -10,6 +13,10 @@ struct CapacitorApp: App {
             CapacitorView()
                 .ignoresSafeArea()
                 .onOpenURL { url in
+                    #if canImport(GoogleSignIn)
+                    // The return from Google's sign-in page (CapacitorView.swift)
+                    if GIDSignIn.sharedInstance.handle(url) { return }
+                    #endif
                     SceneDelegateProxy.shared.handle(openURL: url)
                 }
                 .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in

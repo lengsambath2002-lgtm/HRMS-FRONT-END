@@ -11,7 +11,6 @@ import {
   ModalHeader,
   Select,
   SelectItem,
-  Spinner,
   Switch,
   Tab,
   Tabs,
@@ -40,6 +39,8 @@ import {
 } from '@/backend/org';
 import { PersonAvatar, PersonPicker, UnitPicker } from './common';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { Skeleton } from '@/components/ui/skeleton';
+import { FormSkeleton } from '@/components/ui/skeletons';
 
 const CHANGE_COLORS: Record<string, string> = {
   HIRE: 'bg-green-100 text-green-700',
@@ -201,8 +202,14 @@ export default function AssignmentDialog({
         </ModalHeader>
         <ModalBody>
           {!history ? (
-            <div className="flex justify-center py-10">
-              <Spinner />
+            // the tab row, then the form
+            <div className="space-y-5">
+              <div className="flex gap-5">
+                {[0, 1, 2].map((i) => (
+                  <Skeleton key={i} className="h-5 w-24" />
+                ))}
+              </div>
+              <FormSkeleton fields={4} buttons={false} />
             </div>
           ) : (
             <Tabs

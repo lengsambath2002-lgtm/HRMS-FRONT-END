@@ -8,6 +8,7 @@
  */
 import React, { useState } from 'react';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { ListSkeleton } from '@/components/ui/skeletons';
 
 export type Column<T> = {
   key: string;
@@ -106,19 +107,12 @@ export default function ResponsiveList<T>({
     ) : null;
 
   if (loading) {
+    // shaped like the cards / table that are coming
     return (
-      <div
-        className="space-y-2"
-        aria-busy="true"
-        aria-label={t('list.loading')}
-      >
-        {[0, 1, 2].map((i) => (
-          <div
-            key={i}
-            className="h-16 animate-pulse rounded-xl bg-gray-100 dark:bg-gray-800"
-          />
-        ))}
-      </div>
+      <ListSkeleton
+        rows={5}
+        columns={Math.min(columns.length + (allActions.length ? 1 : 0), 7)}
+      />
     );
   }
 

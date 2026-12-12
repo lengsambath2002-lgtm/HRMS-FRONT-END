@@ -14,6 +14,9 @@ const config: CapacitorConfig = {
     url: serverUrl,
     cleartext: false
   },
+  // Tells the site it is inside the CO-HR app (lib/appBridge.ts isEmbeddedWebView): no "download the
+  // app" button, no browser push, native Google sign-in. Android's "; wv)" alone also works; iOS needs this.
+  appendUserAgent: 'CoHRApp',
   ios: {
     contentInset: 'never'
   },

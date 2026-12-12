@@ -8,9 +8,9 @@ import {
   ModalFooter,
   ModalHeader,
   Select,
-  SelectItem,
-  Spinner
+  SelectItem
 } from '@nextui-org/react';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   Add,
   ArrowLeft2,
@@ -407,7 +407,6 @@ export default function CalendarPage() {
             >
               {t('cal.today')}
             </Button>
-            {loading && <Spinner size="sm" className="ml-2" />}
           </div>
           <div className="grid grid-cols-7 border-b border-gray-100 text-center text-[11px] font-semibold uppercase text-gray-500 dark:border-gray-800">
             {weekdays.map((w) => (
@@ -460,6 +459,10 @@ export default function CalendarPage() {
                     </button>
                   </div>
                   <div className="space-y-0.5">
+                    {/* events still loading: a placeholder bar on some days */}
+                    {loading && list.length === 0 && idx % 3 === 1 && (
+                      <Skeleton className="h-5 w-4/5 rounded" />
+                    )}
                     {list.slice(0, 3).map((i) => (
                       <button
                         key={i.key}

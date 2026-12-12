@@ -2,6 +2,11 @@
 import React from 'react';
 import { Calendar2, Clock, Global, ShieldTick } from 'iconsax-react';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { ProductWordmark } from '@/components/brand/AppLogo';
+import LanguageSwitcher from '@/components/layout/LanguageSwitcher';
+import MobileAppDialog from '@/components/layout/MobileAppDialog';
+import { Smartphone } from 'lucide-react';
+import { useInApp } from '@/lib/device';
 
 type Props = {
   title: React.ReactNode;
@@ -17,8 +22,9 @@ type Props = {
 
 /**
  * Layout of the public pages (sign in, sign up, setup): a CO-HR brand panel on large screens and the
- * form on the right. It fills the window exactly under the app's fixed top bar (logo, mobile app,
- * language); the panel never moves and only the form column scrolls when a form is long.
+ * form on the right. These pages have no app top bar (ConditionalHeader): the logo and the language
+ * switch are part of this layout. It fills the window; the panel never moves and only the form
+ * column scrolls when a form is long.
  */
 export default function AuthShell({
   title,
@@ -29,6 +35,8 @@ export default function AuthShell({
   children
 }: Props) {
   const { t } = useI18n();
+  const inApp = useInApp();
+  const [appOpen, setAppOpen] = React.useState(false);
   const maxWidth = wide ? 'max-w-lg' : 'max-w-[420px]';
   const features = [
     { icon: Clock, text: t('auth.f1') },
@@ -38,7 +46,7 @@ export default function AuthShell({
   ];
 
   return (
-    <section className="grid h-[100dvh] pt-[calc(4rem+env(safe-area-inset-top))] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+    <section className="grid h-[100dvh] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
       {/* Brand panel */}
       <aside className="relative hidden h-full min-h-0 overflow-hidden bg-gradient-to-br from-indigo-600 via-indigo-600 to-violet-700 px-12 py-12 text-white lg:flex lg:flex-col lg:justify-between xl:px-16">
         <div
@@ -51,10 +59,13 @@ export default function AuthShell({
         />
         <BrandRing className="pointer-events-none absolute -bottom-16 -right-16 h-[26rem] w-[26rem] opacity-[0.06]" />
 
-        <span className="relative inline-flex w-fit items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium text-indigo-50 ring-1 ring-white/20">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" />
-          {t('auth.badge')}
-        </span>
+        <div className="relative flex flex-col items-start gap-6">
+          <ProductWordmark size={36} light />
+          <span className="inline-flex w-fit items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium text-indigo-50 ring-1 ring-white/20">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" />
+            {t('auth.badge')}
+          </span>
+        </div>
 
         <div className="relative max-w-md">
           <h2 className="text-4xl font-extrabold leading-tight tracking-tight xl:text-[2.6rem]">
@@ -82,8 +93,13 @@ export default function AuthShell({
 
       {/* Form. Phones and tablets: a brand header with the title, then the form on a sheet over it.
           Large screens: the form centred next to the brand panel. */}
-      <main className="flex h-full min-h-0 flex-col overflow-y-auto bg-gray-50 dark:bg-background lg:px-8 lg:py-10">
-        <header className="relative shrink-0 overflow-hidden bg-gradient-to-br from-indigo-600 via-indigo-600 to-violet-700 px-6 pb-14 pt-8 text-white sm:px-8 lg:hidden">
+      <main className="relative flex h-full min-h-0 flex-col overflow-y-auto bg-gray-50 dark:bg-background lg:px-8 lg:py-10">
+        {/* large screens: the language switch at the top right of the form side */}
+        <div className="absolute right-8 top-6 hidden lg:block">
+          <LanguageSwitcher />
+        </div>
+        {/* the purple runs up under the phone's status bar (no app top bar here) */}
+        <header className="relative shrink-0 overflow-hidden bg-gradient-to-br from-indigo-600 via-indigo-600 to-violet-700 px-6 pb-14 pt-[calc(1rem+env(safe-area-inset-top))] text-white sm:px-8 lg:hidden">
           <div
             aria-hidden
             className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-white/10 blur-2xl"
@@ -94,6 +110,11 @@ export default function AuthShell({
           />
           <BrandRing className="pointer-events-none absolute -bottom-10 -right-8 h-44 w-44 opacity-[0.08]" />
           <div className={`relative mx-auto ${maxWidth}`}>
+            {/* phones and tablets: logo and language on the purple, where the top bar was */}
+            <div className="mb-7 flex items-center justify-between gap-3">
+              <ProductWordmark size={30} light />
+              <LanguageSwitcher />
+            </div>
             <h1 className="text-[26px] font-bold leading-tight tracking-tight">
               {title}
             </h1>
@@ -125,6 +146,20 @@ export default function AuthShell({
                 {footer}
               </div>
             )}
+            {/* in a browser only (not inside the app): get the app; it used to be in the top bar */}
+            {!inApp && (
+              <div className="mt-6 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setAppOpen(true)}
+                  className="inline-flex items-center gap-2 rounded-full border border-gray-200 px-4 py-2 text-sm font-medium text-gray-600 transition-colors hover:border-indigo-200 hover:text-indigo-700 dark:border-white/10 dark:text-gray-300 dark:hover:text-white"
+                >
+                  <Smartphone className="h-4 w-4" />
+                  {t('common.mobileApp')}
+                </button>
+              </div>
+            )}
+            <MobileAppDialog open={appOpen} onOpenChange={setAppOpen} />
           </div>
         </div>
       </main>

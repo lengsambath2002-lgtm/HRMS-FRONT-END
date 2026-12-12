@@ -11,7 +11,6 @@ import {
   ModalFooter,
   ModalHeader,
   Slider,
-  Spinner,
   Switch
 } from '@nextui-org/react';
 import toast from 'react-hot-toast';
@@ -25,6 +24,8 @@ import {
   WorkLocation
 } from '@/backend/checkin';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Loading } from '@/components/ui/skeletons';
 
 /** The company's check-in locations as cards with a small map. */
 export function LocationsGrid({
@@ -39,11 +40,24 @@ export function LocationsGrid({
   onChanged: () => void;
 }) {
   const { t } = useI18n();
+  // while loading: location cards (map on top, name and address under it)
   if (!locations)
     return (
-      <div className="flex justify-center py-16">
-        <Spinner />
-      </div>
+      <Loading className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {[0, 1, 2].map((i) => (
+          <div
+            key={i}
+            className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-gray-800 dark:bg-gray-900"
+          >
+            <Skeleton className="h-36 w-full rounded-none" />
+            <div className="space-y-2 p-4">
+              <Skeleton className="h-4 w-1/2" />
+              <Skeleton className="h-3 w-3/4" />
+              <Skeleton className="h-3 w-2/5" />
+            </div>
+          </div>
+        ))}
+      </Loading>
     );
   if (!locations.length)
     return (

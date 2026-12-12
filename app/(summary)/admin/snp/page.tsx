@@ -2,7 +2,8 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Spinner } from '@nextui-org/react';
+import { Skeleton } from '@/components/ui/skeleton';
+import { PanelSkeleton } from '@/components/ui/skeletons';
 import {
   ArrowRight2,
   Book1,
@@ -168,8 +169,17 @@ function Settings() {
       />
 
       {!access ? (
-        <div className="flex justify-center py-20">
-          <Spinner />
+        <div className="space-y-4">
+          {/* section buttons, then the section's content */}
+          <div className="flex gap-2 overflow-hidden">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <Skeleton
+                key={i}
+                className="h-10 w-32 flex-shrink-0 rounded-xl"
+              />
+            ))}
+          </div>
+          <PanelSkeleton rows={5} />
         </div>
       ) : allowed.length === 0 ? (
         <p className="rounded-2xl border border-gray-100 bg-white p-10 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-gray-900">

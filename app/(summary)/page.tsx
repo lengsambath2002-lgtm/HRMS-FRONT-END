@@ -70,6 +70,9 @@ const Page = () => {
   const [annualLeaveDeducted, setAnnualLeaveDeducted] = useState(0);
   // the company's rule: 0 = not counted, 1 = warning only, 2 = taken off annual leave
   const [penaltyMode, setPenaltyMode] = useState<number>(1);
+  // the cards show placeholders instead of 0 until their numbers arrive
+  const [summaryLoading, setSummaryLoading] = useState(true);
+  const [otLoading, setOtLoading] = useState(true);
   useEffect(() => {
     getRules()
       .then((r) =>
@@ -86,6 +89,7 @@ const Page = () => {
   // Handle summary attendances
   useEffect(() => {
     const handleSummaryAttend = async () => {
+      setSummaryLoading(true);
       try {
         const response = await getSummary(currentYear);
         // setTotalAttend(response?.data?.payload?.attendanceCount);
@@ -121,6 +125,8 @@ const Page = () => {
       } catch (error) {
         console.error('API is error', error);
         return error;
+      } finally {
+        setSummaryLoading(false);
       }
     };
     handleSummaryAttend();
@@ -129,6 +135,7 @@ const Page = () => {
   // Handle overtime balance
   useEffect(() => {
     const handleOvertimeBalance = async () => {
+      setOtLoading(true);
       try {
         const response = await getOvertimeBalance({
           month: currentMonth.getMonth() + 1,
@@ -137,6 +144,8 @@ const Page = () => {
         setOvertimeBalance(response?.data?.payload);
       } catch (error) {
         console.error('Error fetching overtime balance:', error);
+      } finally {
+        setOtLoading(false);
       }
     };
     handleOvertimeBalance();
@@ -160,6 +169,8 @@ const Page = () => {
     <ScrollArea className="h-full w-full bg-gray-50 dark:bg-background">
       <div className="min-h-full">
         <div className="mx-auto max-w-7xl gap-6 p-4 sm:p-6 lg:p-8">
+          {/* the page's main heading for screen readers (the title shows in the top bar) */}
+          <h1 className="sr-only">{t('nav.summary')}</h1>
           <Tabs defaultValue="overview">
             <TabsContent value="overview" className="mt-0">
               <TodayCheckIn />
@@ -190,6 +201,7 @@ const Page = () => {
                             onYearChange={setCurrentYear}
                             attendancePenalty={attendancePenalty}
                             penaltyMode={penaltyMode}
+                            loading={summaryLoading}
                           />
                         </CarouselItem>
                         <CarouselItem className="pl-1 sm:pl-2">
@@ -207,6 +219,7 @@ const Page = () => {
                             onYearChange={setCurrentYear}
                             attendancePenalty={attendancePenalty}
                             penaltyMode={penaltyMode}
+                            loading={summaryLoading}
                           />
                         </CarouselItem>
                         <CarouselItem className="pl-1 sm:pl-2">
@@ -224,6 +237,7 @@ const Page = () => {
                             onYearChange={setCurrentYear}
                             attendancePenalty={attendancePenalty}
                             penaltyMode={penaltyMode}
+                            loading={summaryLoading}
                           />
                         </CarouselItem>
                       </CarouselContent>
@@ -251,6 +265,7 @@ const Page = () => {
                     since={undefined}
                     currentMonth={currentMonth}
                     onMonthChange={setCurrentMonth}
+                    loading={otLoading}
                   />
                 </div>
 

@@ -2,13 +2,14 @@
 import { confirmAction } from '@/components/ui/confirm';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Button, Spinner } from '@nextui-org/react';
+import { Button } from '@nextui-org/react';
 import toast from 'react-hot-toast';
 import { Add, Book1, Edit2, Eye, Trash } from 'iconsax-react';
 import { errorMessage } from '@/backend/management';
 import { deletePolicy, listPolicies, Policy } from '@/backend/policies';
 import PolicyEditor from '@/components/policies/PolicyEditor';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { PanelSkeleton } from '@/components/ui/skeletons';
 
 const day = (d?: string | null) =>
   d
@@ -81,9 +82,7 @@ export default function PoliciesManager() {
       </div>
 
       {!items ? (
-        <div className="flex justify-center py-12">
-          <Spinner />
-        </div>
+        <PanelSkeleton rows={4} />
       ) : !items.length ? (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-gray-200 py-14 text-center dark:border-gray-700">
           <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50">
