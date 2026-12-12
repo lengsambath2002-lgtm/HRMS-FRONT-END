@@ -17,7 +17,7 @@ const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
         <Sidebar />
         <main
           className={cn(
-            'flex-1 overflow-hidden pt-16',
+            'flex-1 overflow-hidden pt-[calc(4rem+env(safe-area-inset-top))]',
             // phones: leave room for the bottom tab bar
             phone && 'pb-[calc(4rem+env(safe-area-inset-bottom))]'
           )}
