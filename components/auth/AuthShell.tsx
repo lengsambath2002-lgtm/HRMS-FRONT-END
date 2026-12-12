@@ -38,7 +38,7 @@ export default function AuthShell({
   ];
 
   return (
-    <section className="grid h-[100dvh] pt-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+    <section className="grid h-[100dvh] pt-[calc(4rem+env(safe-area-inset-top))] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
       {/* Brand panel */}
       <aside className="relative hidden h-full min-h-0 overflow-hidden bg-gradient-to-br from-indigo-600 via-indigo-600 to-violet-700 px-12 py-12 text-white lg:flex lg:flex-col lg:justify-between xl:px-16">
         <div
