@@ -5,9 +5,10 @@ async function open(page: Page, path: string) {
   // dev mode compiles a page on first visit, which can take a while
   await page.goto(path, { waitUntil: 'domcontentloaded', timeout: 180_000 });
   // the sidebar's Summary link (any language)
-  await expect(page.locator('nav a[href="/"]').first()).toBeVisible({
-    timeout: 90_000
-  });
+  await expect(
+    page.locator('nav a[href="/"]').first(),
+    `app shell on ${path}`
+  ).toBeVisible({ timeout: 90_000 });
 }
 
 test.describe('UI', () => {
