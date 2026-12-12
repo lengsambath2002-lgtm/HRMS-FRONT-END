@@ -1,6 +1,8 @@
 'use client';
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { usePageTitle } from '@/hooks/usePageTitle';
+import { usePhone } from '@/lib/device';
 
 /** Title row used by the management pages (employees, roles, companies). */
 export default function PageHeader({
@@ -14,6 +16,28 @@ export default function PageHeader({
   subtitle?: string;
   actions?: React.ReactNode;
 }) {
+  // The phone top bar shows the page title, so the page itself does not repeat it there.
+  const setTitle = usePageTitle((s) => s.setTitle);
+  useEffect(() => {
+    setTitle(title);
+    return () => setTitle(null);
+  }, [title, setTitle]);
+  const phone = usePhone();
+
+  if (phone) {
+    if (!subtitle && !actions) return null;
+    return (
+      <div className="mb-4 flex flex-col gap-3">
+        {subtitle && <p className="text-sm text-gray-500">{subtitle}</p>}
+        {actions && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {actions}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-3">

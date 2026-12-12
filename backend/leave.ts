@@ -1,5 +1,6 @@
 // import ihttp, { api, api_test } from './ihttp';
 import ihttps, { API_URL } from './ihttp';
+import { MOCK_MODE, mockFetch } from '@/lib/mock';
 
 /* ----- My leaves -----*/
 export const myLeave = async (request: any) => {
@@ -78,7 +79,8 @@ export const uploadFile = async (file: File) => {
     const formData = new FormData();
     formData.append('file', file);
     const uploadUrl = `${API_URL}/files/upload`;
-    const response = await fetch(uploadUrl, {
+    // demo mode: answered in the browser (lib/mock)
+    const response = await (MOCK_MODE ? mockFetch : fetch)(uploadUrl, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`
@@ -110,6 +112,15 @@ export const getFile = async (filename: string) => {
       throw new Error('Missing access token');
     }
     const fileUrl = `${API_URL}/files/${filename}`;
+    if (MOCK_MODE) {
+      // demo mode: the mock answers with the stored file's data: URL; fetch that for the bytes
+      const meta = await mockFetch(fileUrl, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const url = meta.ok ? (await meta.json())?.payload?.url : null;
+      if (!url) throw new Error('File not found');
+      return await fetch(url);
+    }
     const response = await fetch(fileUrl, {
       method: 'GET',
       headers: {

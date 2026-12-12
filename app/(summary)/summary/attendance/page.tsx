@@ -4,9 +4,8 @@
  * late, leaving early or missed. Cards on phones, a table on larger screens.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
 import { usePhone } from '@/lib/device';
-import { CalendarTick, ScanBarcode } from 'iconsax-react';
+import { CalendarTick } from 'iconsax-react';
 import toast from 'react-hot-toast';
 import PageHeader from '@/components/management/PageHeader';
 import ResponsiveList, { Column } from '@/components/lists/ResponsiveList';
@@ -198,15 +197,18 @@ export default function MyAttendancePage() {
         title={t('nav.attendance')}
         subtitle={t('my.attSubtitle')}
         actions={
-          phone && (
-            <Link
-              href="/checkin"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
-            >
-              <ScanBarcode size={18} color="currentColor" />
-              {t('nav.checkin')}
-            </Link>
-          )
+          <>
+            {/* checking in is the Scan button in the tab bar */}
+            <span />
+            {phone && (
+              <PeriodStepper
+                label={fmtMonth(ym.y, ym.m, lang)}
+                onPrev={() => step(-1)}
+                onNext={() => step(1)}
+                nextDisabled={isThisMonth}
+              />
+            )}
+          </>
         }
       />
 
@@ -222,12 +224,14 @@ export default function MyAttendancePage() {
             { key: 'MISSED', label: t('my.missed'), count: counts.MISSED }
           ]}
         />
-        <PeriodStepper
-          label={fmtMonth(ym.y, ym.m, lang)}
-          onPrev={() => step(-1)}
-          onNext={() => step(1)}
-          nextDisabled={isThisMonth}
-        />
+        {!phone && (
+          <PeriodStepper
+            label={fmtMonth(ym.y, ym.m, lang)}
+            onPrev={() => step(-1)}
+            onNext={() => step(1)}
+            nextDisabled={isThisMonth}
+          />
+        )}
       </div>
 
       <ResponsiveList

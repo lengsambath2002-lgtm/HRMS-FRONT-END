@@ -1,3 +1,6 @@
+/** Fired after a leave or overtime request is handled, so approval counts reload. */
+export const APPROVAL_EVENT = 'cohr:approval-counts';
+
 // Global function to refresh device pending count
 let refreshCallback: (() => void) | null = null;
 
@@ -42,6 +45,9 @@ export const refreshLeavePendingCount = (dateRange?: {
   if (leaveRefreshCallback) {
     leaveRefreshCallback(dateRange);
   }
+  // the phone tab bar and Approval page listen too (hooks/useApprovalCounts.ts)
+  if (typeof window !== 'undefined')
+    window.dispatchEvent(new CustomEvent(APPROVAL_EVENT, { detail: 'leave' }));
 };
 
 // Global function to refresh overtime pending count
@@ -62,4 +68,6 @@ export const refreshOvertimePendingCount = (dateRange?: {
   if (overtimeRefreshCallback) {
     overtimeRefreshCallback(dateRange);
   }
+  if (typeof window !== 'undefined')
+    window.dispatchEvent(new CustomEvent(APPROVAL_EVENT, { detail: 'ot' }));
 };

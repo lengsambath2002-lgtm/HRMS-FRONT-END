@@ -1,0 +1,140 @@
+/** Sign-in, session, the signed-in user and company basics. */
+import { fail, ok, route } from '../core';
+import { applyCompany, companySettings } from '../org-data';
+import {
+  COMPANY,
+  DATA_SCOPE,
+  DEMO_PASSWORD,
+  PERMISSIONS,
+  ROLE_NAMES,
+  loginUserDto,
+  me,
+  people,
+  personByLogin,
+  sessionDto
+} from '../people';
+
+const signIn = ({ body }: any) => {
+  const p = personByLogin(body?.userId);
+  if (!p || !p.demo || String(body?.password ?? '') !== DEMO_PASSWORD)
+    return fail(
+      400,
+      `Wrong ID or password. Demo accounts use the password ${DEMO_PASSWORD}.`
+    );
+  return ok(sessionDto(p), 'Signed in successfully.');
+};
+route('POST', '/v1/auth/credentials', signIn, { open: true });
+route(
+  'POST',
+  '/v1/auth/google',
+  () =>
+    fail(
+      400,
+      'Google sign-in is not available in the demo. Use a demo account.'
+    ),
+  {
+    open: true
+  }
+);
+route(
+  'POST',
+  '/v1/auth/send-otp',
+  () => ok(null, 'Code sent (demo: use 123456).'),
+  { open: true }
+);
+route(
+  'POST',
+  '/v1/auth/verify',
+  ({ body }) => {
+    const p = personByLogin(body?.userId) || people()[0];
+    return ok(sessionDto(p), 'Signed in successfully.');
+  },
+  { open: true }
+);
+route(
+  'POST',
+  '/v1/auth/forgot-password',
+  () => ok(null, 'A code was sent (demo: use 123456).'),
+  { open: true }
+);
+route('POST', '/v1/auth/otp-confirm', () => ok({ valid: true }), {
+  open: true
+});
+route(
+  'POST',
+  '/v1/auth/reset-password',
+  () => ok(null, 'Password changed (demo: the password stays Demo@1234).'),
+  { open: true }
+);
+route(
+  'PUT',
+  '/v1/auth/new-password',
+  () => ok(null, 'Password changed (demo).'),
+  { open: true }
+);
+route(
+  'GET',
+  '/v1/empl/account/:userId',
+  ({ params }) => ok({ exists: !!personByLogin(params.userId), synced: true }),
+  { open: true }
+);
+route(
+  'GET',
+  '/v1/company/lookup/*',
+  () => ok({ id: COMPANY.id, name: COMPANY.name, code: COMPANY.code }),
+  { open: true }
+);
+
+route('GET', '/v1/session', ({ userId }) => sessionDto(me(userId)));
+route('POST', '/v1/session', ({ userId }) => sessionDto(me(userId)));
+route('DELETE', '/v1/session', () => ok(null, 'Signed out.'));
+route('POST', '/v1/auth/logout', () => ok(null, 'Signed out.'));
+
+route('GET', '/summary/logInUser', ({ userId }) =>
+  ok(loginUserDto(me(userId)), 'Get user login successfully')
+);
+route('GET', '/v1/me/access', ({ userId }) => {
+  const p = me(userId);
+  return {
+    roleId: p.roleId,
+    roleName: ROLE_NAMES[p.baseRole],
+    baseRole: p.baseRole,
+    permissions: PERMISSIONS[p.baseRole],
+    dataScope: DATA_SCOPE[p.baseRole],
+    platformAdmin: !!p.platformAdmin
+  };
+});
+route('GET', '/admin/user_management/get/roles', ({ userId }) =>
+  ok([me(userId).baseRole], 'Get roles successfully')
+);
+route('GET', '/v1/company/me', () => ({
+  id: COMPANY.id,
+  name: COMPANY.name,
+  code: COMPANY.code,
+  status: COMPANY.status
+}));
+route(
+  'GET',
+  '/v1/company/branding',
+  () => {
+    // saved branding (PUT in admin.ts) lives in the companySettings table
+    applyCompany();
+    const saved = companySettings();
+    return {
+      id: COMPANY.id,
+      name: COMPANY.name,
+      code: COMPANY.code,
+      logo: saved.logo ?? null,
+      icon: saved.icon ?? null,
+      brandColor: COMPANY.brandColor,
+      defaultHourSetId: COMPANY.defaultHourSetId,
+      googleDomains: saved.googleDomains ?? []
+    };
+  },
+  { open: true }
+);
+route('GET', '/v1/setup/status', () => ({
+  needsSetup: false,
+  completed: true,
+  steps: []
+}));

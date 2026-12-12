@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { MOCK_MODE } from '@/lib/mock/core';
 
 // App-version store for the mobile app (NEXT_PUBLIC_APP_STORE_URL)
 const KOSIGNSTORE_BASE = process.env.NEXT_PUBLIC_APP_STORE_URL || '';
@@ -39,6 +40,22 @@ export const listPublicAppVersion = async (params: {
   app_id: number;
   os_type: string;
 }): Promise<ListPublicAppVersionResponse> => {
+  // demo mode: no app store to ask; the popup shows no published versions
+  if (MOCK_MODE)
+    return {
+      status: true,
+      message: 'OK',
+      data: {
+        id: params.app_id,
+        icon: '',
+        ios: [],
+        aos: [],
+        app_name: 'CO-HR',
+        app_of_company: 'CO-HR Demo',
+        is_public: true,
+        user_access: 0
+      }
+    } as unknown as ListPublicAppVersionResponse;
   const { data } = await axios.post<ListPublicAppVersionResponse>(
     `${KOSIGNSTORE_BASE}/list-public-app-version`,
     params,

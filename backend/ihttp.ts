@@ -1,4 +1,5 @@
 // ihttp.ts
+import { installMock } from '@/lib/mock';
 import { sharedRequest } from '@/lib/sharedRequest';
 import axios, {
   AxiosError,
@@ -14,9 +15,11 @@ let token: string | null = null;
 // LMS API
 export const API_URL = process.env.API_URL;
 // Create an Axios instance with a base URL
-const ihttps = axios.create({
-  baseURL: API_URL
-});
+const ihttps = installMock(
+  axios.create({
+    baseURL: API_URL
+  })
+);
 
 export async function getListUsers() {
   const tid = localStorage.getItem('tid');
@@ -158,11 +161,20 @@ async function responseInterceptor(value: AxiosResponse<any, any>) {
   return value;
 }
 
+// A page fires several requests at once; only the first 401 should redirect.
+let redirectingToSignin = false;
+
 // Response error interceptor
 async function responseErrorInterceptor({ response }: AxiosError) {
-  if (response?.status === 401) {
-    alert('Session expired. Please log in again.');
-    window.location.href = '/signin';
+  if (response?.status === 401 && !redirectingToSignin) {
+    redirectingToSignin = true;
+    // Drop the rejected token so the sign-in page starts clean, then go there without a popup.
+    token = null;
+    for (const key of ['tid', 'authToken', 'access']) {
+      localStorage.removeItem(key);
+      sessionStorage.removeItem(key);
+    }
+    window.location.replace('/signin');
   }
   return Promise.reject(response);
 }

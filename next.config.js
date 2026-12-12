@@ -80,6 +80,8 @@ const oldPages = [
 ];
 
 const nextConfig = {
+  // a second dev server (e.g. demo mode next to the normal one) needs its own build folder
+  distDir: process.env.NEXT_DIST_DIR || '.next',
   async redirects() {
     return oldPages;
   },
@@ -110,7 +112,9 @@ const nextConfig = {
     // Mobile app links shown in the "Mobile App" popup
     NEXT_PUBLIC_APP_STORE_URL: process.env.NEXT_PUBLIC_APP_STORE_URL,
     NEXT_PUBLIC_PLAY_STORE_URL: process.env.NEXT_PUBLIC_PLAY_STORE_URL,
-    NEXT_PUBLIC_COMPANY_LAN2: process.env.COMPANY_LAN2
+    NEXT_PUBLIC_COMPANY_LAN2: process.env.COMPANY_LAN2,
+    // Demo mode: answer every API call from lib/mock (no backend). Set NEXT_PUBLIC_MOCK=1.
+    NEXT_PUBLIC_MOCK: process.env.NEXT_PUBLIC_MOCK || ''
   },
   images: {
     domains: imageDomains,

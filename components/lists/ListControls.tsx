@@ -18,16 +18,16 @@ export function PeriodStepper({
 }) {
   const { t } = useI18n();
   return (
-    <div className="inline-flex items-center rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900">
+    <div className="inline-flex shrink-0 items-center self-start rounded-full bg-gray-100 p-0.5 dark:bg-gray-800 sm:self-auto">
       <button
         type="button"
         onClick={onPrev}
         aria-label={t('list.previous')}
-        className="rounded-l-xl p-2 text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800"
+        className="rounded-full p-1.5 text-gray-600 hover:bg-white dark:text-gray-300 dark:hover:bg-gray-700"
       >
         <ArrowLeft2 size={16} color="currentColor" />
       </button>
-      <span className="min-w-[110px] px-2 text-center text-sm font-semibold text-gray-800 dark:text-white">
+      <span className="min-w-[64px] px-1.5 text-center text-sm font-semibold tabular-nums text-gray-800 dark:text-white">
         {label}
       </span>
       <button
@@ -35,7 +35,7 @@ export function PeriodStepper({
         onClick={onNext}
         disabled={nextDisabled}
         aria-label={t('list.next')}
-        className="rounded-r-xl p-2 text-gray-600 hover:bg-gray-100 disabled:opacity-30 dark:text-gray-300 dark:hover:bg-gray-800"
+        className="rounded-full p-1.5 text-gray-600 hover:bg-white disabled:opacity-30 dark:text-gray-300 dark:hover:bg-gray-700"
       >
         <ArrowRight2 size={16} color="currentColor" />
       </button>
@@ -59,7 +59,7 @@ export function FilterChips<K extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1"
+      className="-mx-1 flex min-w-0 gap-1.5 overflow-x-auto px-1 pb-1 pr-6 [-ms-overflow-style:none] [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] [scrollbar-width:none] sm:pr-1 sm:[mask-image:none] [&::-webkit-scrollbar]:hidden"
     >
       {options.map((o) => {
         const on = o.key === value;

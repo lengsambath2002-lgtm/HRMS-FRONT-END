@@ -1,4 +1,6 @@
 import { API_URL } from './ihttp';
+import { MOCK_MODE, mockFetch } from '@/lib/mock';
+import { mockFileSrc } from '@/lib/mock/files-data';
 
 /**
  * Upload a file to POST /files/upload (multipart/form-data, field "file").
@@ -16,7 +18,8 @@ export async function uploadFile(file: File): Promise<{ filename: string }> {
 
   const base = (API_URL || '').replace(/\/$/, '');
   const uploadUrl = `${base}/files/upload`;
-  const response = await fetch(uploadUrl, {
+  // demo mode: the file is kept in the browser (lib/mock/files-data.ts)
+  const response = await (MOCK_MODE ? mockFetch : fetch)(uploadUrl, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${token}`
@@ -44,7 +47,9 @@ export async function uploadFile(file: File): Promise<{ filename: string }> {
 
 /** Build full URL for a file returned by upload (base URL + /files/{filename}). */
 export function buildFileUrl(filename: string): string {
-  if (filename.startsWith('http')) return filename;
+  if (/^(https?|data|blob):/.test(filename)) return filename;
+  // demo mode: uploads live in the browser, so hand out their data: URL
+  if (MOCK_MODE) return mockFileSrc(filename) ?? filename;
   const base = (API_URL || '').replace(/\/$/, '');
   return `${base}/files/${filename.replace(/^\//, '')}`;
 }

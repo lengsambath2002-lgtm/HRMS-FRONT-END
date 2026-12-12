@@ -87,11 +87,19 @@ export function useI18n(): I18n {
 }
 
 /**
- * Clears localStorage (sign-out, sign-in page) but keeps the language and theme choices and the
- * "Remember me" user ID (never a password).
+ * Clears localStorage (sign-out, sign-in page) but keeps the language and theme choices, the
+ * "Remember me" user ID (never a password), and the demo data in demo mode (keys starting with
+ * cohr-mock:), so signing in as another demo account shows what the previous one did.
  */
 export function clearLocalStorageKeepPreferences() {
-  const keep = ['lang', 'theme-preference', 'rememberMe', 'user_id', 'isSave'];
+  const keep = [
+    'lang',
+    'theme-preference',
+    'rememberMe',
+    'user_id',
+    'isSave',
+    ...Object.keys(localStorage).filter((k) => k.startsWith('cohr-mock:'))
+  ];
   const saved = keep.map((k) => [k, localStorage.getItem(k)] as const);
   localStorage.clear();
   saved.forEach(([k, v]) => {

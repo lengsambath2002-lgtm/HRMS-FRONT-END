@@ -29,6 +29,7 @@ import {
   googleSignIn
 } from '@/backend/auth/signin';
 import GoogleSignInButton from '@/components/auth/GoogleSignInButton';
+import DemoAccounts from '@/components/auth/DemoAccounts';
 import {
   APP_GOOGLE_RETURN_URL,
   hasNativeGoogleSignIn,
@@ -757,6 +758,13 @@ const Signin = () => {
         {!showOtpTab ? (
           // Password Login Form
           <form className="flex flex-col gap-4" onSubmit={loginWithCredential}>
+            <DemoAccounts
+              onPick={(demoId, demoPassword) => {
+                setId(demoId);
+                setPassword(demoPassword);
+                setOrgHint(undefined);
+              }}
+            />
             <Input
               label={t('signin.idOrEmail')}
               value={id}

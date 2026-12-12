@@ -106,7 +106,17 @@ function periodRange(p: Period): [string, string] {
 
 const personName = (p?: Person) => p?.fullName || p?.name || p?.loginId || '—';
 
-export default function RequestReview({ kind }: { kind: Kind }) {
+export default function RequestReview({
+  kind,
+  title,
+  above
+}: {
+  kind: Kind;
+  /** Page title instead of "Leave requests" / "Overtime requests" (the Approval page). */
+  title?: string;
+  /** Shown between the page header and the filters (the Approval page's Leave | Overtime switch). */
+  above?: React.ReactNode;
+}) {
   const { t, lang } = useI18n();
   const phone = usePhone(); // Excel export is a computer task
   const leave = kind === 'leave';
@@ -411,7 +421,7 @@ export default function RequestReview({ kind }: { kind: Kind }) {
             <Clock size={22} color="#596AF4" variant="Bold" />
           )
         }
-        title={t(leave ? 'nav.leavems' : 'nav.otms')}
+        title={title ?? t(leave ? 'nav.leavems' : 'nav.otms')}
         subtitle={t(leave ? 'review.leaveSubtitle' : 'review.otSubtitle')}
         actions={
           phone === false && (
@@ -430,9 +440,12 @@ export default function RequestReview({ kind }: { kind: Kind }) {
         }
       />
 
+      {above}
+
       {/* filters */}
-      <div className="mb-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
-        <label className="relative block">
+      {/* phones: search on its own row, department and period side by side under it */}
+      <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+        <label className="relative col-span-2 block sm:col-span-1">
           <span className="sr-only">{t('review.search')}</span>
           <SearchNormal1
             size={16}
@@ -450,7 +463,7 @@ export default function RequestReview({ kind }: { kind: Kind }) {
           aria-label={t('review.department')}
           value={dept}
           onChange={(e) => setDept(e.target.value)}
-          className={selectCls}
+          className={`${selectCls} min-w-0 truncate`}
         >
           <option value="">{t('review.allDepartments')}</option>
           {depts.map((d) => (
@@ -463,7 +476,7 @@ export default function RequestReview({ kind }: { kind: Kind }) {
           aria-label={t('review.period')}
           value={period}
           onChange={(e) => setPeriod(e.target.value as Period)}
-          className={selectCls}
+          className={`${selectCls} min-w-0 truncate`}
         >
           {(['recent', 'thisMonth', 'lastMonth', 'thisYear'] as Period[]).map(
             (p) => (

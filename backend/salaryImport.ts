@@ -1,5 +1,10 @@
 import { API_URL } from './ihttp';
 import { showToast } from './leaveManage';
+import { MOCK_MODE, mockFetch } from '@/lib/mock';
+
+// Demo mode answers file calls from lib/mock instead of the network.
+const doFetch = (url: string, init: RequestInit) =>
+  MOCK_MODE ? mockFetch(url, init) : fetch(url, init);
 
 export const uploadSalaryFile = async (
   file: File,
@@ -21,7 +26,7 @@ export const uploadSalaryFile = async (
       startDate
     )}&endDate=${encodeURIComponent(endDate)}`;
 
-    const response = await fetch(uploadUrl, {
+    const response = await doFetch(uploadUrl, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`
@@ -61,7 +66,7 @@ export const exportOvertimeExcel = async (
   const url = `${API_URL}/admin/salary-import/export-overtime?startDate=${encodeURIComponent(
     startDate
   )}&endDate=${encodeURIComponent(endDate)}`;
-  const response = await fetch(url, {
+  const response = await doFetch(url, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${token}`
@@ -105,7 +110,7 @@ export const downloadSalaryImportTemplate = async (): Promise<void> => {
     throw new Error('Missing access token');
   }
   const url = `${API_URL}/admin/salary-import/download-template`;
-  const response = await fetch(url, {
+  const response = await doFetch(url, {
     method: 'GET',
     headers: {
       Authorization: `Bearer ${token}`

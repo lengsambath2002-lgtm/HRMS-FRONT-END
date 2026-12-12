@@ -52,3 +52,7 @@ public/__shot.html
 e2e/.auth/
 e2e-results/
 e2e-report/
+
+# demo-mode dev server and test build folders
+/.next-mock/
+/.next-build/

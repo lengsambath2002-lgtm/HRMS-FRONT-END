@@ -45,14 +45,24 @@ import {
 } from '@/app/service/Redux/userDataSlice';
 import React, { useEffect, useState, useRef } from 'react';
 import {
+  Bell,
   Eye,
   EyeOff,
   Loader2,
   LogOut,
+  RotateCcw,
+  MapPin,
   Menu,
+  Monitor,
+  Moon,
   Smartphone,
+  Sun,
   UserIcon
 } from 'lucide-react';
+import { useTheme } from 'next-themes';
+import { usePhone } from '@/lib/device';
+import { usePageTitle } from '@/hooks/usePageTitle';
+import { navItems } from '@/constants/data';
 import { useUserSession } from '@/backend/auth/UserSession';
 import LanguageSwitcher from './LanguageSwitcher';
 import {
@@ -67,6 +77,8 @@ import { getLoggedInUserSummary } from '@/backend/login';
 import { getRules } from '@/backend/rules';
 import { removeAccount } from '@/backend/userManage';
 import NotificationPanel from '@/components/notification/NotificationPanel';
+import { MOCK_MODE } from '@/lib/mock/core';
+import { resetMockData } from '@/lib/mock/db';
 import { getApprover } from '@/backend/managerapproved';
 import { Switch } from '@/components/ui/switch';
 import { useWebPush } from '@/hooks/useWebPush';
@@ -1079,6 +1091,25 @@ export default function Header() {
     ? t(`nav.${titleMap[pathname]}`).toUpperCase()
     : undefined;
 
+  // Phones: the top bar shows the page name (from the page's own header, else its menu item).
+  const phone = usePhone();
+  const pageTitle = usePageTitle((s) => s.title);
+  const navMatch = (navItems as { href: string; label: string }[])
+    .filter((i) =>
+      i.href === '/'
+        ? pathname === '/'
+        : pathname === i.href || pathname.startsWith(i.href + '/')
+    )
+    .sort((a, b) => b.href.length - a.href.length)[0];
+  const phoneTitle =
+    pageTitle ||
+    (pathname === '/profile' || pathname.startsWith('/profile/')
+      ? t('profile.title')
+      : navMatch
+      ? t(`nav.${navMatch.label}`)
+      : '');
+  const { theme, setTheme } = useTheme();
+
   if (sessionLoading) {
     return (
       <div className="supports-backdrop-blur:bg-background/60 fixed left-0 right-0 top-0 z-20 border-b bg-background/95 backdrop-blur">
@@ -1169,38 +1200,49 @@ export default function Header() {
             )}
           </span>
         </div>
-        {/* Small screens: the sidebar is hidden, so the menu opens from here */}
-        <div className="flex items-center gap-2 lg:!hidden">
-          {isAuthenticated && showMenuButton && (
-            <button
-              type="button"
-              aria-label={t('nav.openMenu')}
-              onClick={() => setMobileOpen(true)}
-              className="flex h-10 w-10 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800 md:!hidden"
-            >
-              <Menu size={22} />
-            </button>
-          )}
-          <ProductWordmark size={28} markOnlyOnPhone />
-        </div>
+        {/* Phones: the page name in place of the menu button and logo */}
+        {isAuthenticated && phone ? (
+          <h1 className="min-w-0 flex-1 truncate pr-3 text-lg font-bold text-gray-900 dark:text-white">
+            {phoneTitle}
+          </h1>
+        ) : (
+          /* Small screens: the sidebar is hidden, so the menu opens from here */
+          <div className="flex items-center gap-2 lg:!hidden">
+            {isAuthenticated && showMenuButton && (
+              <button
+                type="button"
+                aria-label={t('nav.openMenu')}
+                onClick={() => setMobileOpen(true)}
+                className="flex h-10 w-10 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800 md:!hidden"
+              >
+                <Menu size={22} />
+              </button>
+            )}
+            <ProductWordmark size={28} markOnlyOnPhone />
+          </div>
+        )}
 
         <div className="flex items-center gap-2 sm:mr-8">
           {isAuthenticated ? (
             <>
-              {/* Mobile App Download */}
-              <button
-                type="button"
-                onClick={openMobileAppPopup}
-                aria-label={t('common.mobileApp')}
-                className="flex items-center gap-2 rounded-full border border-gray-200 bg-white px-2.5 py-2 text-sm font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700 sm:px-4"
-              >
-                <Smartphone className="h-4 w-4" />
-                <span className="hidden sm:inline">
-                  {t('common.mobileApp')}
-                </span>
-              </button>
-              <LanguageSwitcher />
-              <div className="hidden h-6 w-px bg-gray-200 dark:bg-gray-700 sm:block" />
+              {/* Mobile App Download (phones: in the profile menu) */}
+              {!phone && (
+                <button
+                  type="button"
+                  onClick={openMobileAppPopup}
+                  aria-label={t('common.mobileApp')}
+                  className="flex items-center gap-2 rounded-full border border-gray-200 bg-white px-2.5 py-2 text-sm font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700 sm:px-4"
+                >
+                  <Smartphone className="h-4 w-4" />
+                  <span className="hidden sm:inline">
+                    {t('common.mobileApp')}
+                  </span>
+                </button>
+              )}
+              {!phone && <LanguageSwitcher />}
+              {!phone && (
+                <div className="hidden h-6 w-px bg-gray-200 dark:bg-gray-700 sm:block" />
+              )}
               {/* Notification Panel */}
               <NotificationPanel />
 
@@ -1240,78 +1282,166 @@ export default function Header() {
                     }
                   />
                 </DropdownMenuTrigger>
-                <DropdownMenuContent className="w-56">
-                  <DropdownMenuLabel>
-                    {t('profile.menuLabel')}
+                <DropdownMenuContent align="end" className="w-64 p-1.5">
+                  {/* Who is signed in */}
+                  <DropdownMenuLabel className="flex items-center gap-3 px-2 py-2 font-normal">
+                    <Avatar
+                      size="sm"
+                      className="flex-shrink-0"
+                      src={
+                        imageError || !currentUserData?.prfl_PHTG
+                          ? '/default_profile.png'
+                          : currentUserData.prfl_PHTG
+                      }
+                      showFallback={!imageLoaded || imageError}
+                      name={
+                        currentUserData?.flnm?.charAt(0)?.toUpperCase() || 'U'
+                      }
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-gray-900 dark:text-white">
+                        {currentUserData?.flnm || 'User'}
+                      </p>
+                      {currentUserData?.eml && (
+                        <p className="truncate text-xs text-gray-500 dark:text-gray-400">
+                          {currentUserData.eml}
+                        </p>
+                      )}
+                    </div>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   <DropdownMenuGroup>
                     <DropdownMenuItem
-                      className="cursor-pointer"
+                      className="cursor-pointer gap-2.5 px-2 py-2"
                       onClick={() => router.push('/profile')}
                     >
-                      <span className="flex items-center gap-2 dark:text-white">
-                        <UserIcon className="h-4 w-4" />
+                      <UserIcon className="h-4 w-4 text-gray-500 dark:text-gray-400" />
+                      <span className="dark:text-white">
                         {t('profile.title')}
                       </span>
                     </DropdownMenuItem>
                     <DropdownMenuItem
-                      className="cursor-pointer"
+                      className="cursor-pointer gap-2.5 px-2 py-2"
                       onClick={onOpen}
                     >
-                      <span className="flex items-center gap-2 dark:text-white">
-                        <UserIcon className="h-4 w-4 opacity-0" />
+                      <Bell className="h-4 w-4 text-gray-500 dark:text-gray-400" />
+                      <span className="dark:text-white">
                         {t('profile.accountMenu')}
                       </span>
                     </DropdownMenuItem>
-                  </DropdownMenuGroup>
-                  {/* <DropdownMenuGroup>
-                  <DropdownMenuItem
-                    className="cursor-pointer text-red-600 hover:text-red-700"
-                    onClick={sendRemoveAccountOtp}
-                    disabled={isRemoveAccountLoading}
-                  >
-                    {isRemoveAccountLoading ? (
-                      <div className="flex items-center gap-2">
-                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-red-600 border-t-transparent" />
-                        <span>Loading...</span>
-                      </div>
-                    ) : (
-                      'Remove Account'
-                    )}
-                  </DropdownMenuItem>
-                </DropdownMenuGroup> */}
-                  {/* <DropdownMenuSeparator />
-                {/* <DropdownMenuLabel>My Company</DropdownMenuLabel> */}
-                  {/* <DropdownMenuSeparator />  */}
-                  <DropdownMenuGroup>
                     {hasRole('HR_ADMIN') && (
                       <DropdownMenuItem
-                        className="cursor-pointer"
+                        className="cursor-pointer gap-2.5 px-2 py-2"
                         onClick={openLocationSettings}
                       >
-                        <span className="flex items-center gap-2 dark:text-white">
-                          <AppLogo size={20} />
-                          Company location
+                        <MapPin className="h-4 w-4 text-gray-500 dark:text-gray-400" />
+                        <span className="dark:text-white">
+                          {t('profile.companyLocation')}
                         </span>
                       </DropdownMenuItem>
                     )}
                   </DropdownMenuGroup>
+                  {phone && (
+                    <>
+                      <DropdownMenuSeparator />
+                      {/* the menu button is gone from the phone top bar; the full menu opens from here */}
+                      {showMenuButton && (
+                        <DropdownMenuItem
+                          className="cursor-pointer gap-2.5 px-2 py-2"
+                          onClick={() => setMobileOpen(true)}
+                        >
+                          <Menu className="h-4 w-4 text-gray-500 dark:text-gray-400" />
+                          <span className="dark:text-white">
+                            {t('nav.allMenus')}
+                          </span>
+                        </DropdownMenuItem>
+                      )}
+                      <DropdownMenuItem
+                        className="cursor-pointer gap-2.5 px-2 py-2"
+                        onClick={openMobileAppPopup}
+                      >
+                        <Smartphone className="h-4 w-4 text-gray-500 dark:text-gray-400" />
+                        <span className="dark:text-white">
+                          {t('common.mobileApp')}
+                        </span>
+                      </DropdownMenuItem>
+                      {/* Language and theme: segmented choices, the menu stays open */}
+                      <div className="flex items-center justify-between gap-3 px-2 py-2">
+                        <span className="text-sm text-gray-700 dark:text-gray-200">
+                          {t('common.language')}
+                        </span>
+                        <LanguageSwitcher />
+                      </div>
+                      <div className="flex items-center justify-between gap-3 px-2 py-2">
+                        <span className="text-sm text-gray-700 dark:text-gray-200">
+                          {t('common.theme')}
+                        </span>
+                        <div
+                          role="radiogroup"
+                          aria-label={t('common.theme')}
+                          className="flex items-center rounded-full border border-gray-200 bg-white p-0.5 shadow-sm dark:border-gray-700 dark:bg-gray-800"
+                        >
+                          {(
+                            [
+                              ['light', Sun, t('common.themeLight')],
+                              ['dark', Moon, t('common.themeDark')],
+                              ['system', Monitor, t('common.themeSystem')]
+                            ] as const
+                          ).map(([value, Icon, label]) => {
+                            const active = (theme || 'system') === value;
+                            return (
+                              <button
+                                key={value}
+                                type="button"
+                                role="radio"
+                                aria-checked={active}
+                                aria-label={label}
+                                title={label}
+                                onClick={() => setTheme(value)}
+                                className={cn(
+                                  'flex h-8 w-9 items-center justify-center rounded-full transition-colors',
+                                  active
+                                    ? 'bg-[#4F46E5] text-white'
+                                    : 'text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white'
+                                )}
+                              >
+                                <Icon className="h-4 w-4" />
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </>
+                  )}
+                  {MOCK_MODE && (
+                    <DropdownMenuItem
+                      className="cursor-pointer gap-2 py-2"
+                      onClick={() => {
+                        // demo only: back to the sample data, then sign in again
+                        resetMockData();
+                        toast.success(t('demo.resetDone'));
+                        handleLogout();
+                      }}
+                    >
+                      <RotateCcw className="h-4 w-4" />
+                      <span>{t('demo.reset')}</span>
+                    </DropdownMenuItem>
+                  )}
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
-                    className="cursor-pointer"
+                    className="cursor-pointer gap-2.5 px-2 py-2 text-red-600 focus:bg-red-50 focus:text-red-700 dark:text-red-400 dark:focus:bg-red-950/40 dark:focus:text-red-300"
                     onClick={handleLogout}
                   >
-                    <span className="flex items-center gap-2 dark:text-white">
-                      <LogOut className="h-4 w-4" />
-                      Log out
-                    </span>
+                    <LogOut className="h-4 w-4" />
+                    <span>{t('profile.logOut')}</span>
                   </DropdownMenuItem>
                 </DropdownMenuContent>
                 {/* <div className='flex items-center gap-2'> */}
-                <div className="flex flex-col items-center justify-center">
-                  <ThemeToggle />
-                </div>
+                {!phone && (
+                  <div className="flex flex-col items-center justify-center">
+                    <ThemeToggle />
+                  </div>
+                )}
                 {/* </div> */}
               </DropdownMenu>
             </>

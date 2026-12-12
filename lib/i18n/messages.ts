@@ -155,12 +155,52 @@ const en = {
       'Remove {n} phones? Their owners will need approval again.',
     s: { PENDING: 'Waiting', ACTIVE: 'Approved', INACTIVE: 'Inactive' }
   },
+  demo: {
+    title: 'Demo mode',
+    hint: 'Sample data only. Pick an account (password {password}):',
+    roleHr: 'HR admin',
+    roleManager: 'Manager',
+    roleEmployee: 'Employee',
+    roleCeo: 'CEO',
+    reset: 'Reset demo data',
+    resetDone: 'Demo data reset'
+  },
+  notif: {
+    title: 'Notifications',
+    search: 'Search',
+    searchPlaceholder: 'Search notifications',
+    markAllRead: 'Mark all as read',
+    close: 'Close',
+    unread: 'Unread',
+    all: 'All',
+    myRequests: 'My requests',
+    department: 'Department',
+    today: 'Today',
+    earlier: 'Earlier',
+    noResults: 'No results',
+    caughtUp: "You're all caught up",
+    caughtUpHint: 'New notifications will appear here.',
+    empty: 'No notifications yet',
+    status: {
+      APPROVED: 'Approved',
+      REJECTED: 'Rejected',
+      CANCELLED: 'Cancelled',
+      REQUEST: 'New request',
+      PENDING: 'Pending',
+      REMINDER: 'Reminder'
+    }
+  },
+  appr: {
+    none: 'You have nothing to approve.'
+  },
   profile: {
     title: 'My profile',
     subtitle:
       'Your details at the company. Keep your contact details up to date.',
     menuLabel: 'My account',
     accountMenu: 'Account & notifications',
+    companyLocation: 'Company location',
+    logOut: 'Log out',
     contactTitle: 'Contact details',
     contactHint: 'You can change these yourself.',
     personalTitle: 'Personal details',
@@ -292,6 +332,10 @@ const en = {
   },
   common: {
     language: 'Language',
+    theme: 'Theme',
+    themeLight: 'Light',
+    themeDark: 'Dark',
+    themeSystem: 'Same as device',
     mobileApp: 'Mobile App',
     back: 'Back',
     signIn: 'Sign in',
@@ -1396,7 +1440,12 @@ const en = {
     in: 'Checked in at {time}',
     out: 'Checked in {in} · checked out {out}',
     checkIn: 'Check in',
-    checkOut: 'Check out'
+    checkOut: 'Check out',
+    worked: 'Worked',
+    duration: '{h}h {m}m',
+    stateNone: 'Not checked in',
+    stateWorking: 'Working',
+    stateDone: 'Done for today'
   },
   obal: {
     missingOne: '{name} has no overtime balance for this month yet.',
@@ -1495,6 +1544,12 @@ const en = {
     loadFailed: 'Could not load leave types.'
   },
   ckin: {
+    holdIn: 'Press and hold Check In/Out below to check in',
+    holdOut: 'Press and hold Check In/Out below to check out',
+    holdTip: 'Press and hold Check In/Out to record your time',
+    holding: 'Keep holding…',
+    sending: 'Recording…',
+    history: 'History',
     noLocations: 'No check-in locations yet',
     noLocationsHint:
       'Add your office, branches or sites. People can check in from their phone or with a QR code only inside these places.',
@@ -1925,6 +1980,12 @@ const en = {
     pinned: 'Pinned'
   },
   nav: {
+    myRequests: 'My requests',
+    checkInBtn: 'Check In',
+    checkOutBtn: 'Check Out',
+    scan: 'Check In/Out',
+    approval: 'Approval',
+    allMenus: 'All menus',
     menu: 'Menu',
     openMenu: 'Open menu',
     calendar: 'Calendar',
@@ -2114,12 +2175,52 @@ const km: Messages = {
     removeManyConfirm: 'ដកទូរស័ព្ទ {n}? ម្ចាស់ត្រូវការការអនុម័តម្តងទៀត។',
     s: { PENDING: 'កំពុងរង់ចាំ', ACTIVE: 'បានអនុម័ត', INACTIVE: 'អសកម្ម' }
   },
+  demo: {
+    title: 'របៀបសាកល្បង',
+    hint: 'ទិន្នន័យគំរូប៉ុណ្ណោះ។ ជ្រើសរើសគណនី (ពាក្យសម្ងាត់ {password})៖',
+    roleHr: 'អ្នកគ្រប់គ្រងធនធានមនុស្ស',
+    roleManager: 'អ្នកគ្រប់គ្រង',
+    roleEmployee: 'បុគ្គលិក',
+    roleCeo: 'នាយកប្រតិបត្តិ',
+    reset: 'កំណត់ទិន្នន័យសាកល្បងឡើងវិញ',
+    resetDone: 'បានកំណត់ទិន្នន័យសាកល្បងឡើងវិញ'
+  },
+  notif: {
+    title: 'ការជូនដំណឹង',
+    search: 'ស្វែងរក',
+    searchPlaceholder: 'ស្វែងរកការជូនដំណឹង',
+    markAllRead: 'សម្គាល់ថាបានអានទាំងអស់',
+    close: 'បិទ',
+    unread: 'មិនទាន់អាន',
+    all: 'ទាំងអស់',
+    myRequests: 'សំណើរបស់ខ្ញុំ',
+    department: 'នាយកដ្ឋាន',
+    today: 'ថ្ងៃនេះ',
+    earlier: 'មុននេះ',
+    noResults: 'រកមិនឃើញ',
+    caughtUp: 'អ្នកបានអានទាំងអស់ហើយ',
+    caughtUpHint: 'ការជូនដំណឹងថ្មីនឹងបង្ហាញនៅទីនេះ។',
+    empty: 'មិនទាន់មានការជូនដំណឹង',
+    status: {
+      APPROVED: 'បានអនុម័ត',
+      REJECTED: 'បានបដិសេធ',
+      CANCELLED: 'បានលុបចោល',
+      REQUEST: 'សំណើថ្មី',
+      PENDING: 'កំពុងរង់ចាំ',
+      REMINDER: 'រំលឹក'
+    }
+  },
+  appr: {
+    none: 'អ្នកមិនមានអ្វីត្រូវអនុម័តទេ។'
+  },
   profile: {
     title: 'ប្រវត្តិរូបរបស់ខ្ញុំ',
     subtitle:
       'ព័ត៌មានរបស់អ្នកនៅក្រុមហ៊ុន។ សូមធ្វើបច្ចុប្បន្នភាពព័ត៌មានទំនាក់ទំនងរបស់អ្នក។',
     menuLabel: 'គណនីរបស់ខ្ញុំ',
     accountMenu: 'គណនី និងការជូនដំណឹង',
+    companyLocation: 'ទីតាំងក្រុមហ៊ុន',
+    logOut: 'ចាកចេញ',
     contactTitle: 'ព័ត៌មានទំនាក់ទំនង',
     contactHint: 'អ្នកអាចកែប្រែដោយខ្លួនឯង។',
     personalTitle: 'ព័ត៌មានផ្ទាល់ខ្លួន',
@@ -2251,6 +2352,10 @@ const km: Messages = {
   },
   common: {
     language: 'ភាសា',
+    theme: 'រូបរាង',
+    themeLight: 'ភ្លឺ',
+    themeDark: 'ងងឹត',
+    themeSystem: 'ដូចឧបករណ៍',
     mobileApp: 'កម្មវិធីទូរស័ព្ទ',
     back: 'ត្រឡប់ក្រោយ',
     signIn: 'ចូលគណនី',
@@ -3350,7 +3455,12 @@ const km: Messages = {
     in: 'បានចុះវត្តមានចូលម៉ោង {time}',
     out: 'ចូល {in} · ចេញ {out}',
     checkIn: 'ចុះវត្តមានចូល',
-    checkOut: 'ចុះវត្តមានចេញ'
+    checkOut: 'ចុះវត្តមានចេញ',
+    worked: 'ម៉ោងធ្វើការ',
+    duration: '{h}ម៉ោង {m}នាទី',
+    stateNone: 'មិនទាន់ចូល',
+    stateWorking: 'កំពុងធ្វើការ',
+    stateDone: 'រួចរាល់សម្រាប់ថ្ងៃនេះ'
   },
   obal: {
     missingOne: '{name} មិនទាន់មានសមតុល្យម៉ោងបន្ថែមសម្រាប់ខែនេះទេ។',
@@ -3449,6 +3559,12 @@ const km: Messages = {
     loadFailed: 'មិនអាចផ្ទុកប្រភេទច្បាប់បានទេ។'
   },
   ckin: {
+    holdIn: 'ចុចជាប់ប៊ូតុង ចូល/ចេញ ខាងក្រោម ដើម្បីចុះវត្តមានចូល',
+    holdOut: 'ចុចជាប់ប៊ូតុង ចូល/ចេញ ខាងក្រោម ដើម្បីចុះវត្តមានចេញ',
+    holdTip: 'ចុចជាប់ ចូល/ចេញ ដើម្បីចុះវត្តមាន',
+    holding: 'កាន់ជាប់…',
+    sending: 'កំពុងកត់ត្រា…',
+    history: 'ប្រវត្តិ',
     noLocations: 'មិនទាន់មានទីតាំងចុះវត្តមាន',
     noLocationsHint:
       'បន្ថែមការិយាល័យ សាខា ឬការដ្ឋាន។ បុគ្គលិកអាចចុះវត្តមានតាមទូរស័ព្ទ ឬកូដ QR បានតែនៅក្នុងទីតាំងទាំងនេះ។',
@@ -3869,6 +3985,12 @@ const km: Messages = {
     pinned: 'បានខ្ទាស់'
   },
   nav: {
+    myRequests: 'សំណើរបស់ខ្ញុំ',
+    checkInBtn: 'ចូល',
+    checkOutBtn: 'ចេញ',
+    scan: 'ចូល/ចេញ',
+    approval: 'ការអនុម័ត',
+    allMenus: 'ម៉ឺនុយទាំងអស់',
     menu: 'ម៉ឺនុយ',
     openMenu: 'បើកម៉ឺនុយ',
     calendar: 'ប្រតិទិន',

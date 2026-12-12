@@ -1,4 +1,5 @@
 // ** HRMS backend API clients (auth, session, sign-up and LMS endpoints)
+import { installMock } from '@/lib/mock';
 import axios, {
   AxiosError,
   AxiosResponse,
@@ -11,17 +12,23 @@ let token: any;
 if (typeof window !== 'undefined') {
   // token = localStorage.getItem('tid')
 }
-const ihttp = axios.create({
-  baseURL: API_URL
-});
+const ihttp = installMock(
+  axios.create({
+    baseURL: API_URL
+  })
+);
 
-export const api = axios.create({
-  baseURL: API_URL
-});
+export const api = installMock(
+  axios.create({
+    baseURL: API_URL
+  })
+);
 
-export const api_local = axios.create({
-  baseURL: LOCAL_API_URL
-});
+export const api_local = installMock(
+  axios.create({
+    baseURL: LOCAL_API_URL
+  })
+);
 
 async function requestInterceptor(config: InternalAxiosRequestConfig) {
   if (!token) {
@@ -58,9 +65,11 @@ async function responseErrorInterceptor({ status, code, ...err }: AxiosError) {
 ihttp.interceptors.request.use(requestInterceptor);
 ihttp.interceptors.response.use(responseInterceptor, responseErrorInterceptor);
 
-export const ihttpFormData = axios.create({
-  baseURL: API_URL
-});
+export const ihttpFormData = installMock(
+  axios.create({
+    baseURL: API_URL
+  })
+);
 
 ihttpFormData.interceptors.request.use(requestInterceptorFormData);
 ihttpFormData.interceptors.response.use(

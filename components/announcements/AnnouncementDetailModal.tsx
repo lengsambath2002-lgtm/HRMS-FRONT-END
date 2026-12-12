@@ -11,6 +11,8 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { API_URL } from '@/backend/ihttp';
 import { getAnnouncementById } from '@/backend/announcements';
+import { MOCK_MODE } from '@/lib/mock';
+import { mockFileSrc } from '@/lib/mock/files-data';
 import {
   X,
   ChevronLeft,
@@ -269,6 +271,9 @@ function PinnedIcon({ className }: { className?: string }) {
 }
 
 function buildFileUrl(path: string): string {
+  if (/^(data|blob):/.test(path)) return path;
+  // demo mode: attachments live in the browser (lib/mock/files-data.ts)
+  if (MOCK_MODE) return mockFileSrc(path) ?? path;
   if (path.startsWith('http')) return path;
   const baseUrl = (API_URL || '').replace(/\/$/, '');
   return `${baseUrl}/${path.replace(/^\//, '')}`;
