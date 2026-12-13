@@ -760,12 +760,12 @@ route('POST', '/admin/employees/:id/login', ({ params }) => {
 const activeUsers = () =>
   people().filter((p) => p.activeStatus !== 'N' && !account(p.loginId).removed);
 
-route('GET', '/new/manager/admin/user_management/allUser/:orgId', () =>
+route('GET', '/admin/user_management/users', () =>
   ok(activeUsers().map(umsUser), 'Get all users successfully')
 );
 route(
   'PUT',
-  '/new/manager/admin/user_management/remove-user/:loginId',
+  '/admin/user_management/users/:loginId/remove',
   ({ params, userId }) => {
     const p = personByLogin(params.loginId);
     if (!p) return fail(404, 'User not found.');
@@ -776,10 +776,6 @@ route(
     return ok(null, 'User removed.');
   }
 );
-route('GET', '/new/manager/admin/user_management/:userId', ({ params }) => {
-  const p = personById(params.userId) || personByLogin(params.userId);
-  return p ? umsUser(p) : fail(404, 'User not found.');
-});
 
 route('GET', '/admin/user_management/organization', ({ query }) => {
   const page = Number(query.page) || 0;

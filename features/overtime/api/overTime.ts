@@ -10,7 +10,7 @@ export const myOverTime = async (request: any) => {
 
 export const allOverTimeRuquest = async (request: any) => {
   try {
-    let query = `new/manager/admin/overtime/allOvertimeRequest?startDate=${request.startDate}&endDate=${request.endDate}&page=${request.pageable.page}&size=${request.pageable.size}&sortDirection=${request.pageable.sort}`;
+    let query = `team/overtime-requests?startDate=${request.startDate}&endDate=${request.endDate}&page=${request.pageable.page}&size=${request.pageable.size}&sortDirection=${request.pageable.sort}`;
     if (request.dvsn_CD) {
       query += `&dvsn_CD=${request.dvsn_CD}`;
     }
@@ -36,42 +36,6 @@ export const overTimeRequestByID = async (overTimeRequestId: any) => {
   return response;
 };
 
-// export const upDateOvertime = async (param: any, requestBody: any) => {
-//   try {
-//     const response = await ihttps.put(
-//       `overtime/overTimeRequest/${param}`,
-//       requestBody
-//     );
-//     return response;
-//   } catch (error) {
-//     // console.log('error', error);
-//     return error;
-//   }
-// };
-
-// export const upDateStatus = async (
-//   overtime_overtime_request_id: any,
-//   userId: any,
-//   updateStatus: any
-// ) => {
-//   try {
-//     const requestBody = { updateStatus };
-//     const response = await ihttps.put(
-//       `manager/admin_overtime_request/${overtime_overtime_request_id}/${userId}updateStatus`,
-//       requestBody.updateStatus,
-//       {
-//         headers: {
-//           'Content-Type': 'application/json'
-//         }
-//       }
-//     );
-//     return response;
-//   } catch (error) {
-//     // console.log('error', error);
-//     return error;
-//   }
-// };
-
 export const upDateNewStatusOvertime = async (
   overtime_request_id: number[],
   overtimeStatus: string
@@ -80,7 +44,7 @@ export const upDateNewStatusOvertime = async (
     const token = localStorage.getItem('token');
     const overtimeIds = overtime_request_id.join(',');
     const response = await ihttps.put(
-      `/manager/admin/overtime/updateOvertime/${overtimeIds}/${overtimeStatus}`, // Append status as query param
+      `team/overtime-requests/${overtimeIds}/status/${overtimeStatus}`,
       {
         headers: {
           Authorization: `Bearer ${token}`
@@ -96,12 +60,12 @@ export const upDateNewStatusOvertime = async (
 
 /** HR deletes an overtime request (with its approvals and history). Throws on failure. */
 export const deleteOvertimeAsHr = (overtimeId: number | string) =>
-  ihttps.delete(`new/manager/admin/overtime/${overtimeId}`);
+  ihttps.delete(`admin/overtime-requests/${overtimeId}`);
 
 export const deleteOverTime = async (overtimeRequestId: any) => {
   try {
     const response = await ihttps.delete(
-      `new/manager/admin/overtime/${overtimeRequestId}`,
+      `admin/overtime-requests/${overtimeRequestId}`,
       {
         headers: {
           'Content-Type': 'application/json'
@@ -114,14 +78,6 @@ export const deleteOverTime = async (overtimeRequestId: any) => {
   }
 };
 
-export const getOvertimeType = async () => {
-  try {
-    const response = await ihttps.get(`/overtime/overtime_types`);
-    return response;
-  } catch (error) {
-    return error;
-  }
-};
 export const updateOvertime = async (
   overtimeId: number,
   requestBody: {

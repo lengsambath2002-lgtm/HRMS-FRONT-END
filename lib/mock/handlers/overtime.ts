@@ -242,25 +242,19 @@ route('POST', '/overtime/:id/cancel', ({ userId, params }) => {
 
 // ---------------------------------------------------------------- managers and HR
 
-route(
-  'GET',
-  '/new/manager/admin/overtime/allOvertimeRequest',
-  ({ userId, query }) => {
-    const p = me(userId);
-    const rows = sortRows(
-      reviewable(p).filter(
-        (o) => inDates(o, query) && inDept(o, query.dvsn_CD)
-      ),
-      query.sortDirection
-    );
-    return otList(
-      rows,
-      Number(query.page),
-      Number(query.size) || 20,
-      'Find all overtime Request successfully'
-    );
-  }
-);
+route('GET', '/team/overtime-requests', ({ userId, query }) => {
+  const p = me(userId);
+  const rows = sortRows(
+    reviewable(p).filter((o) => inDates(o, query) && inDept(o, query.dvsn_CD)),
+    query.sortDirection
+  );
+  return otList(
+    rows,
+    Number(query.page),
+    Number(query.size) || 20,
+    'Find all overtime Request successfully'
+  );
+});
 
 const decide = ({ userId, params }: any) => {
   const p = me(userId);
@@ -350,10 +344,9 @@ const decide = ({ userId, params }: any) => {
     status === 'ACCEPTED' ? 'Overtime approved.' : 'Overtime rejected.'
   );
 };
-route('PUT', '/manager/admin/overtime/updateOvertime/:ids/:status', decide);
-route('PUT', '/new/manager/admin/overtime/updateOvertime/:ids/:status', decide);
+route('PUT', '/team/overtime-requests/:ids/status/:status', decide);
 
-route('DELETE', '/new/manager/admin/overtime/:id', ({ userId, params }) => {
+route('DELETE', '/admin/overtime-requests/:id', ({ userId, params }) => {
   const p = me(userId);
   if (!isHr(p)) return fail(403, 'Only HR can delete overtime requests.');
   const rows = overtimes();

@@ -73,6 +73,38 @@ test.describe('API', () => {
     expect(await msg(r)).toMatch(/cannot deactivate yourself|last HR admin/i);
   });
 
+  test('"remove user" has the same safety checks as deactivate (cannot remove yourself)', async () => {
+    const list = (await (await api.get(`${API}/admin/employees`)).json())
+      .payload as any[];
+    const me = list.find((e) => e.self);
+    const r = await api.put(
+      `${API}/admin/user_management/users/${encodeURIComponent(
+        me.userId
+      )}/remove`
+    );
+    expect(r.ok()).toBeFalsy();
+    expect(await msg(r)).toMatch(/cannot deactivate yourself|last HR admin/i);
+    // the old unchecked URLs are gone
+    const old = await api.put(
+      `${API}/new/manager/admin/user_management/remove-user/${encodeURIComponent(
+        me.userId
+      )}`
+    );
+    expect(old.ok()).toBeFalsy();
+  });
+
+  test('team approval lists answer on the new URLs', async () => {
+    const q = 'startDate=2026-01-01&endDate=2026-12-31&page=0&size=5';
+    for (const path of ['team/leave-requests', 'team/overtime-requests']) {
+      const r = await api.get(`${API}/${path}?${q}`);
+      expect(r.ok(), path).toBeTruthy();
+    }
+    const ledger = await api.get(
+      `${API}/team/attendance/ledger?startDate=2026-12-01&endDate=2026-12-13`
+    );
+    expect(ledger.ok()).toBeTruthy();
+  });
+
   test('a top admin with no manager still gets an approver (fallback)', async () => {
     for (const type of ['LEAVE', 'OVERTIME']) {
       const r = await api.get(

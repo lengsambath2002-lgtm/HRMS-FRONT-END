@@ -127,7 +127,7 @@ route('POST', '/attendance/check_out_scan_ip', webPunch('CHECK_OUT'));
 
 // ---------------------------------------------------------------- team attendance (managers and HR)
 
-route('GET', '/new/manager/admin/attendances/ledger', ({ userId, query }) => {
+route('GET', '/team/attendance/ledger', ({ userId, query }) => {
   const p = me(userId);
   const [s, e] = range(query);
   const list = active(visible(p))
@@ -149,26 +149,20 @@ const userRows = (viewer: Person, q: Record<string, string>) => {
     .flatMap((x) => applyFilter(rowsFor(x, s, e), q.filter))
     .map(rowDto);
 };
-route(
-  'GET',
-  '/new/manager/admin/attendances/userAttendances',
-  ({ userId, query }) =>
-    ok(
-      userRows(me(userId), query),
-      'Get Attendances by Organization successfully'
-    )
+route('GET', '/team/attendance/daily', ({ userId, query }) =>
+  ok(
+    userRows(me(userId), query),
+    'Get Attendances by Organization successfully'
+  )
 );
-route(
-  'GET',
-  '/new/manager/admin/attendances/users_attendance_detail',
-  ({ userId, query }) =>
-    ok(
-      userRows(me(userId), {
-        ...query,
-        dvsn_CD: query.dvsn_CD === 'undefined' ? '' : query.dvsn_CD
-      }),
-      'Get Attendances successfully'
-    )
+route('GET', '/team/attendance/details', ({ userId, query }) =>
+  ok(
+    userRows(me(userId), {
+      ...query,
+      dvsn_CD: query.dvsn_CD === 'undefined' ? '' : query.dvsn_CD
+    }),
+    'Get Attendances successfully'
+  )
 );
 
 // admin/attendances/organization=<departmentId>

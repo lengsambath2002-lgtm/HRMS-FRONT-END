@@ -2,21 +2,13 @@ import ihttps from '@/lib/api/ihttp';
 import toast from 'react-hot-toast';
 import debounce from 'lodash.debounce';
 import { errorMessage } from '@/features/employees/api/management';
-export const getleaveManage = async () => {
-  try {
-    const response = await ihttps.get(`manager/admin/leave/getAllLeaveRequest`);
-    return response;
-  } catch (error) {
-    return error;
-  }
-};
 export const showToast = debounce((message) => {
   toast.error(message);
 }, 100);
 
 export const leaveManagementList = async (request: any) => {
   try {
-    let query = `new/manager/admin/leave/getAllLeaveRequest?startDate=${request.startDate}&endDate=${request.endDate}&page=${request.pageable.page}&size=${request.pageable.size}&sortDirection=${request.pageable.sort}`;
+    let query = `team/leave-requests?startDate=${request.startDate}&endDate=${request.endDate}&page=${request.pageable.page}&size=${request.pageable.size}&sortDirection=${request.pageable.sort}`;
     if (request.dvsn_CD) {
       query += `&dvsn_CD=${request.dvsn_CD}`;
     }
@@ -43,7 +35,7 @@ export const getleavemsByID = async (leaveid: any, userId: any) => {
 };
 /** HR deletes a leave request (with its history and attachment). Throws on failure. */
 export const deleteLeaveAsHr = (leaveId: number | string) =>
-  ihttps.delete(`new/manager/admin/leave/${leaveId}`);
+  ihttps.delete(`admin/leave-requests/${leaveId}`);
 
 export const upDateStatusLeave = async (
   leaveStatus: string,
@@ -53,7 +45,7 @@ export const upDateStatusLeave = async (
     const token = localStorage.getItem('token');
     const leaveIds = leaveId.join(',');
     const response = await ihttps.put(
-      `manager/admin/leave/updateLeave/${leaveIds}/${leaveStatus}`,
+      `team/leave-requests/${leaveIds}/status/${leaveStatus}`,
       null,
       {
         headers: {
@@ -68,24 +60,6 @@ export const upDateStatusLeave = async (
   }
 };
 
-// export const upDateNewStatusLeave = async (status: string, leaveId: any) => {
-//   try {
-//     const response = await ihttps.put(
-//       `manager/admin/leave/updateLeave/status/${leaveId}?leaveStatus=${status}`, // Append status as query param
-//       {
-//         headers: {
-//           'Content-Type': 'application/json'
-//         }
-//       }
-//     );
-//     // console.log('Response upNewDateStatusLeave', response);
-//     return response.data;
-//   } catch (error) {
-//     // console.log('error', error);
-//     throw error;
-//   }
-// };
-
 //update leave status new api
 export const upDateNewStatusLeave = async (
   status: string,
@@ -94,7 +68,7 @@ export const upDateNewStatusLeave = async (
   try {
     const idPath = Array.isArray(leaveId) ? leaveId.join(',') : String(leaveId);
     const response = await ihttps.put(
-      `manager/admin/leave/updateLeave/${idPath}/${status}`,
+      `team/leave-requests/${idPath}/status/${status}`,
       null,
       {
         headers: {
@@ -104,19 +78,6 @@ export const upDateNewStatusLeave = async (
     );
     return response.data;
   } catch (error) {
-    throw error;
-  }
-};
-
-export const updateAnnualLeave = async (userId: number, leaveData: any) => {
-  try {
-    const response = await ihttps.post(
-      `admin/leave_balance/assign/leave_type/${userId}`,
-      leaveData
-    );
-    return response;
-  } catch (error) {
-    // console.error('Error update annual leave:', error);
     throw error;
   }
 };

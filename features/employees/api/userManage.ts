@@ -1,24 +1,8 @@
 import ihttps from '@/lib/api/ihttp';
 
-export const getUseManage = async (useInttId: string) => {
-  return ihttps.get(`new/manager/admin/user_management/allUser/${useInttId}`);
-};
-
-export const getUsersManagement = async (request: any) => {
-  return ihttps.get(
-    `admin/user_management/organization?page=${request.pageable.page}&size=${request.pageable.size}&sort=${request.pageable.sort[0]}`
-  );
-};
-
-export const getDetailUser = async (userId: any) => {
-  try {
-    const response = await ihttps.get(
-      `new/manager/admin/user_management/${userId}`
-    );
-    return response;
-  } catch (error) {
-    throw error;
-  }
+/** All active users of my company (HR admins). */
+export const getUseManage = async () => {
+  return ihttps.get(`admin/user_management/users`);
 };
 
 export const assignManagers = async (loginId: string[], managers: any) => {
@@ -135,7 +119,7 @@ export const syncUser = async () => {
 export const removeUserByLoginId = async (loginId: string) => {
   try {
     const response = await ihttps.put(
-      `new/manager/admin/user_management/remove-user/${loginId}`
+      `admin/user_management/users/${encodeURIComponent(loginId)}/remove`
     );
     return response;
   } catch (error) {

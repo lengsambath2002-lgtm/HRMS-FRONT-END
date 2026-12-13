@@ -148,7 +148,7 @@ const UserAccountsPanel = () => {
     }
     try {
       setIsisLoadingFetchData(true);
-      const resUsersApproval = await getUseManage(useInttId);
+      const resUsersApproval = await getUseManage();
       const resNewUsers: any = await sharedRequest('badge:users', () =>
         getListUsers()
       );

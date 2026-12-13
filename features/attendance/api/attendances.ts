@@ -27,7 +27,7 @@ export const attendancesByUser = (request: any) => {
 
 export const getNewAttendancesOrganization = async (request: any) => {
   const { startDate, endDate, dvsn_CD } = request;
-  let query = `/new/manager/admin/attendances/ledger?startDate=${startDate}&endDate=${endDate}`;
+  let query = `/team/attendance/ledger?startDate=${startDate}&endDate=${endDate}`;
 
   // Add dvsn_CD to query if provided
   if (dvsn_CD && dvsn_CD.trim() !== '') {
@@ -44,7 +44,7 @@ export const getUserAttendanceDetail = (request: {
   filter?: string;
 }) => {
   const { loginId, startDate, endDate, filter } = request;
-  let url = `/new/manager/admin/attendances/userAttendances?startDate=${startDate}&endDate=${endDate}&loginId=${loginId}`;
+  let url = `/team/attendance/daily?startDate=${startDate}&endDate=${endDate}&loginId=${loginId}`;
   if (filter) {
     url += `&filter=${filter}`;
   }
@@ -54,7 +54,7 @@ export const getUserAttendanceDetail = (request: {
 export const getUserAttendanceDetailWithDetail = (request: any) => {
   const { startDate, endDate, loginId, dvsn_CD } = request;
   return ihttps.get(
-    `/new/manager/admin/attendances/users_attendance_detail?startDate=${startDate}&endDate=${endDate}&loginId=${loginId}&dvsn_CD=${dvsn_CD}`
+    `/team/attendance/details?startDate=${startDate}&endDate=${endDate}&loginId=${loginId}&dvsn_CD=${dvsn_CD}`
   );
 };
 

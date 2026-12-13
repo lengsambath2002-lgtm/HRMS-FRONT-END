@@ -1000,10 +1000,7 @@ const reviewList = ({ userId, query }: any) => {
   });
   return listWithCounts(rows, query, 'Get all Leave Request successfully');
 };
-route('GET', '/new/manager/admin/leave/getAllLeaveRequest', reviewList);
-route('GET', '/manager/admin/leave/getAllLeaveRequest', ({ userId }) =>
-  ok(reviewable(me(userId)).map(leaveDto), 'Get all Leave Request successfully')
-);
+route('GET', '/team/leave-requests', reviewList);
 
 route(
   'GET',
@@ -1016,7 +1013,7 @@ route(
   }
 );
 
-route('DELETE', '/new/manager/admin/leave/:leaveId', ({ userId, params }) => {
+route('DELETE', '/admin/leave-requests/:leaveId', ({ userId, params }) => {
   if (!isHr(me(userId))) return fail(403, 'Only HR can delete leave requests.');
   const rows = leaves();
   const i = rows.findIndex((x) => x.id === Number(params.leaveId));
@@ -1095,8 +1092,7 @@ const decide = ({ userId, params, query }: any): Reply => {
     `Update leave status successfully`
   );
 };
-route('PUT', '/manager/admin/leave/updateLeave/status/:ids', decide);
-route('PUT', '/manager/admin/leave/updateLeave/:ids/:status', decide);
+route('PUT', '/team/leave-requests/:ids/status/:status', decide);
 
 // ---------- approvers ----------
 
