@@ -5404,7 +5404,7 @@ export const UserClient = ({
         {/* Attendance filter */}
         {type === 'attendance' && (
           <div className="flex w-full items-center justify-between gap-2 pb-2">
-            <div className="flex h-7 items-center gap-0 rounded-lg border border-gray-200 px-2 shadow-md dark:border-gray-700">
+            <div className="flex h-7 max-w-full items-center gap-0 overflow-x-auto whitespace-nowrap rounded-lg border border-gray-200 px-2 shadow-md dark:border-gray-700">
               {['ALL', '5min-15min', '15min-1h', '>1h', 'Missed in / out'].map(
                 (filter) => (
                   <React.Fragment key={filter}>
@@ -5442,10 +5442,10 @@ export const UserClient = ({
           activeTab !== 'calendar' &&
           activeTab !== 'leavebalances' && (
             <div className="flex w-full items-center justify-between gap-2 pb-2">
-              <div className="flex h-7 items-center gap-0 rounded-lg border border-gray-200 px-2 shadow-md dark:border-gray-700">
+              <div className="flex h-7 max-w-full items-center gap-0 overflow-x-auto whitespace-nowrap rounded-lg border border-gray-200 px-2 shadow-md dark:border-gray-700">
                 <button
                   onClick={() => handleLeavemsStatusTabClick('All')}
-                  className={`cursor-pointer px-1 py-2 text-[10px] font-normal transition-colors ${
+                  className={`cursor-pointer px-1 py-2 text-xs font-normal transition-colors ${
                     statusFilter.has('All') ||
                     (statusFilter.size >= 4 &&
                       statusFilter.has('REQUEST') &&
@@ -5462,7 +5462,7 @@ export const UserClient = ({
                 <span className="text-gray-300 dark:text-gray-600">|</span>
                 <button
                   onClick={() => handleLeavemsStatusTabClick('Request')}
-                  className={`cursor-pointer px-1 py-2 text-[10px] font-normal transition-colors ${
+                  className={`cursor-pointer px-1 py-2 text-xs font-normal transition-colors ${
                     statusFilter.has('REQUEST') && statusFilter.size === 1
                       ? 'font-semibold text-[#596AF4]'
                       : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
@@ -5473,7 +5473,7 @@ export const UserClient = ({
                 <span className="text-gray-300 dark:text-gray-600">|</span>
                 <button
                   onClick={() => handleLeavemsStatusTabClick('Pending')}
-                  className={`cursor-pointer px-1 py-2 text-[10px] font-normal transition-colors ${
+                  className={`cursor-pointer px-1 py-2 text-xs font-normal transition-colors ${
                     statusFilter.has('PENDING') && statusFilter.size === 1
                       ? 'font-semibold text-[#596AF4]'
                       : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
@@ -5484,7 +5484,7 @@ export const UserClient = ({
                 <span className="text-gray-300 dark:text-gray-600">|</span>
                 <button
                   onClick={() => handleLeavemsStatusTabClick('Accepted')}
-                  className={`cursor-pointer px-1 py-2 text-[10px] font-normal transition-colors ${
+                  className={`cursor-pointer px-1 py-2 text-xs font-normal transition-colors ${
                     (statusFilter.has('ACCEPTED') ||
                       statusFilter.has('APPROVED')) &&
                     !statusFilter.has('All') &&
@@ -5500,7 +5500,7 @@ export const UserClient = ({
                 <span className="text-gray-300 dark:text-gray-600">|</span>
                 <button
                   onClick={() => handleLeavemsStatusTabClick('Rejected')}
-                  className={`cursor-pointer px-1 py-2 text-[10px] font-normal transition-colors ${
+                  className={`cursor-pointer px-1 py-2 text-xs font-normal transition-colors ${
                     statusFilter.has('REJECTED') && statusFilter.size === 1
                       ? 'font-semibold text-[#596AF4]'
                       : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'

@@ -160,7 +160,7 @@ export default function CompanyBranding() {
         <p className="mb-2 text-sm font-medium">Preview</p>
         <div className="flex gap-3">
           <div className="flex-1 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-            <p className="border-b px-3 py-1.5 text-[10px] font-semibold uppercase text-gray-400">
+            <p className="border-b px-3 py-1.5 text-[11px] font-semibold uppercase text-gray-400">
               Sidebar open
             </p>
             <div className="flex h-16 items-center px-3">
@@ -188,7 +188,7 @@ export default function CompanyBranding() {
             </div>
           </div>
           <div className="w-[76px] overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-            <p className="border-b px-1 py-1.5 text-center text-[10px] font-semibold uppercase text-gray-400">
+            <p className="border-b px-1 py-1.5 text-center text-[11px] font-semibold uppercase text-gray-400">
               Closed
             </p>
             <div className="flex h-16 items-center justify-center px-1">
@@ -200,7 +200,7 @@ export default function CompanyBranding() {
                   className="h-10 w-10 rounded-lg object-contain"
                 />
               ) : (
-                <span className="line-clamp-3 break-words text-center text-[10px] font-bold leading-tight text-gray-900">
+                <span className="line-clamp-3 break-words text-center text-[11px] font-bold leading-tight text-gray-900">
                   {name}
                 </span>
               )}

@@ -105,7 +105,7 @@ export default function BottomNav() {
             color="currentColor"
           />
           {!!tab.badge && (
-            <span className="absolute -right-2.5 -top-1.5 min-w-[18px] rounded-full bg-red-500 px-1 text-center text-[10px] font-semibold leading-[18px] text-white ring-2 ring-white dark:ring-background">
+            <span className="absolute -right-2.5 -top-1.5 min-w-[18px] rounded-full bg-red-500 px-1 text-center text-[11px] font-semibold leading-[18px] text-white ring-2 ring-white dark:ring-background">
               {tab.badge > 99 ? '99+' : tab.badge}
             </span>
           )}

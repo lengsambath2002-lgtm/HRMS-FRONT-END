@@ -190,7 +190,7 @@ export default function ReportingView() {
                     className="flex items-center gap-2"
                     style={{ paddingLeft: i * 12 }}
                   >
-                    <span className="text-[10px] text-gray-400">
+                    <span className="text-xs text-gray-400">
                       {i === 0 ? 'L1' : `L${i + 1}`}
                     </span>
                     <PersonAvatar name={m.name} photo={m.photo} size={24} />

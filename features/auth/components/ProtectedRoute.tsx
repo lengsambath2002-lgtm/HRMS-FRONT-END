@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import ErrorPage from '@/app/error/page';
+import ErrorPage from '@/components/modal/ErrorModal';
 import { useSelector } from 'react-redux';
 import { RootState } from '@/app/service/Redux/store/store';
 import { useUserSession } from '@/features/auth/api/UserSession';
-import LoadingModal from '@/app/loading/page';
+import LoadingModal from '@/components/modal/LoadingModal';
 import { getSession } from '@/lib/api/ihttp';
 import { showToast } from '@/features/leave/api/leaveManage';
 import { useSessionManagement } from '@/features/auth/api/userSessionLMS';

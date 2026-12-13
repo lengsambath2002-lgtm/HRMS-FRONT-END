@@ -21,6 +21,12 @@ const ops = (from, area) => [
 ];
 const oldPages = [
   // placeholder index pages that were removed
+  // old attendance detail page (it crashed and nothing linked to it)
+  {
+    source: '/summary/details/:type',
+    destination: '/summary/attendance',
+    permanent: false
+  },
   { source: '/admin/overtime', destination: '/admin/otms', permanent: false },
   {
     source: '/admin/editleavems',

@@ -2048,6 +2048,12 @@ const en = {
     role_MANAGER_ADMIN: 'Manager',
     role_CEO: 'CEO',
     role_USER: 'Employee'
+  },
+  offline: {
+    title: "Can't reach the server",
+    body: 'Check your internet connection. If it is working, the server may be restarting: try again in a minute.',
+    retry: 'Try again',
+    home: 'Go to home'
   }
 };
 
@@ -4076,6 +4082,12 @@ const km: Messages = {
     role_MANAGER_ADMIN: 'អ្នកគ្រប់គ្រង',
     role_CEO: 'នាយកប្រតិបត្តិ',
     role_USER: 'បុគ្គលិក'
+  },
+  offline: {
+    title: 'មិនអាចភ្ជាប់ទៅម៉ាស៊ីនមេបានទេ',
+    body: 'សូមពិនិត្យការតភ្ជាប់អ៊ីនធឺណិតរបស់អ្នក។ ប្រសិនបើវាដំណើរការ ម៉ាស៊ីនមេប្រហែលជាកំពុងចាប់ផ្តើមឡើងវិញ៖ សូមព្យាយាមម្តងទៀតក្នុងរយៈពេលមួយនាទី។',
+    retry: 'ព្យាយាមម្តងទៀត',
+    home: 'ទៅទំព័រដើម'
   }
 };
 

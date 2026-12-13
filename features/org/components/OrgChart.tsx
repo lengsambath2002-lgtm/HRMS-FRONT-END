@@ -480,7 +480,7 @@ function useDropLook(id: string) {
     return {
       ring: 'ring-2 ring-green-500 ring-offset-2',
       label: (
-        <span className="rounded-full bg-green-600 px-2 py-0.5 text-[10px] font-semibold text-white">
+        <span className="rounded-full bg-green-600 px-2 py-0.5 text-[11px] font-semibold text-white">
           {t('org.chartDropHere')}
         </span>
       )
@@ -491,7 +491,7 @@ function useDropLook(id: string) {
   return {
     ring: 'ring-2 ring-red-500 ring-offset-2',
     label: v.reason ? (
-      <span className="block max-w-[200px] rounded-lg bg-red-600 px-2 py-1 text-center text-[10px] font-semibold leading-tight text-white">
+      <span className="block max-w-[200px] rounded-lg bg-red-600 px-2 py-1 text-center text-[11px] font-semibold leading-tight text-white">
         {v.reason}
       </span>
     ) : null
@@ -597,7 +597,7 @@ function Branch({
                   <p className="truncate text-xs font-medium text-gray-700 dark:text-gray-200">
                     {node.head.name}
                   </p>
-                  <p className="truncate text-[10px] text-gray-400">
+                  <p className="truncate text-xs text-gray-400">
                     {node.head.position || t('org.head')}
                   </p>
                 </div>
@@ -612,7 +612,7 @@ function Branch({
                 <MemberRow key={m.id} m={m} />
               ))}
               {node.members.length > 6 && (
-                <p className="text-[10px] text-gray-400">
+                <p className="text-xs text-gray-400">
                   {t('org.moreN', { n: node.members.length - 6 })}
                 </p>
               )}

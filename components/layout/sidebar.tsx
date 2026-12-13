@@ -266,7 +266,7 @@ export default function Sidebar({ className }: SidebarProps) {
         ) : (
           <span
             title={brand.name}
-            className="line-clamp-3 w-full break-words px-1.5 text-center text-[10px] font-bold leading-tight text-gray-900 dark:text-gray-100"
+            className="line-clamp-3 w-full break-words px-1.5 text-center text-[11px] font-bold leading-tight text-gray-900 dark:text-gray-100"
           >
             {brand.name}
           </span>

@@ -79,7 +79,7 @@ const AttendanceCard = ({
     } else if (type === 'total_overtime') {
       router.push(`/summary/overtime`);
     } else {
-      router.push(`/summary/details/${type}`);
+      router.push('/summary/attendance');
     }
   };
 
@@ -152,7 +152,7 @@ const AttendanceCard = ({
         <CardContent className="space-y-3 pb-4">
           <div className="flex items-end justify-between gap-4 px-5">
             <div className="space-y-0.5">
-              <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500">
+              <p className="text-xs font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500">
                 {t('sumc.total')}
               </p>
               {num(
@@ -253,7 +253,7 @@ const AttendanceCard = ({
       <CardContent className="space-y-3 pb-4">
         <div className="flex items-end justify-between gap-4 px-1 sm:px-5">
           <div className="shrink-0 space-y-0.5">
-            <p className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500">
+            <p className="whitespace-nowrap text-xs font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500">
               {t('sumc.hoursAccumulated')}
             </p>
             {num(
@@ -263,7 +263,7 @@ const AttendanceCard = ({
             )}
           </div>
           <div className="min-w-0 space-y-0.5 text-right">
-            <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500">
+            <p className="text-xs font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500">
               {t('sumc.remaining')}
             </p>
             {/* a duration such as "12 hours 0 minutes" may wrap on a phone instead of running off the card */}

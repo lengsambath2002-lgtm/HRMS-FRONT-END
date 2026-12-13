@@ -18,8 +18,12 @@ export function isAuthPage(pathname: string) {
 export default function ConditionalHeader() {
   const pathname = usePathname() || '/';
 
-  // no top bar: terms, the old scan address, and the sign-in / sign-up pages
-  if (pathname === '/term_and_conditions' || pathname === '/attendance-scan')
+  // no top bar: terms, the old scan address, the offline page (the server is down), and sign-in / sign-up
+  if (
+    pathname === '/term_and_conditions' ||
+    pathname === '/attendance-scan' ||
+    pathname === '/offline'
+  )
     return null;
   if (isAuthPage(pathname)) return <AuthTabTitle pathname={pathname} />;
 

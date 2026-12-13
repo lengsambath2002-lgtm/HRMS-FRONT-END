@@ -41,7 +41,7 @@ export default function PolicyDocument({
         <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider text-indigo-600">
           {policy.category || t('pol.policy')}
           {policy.status === 'DRAFT' && (
-            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] text-amber-800">
+            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] text-amber-800">
               {t('pol.draft')}
             </span>
           )}

@@ -56,7 +56,7 @@ async function responseErrorInterceptor({ status, code, ...err }: AxiosError) {
   const isNotWorkError = code == 'ERR_NETWORK';
   if (isNotWorkError) {
     try {
-      window.location.pathname = '/error';
+      window.location.pathname = '/offline';
     } catch {}
   }
   return Promise.reject({ ...err, status, code });

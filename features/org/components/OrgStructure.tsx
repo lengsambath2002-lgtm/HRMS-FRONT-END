@@ -1220,7 +1220,7 @@ function MiniStat({
       >
         {value}
       </p>
-      {hint && <p className="text-[10px] text-gray-400">{hint}</p>}
+      {hint && <p className="text-xs text-gray-400">{hint}</p>}
     </div>
   );
 }

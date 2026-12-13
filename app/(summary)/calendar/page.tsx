@@ -303,7 +303,7 @@ export default function CalendarPage() {
                       }}
                     >
                       {on && (
-                        <span className="text-[10px] font-bold leading-none text-white">
+                        <span className="text-[11px] font-bold leading-none text-white">
                           ✓
                         </span>
                       )}
@@ -339,7 +339,7 @@ export default function CalendarPage() {
                         className="flex w-10 shrink-0 flex-col items-center rounded-lg py-1"
                         style={{ background: i.color.bg, color: i.color.fg }}
                       >
-                        <span className="text-[9px] font-semibold uppercase">
+                        <span className="text-[11px] font-semibold uppercase">
                           {formatDate(
                             new Date(`${i.first}T00:00`),
                             lang,

@@ -388,7 +388,7 @@ export function DashboardNav({
                           <>
                             <span className="truncate">{navTitle(item)}</span>
                             {badge && (
-                              <span className="ml-auto inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] font-semibold text-white">
+                              <span className="ml-auto inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-red-500 px-1.5 text-[11px] font-semibold text-white">
                                 {badge.count && badge.count > 99
                                   ? '99+'
                                   : badge.count}

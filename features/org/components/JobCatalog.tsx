@@ -433,13 +433,13 @@ function LevelRow({
           {level.name}
         </span>
         {level.managerial && (
-          <span className="mt-0.5 inline-block rounded-md bg-violet-50 px-1.5 py-0.5 text-[10px] text-violet-700 dark:bg-violet-500/15 dark:text-violet-300 sm:hidden">
+          <span className="mt-0.5 inline-block rounded-md bg-violet-50 px-1.5 py-0.5 text-[11px] text-violet-700 dark:bg-violet-500/15 dark:text-violet-300 sm:hidden">
             {t('org.manager')}
           </span>
         )}
       </span>
       {level.managerial && (
-        <span className="hidden shrink-0 rounded-md bg-violet-50 px-1.5 py-0.5 text-[10px] text-violet-700 dark:bg-violet-500/15 dark:text-violet-300 sm:inline">
+        <span className="hidden shrink-0 rounded-md bg-violet-50 px-1.5 py-0.5 text-[11px] text-violet-700 dark:bg-violet-500/15 dark:text-violet-300 sm:inline">
           {t('org.manager')}
         </span>
       )}

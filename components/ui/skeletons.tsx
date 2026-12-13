@@ -425,11 +425,7 @@ export function pageKindOf(pathname: string): PageKind {
     return 'auth';
   if (p === '/profile' || p.startsWith('/admin/ums/')) return 'detail';
   // a single item: /summary/leave/12, /admin/leavems/5/7, ...
-  if (
-    /^\/(summary|admin)\/[^/]+\/[^/]+/.test(p) &&
-    !p.startsWith('/summary/details')
-  )
-    return 'detail';
+  if (/^\/(summary|admin)\/[^/]+\/[^/]+/.test(p)) return 'detail';
   return 'list';
 }
 

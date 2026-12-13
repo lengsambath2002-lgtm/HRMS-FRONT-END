@@ -128,7 +128,7 @@ export function UnitTypeBadge({
   const Icon = UNIT_ICONS[type];
   return (
     <span
-      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${UNIT_COLORS[type]}`}
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${UNIT_COLORS[type]}`}
     >
       {Icon && <Icon size={11} color="currentColor" variant="Bold" />}
       {text !== key ? text : label || type.replace('_', ' ')}

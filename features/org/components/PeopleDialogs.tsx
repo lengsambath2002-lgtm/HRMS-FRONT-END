@@ -258,18 +258,18 @@ export function AddPeopleDialog({
                           </p>
                         </div>
                         {here ? (
-                          <span className="rounded-full bg-green-50 px-2 py-0.5 text-[10px] font-semibold text-green-700">
+                          <span className="rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-semibold text-green-700">
                             {t('org.pm.alreadyHere')}
                           </span>
                         ) : p.unitId ? (
                           <span
-                            className="max-w-[160px] truncate rounded-full bg-gray-100 px-2 py-0.5 text-[10px] text-gray-600 dark:bg-gray-800"
+                            className="max-w-[160px] truncate rounded-full bg-gray-100 px-2 py-0.5 text-[11px] text-gray-600 dark:bg-gray-800"
                             title={p.unitPath || p.unitName || ''}
                           >
                             {p.unitName}
                           </span>
                         ) : (
-                          <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
+                          <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
                             {t('org.notInUnit')}
                           </span>
                         )}
@@ -488,7 +488,7 @@ export function MoveToUnitDialog({
                       )}
                     </span>
                     {isCurrent && (
-                      <span className="text-[10px] font-semibold uppercase">
+                      <span className="text-[11px] font-semibold uppercase">
                         {t('org.pm.current')}
                       </span>
                     )}
