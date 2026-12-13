@@ -1,7 +1,7 @@
 'use client';
 import { sharedRequest, invalidateShared } from '@/lib/sharedRequest';
 import { useEffect, useState } from 'react';
-import ihttps from '@/backend/ihttp';
+import ihttps from '@/lib/api/ihttp';
 
 export type Branding = {
   id?: string;

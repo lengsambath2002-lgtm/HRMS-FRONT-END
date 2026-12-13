@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { Buildings2, Profile2User, ArrowRight2 } from 'iconsax-react';
-import AuthShell from '@/components/auth/AuthShell';
+import AuthShell from '@/features/auth/components/AuthShell';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 
 /** Sign-up: choose between registering a company and joining one as an employee. */

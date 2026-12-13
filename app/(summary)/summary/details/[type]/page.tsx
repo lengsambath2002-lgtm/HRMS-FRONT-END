@@ -1,5 +1,5 @@
 import BreadCrumb from '@/components/breadcrumb';
-import { UserClient } from '@/components/tables/user-tables/client';
+import { UserClient } from '@/features/summary/components/details/client';
 
 const breadcrumbItems = [{ title: 'Attendance', link: '/summary/attendance' }];
 export default function page({ params }: { params: any }) {

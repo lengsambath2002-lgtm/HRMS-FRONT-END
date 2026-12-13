@@ -1,5 +1,5 @@
 'use client';
-import ProfileChangesReview from '@/components/profile/ProfileChangesReview';
+import ProfileChangesReview from '@/features/profile/components/ProfileChangesReview';
 
 export default function Page() {
   return <ProfileChangesReview />;

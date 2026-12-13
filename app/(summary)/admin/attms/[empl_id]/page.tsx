@@ -1,7 +1,7 @@
 'use client';
 import React from 'react';
 import { useSearchParams } from 'next/navigation';
-import AttendanceDetail from '@/components/attms/attendanceDetail';
+import AttendanceDetail from '@/features/attendance/components/attendanceDetail';
 function Page({ params }: { params: { empl_id: string } }) {
   const searchParams = useSearchParams();
   const fromDate = searchParams.get('from');

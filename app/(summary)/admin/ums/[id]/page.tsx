@@ -3,7 +3,7 @@
 import React from 'react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 // import BreadCrumb from '@/components/breadcrumb';
-import UserManagementDetail from '@/components/ums/userManagementDetail';
+import UserManagementDetail from '@/features/employees/components/userManagementDetail';
 import { useSearchParams } from 'next/navigation';
 
 function Page({ params }: { params: any }) {

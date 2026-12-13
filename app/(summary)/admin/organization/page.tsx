@@ -4,10 +4,10 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Tab, Tabs } from '@nextui-org/react';
 import { Hierarchy2 } from 'iconsax-react';
 import PageHeader from '@/components/management/PageHeader';
-import { getMyAccess } from '@/backend/management';
-import OrgOverview from '@/components/org/OrgOverview';
-import OrgChart from '@/components/org/OrgChart';
-import ReportingView from '@/components/org/ReportingView';
+import { getMyAccess } from '@/features/employees/api/management';
+import OrgOverview from '@/features/org/components/OrgOverview';
+import OrgChart from '@/features/org/components/OrgChart';
+import ReportingView from '@/features/org/components/ReportingView';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 
 const TABS = ['overview', 'chart', 'reporting'];

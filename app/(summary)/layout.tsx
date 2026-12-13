@@ -3,7 +3,7 @@
 import Sidebar from '@/components/layout/sidebar';
 import BottomNav from '@/components/layout/BottomNav';
 import RouteAccessGuard from '@/components/layout/RouteAccessGuard';
-import ProtectedRoute from '@/components/ProtectPage/ProtectedRoute';
+import ProtectedRoute from '@/features/auth/components/ProtectedRoute';
 import { usePhone } from '@/lib/device';
 import { cn } from '@/lib/utils';
 

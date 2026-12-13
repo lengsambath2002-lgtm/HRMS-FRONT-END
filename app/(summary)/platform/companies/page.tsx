@@ -24,7 +24,7 @@ import {
 import toast from 'react-hot-toast';
 import { Buildings2, Edit2, SearchNormal1 } from 'iconsax-react';
 import PageHeader, { StatusPill } from '@/components/management/PageHeader';
-import PlatformAdmins from '@/components/platform/PlatformAdmins';
+import PlatformAdmins from '@/features/platform/components/PlatformAdmins';
 import { ListSkeleton } from '@/components/ui/skeletons';
 import {
   Company,
@@ -37,7 +37,7 @@ import {
   rejectCompany,
   suspendCompany,
   updateCompany
-} from '@/backend/management';
+} from '@/features/employees/api/management';
 
 type Stats = {
   active: number;

@@ -16,15 +16,15 @@ import {
   TimerPause,
   WatchStatus
 } from 'iconsax-react';
-import OrgSetup from '@/components/org/OrgSetup';
-import PoliciesManager from '@/components/policies/PoliciesManager';
-import { LeaveOperations } from '@/components/operations/LeaveOperations';
-import { OvertimeOperations } from '@/components/operations/OvertimeOperations';
-import { AttendanceOperations } from '@/components/operations/AttendanceOperations';
+import OrgSetup from '@/features/org/components/OrgSetup';
+import PoliciesManager from '@/features/policies/components/PoliciesManager';
+import { LeaveOperations } from '@/features/operations/components/LeaveOperations';
+import { OvertimeOperations } from '@/features/operations/components/OvertimeOperations';
+import { AttendanceOperations } from '@/features/operations/components/AttendanceOperations';
 import PageHeader from '@/components/management/PageHeader';
-import CompanyBranding from '@/components/settings/CompanyBranding';
-import CompanyPolicies from '@/components/settings/CompanyPolicies';
-import RolesSettings from '@/components/settings/RolesSettings';
+import CompanyBranding from '@/features/settings/components/CompanyBranding';
+import CompanyPolicies from '@/features/policies/components/CompanyPolicies';
+import RolesSettings from '@/features/settings/components/RolesSettings';
 import { useMyAccess } from '@/hooks/useNavAccess';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 

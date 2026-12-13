@@ -8,8 +8,8 @@
  * to a server. See docs/mobile-google-signin.md.
  */
 import { useState } from 'react';
-import GoogleSignInButton from '@/components/auth/GoogleSignInButton';
-import AuthShell from '@/components/auth/AuthShell';
+import GoogleSignInButton from '@/features/auth/components/GoogleSignInButton';
+import AuthShell from '@/features/auth/components/AuthShell';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { APP_GOOGLE_RETURN_URL } from '@/lib/appBridge';
 

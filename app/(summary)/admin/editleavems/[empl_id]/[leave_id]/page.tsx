@@ -2,7 +2,7 @@
 import React from 'react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import BreadCrumb from '@/components/breadcrumb';
-import Updateleavems from '@/components/leavems/updateleavems';
+import Updateleavems from '@/features/leave/components/updateleavems';
 
 function page({ params }: { params: any }) {
   const breadcrumbItems = [

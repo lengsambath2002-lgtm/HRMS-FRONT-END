@@ -1,5 +1,5 @@
 'use client';
-import RequestReview from '@/components/requests/RequestReview';
+import RequestReview from '@/features/requests/components/RequestReview';
 
 /** Overtime requests to review (HR and managers). */
 export default function Page() {

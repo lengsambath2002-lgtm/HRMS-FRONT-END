@@ -1,4 +1,4 @@
-/** Demo company policies (Markdown, rendered by components/policies/PolicyMarkdown.tsx). Invented text. */
+/** Demo company policies (Markdown, rendered by features/policies/components/PolicyMarkdown.tsx). Invented text. */
 
 export type DemoPolicy = {
   id: number;

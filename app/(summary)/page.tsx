@@ -3,9 +3,9 @@ import {
   getSummary,
   getOvertimeBalance,
   calculateAnnualLeavePenalty
-} from '@/backend/summary';
+} from '@/features/summary/api/summary';
 
-import AttendanceCard from '@/components/attendance/AttendanceCard';
+import AttendanceCard from '@/features/attendance/components/AttendanceCard';
 import {
   Carousel,
   CarouselContent,
@@ -16,12 +16,12 @@ import {
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { useEffect, useState } from 'react';
-import CalendarListComponent from '@/components/calendarList/CalendarListComponent';
-import HRAnnouncements from '@/components/announcements/HRAnnouncements';
-import TodayCheckIn from '@/components/summary/TodayCheckIn';
+import CalendarListComponent from '@/features/calendar/components/CalendarListComponent';
+import HRAnnouncements from '@/features/notifications/components/HRAnnouncements';
+import TodayCheckIn from '@/features/attendance/components/TodayCheckIn';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import toast from 'react-hot-toast';
-import { getRules } from '@/backend/rules';
+import { getRules } from '@/features/policies/api/rules';
 
 const Page = () => {
   const { t } = useI18n();

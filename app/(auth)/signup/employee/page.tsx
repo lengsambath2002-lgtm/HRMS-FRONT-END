@@ -13,12 +13,12 @@ import {
 import { useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { CloseCircle, TickCircle } from 'iconsax-react';
-import TermsModal from '@/components/auth/TermsModal';
+import TermsModal from '@/features/auth/components/TermsModal';
 import AuthShell, {
   AuthSection,
   authInputClassNames,
   authPrimaryButton
-} from '@/components/auth/AuthShell';
+} from '@/features/auth/components/AuthShell';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import {
   checkSignupId,
@@ -27,7 +27,7 @@ import {
   registerEmployee,
   sendSignupEmailCode,
   verifySignupEmail
-} from '@/backend/management';
+} from '@/features/employees/api/management';
 
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const ID_PATTERN = /^[A-Za-z0-9._@-]{3,100}$/;

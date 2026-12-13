@@ -21,17 +21,20 @@ import {
 } from 'iconsax-react';
 import toast from 'react-hot-toast';
 import PageHeader from '@/components/management/PageHeader';
-import EventDialog from '@/components/calendar/EventDialog';
+import EventDialog from '@/features/calendar/components/EventDialog';
 import {
   calendarDirectory,
   CalendarEvent,
   calendarEvents,
   Directory,
   EVENT_COLORS
-} from '@/backend/calendar';
-import { getAllHolidays, syncPublicHoliday } from '@/backend/publicHoliday';
-import { calendarOfDepartment } from '@/backend/leave';
-import { errorMessage } from '@/backend/management';
+} from '@/features/calendar/api/calendar';
+import {
+  getAllHolidays,
+  syncPublicHoliday
+} from '@/features/calendar/api/publicHoliday';
+import { calendarOfDepartment } from '@/features/leave/api/leave';
+import { errorMessage } from '@/features/employees/api/management';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { formatDate } from '@/lib/i18n/tableKm';
 

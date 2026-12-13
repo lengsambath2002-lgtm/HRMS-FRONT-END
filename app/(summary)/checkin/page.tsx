@@ -21,14 +21,14 @@ import {
 } from 'iconsax-react';
 import PageHeader from '@/components/management/PageHeader';
 import { PageSkeleton } from '@/components/ui/skeletons';
-import { errorMessage } from '@/backend/management';
+import { errorMessage } from '@/features/employees/api/management';
 import {
   distanceMeters,
   myCheckIn,
   MyCheckIn,
   punchQr
-} from '@/backend/checkin';
-import { localDay, usePunch } from '@/hooks/usePunch';
+} from '@/features/checkin/api/checkin';
+import { localDay, usePunch } from '@/features/attendance/hooks/usePunch';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { formatDate } from '@/lib/i18n/tableKm';
 

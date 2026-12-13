@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Input, Button, Checkbox, useDisclosure } from '@nextui-org/react';
 import toast from 'react-hot-toast';
 import { Eye, EyeSlash, TickCircle } from 'iconsax-react';
-import TermsModal from '@/components/auth/TermsModal';
+import TermsModal from '@/features/auth/components/TermsModal';
 import AuthShell, {
   AuthSection,
   AuthSteps,
@@ -12,13 +12,13 @@ import AuthShell, {
   authInputClassNames,
   authPrimaryButton,
   passwordMeetsRules
-} from '@/components/auth/AuthShell';
+} from '@/features/auth/components/AuthShell';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import {
   errorMessage,
   registerCompany,
   sendCompanySignupCode
-} from '@/backend/management';
+} from '@/features/employees/api/management';
 
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 

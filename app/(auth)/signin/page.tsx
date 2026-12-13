@@ -10,7 +10,7 @@ import {
   ModalBody
 } from '@nextui-org/react';
 import { HStack, PinInput, PinInputField } from '@chakra-ui/react';
-import { useUserSession } from '@/backend/auth/UserSession';
+import { useUserSession } from '@/features/auth/api/UserSession';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
@@ -27,9 +27,9 @@ import {
   otpConfirm,
   resetPassword,
   googleSignIn
-} from '@/backend/auth/signin';
-import GoogleSignInButton from '@/components/auth/GoogleSignInButton';
-import DemoAccounts from '@/components/auth/DemoAccounts';
+} from '@/features/auth/api/signin';
+import GoogleSignInButton from '@/features/auth/components/GoogleSignInButton';
+import DemoAccounts from '@/features/auth/components/DemoAccounts';
 import {
   APP_GOOGLE_RETURN_URL,
   hasNativeGoogleSignIn,
@@ -38,17 +38,17 @@ import {
   requestNativeGoogleSignIn
 } from '@/lib/appBridge';
 import toast from 'react-hot-toast';
-import { getSession } from '@/backend/ihttp';
+import { getSession } from '@/lib/api/ihttp';
 import AppLogo from '@/components/brand/AppLogo';
 import AuthShell, {
   PasswordRules,
   authInputClassNames,
   authPrimaryButton,
   passwordMeetsRules
-} from '@/components/auth/AuthShell';
-import { getSetupStatus } from '@/backend/management';
-import { sessionReq } from '@/backend/auth/session';
-import { showToast } from '@/backend/leaveManage';
+} from '@/features/auth/components/AuthShell';
+import { getSetupStatus } from '@/features/employees/api/management';
+import { sessionReq } from '@/features/auth/api/session';
+import { showToast } from '@/features/leave/api/leaveManage';
 
 const Signin = () => {
   const { t, lang } = useI18n();

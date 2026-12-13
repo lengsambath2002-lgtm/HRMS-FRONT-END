@@ -10,9 +10,9 @@ import toast from 'react-hot-toast';
 import PageHeader from '@/components/management/PageHeader';
 import ResponsiveList, { Column } from '@/components/lists/ResponsiveList';
 import { FilterChips, PeriodStepper } from '@/components/lists/ListControls';
-import { attendancesByUser } from '@/backend/attendances';
-import { usePunch } from '@/hooks/usePunch';
-import { errorMessage } from '@/backend/management';
+import { attendancesByUser } from '@/features/attendance/api/attendances';
+import { usePunch } from '@/features/attendance/hooks/usePunch';
+import { errorMessage } from '@/features/employees/api/management';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import {
   fmtDay,

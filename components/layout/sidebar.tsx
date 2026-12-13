@@ -10,14 +10,14 @@ import { ChevronLeft } from 'lucide-react';
 import { useSidebar } from '@/hooks/useSidebar';
 import { useDispatch, useSelector } from 'react-redux';
 import { RootState } from '@/app/service/Redux/store/store';
-import { getLoggedInUserSummary } from '@/backend/login';
-import { useUserSession } from '@/backend/auth/UserSession';
+import { getLoggedInUserSummary } from '@/features/auth/api/login';
+import { useUserSession } from '@/features/auth/api/UserSession';
 import {
   get_userRole,
   clear_userRole
 } from '@/app/service/Redux/userDataSlice';
-import { showToast } from '@/backend/leaveManage';
-import { updateToken } from '@/backend/ihttp';
+import { showToast } from '@/features/leave/api/leaveManage';
+import { updateToken } from '@/lib/api/ihttp';
 import { MANAGED_LABELS, useMyAccessState } from '@/hooks/useNavAccess';
 import { useBranding } from '@/hooks/useBranding';
 import { DESKTOP_ONLY_MENUS, usePhone } from '@/lib/device';

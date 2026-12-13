@@ -36,9 +36,9 @@ import {
   Trash
 } from 'iconsax-react';
 import PageHeader, { StatusPill } from '@/components/management/PageHeader';
-import UserAccountsPanel from '@/components/ums/UserAccountsPanel';
+import UserAccountsPanel from '@/features/employees/components/UserAccountsPanel';
 import { useSearchParams } from 'next/navigation';
-import AssignmentDialog from '@/components/org/AssignmentDialog';
+import AssignmentDialog from '@/features/org/components/AssignmentDialog';
 import {
   data as payloadOf,
   OrgTree,
@@ -46,8 +46,8 @@ import {
   orgTree,
   OrgUnit,
   Person
-} from '@/backend/org';
-import { notifyTemporaryPassword } from '@/backend/ihttp';
+} from '@/features/org/api/org';
+import { notifyTemporaryPassword } from '@/lib/api/ihttp';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import {
   CompanyRole,
@@ -67,7 +67,7 @@ import {
   listRoles,
   updateDepartment,
   updateEmployee
-} from '@/backend/management';
+} from '@/features/employees/api/management';
 
 type EmployeeForm = {
   userId: string;

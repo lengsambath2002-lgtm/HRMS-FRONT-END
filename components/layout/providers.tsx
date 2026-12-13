@@ -11,7 +11,11 @@ import { LanguageProvider, useI18n } from '@/lib/i18n/LanguageProvider';
 /** NextUI date and number formats follow the chosen language. */
 function LocalizedNextUI({ children }: { children: React.ReactNode }) {
   const { lang } = useI18n();
-  return <NextUIProvider locale={lang === 'km' ? 'km-KH' : 'en-GB'}>{children}</NextUIProvider>;
+  return (
+    <NextUIProvider locale={lang === 'km' ? 'km-KH' : 'en-GB'}>
+      {children}
+    </NextUIProvider>
+  );
 }
 
 export default function Providers({

@@ -4,7 +4,9 @@ import { useRouter } from 'next/navigation';
 import React, { useEffect, useState } from 'react';
 import { Button } from '@nextui-org/react';
 import { Clock, Sms, TickCircle } from 'iconsax-react';
-import AuthShell, { authPrimaryButton } from '@/components/auth/AuthShell';
+import AuthShell, {
+  authPrimaryButton
+} from '@/features/auth/components/AuthShell';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 
 /** Shown after an employee's sign-up request: HR still has to approve it. */

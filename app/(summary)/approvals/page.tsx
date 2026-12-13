@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import ApprovalsHub from '@/components/requests/ApprovalsHub';
+import ApprovalsHub from '@/features/requests/components/ApprovalsHub';
 import { PageSkeleton } from '@/components/ui/skeletons';
 
 export default function ApprovalsPage() {

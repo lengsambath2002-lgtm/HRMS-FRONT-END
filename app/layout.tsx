@@ -1,5 +1,5 @@
 import Providers from '@/components/layout/providers';
-import { UserSessionProvider } from '@/backend/auth/UserSession';
+import { UserSessionProvider } from '@/features/auth/api/UserSession';
 import { Toaster } from 'react-hot-toast';
 import type { Metadata, Viewport } from 'next';
 import './globals.css';

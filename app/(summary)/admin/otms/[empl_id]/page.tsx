@@ -3,7 +3,7 @@
 import React from 'react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import BreadCrumb from '@/components/breadcrumb';
-import OtmsDetail from '@/components/otms/OtmsDetail';
+import OtmsDetail from '@/features/overtime/components/OtmsDetail';
 
 function page({ params }: { params: any }) {
   const breadcrumbItems = [

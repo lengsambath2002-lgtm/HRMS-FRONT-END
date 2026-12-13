@@ -1,6 +1,6 @@
 'use client';
 import BreadCrumb from '@/components/breadcrumb';
-import OverTimeDetail from '@/components/overTime/overTimeDetail';
+import OverTimeDetail from '@/features/overtime/components/overTimeDetail';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
 const Page = ({ params }: { params: any }) => {

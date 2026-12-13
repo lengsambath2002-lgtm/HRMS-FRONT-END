@@ -1,5 +1,5 @@
 'use client';
-import MyOvertimeList from '@/components/requests/MyOvertimeList';
+import MyOvertimeList from '@/features/overtime/components/MyOvertimeList';
 
 export default function MyOvertimePage() {
   return <MyOvertimeList />;

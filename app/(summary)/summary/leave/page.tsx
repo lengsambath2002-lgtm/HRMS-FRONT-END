@@ -1,5 +1,5 @@
 'use client';
-import MyLeaveList from '@/components/requests/MyLeaveList';
+import MyLeaveList from '@/features/leave/components/MyLeaveList';
 
 export default function MyLeavePage() {
   return <MyLeaveList />;

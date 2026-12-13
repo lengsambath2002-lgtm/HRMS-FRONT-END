@@ -9,8 +9,8 @@ import React, {
 import { useSearchParams } from 'next/navigation';
 import { Button } from '@nextui-org/react';
 import { QRCodeSVG } from 'qrcode.react';
-import { errorMessage } from '@/backend/management';
-import { locationQr } from '@/backend/checkin';
+import { errorMessage } from '@/features/employees/api/management';
+import { locationQr } from '@/features/checkin/api/checkin';
 import { useBranding } from '@/hooks/useBranding';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { Skeleton } from '@/components/ui/skeleton';

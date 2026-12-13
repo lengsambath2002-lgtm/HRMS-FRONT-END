@@ -1,4 +1,4 @@
-import { errorMessage } from '@/backend/management';
+import { errorMessage } from '@/features/employees/api/management';
 /**
  * Shared date range validation and formatting for date range pickers.
  * - Any year input is allowed (1000-9999); API is called and empty/error is shown by the API.

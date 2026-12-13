@@ -12,7 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   listPublicAppVersion,
   type ListPublicAppVersionResponse
-} from '@/backend/kosignstore';
+} from '@/lib/api/kosignstore';
 
 /**
  * "Download the app": Android and iOS links with QR codes. Used by the top bar and by the sign-in

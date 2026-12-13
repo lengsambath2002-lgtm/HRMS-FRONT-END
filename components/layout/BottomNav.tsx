@@ -16,7 +16,7 @@ import {
 } from 'iconsax-react';
 import ScanButton from '@/components/layout/ScanButton';
 import { useSidebar } from '@/hooks/useSidebar';
-import { useApprovalCounts } from '@/hooks/useApprovalCounts';
+import { useApprovalCounts } from '@/features/requests/hooks/useApprovalCounts';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { cn } from '@/lib/utils';
 

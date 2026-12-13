@@ -45,7 +45,7 @@ export const refreshLeavePendingCount = (dateRange?: {
   if (leaveRefreshCallback) {
     leaveRefreshCallback(dateRange);
   }
-  // the phone tab bar and Approval page listen too (hooks/useApprovalCounts.ts)
+  // the phone tab bar and Approval page listen too (features/requests/hooks/useApprovalCounts.ts)
   if (typeof window !== 'undefined')
     window.dispatchEvent(new CustomEvent(APPROVAL_EVENT, { detail: 'leave' }));
 };

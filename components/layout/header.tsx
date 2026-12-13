@@ -30,7 +30,7 @@ import {
   isAccountSync,
   login,
   updateNewPassword
-} from '@/backend/auth/signin';
+} from '@/features/auth/api/signin';
 import { usePathname, useRouter } from 'next/navigation';
 import { useSidebar } from '@/hooks/useSidebar';
 import AppLogo, { ProductWordmark } from '@/components/brand/AppLogo';
@@ -56,12 +56,12 @@ import {
   UserIcon
 } from 'lucide-react';
 import { useInApp, usePhone } from '@/lib/device';
-import { useAccountMenu } from '@/hooks/useAccountMenu';
+import { useAccountMenu } from '@/features/profile/hooks/useAccountMenu';
 import MobileAppDialog from '@/components/layout/MobileAppDialog';
 import { useTabTitle } from '@/hooks/useTabTitle';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { navItems } from '@/constants/data';
-import { useUserSession } from '@/backend/auth/UserSession';
+import { useUserSession } from '@/features/auth/api/UserSession';
 import LanguageSwitcher from './LanguageSwitcher';
 import {
   useI18n,
@@ -69,23 +69,23 @@ import {
 } from '@/lib/i18n/LanguageProvider';
 import Approval from '@/app/(auth)/approval/page';
 import toast from 'react-hot-toast';
-import { getSession } from '@/backend/ihttp';
-import { getLoggedInUserSummary } from '@/backend/login';
-import { getRules } from '@/backend/rules';
-import { removeAccount } from '@/backend/userManage';
-import NotificationPanel from '@/components/notification/NotificationPanel';
+import { getSession } from '@/lib/api/ihttp';
+import { getLoggedInUserSummary } from '@/features/auth/api/login';
+import { getRules } from '@/features/policies/api/rules';
+import { removeAccount } from '@/features/employees/api/userManage';
+import NotificationPanel from '@/features/notifications/components/NotificationPanel';
 import { MOCK_MODE } from '@/lib/mock/core';
 import { resetMockData } from '@/lib/mock/db';
-import { getApprover } from '@/backend/managerapproved';
+import { getApprover } from '@/features/requests/api/managerapproved';
 import { Switch } from '@/components/ui/switch';
-import { useWebPush } from '@/hooks/useWebPush';
+import { useWebPush } from '@/features/notifications/hooks/useWebPush';
 import {
   Popover,
   PopoverTrigger,
   PopoverContent
 } from '@/components/ui/popover';
 import { InfoCircle } from 'iconsax-react';
-import { errorMessage as apiErrorMessage } from '@/backend/management';
+import { errorMessage as apiErrorMessage } from '@/features/employees/api/management';
 /** Renders **bold** parts of a translated sentence. */
 function boldText(text: string) {
   return text

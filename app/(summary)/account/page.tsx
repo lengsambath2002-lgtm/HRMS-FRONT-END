@@ -14,16 +14,16 @@ import {
 } from 'lucide-react';
 import PageHeader from '@/components/management/PageHeader';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { ProfileCardSkeleton } from '@/components/account/AccountSkeleton';
+import { ProfileCardSkeleton } from '@/features/profile/components/AccountSkeleton';
 import LanguageSwitcher from '@/components/layout/LanguageSwitcher';
 import ThemeSwitcher from '@/components/layout/ThemeSwitcher';
 import { confirmAction } from '@/components/ui/confirm';
-import { useAccountMenu } from '@/hooks/useAccountMenu';
+import { useAccountMenu } from '@/features/profile/hooks/useAccountMenu';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 
 /**
  * Settings, as a page: on phones the avatar opens this instead of a dropdown (the usual pattern in
- * mobile apps). The actions themselves live in the header (hooks/useAccountMenu).
+ * mobile apps). The actions themselves live in the header (features/profile/hooks/useAccountMenu).
  */
 export default function AccountPage() {
   const { t } = useI18n();

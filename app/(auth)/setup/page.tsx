@@ -9,13 +9,13 @@ import AuthShell, {
   AuthSection,
   authInputClassNames,
   authPrimaryButton
-} from '@/components/auth/AuthShell';
+} from '@/features/auth/components/AuthShell';
 import { PageSkeleton } from '@/components/ui/skeletons';
 import {
   completeSetup,
   errorMessage,
   getSetupStatus
-} from '@/backend/management';
+} from '@/features/employees/api/management';
 
 /**
  * First-run setup: shown only while CO-HR has no platform admin. Creates the platform's own company and

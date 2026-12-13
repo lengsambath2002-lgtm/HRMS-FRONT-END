@@ -1,6 +1,9 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { getMyAccess, PERMISSION_NAV } from '@/backend/management';
+import {
+  getMyAccess,
+  PERMISSION_NAV
+} from '@/features/employees/api/management';
 
 /** Sidebar labels that management permissions control (everything else follows the built-in role). */
 export const MANAGED_LABELS = [

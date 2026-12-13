@@ -5,13 +5,13 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Button, Input } from '@nextui-org/react';
 import { Book1, Edit2, Printer, SearchNormal1 } from 'iconsax-react';
 import PageHeader from '@/components/management/PageHeader';
-import { listPolicies, Policy } from '@/backend/policies';
-import { getRules, RuleArea } from '@/backend/rules';
+import { listPolicies, Policy } from '@/features/policies/api/policies';
+import { getRules, RuleArea } from '@/features/policies/api/rules';
 import {
   loadPolicyContext,
   policyMarkdown
-} from '@/components/policies/policyText';
-import PolicyDocument from '@/components/policies/PolicyDocument';
+} from '@/features/policies/components/policyText';
+import PolicyDocument from '@/features/policies/components/PolicyDocument';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Loading, SkeletonLines } from '@/components/ui/skeletons';
