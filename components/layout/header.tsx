@@ -53,7 +53,6 @@ import {
   RotateCcw,
   MapPin,
   Menu,
-  Smartphone,
   UserIcon
 } from 'lucide-react';
 import { useInApp, usePhone } from '@/lib/device';
@@ -1265,20 +1264,6 @@ export default function Header() {
         <div className="flex items-center gap-2 sm:mr-8">
           {isAuthenticated ? (
             <>
-              {/* Mobile App Download (phones: in the profile menu) */}
-              {!phone && !inApp && (
-                <button
-                  type="button"
-                  onClick={openMobileAppPopup}
-                  aria-label={t('common.mobileApp')}
-                  className="flex items-center gap-2 rounded-full border border-gray-200 bg-white px-2.5 py-2 text-sm font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700 sm:px-4"
-                >
-                  <Smartphone className="h-4 w-4" />
-                  <span className="hidden sm:inline">
-                    {t('common.mobileApp')}
-                  </span>
-                </button>
-              )}
               {!phone && <LanguageSwitcher />}
               {!phone && (
                 <div className="hidden h-6 w-px bg-gray-200 dark:bg-gray-700 sm:block" />
@@ -1429,21 +1414,8 @@ export default function Header() {
               )}
             </>
           ) : (
-            // If no session, show Mobile App, Sign In and Sign Up buttons
+            // no session: language only
             <div className="flex items-center gap-2">
-              {!inApp && (
-                <button
-                  type="button"
-                  onClick={openMobileAppPopup}
-                  aria-label={t('common.mobileApp')}
-                  className="flex items-center gap-2 rounded-full border border-gray-200 bg-white px-2.5 py-2 text-sm font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700 sm:px-4"
-                >
-                  <Smartphone className="h-4 w-4" />
-                  <span className="hidden sm:inline">
-                    {t('common.mobileApp')}
-                  </span>
-                </button>
-              )}
               <LanguageSwitcher />
             </div>
           )}
