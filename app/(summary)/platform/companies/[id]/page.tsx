@@ -1,9 +1,32 @@
 'use client';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { Card, CardBody, Chip } from '@nextui-org/react';
-import { ArrowLeft2, Buildings2, Hierarchy, People } from 'iconsax-react';
+import {
+  Button,
+  Card,
+  CardBody,
+  Chip,
+  Input,
+  Modal,
+  ModalBody,
+  ModalContent,
+  ModalFooter,
+  ModalHeader,
+  Progress,
+  Select,
+  SelectItem,
+  Textarea
+} from '@nextui-org/react';
+import toast from 'react-hot-toast';
+import {
+  ArrowLeft2,
+  Buildings2,
+  DocumentDownload,
+  Hierarchy,
+  People
+} from 'iconsax-react';
+import { confirmAction } from '@/components/ui/confirm';
 import PageHeader, { StatusPill } from '@/components/management/PageHeader';
 import PlatformActivityList from '@/features/platform/components/PlatformActivityList';
 import { ListSkeleton } from '@/components/ui/skeletons';
@@ -12,8 +35,14 @@ import { formatDate, formatDateTime } from '@/lib/i18n/tableKm';
 import {
   CompanyDetail,
   CompanyUnit,
+  PLANS,
+  Plan,
+  closeCompany,
   errorMessage,
-  getCompany
+  exportCompany,
+  getCompany,
+  reopenCompany,
+  updateCompanyPlan
 } from '@/features/employees/api/management';
 
 /**
@@ -25,10 +54,23 @@ export default function CompanyDetailPage() {
   const { id } = useParams<{ id: string }>();
   const [company, setCompany] = useState<CompanyDetail | null>(null);
   const [error, setError] = useState('');
+  const [version, setVersion] = useState(0);
+  const [busy, setBusy] = useState(false);
+  // plan dialog
+  const [planOpen, setPlanOpen] = useState(false);
+  const [plan, setPlan] = useState<Plan>('TRIAL');
+  const [limit, setLimit] = useState('');
+  const [trialEnd, setTrialEnd] = useState('');
+  const [note, setNote] = useState('');
+  // close dialog
+  const [closeOpen, setCloseOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [reasonTried, setReasonTried] = useState(false);
+
+  const reload = useCallback(() => setVersion((v) => v + 1), []);
 
   useEffect(() => {
     let live = true;
-    setCompany(null);
     setError('');
     getCompany(decodeURIComponent(id))
       .then((r) => live && setCompany(r.data.payload))
@@ -44,7 +86,34 @@ export default function CompanyDetailPage() {
     return () => {
       live = false;
     };
-  }, [id, t]);
+  }, [id, t, version]);
+
+  /** Runs one action, shows the result and reloads the company. */
+  const act = async (fn: () => Promise<any>, ok: string) => {
+    setBusy(true);
+    try {
+      await fn();
+      toast.success(ok);
+      reload();
+      return true;
+    } catch (e) {
+      toast.error(errorMessage(e));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openPlan = () => {
+    if (!company) return;
+    setPlan((company.plan as Plan) || 'STANDARD');
+    setLimit(
+      company.employeeLimit != null ? String(company.employeeLimit) : ''
+    );
+    setTrialEnd(company.trialEndsAt ? company.trialEndsAt.slice(0, 10) : '');
+    setNote('');
+    setPlanOpen(true);
+  };
 
   const day = (d?: string | null) =>
     d
@@ -170,7 +239,62 @@ export default function CompanyDetailPage() {
         title={company.name}
         subtitle={t('plat.detail.subtitle')}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {!company.dataDeletedAt && (
+              <Button
+                size="sm"
+                variant="flat"
+                isDisabled={busy}
+                startContent={
+                  <DocumentDownload size="16" color="currentColor" />
+                }
+                onPress={() =>
+                  act(
+                    () => exportCompany(company.id),
+                    t('plat.closing.exported')
+                  )
+                }
+              >
+                {t('plat.closing.export')}
+              </Button>
+            )}
+            {company.status === 'CLOSED' && !company.dataDeletedAt && (
+              <Button
+                size="sm"
+                color="primary"
+                variant="flat"
+                isDisabled={busy}
+                onPress={async () =>
+                  (await confirmAction(
+                    t('plat.closing.reopenConfirm', { name: company.name }),
+                    { danger: false, confirmLabel: t('plat.closing.reopen') }
+                  )) &&
+                  act(
+                    () => reopenCompany(company.id),
+                    t('plat.closing.reopened', { name: company.name })
+                  )
+                }
+              >
+                {t('plat.closing.reopen')}
+              </Button>
+            )}
+            {!company.mine &&
+              (company.status === 'ACTIVE' ||
+                company.status === 'SUSPENDED') && (
+                <Button
+                  size="sm"
+                  color="danger"
+                  variant="flat"
+                  isDisabled={busy}
+                  onPress={() => {
+                    setReason('');
+                    setReasonTried(false);
+                    setCloseOpen(true);
+                  }}
+                >
+                  {t('plat.closing.action')}
+                </Button>
+              )}
             {company.mine && (
               <Chip size="sm" variant="flat" color="primary">
                 {t('plat.yours')}
@@ -185,6 +309,78 @@ export default function CompanyDetailPage() {
           {t('plat.reasonLabel', { reason: company.reason })}
         </p>
       )}
+      {company.status === 'CLOSED' && (
+        <p className="mb-4 rounded-xl bg-gray-100 px-4 py-3 text-sm text-gray-700 dark:bg-white/10 dark:text-gray-200">
+          {company.dataDeletedAt
+            ? t('plat.closing.deleted', { date: day(company.dataDeletedAt) })
+            : t('plat.closing.notice', {
+                date: day(company.closedAt),
+                after: day(company.deleteAfter)
+              })}
+        </p>
+      )}
+
+      <Card className="mb-5 rounded-2xl shadow-sm">
+        <CardBody className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs text-gray-500">{t('plat.plan.title')}</p>
+            <p className="mt-0.5 text-lg font-semibold">
+              {company.plan
+                ? t(`plat.plan.name.${company.plan}`)
+                : t('plat.plan.none')}
+            </p>
+            <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
+              {company.employeeLimit
+                ? t('plat.plan.used', {
+                    n: company.activeEmployeeCount,
+                    max: company.employeeLimit
+                  })
+                : t('plat.plan.usedNoLimit', {
+                    n: company.activeEmployeeCount
+                  })}
+              {company.plan === 'TRIAL' &&
+                company.trialEndsAt &&
+                ` · ${
+                  new Date(company.trialEndsAt) <
+                  new Date(new Date().toDateString())
+                    ? t('plat.plan.trialOver', {
+                        date: day(company.trialEndsAt)
+                      })
+                    : `${t('plat.plan.trialEnds')}: ${day(company.trialEndsAt)}`
+                }`}
+            </p>
+            {!!company.employeeLimit && (
+              <Progress
+                aria-label={t('plat.plan.limit')}
+                size="sm"
+                className="mt-2 max-w-md"
+                color={
+                  company.activeEmployeeCount >= company.employeeLimit
+                    ? 'danger'
+                    : company.activeEmployeeCount >= company.employeeLimit * 0.9
+                    ? 'warning'
+                    : 'primary'
+                }
+                value={Math.min(
+                  100,
+                  (company.activeEmployeeCount / company.employeeLimit) * 100
+                )}
+              />
+            )}
+          </div>
+          {!company.dataDeletedAt && (
+            <Button
+              size="sm"
+              variant="flat"
+              color="primary"
+              className="self-start sm:self-center"
+              onPress={openPlan}
+            >
+              {t('plat.plan.edit')}
+            </Button>
+          )}
+        </CardBody>
+      </Card>
 
       <div className="mb-5 grid grid-cols-3 gap-3">
         {figures.map(([label, n]) => (
@@ -265,8 +461,126 @@ export default function CompanyDetailPage() {
         <h2 className="mb-3 text-lg font-semibold">
           {t('plat.detail.history')}
         </h2>
-        <PlatformActivityList orgId={company.id} limit={50} />
+        <PlatformActivityList key={version} orgId={company.id} limit={50} />
       </div>
+
+      {/* Change plan */}
+      <Modal isOpen={planOpen} onOpenChange={setPlanOpen} placement="center">
+        <ModalContent>
+          {(onClose) => (
+            <>
+              <ModalHeader>{t('plat.plan.edit')}</ModalHeader>
+              <ModalBody>
+                <Select
+                  label={t('plat.plan.title')}
+                  selectedKeys={[plan]}
+                  disallowEmptySelection
+                  onSelectionChange={(k) => setPlan(Array.from(k)[0] as Plan)}
+                >
+                  {PLANS.map((p) => (
+                    <SelectItem key={p}>{t(`plat.plan.name.${p}`)}</SelectItem>
+                  ))}
+                </Select>
+                <Input
+                  type="number"
+                  min={1}
+                  label={t('plat.plan.limit')}
+                  description={t('plat.plan.limitHelp')}
+                  value={limit}
+                  onValueChange={setLimit}
+                />
+                {plan === 'TRIAL' && (
+                  <Input
+                    type="date"
+                    isRequired
+                    label={t('plat.plan.trialEnds')}
+                    value={trialEnd}
+                    onValueChange={setTrialEnd}
+                  />
+                )}
+                <Textarea
+                  label={t('plat.plan.note')}
+                  value={note}
+                  maxLength={1000}
+                  onValueChange={setNote}
+                />
+              </ModalBody>
+              <ModalFooter>
+                <Button variant="light" onPress={onClose}>
+                  {t('plat.cancel')}
+                </Button>
+                <Button
+                  color="primary"
+                  isLoading={busy}
+                  onPress={async () => {
+                    const ok = await act(
+                      () =>
+                        updateCompanyPlan(company.id, {
+                          plan,
+                          employeeLimit: limit.trim() ? Number(limit) : null,
+                          trialEndsAt: plan === 'TRIAL' ? trialEnd : null,
+                          reason: note.trim() || undefined
+                        }),
+                      t('plat.plan.saved')
+                    );
+                    if (ok) setPlanOpen(false);
+                  }}
+                >
+                  {t('plat.plan.save')}
+                </Button>
+              </ModalFooter>
+            </>
+          )}
+        </ModalContent>
+      </Modal>
+
+      {/* Close company, with a reason */}
+      <Modal isOpen={closeOpen} onOpenChange={setCloseOpen} placement="center">
+        <ModalContent>
+          {(onClose) => (
+            <>
+              <ModalHeader>
+                {t('plat.closing.title', { name: company.name })}
+              </ModalHeader>
+              <ModalBody>
+                <p className="text-sm text-gray-600 dark:text-gray-300">
+                  {t('plat.closing.help')}
+                </p>
+                <Textarea
+                  isRequired
+                  label={t('plat.reason')}
+                  description={t('plat.reasonHelp')}
+                  value={reason}
+                  maxLength={1000}
+                  validationBehavior="aria"
+                  isInvalid={reasonTried && !reason.trim()}
+                  errorMessage={t('plat.reasonNeeded')}
+                  onValueChange={setReason}
+                />
+              </ModalBody>
+              <ModalFooter>
+                <Button variant="light" onPress={onClose}>
+                  {t('plat.cancel')}
+                </Button>
+                <Button
+                  color="danger"
+                  isLoading={busy}
+                  onPress={async () => {
+                    if (!reason.trim()) return setReasonTried(true);
+                    const ok = await act(
+                      () => closeCompany(company.id, reason.trim()),
+                      t('plat.closing.done', { name: company.name })
+                    );
+                    if (ok) setCloseOpen(false);
+                  }}
+                >
+                  {t('plat.closing.action')}
+                </Button>
+              </ModalFooter>
+            </>
+          )}
+        </ModalContent>
+      </Modal>
     </div>
   );
 }

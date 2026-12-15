@@ -312,7 +312,12 @@ type Company = {
   id: string;
   name: string;
   code: string;
-  status: 'PENDING' | 'ACTIVE' | 'SUSPENDED' | 'REJECTED';
+  status: 'PENDING' | 'ACTIVE' | 'SUSPENDED' | 'REJECTED' | 'CLOSED';
+  plan?: string | null;
+  employeeLimit?: number | null;
+  trialEndsAt?: string | null;
+  closedAt?: string | null;
+  deleteAfter?: string | null;
   contactEmail: string | null;
   contactPhone: string | null;
   address: string | null;
@@ -1801,6 +1806,7 @@ route('GET', '/platform/companies/stats', () => {
     pending: n('PENDING'),
     suspended: n('SUSPENDED'),
     rejected: n('REJECTED'),
+    closed: n('CLOSED'),
     employees: list.reduce((a, c) => a + c.employeeCount, 0),
     activeUsers30d: people().filter((p) => p.activeStatus !== 'N').length,
     // new companies per week, last 12 weeks, oldest first (weeks start on Monday)
@@ -1929,6 +1935,11 @@ route(
         c.status = 'ACTIVE';
         c.approvedAt = nowIso();
         c.reason = null;
+        if (!c.plan) {
+          c.plan = 'TRIAL';
+          c.employeeLimit = 50;
+          c.trialEndsAt = daysFromNow(30);
+        }
         return null;
       },
       'Company approved.'
@@ -1980,6 +1991,81 @@ route(
       },
       'Company reactivated.'
     )
+);
+const daysFromNow = (n: number) =>
+  new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+const PLAN_NAMES = ['TRIAL', 'STARTER', 'STANDARD', 'ENTERPRISE'];
+route(
+  'PUT',
+  '/platform/companies/:id/plan',
+  ({ params, body, userId }) =>
+    platformOnly(userId) ||
+    editCompany(
+      params.id,
+      (c) => {
+        const plan = String(body?.plan || '').toUpperCase();
+        if (!PLAN_NAMES.includes(plan)) return 'Choose a plan.';
+        const limit =
+          body?.employeeLimit == null || body.employeeLimit === ''
+            ? null
+            : Number(body.employeeLimit);
+        if (limit != null && (!Number.isInteger(limit) || limit < 1))
+          return 'The employee limit must be at least 1.';
+        if (plan === 'TRIAL' && !body?.trialEndsAt)
+          return 'Give the last day of the trial.';
+        c.plan = plan;
+        c.employeeLimit = limit;
+        c.trialEndsAt = plan === 'TRIAL' ? body.trialEndsAt : null;
+        return null;
+      },
+      'Plan updated.'
+    )
+);
+route(
+  'POST',
+  '/platform/companies/:id/close',
+  ({ params, body, userId }) =>
+    platformOnly(userId) ||
+    editCompany(
+      params.id,
+      (c) => {
+        if (c.status !== 'ACTIVE' && c.status !== 'SUSPENDED')
+          return 'Only active or suspended companies can be closed.';
+        if (!String(body?.reason || '').trim()) return 'Give a reason.';
+        c.status = 'CLOSED';
+        c.reason = body.reason;
+        c.closedAt = nowIso();
+        c.deleteAfter = daysFromNow(30);
+        return null;
+      },
+      'Company closed.'
+    )
+);
+route(
+  'POST',
+  '/platform/companies/:id/reopen',
+  ({ params, userId }) =>
+    platformOnly(userId) ||
+    editCompany(
+      params.id,
+      (c) => {
+        if (c.status !== 'CLOSED')
+          return 'Only closed companies can be reopened.';
+        c.status = 'ACTIVE';
+        c.reason = null;
+        c.closedAt = null;
+        c.deleteAfter = null;
+        return null;
+      },
+      'Company reopened.'
+    )
+);
+route(
+  'GET',
+  '/platform/companies/:id/export',
+  ({ userId }) =>
+    platformOnly(userId) ||
+    fail(400, 'Data export is not available in the demo.')
 );
 route(
   'POST',

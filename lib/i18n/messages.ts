@@ -2454,20 +2454,23 @@ const en = {
       PENDING: 'Waiting approval',
       ACTIVE: 'Active',
       SUSPENDED: 'Suspended',
-      REJECTED: 'Rejected'
+      REJECTED: 'Rejected',
+      CLOSED: 'Closed'
     },
     tab: {
       PENDING: 'Pending',
       ACTIVE: 'Active',
       SUSPENDED: 'Suspended',
       REJECTED: 'Rejected',
+      CLOSED: 'Closed',
       ALL: 'All'
     },
     status: {
       PENDING: 'Pending',
       ACTIVE: 'Active',
       SUSPENDED: 'Suspended',
-      REJECTED: 'Rejected'
+      REJECTED: 'Rejected',
+      CLOSED: 'Closed'
     },
     search: 'Search company, code, admin',
     col: {
@@ -2539,7 +2542,55 @@ const en = {
       EDIT: 'edited the details',
       RESET_PASSWORD: 'reset the password of {user}',
       ADMIN_GRANT: 'made {user} a platform admin',
-      ADMIN_REVOKE: 'removed platform admin from {user}'
+      ADMIN_REVOKE: 'removed platform admin from {user}',
+      PLAN: 'changed the plan',
+      CLOSE: 'closed the company',
+      REOPEN: 'reopened the company',
+      EXPORT: 'downloaded a copy of the data',
+      DATA_DELETED: 'deleted personal data (retention period ended)'
+    },
+    plan: {
+      title: 'Plan',
+      name: {
+        TRIAL: 'Free trial',
+        STARTER: 'Starter',
+        STANDARD: 'Standard',
+        ENTERPRISE: 'Enterprise'
+      },
+      none: 'No plan',
+      limit: 'Employee limit',
+      noLimit: 'No limit',
+      limitHelp: 'Leave empty for no limit.',
+      used: '{n} of {max} active employees',
+      usedNoLimit: '{n} active employees',
+      trialEnds: 'Trial ends',
+      trialOver: 'Trial ended on {date}',
+      edit: 'Change plan',
+      save: 'Save plan',
+      saved: 'Plan saved.',
+      note: 'Note (optional)'
+    },
+    planNotice: {
+      trialDays:
+        'Your free trial ends in {n} days ({date}). Contact E-HRMS support to choose a plan.',
+      trialOver:
+        'Your free trial ended on {date}. Contact E-HRMS support to choose a plan.',
+      nearLimit: 'You have {n} of the {max} active employees your plan allows.',
+      atLimit:
+        'You have reached your plan limit of {max} active employees. Turn off people who have left, or contact E-HRMS support to raise it.'
+    },
+    closing: {
+      action: 'Close company',
+      title: 'Close {name}?',
+      help: 'Nobody at this company can sign in any more. Its data is kept for 30 days, so you can download it or reopen the company. After that, the personal data of its people is deleted.',
+      done: '{name} is closed.',
+      reopen: 'Reopen',
+      reopenConfirm: 'Reopen {name}? Its people can sign in again.',
+      reopened: '{name} is open again.',
+      export: 'Download data',
+      exported: 'Download started.',
+      notice: 'Closed on {date}. Personal data will be deleted after {after}.',
+      deleted: 'Personal data was deleted on {date}.'
     },
     reasonLabel: 'Reason: {reason}',
     admins: {
@@ -5055,20 +5106,23 @@ const km: Messages = {
       PENDING: 'រង់ចាំការអនុម័ត',
       ACTIVE: 'សកម្ម',
       SUSPENDED: 'បានផ្អាក',
-      REJECTED: 'បានបដិសេធ'
+      REJECTED: 'បានបដិសេធ',
+      CLOSED: 'បានបិទ'
     },
     tab: {
       PENDING: 'រង់ចាំ',
       ACTIVE: 'សកម្ម',
       SUSPENDED: 'បានផ្អាក',
       REJECTED: 'បានបដិសេធ',
+      CLOSED: 'បានបិទ',
       ALL: 'ទាំងអស់'
     },
     status: {
       PENDING: 'រង់ចាំ',
       ACTIVE: 'សកម្ម',
       SUSPENDED: 'បានផ្អាក',
-      REJECTED: 'បានបដិសេធ'
+      REJECTED: 'បានបដិសេធ',
+      CLOSED: 'បានបិទ'
     },
     search: 'ស្វែងរកក្រុមហ៊ុន លេខកូដ អ្នកគ្រប់គ្រង',
     col: {
@@ -5141,7 +5195,58 @@ const km: Messages = {
       EDIT: 'បានកែព័ត៌មាន',
       RESET_PASSWORD: 'បានកំណត់ពាក្យសម្ងាត់របស់ {user} ឡើងវិញ',
       ADMIN_GRANT: 'បានតែងតាំង {user} ជាអ្នកគ្រប់គ្រងវេទិកា',
-      ADMIN_REVOKE: 'បានដក {user} ពីអ្នកគ្រប់គ្រងវេទិកា'
+      ADMIN_REVOKE: 'បានដក {user} ពីអ្នកគ្រប់គ្រងវេទិកា',
+      PLAN: 'បានប្ដូរគម្រោង',
+      CLOSE: 'បានបិទក្រុមហ៊ុន',
+      REOPEN: 'បានបើកក្រុមហ៊ុនឡើងវិញ',
+      EXPORT: 'បានទាញយកច្បាប់ចម្លងទិន្នន័យ',
+      DATA_DELETED: 'បានលុបទិន្នន័យផ្ទាល់ខ្លួន (រយៈពេលរក្សាទុកបានចប់)'
+    },
+    plan: {
+      title: 'គម្រោង',
+      name: {
+        TRIAL: 'សាកល្បងឥតគិតថ្លៃ',
+        STARTER: 'ចាប់ផ្ដើម',
+        STANDARD: 'ស្តង់ដារ',
+        ENTERPRISE: 'សហគ្រាស'
+      },
+      none: 'គ្មានគម្រោង',
+      limit: 'ចំនួនបុគ្គលិកអតិបរមា',
+      noLimit: 'គ្មានកំណត់',
+      limitHelp: 'ទុកទទេ ប្រសិនបើគ្មានកំណត់។',
+      used: 'បុគ្គលិកសកម្ម {n} នាក់ ក្នុងចំណោម {max} នាក់',
+      usedNoLimit: 'បុគ្គលិកសកម្ម {n} នាក់',
+      trialEnds: 'ការសាកល្បងបញ្ចប់',
+      trialOver: 'ការសាកល្បងបានបញ្ចប់នៅ {date}',
+      edit: 'ប្ដូរគម្រោង',
+      save: 'រក្សាទុកគម្រោង',
+      saved: 'បានរក្សាទុកគម្រោង។',
+      note: 'កំណត់ចំណាំ (មិនចាំបាច់)'
+    },
+    planNotice: {
+      trialDays:
+        'ការសាកល្បងឥតគិតថ្លៃរបស់អ្នកនឹងបញ្ចប់ក្នុងរយៈពេល {n} ថ្ងៃទៀត ({date})។ សូមទាក់ទងផ្នែកជំនួយ E-HRMS ដើម្បីជ្រើសរើសគម្រោង។',
+      trialOver:
+        'ការសាកល្បងឥតគិតថ្លៃរបស់អ្នកបានបញ្ចប់នៅ {date}។ សូមទាក់ទងផ្នែកជំនួយ E-HRMS ដើម្បីជ្រើសរើសគម្រោង។',
+      nearLimit:
+        'អ្នកមានបុគ្គលិកសកម្ម {n} នាក់ ក្នុងចំណោម {max} នាក់ដែលគម្រោងរបស់អ្នកអនុញ្ញាត។',
+      atLimit:
+        'អ្នកបានដល់ចំនួនកំណត់ {max} នាក់នៃគម្រោងរបស់អ្នកហើយ។ សូមបិទអ្នកដែលបានឈប់ ឬទាក់ទងផ្នែកជំនួយ E-HRMS ដើម្បីបង្កើនចំនួន។'
+    },
+    closing: {
+      action: 'បិទក្រុមហ៊ុន',
+      title: 'បិទ {name}?',
+      help: 'គ្មាននរណានៅក្រុមហ៊ុននេះអាចចូលប្រើបានទៀតទេ។ ទិន្នន័យត្រូវបានរក្សាទុករយៈពេល ៣០ ថ្ងៃ ដើម្បីឱ្យអ្នកអាចទាញយក ឬបើកក្រុមហ៊ុនឡើងវិញ។ បន្ទាប់ពីនោះ ទិន្នន័យផ្ទាល់ខ្លួនរបស់បុគ្គលិកនឹងត្រូវលុប។',
+      done: '{name} ត្រូវបានបិទ។',
+      reopen: 'បើកឡើងវិញ',
+      reopenConfirm:
+        'បើក {name} ឡើងវិញ? បុគ្គលិករបស់ក្រុមហ៊ុននឹងអាចចូលប្រើបានម្ដងទៀត។',
+      reopened: '{name} ត្រូវបានបើកឡើងវិញ។',
+      export: 'ទាញយកទិន្នន័យ',
+      exported: 'បានចាប់ផ្ដើមទាញយក។',
+      notice:
+        'បានបិទនៅ {date}។ ទិន្នន័យផ្ទាល់ខ្លួននឹងត្រូវលុបបន្ទាប់ពី {after}។',
+      deleted: 'ទិន្នន័យផ្ទាល់ខ្លួនត្រូវបានលុបនៅ {date}។'
     },
     reasonLabel: 'មូលហេតុ៖ {reason}',
     admins: {

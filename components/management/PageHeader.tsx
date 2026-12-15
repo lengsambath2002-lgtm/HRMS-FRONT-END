@@ -73,7 +73,8 @@ const COMPANY_STATUS: Record<string, { label: string; className: string }> = {
   ACTIVE: { label: 'Active', className: 'bg-green-50 text-green-700' },
   PENDING: { label: 'Pending', className: 'bg-amber-50 text-amber-700' },
   SUSPENDED: { label: 'Suspended', className: 'bg-red-50 text-red-700' },
-  REJECTED: { label: 'Rejected', className: 'bg-gray-100 text-gray-500' }
+  REJECTED: { label: 'Rejected', className: 'bg-gray-100 text-gray-500' },
+  CLOSED: { label: 'Closed', className: 'bg-gray-200 text-gray-700' }
 };
 
 /** Small coloured status pill. */

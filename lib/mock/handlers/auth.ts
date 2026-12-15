@@ -73,11 +73,8 @@ route(
   () => ok(null, 'Password changed (demo).'),
   { open: true }
 );
-route(
-  'GET',
-  '/v1/empl/account/:userId',
-  ({ params }) => ok({ exists: !!personByLogin(params.userId), synced: true }),
-  { open: true }
+route('GET', '/v1/empl/account/:userId', ({ params }) =>
+  ok({ exists: !!personByLogin(params.userId), synced: true })
 );
 route(
   'GET',
@@ -112,7 +109,12 @@ route('GET', '/v1/company/me', () => ({
   id: COMPANY.id,
   name: COMPANY.name,
   code: COMPANY.code,
-  status: COMPANY.status
+  status: COMPANY.status,
+  plan: 'TRIAL',
+  employeeLimit: 50,
+  // demo trial ends in 10 days, so HR sees the notice
+  trialEndsAt: new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10),
+  activeEmployeeCount: people().filter((p) => p.activeStatus !== 'N').length
 }));
 route(
   'GET',

@@ -55,10 +55,11 @@ export const resetAuthCounts = (userIds: string[]) => {
   });
 };
 
-// useInttId (company) is optional: only needed when the same ID exists in several companies
+// Signed in only: answers for your own account (or HR about their own company)
 export const isAccountSync = (userId: string, useInttId?: string) => {
   return api.get(`/api/v1/empl/account/${encodeURIComponent(userId)}`, {
-    params: useInttId ? { useInttId } : undefined
+    params: useInttId ? { useInttId } : undefined,
+    headers: { Authorization: `Bearer ${localStorage.getItem('tid')}` }
   });
 };
 

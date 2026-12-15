@@ -49,6 +49,7 @@ import {
 } from '@/features/org/api/org';
 import { notifyTemporaryPassword } from '@/lib/api/ihttp';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { formatDate } from '@/lib/i18n/tableKm';
 import {
   CompanyRole,
   Department,
@@ -107,9 +108,14 @@ export default function EmployeesPage() {
     employees: boolean;
     accounts: boolean;
   } | null>(null);
-  const [company, setCompany] = useState<{ name: string; code: string } | null>(
-    null
-  );
+  const [company, setCompany] = useState<{
+    name: string;
+    code: string;
+    plan?: string | null;
+    employeeLimit?: number | null;
+    trialEndsAt?: string | null;
+    activeEmployeeCount?: number;
+  } | null>(null);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [roles, setRoles] = useState<CompanyRole[]>([]);
@@ -465,6 +471,8 @@ export default function EmployeesPage() {
           )
         }
       />
+
+      <PlanNotice company={company} />
 
       {company?.code && (
         <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-blue-200 bg-[#F5F9FF] px-4 py-3 text-sm dark:border-gray-700 dark:bg-gray-900">
@@ -926,6 +934,69 @@ export default function EmployeesPage() {
           onSaved={load}
         />
       )}
+    </div>
+  );
+}
+
+/** Tells HR when the free trial is ending or the plan's employee limit is (nearly) reached. */
+function PlanNotice({
+  company
+}: {
+  company: {
+    plan?: string | null;
+    employeeLimit?: number | null;
+    trialEndsAt?: string | null;
+    activeEmployeeCount?: number;
+  } | null;
+}) {
+  const { t, lang } = useI18n();
+  if (!company) return null;
+  const lines: { text: string; urgent: boolean }[] = [];
+  if (company.plan === 'TRIAL' && company.trialEndsAt) {
+    const end = new Date(company.trialEndsAt.slice(0, 10) + 'T00:00:00');
+    const today = new Date(new Date().toDateString());
+    const days = Math.round((end.getTime() - today.getTime()) / 86400000);
+    const date = formatDate(end, lang, {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric'
+    });
+    if (days < 0)
+      lines.push({
+        text: t('plat.planNotice.trialOver', { date }),
+        urgent: true
+      });
+    else if (days <= 14)
+      lines.push({
+        text: t('plat.planNotice.trialDays', { n: days, date }),
+        urgent: days <= 3
+      });
+  }
+  const max = company.employeeLimit;
+  const n = company.activeEmployeeCount ?? 0;
+  if (max) {
+    if (n >= max)
+      lines.push({ text: t('plat.planNotice.atLimit', { max }), urgent: true });
+    else if (n >= max * 0.9)
+      lines.push({
+        text: t('plat.planNotice.nearLimit', { n, max }),
+        urgent: false
+      });
+  }
+  if (lines.length === 0) return null;
+  const urgent = lines.some((l) => l.urgent);
+  return (
+    <div
+      role="status"
+      className={`mb-4 space-y-1 rounded-xl px-4 py-3 text-sm ${
+        urgent
+          ? 'bg-red-50 text-red-800 dark:bg-red-500/10 dark:text-red-300'
+          : 'bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300'
+      }`}
+    >
+      {lines.map((l) => (
+        <p key={l.text}>{l.text}</p>
+      ))}
     </div>
   );
 }

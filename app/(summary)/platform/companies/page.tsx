@@ -57,6 +57,7 @@ type Stats = {
   pending: number;
   suspended: number;
   rejected: number;
+  closed?: number;
   employees: number;
   activeUsers30d?: number;
   signupsByWeek?: { weekStart: string; count: number }[];
@@ -64,13 +65,20 @@ type Stats = {
 
 const PAGE_SIZE = 20;
 
-type Status = 'PENDING' | 'ACTIVE' | 'SUSPENDED' | 'REJECTED';
-const STATUSES: Status[] = ['PENDING', 'ACTIVE', 'SUSPENDED', 'REJECTED'];
+type Status = 'PENDING' | 'ACTIVE' | 'SUSPENDED' | 'REJECTED' | 'CLOSED';
+const STATUSES: Status[] = [
+  'PENDING',
+  'ACTIVE',
+  'SUSPENDED',
+  'REJECTED',
+  'CLOSED'
+];
 const CARD_COLOR: Record<Status, string> = {
   PENDING: 'text-amber-600',
   ACTIVE: 'text-green-600',
   SUSPENDED: 'text-red-600',
-  REJECTED: 'text-gray-500'
+  REJECTED: 'text-gray-500',
+  CLOSED: 'text-gray-700'
 };
 
 /** Company management for platform admins: review sign-ups, edit, suspend, reset an HR admin's password. */
@@ -360,7 +368,7 @@ export default function CompaniesPage() {
         subtitle={t('plat.subtitle')}
       />
 
-      <div className="mb-2 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-2 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {STATUSES.map((s) => (
           <Card
             key={s}

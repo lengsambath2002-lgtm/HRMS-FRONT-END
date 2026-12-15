@@ -78,7 +78,7 @@ export type Company = {
   id: string;
   name: string;
   code: string;
-  status: 'PENDING' | 'ACTIVE' | 'SUSPENDED' | 'REJECTED';
+  status: 'PENDING' | 'ACTIVE' | 'SUSPENDED' | 'REJECTED' | 'CLOSED';
   contactEmail?: string;
   contactPhone?: string;
   address?: string;
@@ -86,6 +86,15 @@ export type Company = {
   createdAt?: string;
   approvedAt?: string;
   employeeCount: number;
+  /** TRIAL, STARTER, STANDARD or ENTERPRISE; empty for older companies (no limit) */
+  plan?: Plan | null;
+  /** Most active employees allowed; empty = no limit */
+  employeeLimit?: number | null;
+  trialEndsAt?: string | null;
+  closedAt?: string | null;
+  /** Closed companies: personal data is deleted after this day */
+  deleteAfter?: string | null;
+  dataDeletedAt?: string | null;
   adminId?: string;
   adminName?: string;
   adminEmail?: string;
@@ -157,6 +166,54 @@ export const suspendCompany = (id: string, reason: string) =>
   ihttps.post(`platform/companies/${id}/suspend`, { reason }, auth());
 export const reactivateCompany = (id: string) =>
   ihttps.post(`platform/companies/${id}/reactivate`, {}, auth());
+
+export const PLANS = ['TRIAL', 'STARTER', 'STANDARD', 'ENTERPRISE'] as const;
+export type Plan = (typeof PLANS)[number];
+/** Platform admin sets the plan, employee limit (null = none) and, for a trial, its last day. */
+export const updateCompanyPlan = (
+  id: string,
+  body: {
+    plan: Plan;
+    employeeLimit: number | null;
+    trialEndsAt?: string | null;
+    reason?: string;
+  }
+) => ihttps.put(`platform/companies/${id}/plan`, body, auth());
+/** Nobody can sign in any more; data is kept for the retention period, then personal data is deleted. */
+export const closeCompany = (id: string, reason: string) =>
+  ihttps.post(`platform/companies/${id}/close`, { reason }, auth());
+export const reopenCompany = (id: string) =>
+  ihttps.post(`platform/companies/${id}/reopen`, {}, auth());
+/** Downloads a copy of the company's data (ZIP of CSV files). */
+export const exportCompany = async (id: string) => {
+  try {
+    const r = await ihttps.get(`platform/companies/${id}/export`, {
+      ...auth(),
+      responseType: 'blob'
+    });
+    const name =
+      /filename="([^"]+)"/.exec(
+        String(r.headers?.['content-disposition'] || '')
+      )?.[1] || `company-${id}.zip`;
+    const url = URL.createObjectURL(r.data as Blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (e: any) {
+    // the error body is a Blob too: read the JSON message out of it
+    const res = e?.response ?? e;
+    if (res?.data instanceof Blob) {
+      try {
+        res.data = JSON.parse(await res.data.text());
+      } catch {
+        /* keep the generic message */
+      }
+    }
+    throw e;
+  }
+};
 
 /** Emails a temporary password to a user of any company (e.g. a locked-out HR admin). Only the user sees it. */
 export const resetCompanyUserPassword = (
