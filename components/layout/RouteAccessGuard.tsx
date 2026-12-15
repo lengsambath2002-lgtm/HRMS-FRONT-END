@@ -29,6 +29,7 @@ export function requiredMenus(pathname: string): string[] | null {
     case 'ums': // /admin/ums/[id]: an account opened from Employee Management → Accounts
       return ['employees'];
     case 'snp':
+    case 'company': // company information: Settings → Company, also on phones
       return ['snp'];
     default:
       // e.g. the organization chart, which everyone may open
@@ -50,7 +51,7 @@ export default function RouteAccessGuard({
 
   // Set-up screens are done on a computer; checking in is done on the phone.
   if (phone === true && isDesktopOnlyPath(pathname))
-    return <DeviceNote kind="computer" />;
+    return <DeviceNote kind="computer" companyInfo={!!allowed?.has('snp')} />;
   if (phone === false && isPhoneOnlyPath(pathname))
     return <DeviceNote kind="phone" />;
 
@@ -79,7 +80,14 @@ export default function RouteAccessGuard({
 }
 
 /** "Do this on a computer / on your phone" instead of a screen that does not fit the device. */
-function DeviceNote({ kind }: { kind: 'computer' | 'phone' }) {
+function DeviceNote({
+  kind,
+  companyInfo
+}: {
+  kind: 'computer' | 'phone';
+  /** HR: company information can still be changed on a phone */
+  companyInfo?: boolean;
+}) {
   const { t } = useI18n();
   const Icon = kind === 'computer' ? Monitor : Smartphone;
   return (
@@ -91,6 +99,14 @@ function DeviceNote({ kind }: { kind: 'computer' | 'phone' }) {
       <p className="max-w-md text-sm text-gray-500">
         {t(kind === 'computer' ? 'device.computerBody' : 'device.phoneBody')}
       </p>
+      {companyInfo && (
+        <Link
+          href="/admin/company"
+          className="mt-2 rounded-lg border border-indigo-200 px-4 py-2 text-sm font-medium text-indigo-600 hover:bg-indigo-50"
+        >
+          {t('companyInfo.editOnPhone')}
+        </Link>
+      )}
       <Link
         href="/"
         className="mt-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"

@@ -156,7 +156,7 @@ const AttendanceCard = ({
                 {t('sumc.total')}
               </p>
               {num(
-                <p className="text-lg font-semibold uppercase tabular-nums text-[#596AF4] dark:text-[#7B8CF7]">
+                <p className="text-lg font-semibold tabular-nums text-[#596AF4] dark:text-[#7B8CF7]">
                   {entitlement ?? 0} {t('sumc.days')}
                 </p>
               )}
@@ -167,7 +167,7 @@ const AttendanceCard = ({
               </p>
               <div className="flex justify-end">
                 {num(
-                  <p className="text-lg font-semibold uppercase tabular-nums text-[#596AF4] dark:text-[#7B8CF7]">
+                  <p className="text-lg font-semibold tabular-nums text-[#596AF4] dark:text-[#7B8CF7]">
                     {remaining ?? 0} {t('sumc.days')}
                   </p>
                 )}
@@ -210,7 +210,18 @@ const AttendanceCard = ({
                     ? 'sumc.penaltyWarnOne'
                     : 'sumc.penaltyWarn',
                   { n: attendancePenalty }
-                )}
+                )}{' '}
+                {/* where the late and missed check-ins are listed */}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    router.push('/summary/attendance');
+                  }}
+                  className="font-medium underline underline-offset-2"
+                >
+                  {t('sumc.penaltySee')}
+                </button>
               </p>
             ))}
         </CardContent>
@@ -257,8 +268,8 @@ const AttendanceCard = ({
               {t('sumc.hoursAccumulated')}
             </p>
             {num(
-              <p className="whitespace-nowrap text-base font-semibold uppercase tabular-nums text-[#596AF4] dark:text-[#7B8CF7] sm:text-lg">
-                {entitlement ?? 0} {t('sumc.hours')}
+              <p className="whitespace-nowrap text-base font-semibold tabular-nums text-[#596AF4] dark:text-[#7B8CF7] sm:text-lg">
+                {t('sumc.h', { h: entitlement ?? 0 })}
               </p>
             )}
           </div>
@@ -266,10 +277,10 @@ const AttendanceCard = ({
             <p className="text-xs font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500">
               {t('sumc.remaining')}
             </p>
-            {/* a duration such as "12 hours 0 minutes" may wrap on a phone instead of running off the card */}
+            {/* a duration such as "12 h 30 min" may wrap on a phone instead of running off the card */}
             <div className="flex justify-end">
               {num(
-                <p className="text-base font-semibold uppercase tabular-nums leading-tight text-[#596AF4] dark:text-[#7B8CF7] sm:text-lg">
+                <p className="text-base font-semibold tabular-nums leading-tight text-[#596AF4] dark:text-[#7B8CF7] sm:text-lg">
                   {remaining ?? 0}
                 </p>,
                 'w-12'
@@ -287,7 +298,7 @@ const AttendanceCard = ({
               <span className="font-bold text-amber-600 dark:text-amber-400">
                 {takenValue ?? 0}
               </span>
-              {/* a duration ("2 hours 30 minutes") needs no "times" after it */}
+              {/* a duration ("2 h 30 min") needs no "times" after it */}
               {typeof takenValue === 'number'
                 ? ` ${t(takenValue === 1 ? 'sumc.time' : 'sumc.times')}`
                 : ''}

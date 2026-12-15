@@ -91,17 +91,24 @@ function Organization() {
         title={t('org.title')}
         subtitle={t('org.subtitle')}
       />
-      <Tabs
-        selectedKey={tab}
-        onSelectionChange={(k) => go(String(k))}
-        variant="underlined"
-        color="primary"
-        classNames={{ base: 'mb-4', tabList: 'gap-5' }}
-      >
-        {TABS.map((key) => (
-          <Tab key={key} title={t(`org.tab.${key}`)} />
-        ))}
-      </Tabs>
+      {/* phones: the tab row scrolls sideways; the fade on the right shows there is more */}
+      <div className="relative mb-4">
+        <Tabs
+          selectedKey={tab}
+          onSelectionChange={(k) => go(String(k))}
+          variant="underlined"
+          color="primary"
+          classNames={{
+            base: 'w-full',
+            tabList: 'gap-5 overflow-x-auto pr-8 md:pr-0'
+          }}
+        >
+          {TABS.map((key) => (
+            <Tab key={key} title={t(`org.tab.${key}`)} />
+          ))}
+        </Tabs>
+        <div className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-background to-transparent md:hidden" />
+      </div>
       {tab === 'overview' && <OrgOverview goTo={go} />}
       {tab === 'chart' && (
         <OrgChart

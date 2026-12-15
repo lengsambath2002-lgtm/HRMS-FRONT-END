@@ -29,14 +29,14 @@ import { getRules } from '@/features/policies/api/rules';
 
 const Page = () => {
   const { t } = useI18n();
-  // "2 hours 30 minutes" in the selected language (the API's own text is English only)
+  // "2 h 30 min" (or "2 h") in the selected language (the API's own text is English only)
   const fmtHours = (hours: any, fallback?: string) => {
     const n = Number(hours);
     if (hours == null || !isFinite(n)) return fallback ?? 0;
     const total = Math.round(n * 60);
-    return `${Math.floor(total / 60)} ${t('sumc.hours')} ${total % 60} ${t(
-      'sumc.minutes'
-    )}`;
+    const h = Math.floor(total / 60),
+      m = total % 60;
+    return m ? t('sumc.hm', { h, m }) : t('sumc.h', { h });
   };
   // Show success message on first load after login
   useEffect(() => {

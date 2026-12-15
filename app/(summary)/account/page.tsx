@@ -3,6 +3,7 @@ import React from 'react';
 import Link from 'next/link';
 import { Avatar } from '@nextui-org/react';
 import {
+  Building2,
   ChevronRight,
   FileText,
   KeyRound,
@@ -20,6 +21,7 @@ import ThemeSwitcher from '@/components/layout/ThemeSwitcher';
 import { confirmAction } from '@/components/ui/confirm';
 import { useAccountMenu } from '@/features/profile/hooks/useAccountMenu';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { useSidebar } from '@/hooks/useSidebar';
 
 /**
  * Settings, as a page: on phones the avatar opens this instead of a dropdown (the usual pattern in
@@ -28,6 +30,7 @@ import { useI18n } from '@/lib/i18n/LanguageProvider';
 export default function AccountPage() {
   const { t } = useI18n();
   const menu = useAccountMenu((s) => s.menu);
+  const allowed = useSidebar((s) => s.allowedLabels);
 
   const logOut = async () => {
     if (
@@ -84,6 +87,14 @@ export default function AccountPage() {
             label={t('profile.passwordAccount')}
             onClick={menu?.openAccount}
           />
+          {/* HR: company details (the Settings menu is hidden on phones) */}
+          {allowed?.has('snp') && (
+            <Row
+              icon={Building2}
+              label={t('companyInfo.title')}
+              href="/admin/company"
+            />
+          )}
         </Section>
 
         <Section title={t('profile.sectionPreferences')}>

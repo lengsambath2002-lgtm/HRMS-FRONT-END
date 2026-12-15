@@ -33,6 +33,7 @@ import { syncPublicHoliday } from '@/features/calendar/api/publicHoliday';
 import { errorMessage } from '@/features/employees/api/management';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { formatDate } from '@/lib/i18n/tableKm';
+import { holidayName } from '@/lib/i18n/holidayNames';
 
 type Layer = 'MEETING' | 'EVENT' | 'HOLIDAY' | 'LEAVE';
 const LAYERS: Layer[] = ['MEETING', 'EVENT', 'HOLIDAY', 'LEAVE'];
@@ -153,7 +154,9 @@ export default function CalendarPage() {
         out.push({
           key: `h${h.id ?? date}`,
           layer: 'HOLIDAY',
-          title: h.name || h.description || t('cal.publicHoliday'),
+          title:
+            holidayName(h.name || h.description || '', lang) ||
+            t('cal.publicHoliday'),
           first: date,
           last: date,
           color: EVENT_COLORS.PUBLIC_HOLIDAY,
@@ -185,7 +188,7 @@ export default function CalendarPage() {
     );
     setItems(out);
     setLoading(false);
-  }, [from, lastShown, t]);
+  }, [from, lastShown, t, lang]);
 
   useEffect(() => {
     load();

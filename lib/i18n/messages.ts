@@ -382,6 +382,9 @@ const en = {
   },
   companyInfo: {
     title: 'Company information',
+    pageSubtitle:
+      'Company name, contacts, HR contact and seal. Logo and colours are set on a computer under Settings.',
+    editOnPhone: 'Edit company information',
     name: 'Company name',
     taxId: 'Tax ID (TIN)',
     phone: 'Phone',
@@ -1859,6 +1862,8 @@ const en = {
     days: 'days',
     hours: 'hours',
     minutes: 'minutes',
+    h: '{h} h',
+    hm: '{h} h {m} min',
     hoursAccumulated: 'Hours accumulated',
     used: 'Used',
     time: 'time',
@@ -1871,9 +1876,10 @@ const en = {
     penaltyHint:
       'Days taken off annual leave for late arrivals and missed check-ins and check-outs (company attendance policy)',
     penaltyWarnOne:
-      '{n} day counted for late or missed check-ins (not taken off your leave)',
+      'Warning: your late or missed check-ins this year add up to {n} day. Your leave is not reduced.',
     penaltyWarn:
-      '{n} days counted for late or missed check-ins (not taken off your leave)',
+      'Warning: your late or missed check-ins this year add up to {n} days. Your leave is not reduced.',
+    penaltySee: 'See attendance',
     penaltyWarnHint:
       'A warning under the company attendance policy. Your leave balance is not reduced. If you forgot to check in or out, ask HR to correct it.'
   },
@@ -3117,6 +3123,9 @@ const km: Messages = {
   },
   companyInfo: {
     title: 'ព័ត៌មានក្រុមហ៊ុន',
+    pageSubtitle:
+      'ឈ្មោះក្រុមហ៊ុន ទំនាក់ទំនង អ្នកទំនាក់ទំនង HR និងត្រា។ ឡូហ្គោ និងពណ៌ កំណត់នៅលើកុំព្យូទ័រ ក្នុងការកំណត់។',
+    editOnPhone: 'កែព័ត៌មានក្រុមហ៊ុន',
     name: 'ឈ្មោះក្រុមហ៊ុន',
     taxId: 'លេខអត្តសញ្ញាណកម្មសារពើពន្ធ (TIN)',
     phone: 'ទូរស័ព្ទ',
@@ -4589,6 +4598,8 @@ const km: Messages = {
     days: 'ថ្ងៃ',
     hours: 'ម៉ោង',
     minutes: 'នាទី',
+    h: '{h} ម៉ោង',
+    hm: '{h} ម៉ោង {m} នាទី',
     hoursAccumulated: 'ម៉ោងសរុប',
     used: 'បានប្រើ',
     time: 'ដង',
@@ -4601,9 +4612,10 @@ const km: Messages = {
     penaltyHint:
       'ថ្ងៃដែលកាត់ពីច្បាប់ប្រចាំឆ្នាំ ដោយសារមកយឺត និងខកខានចុះវត្តមានចូល/ចេញ (គោលការណ៍វត្តមានរបស់ក្រុមហ៊ុន)',
     penaltyWarnOne:
-      'រាប់ {n} ថ្ងៃ ដោយសារមកយឺត ឬខកខានចុះវត្តមាន (មិនកាត់ពីច្បាប់របស់អ្នកទេ)',
+      'ការព្រមាន៖ ការមកយឺត ឬខកខានចុះវត្តមានរបស់អ្នកក្នុងឆ្នាំនេះ សរុបបាន {n} ថ្ងៃ។ ច្បាប់របស់អ្នកមិនត្រូវបានកាត់ទេ។',
     penaltyWarn:
-      'រាប់ {n} ថ្ងៃ ដោយសារមកយឺត ឬខកខានចុះវត្តមាន (មិនកាត់ពីច្បាប់របស់អ្នកទេ)',
+      'ការព្រមាន៖ ការមកយឺត ឬខកខានចុះវត្តមានរបស់អ្នកក្នុងឆ្នាំនេះ សរុបបាន {n} ថ្ងៃ។ ច្បាប់របស់អ្នកមិនត្រូវបានកាត់ទេ។',
+    penaltySee: 'មើលវត្តមាន',
     penaltyWarnHint:
       'ការព្រមានតាមគោលការណ៍វត្តមានរបស់ក្រុមហ៊ុន។ សមតុល្យច្បាប់របស់អ្នកមិនត្រូវបានកាត់ទេ។ ប្រសិនបើអ្នកភ្លេចចុះវត្តមានចូល ឬចេញ សូមស្នើឱ្យធនធានមនុស្សកែតម្រូវ។'
   },

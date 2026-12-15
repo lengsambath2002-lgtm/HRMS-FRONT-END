@@ -61,4 +61,13 @@ duplicate pages and Khmer gaps.
 - R2: The personal page is now "My account".
 - R3: No change needed: "No posts yet" already shows when boards exist.
 - Also: a new profile photo shows in the header right away; Tax ID is optional.
-- Still open: I1–I7.
+- I1: Overtime reads "12 h" / "34 h 30 min" (Khmer: "ម៉ោង" / "នាទី"); card numbers are no longer in capitals.
+- I2: The leave card says "Warning: your late or missed check-ins this year add up to 1.5 days. Your leave is
+  not reduced." with a "See attendance" link.
+- I3: The page name next to the logo now shows on every page (same name as the phone header and browser tab).
+- I4: Cambodian public holiday names show in Khmer (matched by keywords; unknown names stay as they are).
+- I5: Organization tabs on phones fade at the right edge to show they scroll.
+- I6: New page `/admin/company` with company information only, usable on a phone. HR reaches it from My account
+  and from the "Use a computer" note on Settings. Logo and colours stay on the computer.
+- I7: Production build (demo data, 1440 px): every page tested loads in about 1 s (0.8–1.2 s including a 0.5 s
+  idle wait). The 20–100 s seen in the walk was development-mode compiling only.

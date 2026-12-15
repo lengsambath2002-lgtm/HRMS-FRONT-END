@@ -1046,24 +1046,6 @@ export default function Header() {
   }, [userSessionCustom]);
 
   // Page titles shown after the E-HRMS wordmark: the same (translated) name as the page's sidebar item
-  const titleMap: Record<string, string> = {
-    '/': 'summary',
-    '/summary/attendance': 'attendance',
-    '/summary/leave': 'leave',
-    '/summary/overtime': 'overtime',
-    '/admin/leavems': 'leavems',
-    '/admin/otms': 'otms',
-    '/admin/attms': 'attms'
-  };
-  // keeps the company's brand colour (--brand) applied on every page
-  useBranding(
-    typeof window !== 'undefined' ? localStorage.getItem('tid') : null
-  );
-  // The top bar is the platform's (E-HRMS); the signed-in company's logo and name are in the sidebar.
-  const right: string | undefined = titleMap[pathname]
-    ? t(`nav.${titleMap[pathname]}`).toUpperCase()
-    : undefined;
-
   // Phones: the top bar shows the page name (from the page's own header, else its menu item).
   const phone = usePhone();
   // Inside the mobile app: no "download the app", no browser web push
@@ -1100,6 +1082,10 @@ export default function Header() {
       ? t('profile.settingsTitle')
       : '');
   useTabTitle(tabTitle);
+  // Desktop: the same page name next to the logo, on every page that has one
+  const right: string | undefined = tabTitle
+    ? tabTitle.toUpperCase()
+    : undefined;
   // The phone Settings page (app/(summary)/account) shows who is signed in and calls these
   // actions; they stay here, where their dialogs live. A ref keeps the store free of re-renders.
   const accountActions = useRef({
