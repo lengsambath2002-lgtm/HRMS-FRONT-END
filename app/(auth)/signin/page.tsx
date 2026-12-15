@@ -24,7 +24,8 @@ import {
   forgotPassword,
   otpConfirm,
   resetPassword,
-  googleSignIn
+  googleSignIn,
+  totpVerify
 } from '@/features/auth/api/signin';
 import GoogleSignInButton from '@/features/auth/components/GoogleSignInButton';
 import DemoAccounts from '@/features/auth/components/DemoAccounts';
@@ -89,6 +90,12 @@ const Signin = () => {
   const [showOtpTab, setShowOtpTab] = useState(false);
   const [signInLoading, setSignInLoading] = useState(false);
   const [otpPopUp, setOtpPopUp] = useState(false);
+  // Second sign-in step of a platform admin: authenticator app code, or the emailed code
+  const [secondMethod, setSecondMethod] = useState<'APP' | 'EMAIL'>('EMAIL');
+  const [secondCanEmail, setSecondCanEmail] = useState(false);
+  useEffect(() => {
+    if (!otpPopUp) setSecondMethod('EMAIL');
+  }, [otpPopUp]);
   const [pinValues, setPinValues] = useState(['', '', '', '', '', '']);
   const previousPinValuesRef = useRef(['', '', '', '', '', '']);
   const [pinInputKey, setPinInputKey] = useState(0);
@@ -188,13 +195,47 @@ const Signin = () => {
   const openSecondStep = (payload: any) => {
     setIsForgotPasswordOtpFlow(false);
     setLastOtpSubmitted('');
+    const app = payload?.method === 'APP';
     setOtpPopUp(true);
+    setSecondMethod(app ? 'APP' : 'EMAIL');
+    setSecondCanEmail(
+      Array.isArray(payload?.methods) && payload.methods.includes('EMAIL')
+    );
+    if (app) return; // the pop-up itself says to open the app
     toast.success(
       payload?.eml
         ? t('signin.secondStepTo', { email: payload.eml })
         : t('signin.secondStep'),
       { duration: 6000 }
     );
+  };
+
+  const clearPins = () => {
+    setPinValues(['', '', '', '', '', '']);
+    previousPinValuesRef.current = ['', '', '', '', '', ''];
+    currentInputRef.current = ['', '', '', '', '', ''];
+    setLastOtpSubmitted('');
+    setIsOtpVerifying(false);
+    isVerificationBlocked.current = false;
+  };
+
+  /** Lost phone: switch the second step to a code sent by email. */
+  const sendEmailInstead = async () => {
+    try {
+      setMLoading(true);
+      const res = await login({ userId: id.trim(), useInttId: orgHint });
+      clearPins();
+      setSecondMethod('EMAIL');
+      const eml = res?.data?.payload?.eml;
+      toast.success(
+        eml ? t('signin.secondStepTo', { email: eml }) : t('signin.secondStep'),
+        { duration: 6000 }
+      );
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || t('signin.otpFailed'));
+    } finally {
+      setMLoading(false);
+    }
   };
 
   // Handle OTP Verification
@@ -244,13 +285,19 @@ const Signin = () => {
         return;
       }
 
-      // Login: use verify (authorized) API
-      const response = await authorized({
-        userId: id.trim(),
-        useInttId: orgHint,
-        optCode: otp
-        // redirect: true
-      });
+      // Login: authenticator app code, or the emailed code (verify API)
+      const response =
+        secondMethod === 'APP'
+          ? await totpVerify({
+              userId: id.trim(),
+              useInttId: orgHint,
+              code: otp
+            })
+          : await authorized({
+              userId: id.trim(),
+              useInttId: orgHint,
+              optCode: otp
+            });
 
       if (response.status === 200 && response.data?.payload) {
         const sessionData = response.data.payload;
@@ -481,6 +528,12 @@ const Signin = () => {
           email: response.data.payload.email,
           companies: response.data.payload.companies || []
         });
+      } else if (response?.data?.payload?.secondStepRequired) {
+        // Platform admins: Google was the first step; now the code we emailed them
+        setGoogleChoice(null);
+        setId(response.data.payload.userId || '');
+        rememberOrg(response);
+        openSecondStep(response.data.payload);
       } else if (response?.status === 200 && response?.data?.payload?.token) {
         setGoogleChoice(null);
         completeLogin(response.data.payload);
@@ -952,8 +1005,10 @@ const Signin = () => {
               <ModalBody>
                 <div className="flex flex-col items-center justify-center gap-4 p-4">
                   <AppLogo variant="product" size={56} />
-                  <p className="text-black dark:text-white">
-                    {t('signin.otpTitle')}
+                  <p className="text-center text-black dark:text-white">
+                    {secondMethod === 'APP'
+                      ? t('signin.appTitle')
+                      : t('signin.otpTitle')}
                   </p>
                   <HStack>
                     <PinInput key={pinInputKey}>
@@ -978,34 +1033,49 @@ const Signin = () => {
                       ))}
                     </PinInput>
                   </HStack>
-                  <p className="flex items-center justify-center text-[14px] text-black dark:text-white">
-                    {t('signin.notReceived')}
-                    {attempt <= 0 ? (
-                      <div
-                        className="ml-2 cursor-pointer text-primary underline"
-                        onClick={resendOtp}
+                  {secondMethod === 'APP' ? (
+                    secondCanEmail && (
+                      <button
+                        type="button"
+                        onClick={sendEmailInstead}
+                        disabled={mloading}
+                        className="text-[14px] text-primary underline"
                       >
-                        {t('signin.resend')}
-                      </div>
-                    ) : (
-                      <span
-                        onClick={resendOtp}
-                        className="ml-2 cursor-pointer text-primary underline"
-                      >
-                        {mloading ? (
-                          <span className="flex items-center gap-2">
-                            <Loader2
-                              className="h-4 w-4 shrink-0 animate-spin text-blue-600"
-                              aria-hidden
-                            />
-                            {t('common.loading')}
-                          </span>
-                        ) : (
-                          t('signin.resend')
-                        )}
-                      </span>
-                    )}
-                  </p>
+                        {mloading
+                          ? t('common.loading')
+                          : t('signin.emailInstead')}
+                      </button>
+                    )
+                  ) : (
+                    <p className="flex items-center justify-center text-[14px] text-black dark:text-white">
+                      {t('signin.notReceived')}
+                      {attempt <= 0 ? (
+                        <div
+                          className="ml-2 cursor-pointer text-primary underline"
+                          onClick={resendOtp}
+                        >
+                          {t('signin.resend')}
+                        </div>
+                      ) : (
+                        <span
+                          onClick={resendOtp}
+                          className="ml-2 cursor-pointer text-primary underline"
+                        >
+                          {mloading ? (
+                            <span className="flex items-center gap-2">
+                              <Loader2
+                                className="h-4 w-4 shrink-0 animate-spin text-blue-600"
+                                aria-hidden
+                              />
+                              {t('common.loading')}
+                            </span>
+                          ) : (
+                            t('signin.resend')
+                          )}
+                        </span>
+                      )}
+                    </p>
+                  )}
                 </div>
               </ModalBody>
             </>

@@ -1801,14 +1801,90 @@ route('GET', '/platform/companies/stats', () => {
     pending: n('PENDING'),
     suspended: n('SUSPENDED'),
     rejected: n('REJECTED'),
-    employees: list.reduce((a, c) => a + c.employeeCount, 0)
+    employees: list.reduce((a, c) => a + c.employeeCount, 0),
+    activeUsers30d: people().filter((p) => p.activeStatus !== 'N').length,
+    // new companies per week, last 12 weeks, oldest first (weeks start on Monday)
+    signupsByWeek: Array.from({ length: 12 }, (_, i) => {
+      const monday = new Date();
+      monday.setHours(0, 0, 0, 0);
+      monday.setDate(
+        monday.getDate() - ((monday.getDay() + 6) % 7) - (11 - i) * 7
+      );
+      const next = new Date(monday);
+      next.setDate(next.getDate() + 7);
+      return {
+        weekStart: ymd(monday),
+        count: list.filter((c) => {
+          const at = c.createdAt ? new Date(c.createdAt) : null;
+          return at != null && at >= monday && at < next;
+        }).length
+      };
+    })
   };
 });
-route('GET', '/platform/companies', ({ query }) =>
-  allCompanies().filter(
+// With ?page: one page {content, pagination} and an optional ?q search, as the server does.
+route('GET', '/platform/companies', ({ query }) => {
+  const list = allCompanies().filter(
     (c) => !query.status || query.status === 'ALL' || c.status === query.status
-  )
-);
+  );
+  if (query.page == null) return list;
+  const q = String(query.q || '')
+    .trim()
+    .toLowerCase();
+  const found = list.filter(
+    (c) =>
+      !q ||
+      [c.name, c.code, c.contactEmail]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q))
+  );
+  const size = Math.min(100, Math.max(1, Number(query.size) || 20));
+  const page = Math.max(0, Number(query.page) || 0);
+  const pages = Math.max(1, Math.ceil(found.length / size));
+  const content = found.slice(page * size, page * size + size);
+  return {
+    content,
+    pagination: {
+      first: page === 0,
+      last: page >= pages - 1,
+      size,
+      total_pages: pages,
+      current_page: page,
+      current_total_elements: content.length,
+      total_elements: found.length,
+      empty: content.length === 0
+    }
+  };
+});
+route('GET', '/platform/companies/:id', ({ params, userId }) => {
+  const denied = platformOnly(userId);
+  if (denied) return denied;
+  const c = allCompanies().find((x) => x.id === params.id);
+  if (!c) return fail(404, 'Company not found.');
+  const demo = c.id === COMPANY.id;
+  const active = people().filter((p) => p.activeStatus !== 'N');
+  return {
+    ...c,
+    activeEmployeeCount: demo ? active.length : c.employeeCount,
+    activeUsers30d: demo ? active.length : 0,
+    lastActivityAt: demo ? nowIso() : null,
+    // only the demo company has a sample organization
+    units: demo
+      ? departments().map((d) => ({
+          id: d.id,
+          parentId: d.parentId,
+          code: d.departmentCode,
+          name: d.name,
+          type: d.unitType,
+          active: true,
+          headName: d.headUserId
+            ? personById(d.headUserId)?.fullName ?? null
+            : null,
+          headcount: active.filter((p) => p.departmentId === d.id).length
+        }))
+      : []
+  };
+});
 
 const editCompany = (
   id: string,

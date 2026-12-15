@@ -1,6 +1,7 @@
 /** Sign-in, session, the signed-in user and company basics. */
 import { fail, ok, route } from '../core';
 import { applyCompany, companySettings } from '../org-data';
+import { save, table } from '../db';
 import {
   COMPANY,
   DATA_SCOPE,
@@ -141,4 +142,34 @@ route('GET', '/v1/setup/status', () => ({
 // The demo company is already set up; a direct visit to /setup gets a clear answer instead of a silent no-op.
 route('POST', '/v1/setup', () =>
   fail(409, 'The demo company is already set up. Sign in with a demo account.')
+);
+
+// Authenticator app (demo: any 6-digit code works; the demo sign-in itself has no second step)
+const twoFa = () =>
+  table<{ enabled: boolean }>('auth.totp', () => ({ enabled: false }));
+const sixDigits = (body: any) => /^\d{6}$/.test(String(body?.code ?? ''));
+route('GET', '/v1/auth/totp', () => ({ enabled: twoFa().enabled }));
+route('POST', '/v1/auth/totp/setup', () => ({
+  secret: 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP',
+  otpauthUri:
+    'otpauth://totp/E-HRMS:demo?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=E-HRMS&algorithm=SHA1&digits=6&period=30'
+}));
+const setTwoFa =
+  (enabled: boolean) =>
+  ({ body }: any) => {
+    if (!sixDigits(body)) return fail(400, 'The code is not correct.');
+    twoFa().enabled = enabled;
+    save('auth.totp');
+    return ok({ enabled });
+  };
+route('POST', '/v1/auth/totp/enable', setTwoFa(true));
+route('POST', '/v1/auth/totp/disable', setTwoFa(false));
+route(
+  'POST',
+  '/v1/auth/totp/verify',
+  ({ body }) => {
+    const p = personByLogin(body?.userId) || people()[0];
+    return ok(sessionDto(p), 'Signed in successfully.');
+  },
+  { open: true }
 );

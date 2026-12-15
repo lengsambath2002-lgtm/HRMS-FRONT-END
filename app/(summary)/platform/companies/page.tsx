@@ -1,6 +1,6 @@
 'use client';
 import { confirmAction } from '@/components/ui/confirm';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Button,
   Card,
@@ -13,6 +13,7 @@ import {
   Input,
   Modal,
   ModalBody,
+  Pagination,
   ModalContent,
   ModalFooter,
   ModalHeader,
@@ -29,6 +30,7 @@ import {
   Textarea
 } from '@nextui-org/react';
 import toast from 'react-hot-toast';
+import Link from 'next/link';
 import { Buildings2, More, SearchNormal1 } from 'iconsax-react';
 import PageHeader, { StatusPill } from '@/components/management/PageHeader';
 import PlatformAdmins from '@/features/platform/components/PlatformAdmins';
@@ -42,7 +44,7 @@ import {
   approveCompany,
   errorMessage,
   getCompanyStats,
-  listCompanies,
+  searchCompanies,
   reactivateCompany,
   resetCompanyUserPassword,
   rejectCompany,
@@ -56,7 +58,11 @@ type Stats = {
   suspended: number;
   rejected: number;
   employees: number;
+  activeUsers30d?: number;
+  signupsByWeek?: { weekStart: string; count: number }[];
 };
+
+const PAGE_SIZE = 20;
 
 type Status = 'PENDING' | 'ACTIVE' | 'SUSPENDED' | 'REJECTED';
 const STATUSES: Status[] = ['PENDING', 'ACTIVE', 'SUSPENDED', 'REJECTED'];
@@ -76,6 +82,10 @@ export default function CompaniesPage() {
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('PENDING');
   const [q, setQ] = useState('');
+  // the search sent to the server, a moment after typing stops
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
   const [forbidden, setForbidden] = useState(false);
   // bumped after every change, so the activity lists reload
   const [version, setVersion] = useState(0);
@@ -110,11 +120,30 @@ export default function CompaniesPage() {
         })
       : '-';
 
+  useEffect(() => {
+    const id = setTimeout(() => {
+      setQuery(q);
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(id);
+  }, [q]);
+
+  // Search and paging happen on the server, so the list stays fast with many companies.
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [list, s] = await Promise.all([listCompanies(), getCompanyStats()]);
-      setCompanies(list.data.payload || []);
+      const [list, s] = await Promise.all([
+        searchCompanies({
+          status: tab === 'ALL' ? undefined : tab,
+          q: query,
+          page: page - 1,
+          size: PAGE_SIZE
+        }),
+        getCompanyStats()
+      ]);
+      const body = list.data.payload || {};
+      setCompanies(body.content || []);
+      setPages(Math.max(1, body.pagination?.total_pages || 1));
       setStats(s.data.payload);
     } catch (e: any) {
       if (e?.response?.status === 403) setForbidden(true);
@@ -122,23 +151,21 @@ export default function CompaniesPage() {
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, [t, tab, query, page]);
 
   useEffect(() => {
     load();
   }, [load]);
 
-  const visible = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    return companies.filter(
-      (c) =>
-        (tab === 'ALL' || c.status === tab) &&
-        (!s ||
-          [c.name, c.code, c.adminName, c.adminEmail, c.contactEmail]
-            .filter(Boolean)
-            .some((v) => String(v).toLowerCase().includes(s)))
-    );
-  }, [companies, tab, q]);
+  const visible = companies;
+  const changeTab = (k: string) => {
+    setTab(k);
+    setPage(1);
+  };
+  const maxWeek = Math.max(
+    1,
+    ...(stats?.signupsByWeek || []).map((w) => w.count)
+  );
 
   const act = async (fn: () => Promise<any>, ok: string) => {
     setBusy(true);
@@ -272,6 +299,12 @@ export default function CompaniesPage() {
             if (key === 'activity') setActivityFor(c);
           }}
         >
+          <DropdownItem
+            key="open"
+            href={`/platform/companies/${encodeURIComponent(c.id)}`}
+          >
+            {t('plat.open')}
+          </DropdownItem>
           <DropdownItem key="edit">{t('plat.edit')}</DropdownItem>
           <DropdownItem key="reset">{t('plat.resetPassword')}</DropdownItem>
           <DropdownItem key="activity">{t('plat.activity')}</DropdownItem>
@@ -283,7 +316,12 @@ export default function CompaniesPage() {
   const nameCell = (c: Company) => (
     <>
       <div className="flex flex-wrap items-center gap-1.5 font-medium">
-        {c.name}
+        <Link
+          href={`/platform/companies/${encodeURIComponent(c.id)}`}
+          className="text-indigo-600 hover:underline dark:text-indigo-400"
+        >
+          {c.name}
+        </Link>
         {c.mine && (
           <Chip size="sm" variant="flat" color="primary">
             {t('plat.yours')}
@@ -327,7 +365,7 @@ export default function CompaniesPage() {
           <Card
             key={s}
             isPressable
-            onPress={() => setTab(s)}
+            onPress={() => changeTab(s)}
             className={`rounded-2xl shadow-sm ${
               tab === s ? 'ring-2 ring-indigo-200' : ''
             }`}
@@ -335,7 +373,7 @@ export default function CompaniesPage() {
             <CardBody className="p-4">
               <p className="text-xs text-gray-500">{t(`plat.card.${s}`)}</p>
               <p className={`mt-1 text-2xl font-bold ${CARD_COLOR[s]}`}>
-                {stats ? stats[s.toLowerCase() as keyof Stats] ?? 0 : '-'}
+                {stats ? stats[s.toLowerCase() as Lowercase<Status>] ?? 0 : '-'}
               </p>
             </CardBody>
           </Card>
@@ -344,13 +382,55 @@ export default function CompaniesPage() {
       {stats && (
         <p className="mb-4 text-xs text-gray-500">
           {t('plat.peopleLine', { n: stats.employees, c: stats.active })}
+          {stats.activeUsers30d != null &&
+            ` · ${t('plat.activeUsers30d', { n: stats.activeUsers30d })}`}
         </p>
+      )}
+      {stats?.signupsByWeek && stats.signupsByWeek.length > 0 && (
+        <Card className="mb-5 rounded-2xl shadow-sm">
+          <CardBody className="p-4">
+            <p className="text-xs text-gray-500">{t('plat.signupsTitle')}</p>
+            <div
+              className="mt-3 flex h-16 items-end gap-1.5"
+              role="img"
+              aria-label={t('plat.signupsTitle')}
+            >
+              {stats.signupsByWeek.map((w) => (
+                <div
+                  key={w.weekStart}
+                  className="flex flex-1 flex-col items-center justify-end"
+                  title={t('plat.signupsWeek', {
+                    date: fmt(w.weekStart),
+                    n: w.count
+                  })}
+                >
+                  {w.count > 0 && (
+                    <span className="mb-0.5 text-[10px] text-gray-500">
+                      {w.count}
+                    </span>
+                  )}
+                  <div
+                    className="w-full rounded-t bg-indigo-400"
+                    style={{
+                      height: `${Math.max(2, (w.count / maxWeek) * 44)}px`,
+                      opacity: w.count ? 1 : 0.25
+                    }}
+                  />
+                </div>
+              ))}
+            </div>
+            <div className="mt-1 flex justify-between text-[10px] text-gray-400">
+              <span>{fmt(stats.signupsByWeek[0].weekStart)}</span>
+              <span>{t('plat.thisWeek')}</span>
+            </div>
+          </CardBody>
+        </Card>
       )}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <Tabs
           selectedKey={tab}
-          onSelectionChange={(k) => setTab(String(k))}
+          onSelectionChange={(k) => changeTab(String(k))}
           variant="underlined"
           color="primary"
           classNames={{ tabList: 'flex-wrap gap-x-2', tab: 'w-auto' }}
@@ -449,6 +529,18 @@ export default function CompaniesPage() {
             ))}
           </TableBody>
         </Table>
+      )}
+
+      {pages > 1 && (
+        <div className="mt-4 flex justify-center">
+          <Pagination
+            total={pages}
+            page={page}
+            onChange={setPage}
+            size="sm"
+            showControls
+          />
+        </div>
       )}
 
       <div className="mt-10">

@@ -52,8 +52,10 @@ import {
   RotateCcw,
   MapPin,
   Menu,
-  UserIcon
+  UserIcon,
+  ShieldCheck
 } from 'lucide-react';
+import AuthenticatorDialog from '@/features/auth/components/AuthenticatorDialog';
 import { useInApp, usePhone } from '@/lib/device';
 import { useAccountMenu } from '@/features/profile/hooks/useAccountMenu';
 import MobileAppDialog from '@/components/layout/MobileAppDialog';
@@ -144,6 +146,8 @@ export default function Header() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const pathname = usePathname();
   const [currentUserData, setCurrentUserData] = useState<any>(null);
+  const [twoFaOpen, setTwoFaOpen] = useState(false);
+  const closeTwoFa = React.useCallback(() => setTwoFaOpen(false), []);
   const [imageLoaded, setImageLoaded] = useState(false);
   const [imageError, setImageError] = useState(false);
   const [isPoliciesOpen, setIsPoliciesOpen] = useState(false);
@@ -1362,6 +1366,17 @@ export default function Header() {
                           {t('profile.accountMenu')}
                         </span>
                       </DropdownMenuItem>
+                      {currentUserData?.platformAdmin && (
+                        <DropdownMenuItem
+                          className="cursor-pointer gap-2.5 px-2 py-2"
+                          onClick={() => setTwoFaOpen(true)}
+                        >
+                          <ShieldCheck className="h-4 w-4 text-gray-500 dark:text-gray-400" />
+                          <span className="dark:text-white">
+                            {t('twofa.menu')}
+                          </span>
+                        </DropdownMenuItem>
+                      )}
                       {/* set-up: done on a computer (lib/device.ts), so not on phones */}
                       {hasRole('HR_ADMIN') && !phone && (
                         <DropdownMenuItem
@@ -1402,6 +1417,9 @@ export default function Header() {
                     <ThemeToggle />
                   </div>
                 </DropdownMenu>
+              )}
+              {currentUserData?.platformAdmin && (
+                <AuthenticatorDialog isOpen={twoFaOpen} onClose={closeTwoFa} />
               )}
             </>
           ) : (

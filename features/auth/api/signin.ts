@@ -12,6 +12,13 @@ export const authorized = (form: any) => {
   });
 };
 
+// Second sign-in step with an authenticator app code (after the password or Google)
+export const totpVerify = (form: {
+  userId: string;
+  useInttId?: string;
+  code: string;
+}) => api.post(`/api/v1/auth/totp/verify`, form);
+
 // Sign in with a Google ID token (verified by the backend)
 export const googleSignIn = (form: { idToken: string; useInttId?: string }) => {
   return api.post(`/api/v1/auth/google`, form);

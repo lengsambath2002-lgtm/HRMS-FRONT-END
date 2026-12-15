@@ -221,8 +221,8 @@ export default function Sidebar({ className }: SidebarProps) {
   const brandBlock = (min: boolean) => (
     <div
       className={cn(
-        'flex h-[72px] items-center border-b',
-        min ? 'justify-center px-1' : 'px-4'
+        'flex h-[72px] items-center justify-center border-b',
+        min ? 'px-1' : 'px-4'
       )}
     >
       {!brand ? (
@@ -236,7 +236,7 @@ export default function Sidebar({ className }: SidebarProps) {
             src={brand.icon}
             alt={brand.name || 'Company'}
             title={brand.name}
-            className="h-10 w-10 rounded-lg object-contain"
+            className="h-10 w-10 rounded-lg border border-gray-200 bg-white object-contain p-0.5 dark:border-gray-700"
           />
         ) : (
           <span
@@ -252,10 +252,10 @@ export default function Sidebar({ className }: SidebarProps) {
           src={brand.logo}
           alt={brand.name || 'Company logo'}
           title={brand.name}
-          className="max-h-11 max-w-full object-contain object-left"
+          className="max-h-12 max-w-full rounded-lg border border-gray-200 bg-white object-contain object-center px-2 py-1 dark:border-gray-700"
         />
       ) : (
-        <span className="line-clamp-2 text-base font-bold leading-snug text-gray-900 dark:text-gray-100">
+        <span className="line-clamp-2 text-center text-base font-bold leading-snug text-gray-900 dark:text-gray-100">
           {brand.name}
         </span>
       )}

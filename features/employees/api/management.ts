@@ -105,6 +105,46 @@ export const listCompanies = (status?: string) =>
     ...auth(),
     params: status ? { status } : {}
   });
+/** One page of companies (page from 0), newest first; q searches name, code and email. */
+export const searchCompanies = (params: {
+  status?: string;
+  q?: string;
+  page: number;
+  size?: number;
+}) =>
+  ihttps.get('platform/companies', {
+    ...auth(),
+    params: {
+      page: params.page,
+      size: params.size ?? 20,
+      ...(params.status ? { status: params.status } : {}),
+      ...(params.q?.trim() ? { q: params.q.trim() } : {})
+    }
+  });
+
+/** A unit of the company's organization; parentId links units into a tree. */
+export type CompanyUnit = {
+  id: number;
+  parentId: number | null;
+  code?: string;
+  name: string;
+  type?: string;
+  active: boolean;
+  headName?: string | null;
+  headcount: number;
+};
+
+/** Company detail for platform admins: list fields, activity figures and the org structure. */
+export type CompanyDetail = Company & {
+  activeEmployeeCount: number;
+  activeUsers30d: number;
+  lastActivityAt?: string | null;
+  units: CompanyUnit[];
+};
+
+export const getCompany = (id: string) =>
+  ihttps.get(`platform/companies/${encodeURIComponent(id)}`, auth());
+
 export const getCompanyStats = () =>
   ihttps.get('platform/companies/stats', auth());
 export const updateCompany = (id: string, body: Partial<Company>) =>
