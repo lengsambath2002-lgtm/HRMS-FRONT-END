@@ -23,14 +23,6 @@ export const credentials = (form: any) => {
   });
 };
 
-// Sidebar badge numbers for HR in one call: { pendingSignups, lockedAccounts, pendingDevices }
-export const getBadgeCounts = () => {
-  const token = localStorage.getItem('tid');
-  return api.get(`/api/v1/auth/badge-counts`, {
-    headers: { Authorization: `Bearer ${token}` }
-  });
-};
-
 // Locked accounts of the signed-in HR admin's company
 export const getLockAccount = () => {
   const token = localStorage.getItem('tid');
@@ -45,6 +37,14 @@ export const resetAuthCount = (userId: string) => {
     headers: {
       Authorization: `Bearer ${token}`
     }
+  });
+};
+
+// HR: unlock several accounts in one call; payload lists { id, ok, error } per user ID
+export const resetAuthCounts = (userIds: string[]) => {
+  const token = localStorage.getItem('tid');
+  return api.post(`/api/v1/auth/reset-locks`, userIds, {
+    headers: { Authorization: `Bearer ${token}` }
   });
 };
 

@@ -16,7 +16,7 @@ All use the password `Demo@1234`. The sign-in page lists them in demo mode; tap 
 | `employee` | Employee | Check in/out, request leave or overtime, My requests, notifications     |
 | `ceo`      | CEO      | Company-wide approvals                                                  |
 
-The company is "CO-HR Demo" (code `DEMO-1001`) with 15 invented people in 5 units. All names,
+The company is "E-HRMS Demo" (code `DEMO-1001`) with 15 invented people in 5 units. All names,
 emails (`@example.com`) and phone numbers are made up.
 
 ## How it behaves

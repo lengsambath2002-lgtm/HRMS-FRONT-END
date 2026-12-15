@@ -18,30 +18,18 @@ export function requiredMenus(pathname: string): string[] | null {
   const section = pathname.split('/')[2];
   switch (section) {
     case 'leavems':
-    case 'editleavems':
-    case 'leave':
       return ['leavems'];
     case 'otms':
-    case 'overtime':
       return ['otms'];
     case 'attms':
       return ['attms'];
-    case 'devicems':
-      return ['devicems'];
     case 'profile-changes':
       return ['profilechanges'];
     case 'employees':
-    case 'ums':
-      return ['employees', 'ums'];
+    case 'ums': // /admin/ums/[id]: an account opened from Employee Management → Accounts
+      return ['employees'];
     case 'snp':
-    case 'sdw':
-    case 'leavebalances':
-    case 'roles':
-    case 'schedule':
-    case 'leave-ops':
-    case 'overtime-ops':
-    case 'attendance-ops':
-      return ['snp', 'roles'];
+      return ['snp'];
     default:
       // e.g. the organization chart, which everyone may open
       return null;

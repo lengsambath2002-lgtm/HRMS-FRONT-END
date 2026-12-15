@@ -8,22 +8,14 @@ export interface CreateAnnouncementBody {
   attachmentsImageUrl?: string[];
   isActive?: boolean;
   isPinned?: boolean;
+  /** board category: GENERAL, NEWS, POLICY, EVENT, HOLIDAY */
+  category?: string;
   createdBy?: string;
   createdByLoginId?: string;
   createdAt?: string;
   updatedAt?: string;
 }
 
-// Get announcements for user
-export const getAnnouncementsForUser = async (
-  page: number,
-  size: number,
-  sortDirection: string
-) => {
-  return ihttps.get(
-    `summary/announcements?page=${page}&size=${size}&sort=${sortDirection}`
-  );
-};
 //Ge all announcements for normal user
 export const getAllAnnouncementsForUser = async () => {
   const tid = localStorage.getItem('tid');
@@ -32,17 +24,6 @@ export const getAllAnnouncementsForUser = async () => {
       Authorization: `Bearer ${tid}`
     }
   });
-};
-
-// Get annountments for admin
-export const getAnnouncements = async (
-  page: number,
-  size: number,
-  sortDirection: string
-) => {
-  return ihttps.get(
-    `admin/announcements?page=${page}&size=${size}&sort=${sortDirection}`
-  );
 };
 
 // Get all annountments for admin
@@ -78,9 +59,4 @@ export const updateAnnouncement = async (
 /** Delete an announcement. */
 export const deleteAnnouncement = async (id: number | string) => {
   return ihttps.delete(`admin/announcements/${id}`);
-};
-
-/** Pin an announcement for user. */
-export const pinAnnouncement = async (id: number | string) => {
-  return ihttps.put(`summary/announcements/${id}/pin`);
 };

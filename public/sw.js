@@ -12,8 +12,8 @@ self.addEventListener('push', (event) => {
   const title = data.title || 'Notification';
   const options = {
     body: data.body || '',
-    icon: data.icon || '/logo/co-hr-192.png',
-    badge: data.badge || '/logo/co-hr-192.png',
+    icon: data.icon || '/logo/e-hrms-192.png',
+    badge: data.badge || '/logo/e-hrms-192.png',
     data: { url: data.url || '/' },
     vibrate: [200, 100, 200]
   };

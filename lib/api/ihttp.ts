@@ -1,6 +1,7 @@
 // ihttp.ts
 import { installMock } from '@/lib/mock';
 import { sharedRequest } from '@/lib/sharedRequest';
+import { viaBootstrap } from '@/lib/api/bootstrap';
 import axios, {
   AxiosError,
   AxiosResponse,
@@ -30,14 +31,6 @@ export async function getListUsers() {
     }
   });
 }
-export async function approveUser(login_id: string) {
-  const token = localStorage.getItem('tid');
-  return api.delete(`/api/v1/auth/approve/${encodeURIComponent(login_id)}`, {
-    headers: {
-      Authorization: `Bearer ${token}`
-    }
-  });
-}
 // HR: approve a sign-up request in one step. The server creates the employee and the
 // login together, so a failure leaves neither half-done.
 export async function approveSignupRequest(employee: Record<string, any>) {
@@ -48,6 +41,28 @@ export async function approveSignupRequest(employee: Record<string, any>) {
       'Content-Type': 'application/json'
     }
   });
+}
+/** One item of a batch reply, in request order: { id, ok, error, result? }. */
+export type BatchResult<T = any> = {
+  id: string;
+  ok: boolean;
+  error: string | null;
+  result?: T;
+};
+
+// HR: approve several sign-up requests in one call (each on its own; one failure does not stop the rest)
+export async function approveSignupRequests(employees: Record<string, any>[]) {
+  const token = localStorage.getItem('tid');
+  return api.post<{ payload: BatchResult[]; message: string }>(
+    '/api/v1/auth/approve-requests',
+    employees,
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      }
+    }
+  );
 }
 // HR: reject a sign-up request or remove an account's access
 export async function removeUserRequest(login_id: string) {
@@ -110,17 +125,20 @@ export async function getSession() {
     const tid = localStorage.getItem('tid');
     // signed out (sign-in and sign-up pages): no session, and nothing wrong
     if (!tid) return null;
-    // several components ask for the session while a page loads: one request per token, shared for 10 s
-    return await sharedRequest(
-      `session:${tid}`,
-      () =>
-        api.get(`/api/v1/session`, {
-          headers: {
-            Authorization: `Bearer ${tid}`,
-            'Content-Type': 'application/json'
-          }
-        }),
-      10_000
+    // several components ask for the session while a page loads: the page load's
+    // /v1/me/bootstrap answers them; later, one /v1/session request per token, shared for 10 s
+    return await viaBootstrap('session', () =>
+      sharedRequest(
+        `session:${tid}`,
+        () =>
+          api.get(`/api/v1/session`, {
+            headers: {
+              Authorization: `Bearer ${tid}`,
+              'Content-Type': 'application/json'
+            }
+          }),
+        10_000
+      )
     );
   } catch (error) {
     console.error('Error fetching session:', error);

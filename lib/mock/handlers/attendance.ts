@@ -1,5 +1,5 @@
 /** Demo handlers: attendance lists and ledger, check-in (phone, QR, machine), schedules, exceptions and company rules. */
-import { fail, ok, route } from '../core';
+import { dispatch, fail, ok, route } from '../core';
 import { nowIso, save } from '../db';
 import {
   Person,
@@ -65,7 +65,7 @@ const active = (list: Person[]) => list.filter((p) => p.activeStatus === 'Y');
 
 // ---------------------------------------------------------------- my attendance
 
-route('GET', '/attendance/AttendenceByUser_present', ({ userId, query }) => {
+const myPresent: Parameters<typeof route>[2] = ({ userId, query }) => {
   const p = me(userId);
   const [s, e] = range(query);
   const rows = rowsFor(p, s, e);
@@ -80,7 +80,9 @@ route('GET', '/attendance/AttendenceByUser_present', ({ userId, query }) => {
     },
     'Get All Attendance successfully'
   );
-});
+};
+route('GET', '/attendance/AttendenceByUser_present', myPresent);
+route('GET', '/attendance/me/present', myPresent);
 route('GET', '/attendance/AttendenceByUser', ({ userId, query }) => {
   const p = me(userId);
   const [s, e] = range(query);
@@ -863,7 +865,47 @@ const rulesView = (p: Person) => {
     canManage: { leave: can, overtime: can, attendance: can }
   };
 };
-route('GET', '/v1/rules', ({ userId }) => rulesView(me(userId)));
+route('GET', '/v1/rules', async ({ userId, query, auth }) => {
+  const p = me(userId);
+  const view = rulesView(p);
+  const include = String(query.include || '')
+    .split(',')
+    .map((x) => x.trim().toLowerCase());
+  if (!include.includes('context')) return view;
+  // ?include=context: the settings each rules section quotes (HR only in the demo; null otherwise)
+  const get = async (url: string, params?: any) => {
+    const r = await dispatch('GET', url, { params, auth });
+    return r.status < 400 ? r.data?.payload ?? null : null;
+  };
+  const hr = isHr(p);
+  const year = new Date().getFullYear();
+  const [leaveTypes, balances, jobTypes, schedules, checkIn] = hr
+    ? await Promise.all([
+        get('/admin/leave-types'),
+        get('/v1/leave-ops/balances', { year }),
+        get('/v1/job-types'),
+        get('/v1/schedules'),
+        get('/v1/checkin/setup')
+      ])
+    : [null, null, null, null, null];
+  return {
+    ...view,
+    context: {
+      leaveTypes,
+      leavePeriod: balances
+        ? {
+            year: balances.year ?? year,
+            started: !!balances.started,
+            validFrom: balances.validFrom ?? null,
+            validUntil: balances.validUntil ?? null
+          }
+        : null,
+      jobTypes,
+      schedules,
+      checkIn
+    }
+  };
+});
 route('PUT', '/v1/rules/:area', ({ userId, params, body }) => {
   const p = me(userId);
   if (!isHr(p)) return fail(403, 'Only HR can change the company rules.');

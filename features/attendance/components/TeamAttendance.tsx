@@ -17,6 +17,7 @@ import { downloadExcel } from '@/lib/api/excel';
 import { errorMessage } from '@/features/employees/api/management';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { usePhone } from '@/lib/device';
+import MachineSyncButton from '@/features/attendance/components/MachineSyncButton';
 import { fmtRange, isoDay } from '@/lib/listFormat';
 
 type Raw = Record<string, any>;
@@ -34,7 +35,13 @@ type Row = {
   penalty: number;
   raw: Raw;
 };
-type Period = 'today' | 'thisWeek' | 'thisMonth' | 'lastMonth' | 'custom';
+type Period =
+  | 'today'
+  | 'thisWeek'
+  | 'thisMonth'
+  | 'lastMonth'
+  | 'thisYear'
+  | 'custom';
 type Filter = 'all' | 'late' | 'early' | 'missed' | 'clean';
 
 const BUCKETS = ['1_5', '5_15', '15_60', 'Over_60'];
@@ -82,6 +89,7 @@ function rangeOf(p: Period): [string, string] {
   if (p === 'thisMonth') return [isoDay(new Date(y, m, 1)), isoDay(now)];
   if (p === 'lastMonth')
     return [isoDay(new Date(y, m - 1, 1)), isoDay(new Date(y, m, 0))];
+  if (p === 'thisYear') return [isoDay(new Date(y, 0, 1)), isoDay(now)];
   return [isoDay(now), isoDay(now)];
 }
 
@@ -109,6 +117,8 @@ export default function TeamAttendance() {
   const [filter, setFilter] = useState<Filter>('all');
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
+  // bumped after a machine sync, to load the new punches
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     findAllDepartment()
@@ -157,7 +167,7 @@ export default function TeamAttendance() {
       live = false;
       clearTimeout(timer);
     };
-  }, [from, to, dept, t]);
+  }, [from, to, dept, t, reload]);
 
   const is = {
     late: (r: Row) => r.lateN > 0,
@@ -315,17 +325,20 @@ export default function TeamAttendance() {
         title={t('nav.attms')}
         subtitle={t('team.subtitle')}
         actions={
-          phone === false && (
-            <button
-              type="button"
-              onClick={exportExcel}
-              disabled={!shown.length}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"
-            >
-              <DocumentDownload size={18} color="currentColor" />
-              {t('review.export')}
-            </button>
-          )
+          <>
+            <MachineSyncButton onSynced={() => setReload((n) => n + 1)} />
+            {phone === false && (
+              <button
+                type="button"
+                onClick={exportExcel}
+                disabled={!shown.length}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"
+              >
+                <DocumentDownload size={18} color="currentColor" />
+                {t('review.export')}
+              </button>
+            )}
+          </>
         }
       />
 
@@ -369,6 +382,7 @@ export default function TeamAttendance() {
               'thisWeek',
               'thisMonth',
               'lastMonth',
+              'thisYear',
               'custom'
             ] as Period[]
           ).map((p) => (

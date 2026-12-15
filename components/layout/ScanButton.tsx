@@ -12,6 +12,7 @@ import { Spinner } from '@nextui-org/react';
 import { usePunch } from '@/features/attendance/hooks/usePunch';
 import { myCheckIn } from '@/features/checkin/api/checkin';
 import { sharedRequest } from '@/lib/sharedRequest';
+import { viaBootstrap } from '@/lib/api/bootstrap';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { cn } from '@/lib/utils';
 
@@ -32,7 +33,12 @@ export default function ScanButton() {
   const [done, setDone] = useState(false);
   useEffect(() => {
     let live = true;
-    sharedRequest(`ckin:me:${version}`, myCheckIn, 5_000)
+    // first load of the page: today's status comes with /v1/me/bootstrap; after a punch, ask again
+    const load = () =>
+      version === 0
+        ? viaBootstrap('checkinToday', myCheckIn)
+        : sharedRequest(`ckin:me:${version}`, myCheckIn, 5_000);
+    load()
       .then((r: any) => {
         if (!live) return;
         setNext(r.data.payload.next);

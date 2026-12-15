@@ -37,8 +37,18 @@ export type Directory = {
   canManage: boolean;
 };
 
-export const calendarEvents = (from: string, to: string) =>
-  ihttps.get('v1/calendar/events', { ...auth(), params: { from, to } });
+/**
+ * The calendar page's month in one call: { events, holidays, teamLeave }. from / to are the first
+ * and last day shown (both inclusive). A part that failed on the server is null.
+ */
+export const calendarOverview = (from: string, to: string) =>
+  ihttps.get<{
+    payload: {
+      events: CalendarEvent[] | null;
+      holidays: any[] | null;
+      teamLeave: any[] | null;
+    };
+  }>('v1/calendar', { ...auth(), params: { from, to } });
 export const saveCalendarEvent = (
   id: number | null,
   body: Record<string, any>

@@ -7,7 +7,7 @@ import { save, table } from './db';
 export const ORG_ID = 'ORG_DEMO0001';
 export const COMPANY = {
   id: ORG_ID,
-  name: 'CO-HR Demo',
+  name: 'E-HRMS Demo',
   code: 'DEMO-1001',
   status: 'ACTIVE',
   lat: 11.5564,
@@ -300,7 +300,6 @@ const HR_PERMS = [
   'jobs.manage',
   'workflows.manage',
   'roles.manage',
-  'devices.manage',
   'holidays.manage',
   'policies.manage',
   'settings.manage'

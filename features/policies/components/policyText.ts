@@ -1,9 +1,9 @@
-import { listCompanyLeaveTypes } from '@/features/employees/api/management';
-import { listJobTypes } from '@/features/overtime/api/jobTypes';
-import { scheduleOverview, Schedule } from '@/features/schedule/api/schedules';
-import { checkInSetup } from '@/features/checkin/api/checkin';
-import ihttps from '@/lib/api/ihttp';
-import { AreaRules, RuleArea } from '@/features/policies/api/rules';
+import type { Schedule } from '@/features/schedule/api/schedules';
+import {
+  AreaRules,
+  RuleArea,
+  RulesContext
+} from '@/features/policies/api/rules';
 
 type T = (k: string, v?: Record<string, string | number>) => string;
 
@@ -17,65 +17,51 @@ export type PolicyContext = {
   locations?: { name: string; radius: number }[];
 };
 
-export async function loadPolicyContext(
+/**
+ * The settings one rules section quotes, from the `context` of GET /v1/rules?include=context
+ * (getRulesWithContext). A part the person may not read is null there and left out here.
+ */
+export function policyContextOf(
+  context: RulesContext | null | undefined,
   area: RuleArea
-): Promise<PolicyContext> {
+): PolicyContext {
   const ctx: PolicyContext = {};
-  const safe = async (f: () => Promise<void>) => {
-    try {
-      await f();
-    } catch {
-      /* not visible to this person: the section is left out */
-    }
-  };
+  if (!context) return ctx;
   if (area === 'leave') {
-    await Promise.all([
-      safe(async () => {
-        const list = (await listCompanyLeaveTypes()).data?.payload || [];
-        ctx.leaveTypes = list
-          .filter((l: any) => l.enabled)
-          .map((l: any) => ({
-            name: l.name,
-            days: l.defaultBalanceDay,
-            description: l.description
-          }));
-      }),
-      safe(async () => {
-        const p = (
-          await ihttps.get(
-            `/v1/leave-ops/balances?year=${new Date().getFullYear()}`
-          )
-        ).data?.payload;
-        ctx.leavePeriod = p?.started
-          ? { from: p.validFrom, until: p.validUntil }
+    if (Array.isArray(context.leaveTypes))
+      ctx.leaveTypes = context.leaveTypes
+        .filter((l: any) => l.enabled)
+        .map((l: any) => ({
+          name: l.name,
+          days: l.defaultBalanceDay,
+          description: l.description
+        }));
+    if (context.leavePeriod)
+      ctx.leavePeriod =
+        context.leavePeriod.started &&
+        context.leavePeriod.validFrom &&
+        context.leavePeriod.validUntil
+          ? {
+              from: context.leavePeriod.validFrom,
+              until: context.leavePeriod.validUntil
+            }
           : null;
-      })
-    ]);
   }
-  if (area === 'overtime') {
-    await safe(async () => {
-      const list = (await listJobTypes()).data?.payload || [];
-      ctx.jobTypes = list.map((j: any) => ({
-        name: j.name,
-        month: j.monthlyLimitHours,
-        weekend: j.weekendMaxHours
-      }));
-    });
+  if (area === 'overtime' && Array.isArray(context.jobTypes)) {
+    ctx.jobTypes = context.jobTypes.map((j: any) => ({
+      name: j.name,
+      month: j.monthlyLimitHours,
+      weekend: j.weekendMaxHours
+    }));
   }
   if (area === 'attendance') {
-    await Promise.all([
-      safe(async () => {
-        ctx.schedules =
-          (await scheduleOverview()).data?.payload?.schedules || [];
-      }),
-      safe(async () => {
-        const s = (await checkInSetup()).data?.payload;
-        ctx.methods = s?.methods || [];
-        ctx.locations = (s?.locations || [])
-          .filter((l: any) => l.active)
-          .map((l: any) => ({ name: l.name, radius: l.radius }));
-      })
-    ]);
+    if (context.schedules) ctx.schedules = context.schedules.schedules || [];
+    if (context.checkIn) {
+      ctx.methods = context.checkIn.methods || [];
+      ctx.locations = (context.checkIn.locations || [])
+        .filter((l: any) => l.active)
+        .map((l: any) => ({ name: l.name, radius: l.radius }));
+    }
   }
   return ctx;
 }

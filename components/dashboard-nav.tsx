@@ -7,17 +7,16 @@ import { Dispatch, SetStateAction, useEffect, useState } from 'react';
 import { useSidebar } from '@/hooks/useSidebar';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import {
-  setDevicePendingRefreshCallback,
+  APPROVAL_EVENT,
   setUmsPendingRefreshCallback,
   setLeavePendingRefreshCallback,
   setOvertimePendingRefreshCallback
 } from '@/lib/deviceRefresh';
-import { getBadgeCounts } from '@/features/auth/api/signin';
-import { sharedRequest, invalidateShared } from '@/lib/sharedRequest';
-import { leaveManagementList } from '@/features/leave/api/leaveManage';
-import { allOverTimeRuquest } from '@/features/overtime/api/overTime';
-import { useSelector } from 'react-redux';
-import { RootState } from '@/app/service/Redux/store/store';
+import {
+  BadgeRanges,
+  getMyBadgeCounts,
+  invalidateBadgeCounts
+} from '@/lib/api/badges';
 import {
   Tooltip,
   TooltipContent,
@@ -30,28 +29,19 @@ import {
   DocumentText,
   Timer1,
   Calendar2,
+  Notepad2,
   Hierarchy2,
   Note,
   TaskSquare,
   Clock,
   UserTick,
   People,
-  Profile2User,
-  CalendarEdit,
-  Wallet3,
-  ShieldTick,
   Setting4,
-  Mobile,
   Buildings2,
-  TimerStart,
-  Briefcase,
-  TimerPause,
-  WatchStatus,
   ScanBarcode,
   Book1,
   UserEdit
 } from 'iconsax-react';
-import { DateValue, parseAbsoluteToLocal } from '@internationalized/date';
 import {
   formatDateValueToYYYYMMDD,
   isValidDateRangeForApiCall
@@ -71,16 +61,12 @@ export function DashboardNav({
 }: DashboardNavProps) {
   const path = usePathname();
   const { isMinimized } = useSidebar();
-  const [pendingDeviceCount, setPendingDeviceCount] = useState(0);
   const [pendingUmsCount, setPendingUmsCount] = useState(0);
   const [pendingProfileCount, setPendingProfileCount] = useState(0);
   const [pendingLeaveCount, setPendingLeaveCount] = useState(0);
   const [pendingOvertimeCount, setPendingOvertimeCount] = useState(0);
-  const [deviceCountLoaded, setDeviceCountLoaded] = useState(false);
-  const [umsCountLoaded, setUmsCountLoaded] = useState(false);
-  const [leaveCountLoaded, setLeaveCountLoaded] = useState(false);
-  const [overtimeCountLoaded, setOvertimeCountLoaded] = useState(false);
-  const userRoles = useSelector((state: RootState) => state.usersLMS.userRole);
+  const [boardUnread, setBoardUnread] = useState(0);
+  const [boardToConfirm, setBoardToConfirm] = useState(0);
   const { t } = useI18n();
   // Menu title in the chosen language (falls back to the English title).
   const navTitle = (item: any) => {
@@ -89,213 +75,68 @@ export function DashboardNav({
     return text === key ? item.title : text;
   };
 
-  // Devices waiting, sign-up requests and locked accounts (HR admins only): one request for both badges
+  // Every badge from one GET /v1/me/badge-counts (the first one of a page load comes with
+  // /v1/me/bootstrap). The server leaves out (null) the numbers this user may not see: sign-ups,
+  // locked accounts and profile changes for HR admins, leave / overtime for approvers.
   useEffect(() => {
-    const checkHrCounts = async () => {
-      const isAdmin = userRoles && userRoles.includes('HR_ADMIN');
-      if (!isAdmin) {
-        setPendingDeviceCount(0);
-        setPendingUmsCount(0);
-        return;
-      }
+    let alive = true;
+    const load = async (ranges: Partial<BadgeRanges> = {}) => {
       try {
-        const response: any = await sharedRequest('badge:hr', () =>
-          getBadgeCounts()
-        );
-        const c = response?.data?.payload || {};
-        setPendingDeviceCount(Number(c.pendingDevices) || 0);
-        setPendingProfileCount(Number(c.pendingProfileChanges) || 0);
+        const c = await getMyBadgeCounts(ranges);
+        if (!alive) return;
+        setPendingProfileCount(Number(c?.pendingProfileChanges) || 0);
         setPendingUmsCount(
-          (Number(c.pendingSignups) || 0) + (Number(c.lockedAccounts) || 0)
+          (Number(c?.pendingSignups) || 0) + (Number(c?.lockedAccounts) || 0)
         );
-      } catch (error) {
-        setPendingDeviceCount(0);
+        setPendingLeaveCount(Number(c?.pendingLeave) || 0);
+        setPendingOvertimeCount(Number(c?.pendingOvertime) || 0);
+        setBoardUnread(Number(c?.boardUnread) || 0);
+        setBoardToConfirm(Number(c?.boardToConfirm) || 0);
+      } catch {
+        if (!alive) return;
+        setPendingProfileCount(0);
         setPendingUmsCount(0);
+        setPendingLeaveCount(0);
+        setPendingOvertimeCount(0);
+        setBoardUnread(0);
+        setBoardToConfirm(0);
       }
-      setDeviceCountLoaded(true);
-      setUmsCountLoaded(true);
     };
-    checkHrCounts();
-    const refresh = () => {
-      invalidateShared('badge:hr');
-      return checkHrCounts();
+    // a list page may ask for its own date range (refreshLeavePendingCount(range))
+    const rangeOf = (
+      dateRange: { start: any; end: any } | undefined,
+      kind: 'leave' | 'overtime'
+    ): Partial<BadgeRanges> =>
+      dateRange && isValidDateRangeForApiCall(dateRange)
+        ? {
+            [`${kind}StartDate`]: formatDateValueToYYYYMMDD(dateRange.start),
+            [`${kind}EndDate`]: formatDateValueToYYYYMMDD(dateRange.end)
+          }
+        : {};
+    const refresh = (ranges: Partial<BadgeRanges> = {}) => {
+      invalidateBadgeCounts();
+      return load(ranges);
     };
-    setDevicePendingRefreshCallback(refresh as any);
+    load();
+    const onHrChange = () => refresh();
     // pages that change HR work (e.g. profile changes) ask for fresh numbers
-    window.addEventListener('cohr:hr-badges', refresh);
-    setUmsPendingRefreshCallback(refresh as any);
+    window.addEventListener('cohr:hr-badges', onHrChange);
+    // a leave or overtime request was handled (also fired by refreshLeave/OvertimePendingCount)
+    window.addEventListener(APPROVAL_EVENT, onHrChange);
+    setUmsPendingRefreshCallback(onHrChange);
+    setLeavePendingRefreshCallback((range) => refresh(rangeOf(range, 'leave')));
+    setOvertimePendingRefreshCallback((range) =>
+      refresh(rangeOf(range, 'overtime'))
+    );
     return () => {
-      window.removeEventListener('cohr:hr-badges', refresh);
-      setDevicePendingRefreshCallback(() => {});
+      alive = false;
+      window.removeEventListener('cohr:hr-badges', onHrChange);
+      window.removeEventListener(APPROVAL_EVENT, onHrChange);
       setUmsPendingRefreshCallback(() => {});
-    };
-  }, []);
-
-  // Check for pending leave requests (only for admin users)
-  useEffect(() => {
-    const checkPendingLeaves = async (dateRange?: { start: any; end: any }) => {
-      // Only fetch leave requests if user has admin role
-      const isAdmin =
-        userRoles.includes('MANAGER_ADMIN') || userRoles.includes('HR_ADMIN');
-      if (!isAdmin) {
-        setPendingLeaveCount(0);
-        setLeaveCountLoaded(true);
-        return;
-      }
-
-      try {
-        const formatDate = (date: DateValue): string => {
-          const year = date.year;
-          const month = String(date.month).padStart(2, '0'); // Month is 0-indexed
-          const day = String(date.day).padStart(2, '0');
-          return `${year}-${month}-${day}`;
-        };
-
-        let startDate: string;
-        let endDate: string;
-
-        // Use provided date range if available, otherwise use default (1 month before to 1 month after)
-        if (dateRange && isValidDateRangeForApiCall(dateRange)) {
-          startDate = formatDateValueToYYYYMMDD(dateRange.start);
-          endDate = formatDateValueToYYYYMMDD(dateRange.end);
-        } else {
-          // Get date range: 1 month before the current date
-          const getCurrentDateValue = (): DateValue => {
-            const now = new Date();
-            now.setMonth(now.getMonth() + 1);
-            const isoString = now.toISOString().split('T')[0]; // Format as YYYY-MM-DD
-            return parseAbsoluteToLocal(`${isoString}T00:00:00Z`);
-          };
-          const getOneMonthBeforeCurrentDate = (): DateValue => {
-            const date = new Date();
-            date.setMonth(date.getMonth() - 1);
-            const isoString = date.toISOString().split('T')[0]; // Format as YYYY-MM-DD
-            return parseAbsoluteToLocal(`${isoString}T00:00:00Z`);
-          };
-
-          startDate = formatDate(getOneMonthBeforeCurrentDate());
-          endDate = formatDate(getCurrentDateValue());
-        }
-
-        const request = {
-          startDate,
-          endDate,
-          pageable: {
-            page: 0,
-            size: 1, // only total_count is used (counted over the whole range on the server)
-            sort: 'DESC'
-          }
-        };
-
-        const response: any = await sharedRequest(
-          `badge:leave:${startDate}:${endDate}`,
-          () => leaveManagementList(request)
-        );
-        const leaveRequests = response?.data?.payload?.data || [];
-        // Filter for PENDING or REQUEST status (case-insensitive check)
-        const pendingLeaves = response?.data?.payload?.total_count || 0;
-        // Ensure we're only counting leave requests, not overtime requests
-        const count = pendingLeaves;
-        setPendingLeaveCount(count);
-        setLeaveCountLoaded(true);
-      } catch (error) {
-        setPendingLeaveCount(0);
-        setLeaveCountLoaded(true);
-      }
-    };
-    checkPendingLeaves();
-    // Register the refresh callback
-    setLeavePendingRefreshCallback((...args: any[]) => {
-      invalidateShared('badge:leave');
-      return (checkPendingLeaves as any)(...args);
-    });
-    return () => {
       setLeavePendingRefreshCallback(() => {});
-    };
-  }, [userRoles]);
-
-  // Check for pending overtime requests (only for admin users)
-  useEffect(() => {
-    const checkPendingOvertime = async (dateRange?: {
-      start: any;
-      end: any;
-    }) => {
-      // Only fetch overtime requests if user has admin role
-      const isAdmin =
-        userRoles.includes('MANAGER_ADMIN') || userRoles.includes('HR_ADMIN');
-      if (!isAdmin) {
-        setPendingOvertimeCount(0);
-        setOvertimeCountLoaded(true);
-        return;
-      }
-
-      try {
-        const formatDate = (date: DateValue): string => {
-          const year = date.year;
-          const month = String(date.month).padStart(2, '0'); // Month is 0-indexed
-          const day = String(date.day).padStart(2, '0');
-          return `${year}-${month}-${day}`;
-        };
-
-        let startDate: string;
-        let endDate: string;
-
-        // Use provided date range if available, otherwise use default (1 month before to current date)
-        if (dateRange && isValidDateRangeForApiCall(dateRange)) {
-          startDate = formatDateValueToYYYYMMDD(dateRange.start);
-          endDate = formatDateValueToYYYYMMDD(dateRange.end);
-        } else {
-          // Get date range: 1 month before to current date (matching otms page)
-          const getCurrentDateValue = (): DateValue => {
-            const now = new Date();
-            const isoString = now.toISOString().split('T')[0]; // Format as YYYY-MM-DD
-            return parseAbsoluteToLocal(`${isoString}T00:00:00Z`);
-          };
-          const getOneMonthBeforeCurrentDate = (): DateValue => {
-            const date = new Date();
-            date.setMonth(date.getMonth() - 1);
-            const isoString = date.toISOString().split('T')[0]; // Format as YYYY-MM-DD
-            return parseAbsoluteToLocal(`${isoString}T00:00:00Z`);
-          };
-
-          startDate = formatDate(getOneMonthBeforeCurrentDate());
-          endDate = formatDate(getCurrentDateValue());
-        }
-
-        const request = {
-          startDate,
-          endDate,
-          pageable: {
-            page: 0,
-            size: 1, // only total_count is used (counted over the whole range on the server)
-            sort: 'DESC'
-          }
-        };
-
-        const response: any = await sharedRequest(
-          `badge:ot:${startDate}:${endDate}`,
-          () => allOverTimeRuquest(request)
-        );
-        const overtimeRequests = response?.data?.payload?.data || [];
-        const pendingOvertime = response?.data?.payload?.total_count || 0;
-        const count = pendingOvertime;
-        setPendingOvertimeCount(count);
-        setOvertimeCountLoaded(true);
-      } catch (error) {
-        setPendingOvertimeCount(0);
-        setOvertimeCountLoaded(true);
-      }
-    };
-    checkPendingOvertime();
-    // Register the refresh callback
-    setOvertimePendingRefreshCallback((...args: any[]) => {
-      invalidateShared('badge:ot');
-      return (checkPendingOvertime as any)(...args);
-    });
-    return () => {
       setOvertimePendingRefreshCallback(() => {});
     };
-  }, [userRoles]);
+  }, []);
 
   if (!items?.length) {
     return null;
@@ -311,21 +152,19 @@ export function DashboardNav({
 
   // Waiting work shown next to a menu: a number, or a dot when only "something waits" is known.
   const badgeOf = (label: string): { count?: number; dot?: boolean } | null => {
-    if (label === 'leavems' && leaveCountLoaded && pendingLeaveCount > 0)
+    if (label === 'leavems' && pendingLeaveCount > 0)
       return { count: pendingLeaveCount };
-    if (label === 'otms' && overtimeCountLoaded && pendingOvertimeCount > 0)
+    if (label === 'otms' && pendingOvertimeCount > 0)
       return { count: pendingOvertimeCount };
     // sign-up requests and locked accounts are handled on Employee Management → Accounts
-    if (label === 'employees' && umsCountLoaded && pendingUmsCount > 0)
+    if (label === 'employees' && pendingUmsCount > 0)
       return { count: pendingUmsCount };
-    if (
-      label === 'profilechanges' &&
-      deviceCountLoaded &&
-      pendingProfileCount > 0
-    )
+    if (label === 'profilechanges' && pendingProfileCount > 0)
       return { count: pendingProfileCount };
-    if (label === 'devicems' && deviceCountLoaded && pendingDeviceCount > 0)
-      return { count: pendingDeviceCount };
+    // a number only for must-read posts I still have to confirm; just a dot for unread news
+    if (label === 'board' && boardToConfirm > 0)
+      return { count: boardToConfirm };
+    if (label === 'board' && boardUnread > 0) return { dot: true };
     return null;
   };
 
@@ -334,7 +173,12 @@ export function DashboardNav({
     items: section.labels
       .map((label) => items.find((i) => i.label === label && i.href))
       .filter(Boolean) as any[]
-  })).filter((section) => section.items.length > 0);
+  }))
+    .filter((section) => section.items.length > 0)
+    // A platform admin's main job is the companies: their Platform section comes first
+    .sort(
+      (a, b) => Number(b.key === 'platform') - Number(a.key === 'platform')
+    );
 
   return (
     <nav className="grid items-start" aria-label="Main">
@@ -387,7 +231,13 @@ export function DashboardNav({
                         {showText && (
                           <>
                             <span className="truncate">{navTitle(item)}</span>
-                            {badge && (
+                            {badge && !badge.count && badge.dot && (
+                              <span
+                                className="ml-auto h-2 w-2 shrink-0 rounded-full bg-indigo-500"
+                                aria-hidden
+                              />
+                            )}
+                            {badge && !!badge.count && (
                               <span className="ml-auto inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-red-500 px-1.5 text-[11px] font-semibold text-white">
                                 {badge.count && badge.count > 99
                                   ? '99+'
@@ -429,6 +279,7 @@ const NAV_SECTIONS: { key: string; labels: string[] }[] = [
     labels: [
       'summary',
       'calendar',
+      'board',
       'attendance',
       'checkin',
       'leave',
@@ -437,11 +288,11 @@ const NAV_SECTIONS: { key: string; labels: string[] }[] = [
       'policies'
     ]
   },
-  // requests waiting for a decision, device sign-ins included
-  { key: 'approvals', labels: ['leavems', 'otms', 'attms', 'devicems'] },
-  { key: 'people', labels: ['employees', 'profilechanges', 'ums'] },
+  // requests waiting for a decision
+  { key: 'approvals', labels: ['leavems', 'otms', 'attms'] },
+  { key: 'people', labels: ['employees', 'profilechanges'] },
   // one Settings page: company profile, sign-in, roles, and leave / overtime / attendance operations
-  { key: 'company', labels: ['snp', 'schedule'] },
+  { key: 'company', labels: ['snp'] },
   { key: 'platform', labels: ['companies'] }
 ];
 
@@ -453,22 +304,13 @@ const NAV_ICONS: Record<string, any> = {
   leave: DocumentText,
   overtime: Timer1,
   calendar: Calendar2,
-  leaveops: Briefcase,
-  overtimeops: TimerPause,
-  attendanceops: WatchStatus,
+  board: Notepad2,
   organization: Hierarchy2,
-  calendardep: Note,
   leavems: TaskSquare,
   otms: Clock,
   attms: UserTick,
   employees: People,
-  ums: Profile2User,
-  sdw: CalendarEdit,
-  leavebalances: Wallet3,
-  roles: ShieldTick,
   snp: Setting4,
-  devicems: Mobile,
   profilechanges: UserEdit,
-  schedule: TimerStart,
   companies: Buildings2
 };

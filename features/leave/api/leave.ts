@@ -24,26 +24,6 @@ export const addleave = async (requestBody: any) => {
   }
 };
 
-export const deleteMyLeave = async (id: any) => {
-  try {
-    const response = await ihttps.delete(`leave/delete/leave/${id}`);
-    return response;
-  } catch (error) {
-    return error;
-  }
-};
-
-export const updateMyLeave = async (id: any, requestBody: any) => {
-  try {
-    const response = await ihttps.put(
-      `leave/updateleaveRequest/${id}?leaveTypeId=${requestBody.leaveTypeId}&startDate=${requestBody.startDate}&endDate=${requestBody.endDate}&reason=${requestBody.reason}&startShift=${requestBody.startShift}&endShift=${requestBody.endShift}&approverLoginId=${requestBody.approverLoginId}&referrerLoginIds=${requestBody.referrerLoginIds}`
-    );
-    return response;
-  } catch (error) {
-    return error;
-  }
-};
-
 /** The employee cancels their own request while nobody has approved it yet. Throws on failure. */
 /** The employee withdraws their own request before the final approval (kept as CANCELLED). */
 export const cancelMyLeave = (leaveId: number | string) =>

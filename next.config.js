@@ -82,7 +82,9 @@ const oldPages = [
     source: '/summary/leavems',
     destination: '/admin/leavems',
     permanent: false
-  }
+  },
+  // the old check-in popup address
+  { source: '/attendance-scan', destination: '/checkin', permanent: false }
 ];
 
 const nextConfig = {

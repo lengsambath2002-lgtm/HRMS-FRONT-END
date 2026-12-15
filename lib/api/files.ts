@@ -45,6 +45,60 @@ export async function uploadFile(file: File): Promise<{ filename: string }> {
   return { filename };
 }
 
+/** The server stores at most this many files per POST /files/upload. */
+const MAX_FILES_PER_UPLOAD = 20;
+
+/**
+ * Upload several files with one POST /files/upload per 20 files (repeated multipart parts named
+ * "files"). Returns the stored filenames in the same order. Nothing is stored for a batch that has
+ * an empty file: the server checks every file first.
+ */
+export async function uploadFiles(
+  files: File[]
+): Promise<{ filename: string }[]> {
+  if (!files.length) return [];
+  const token =
+    typeof localStorage !== 'undefined' ? localStorage.getItem('tid') : null;
+  if (!token) {
+    throw new Error('Missing access token');
+  }
+  const base = (API_URL || '').replace(/\/$/, '');
+  const uploadUrl = `${base}/files/upload`;
+  const out: { filename: string }[] = [];
+  for (let i = 0; i < files.length; i += MAX_FILES_PER_UPLOAD) {
+    const formData = new FormData();
+    files
+      .slice(i, i + MAX_FILES_PER_UPLOAD)
+      .forEach((f) => formData.append('files', f));
+    const response = await (MOCK_MODE ? mockFetch : fetch)(uploadUrl, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: formData
+    });
+    const data = await response.json().catch(() => ({
+      message: `Upload failed with status ${response.status}`
+    }));
+    if (!response.ok) {
+      throw new Error(
+        data?.message || `Upload failed with status ${response.status}`
+      );
+    }
+    const list: any[] = Array.isArray(data?.payload)
+      ? data.payload
+      : data?.payload?.filename
+      ? [data.payload]
+      : [];
+    for (const item of list) {
+      if (typeof item?.filename !== 'string' || !item.filename)
+        throw new Error('Upload response did not return a filename');
+      out.push({ filename: item.filename });
+    }
+  }
+  if (out.length !== files.length)
+    throw new Error('Upload response did not return every filename');
+  return out;
+}
+
 /** Build full URL for a file returned by upload (base URL + /files/{filename}). */
 export function buildFileUrl(filename: string): string {
   if (/^(https?|data|blob):/.test(filename)) return filename;
@@ -52,4 +106,17 @@ export function buildFileUrl(filename: string): string {
   if (MOCK_MODE) return mockFileSrc(filename) ?? filename;
   const base = (API_URL || '').replace(/\/$/, '');
   return `${base}/files/${filename.replace(/^\//, '')}`;
+}
+
+/** Delete one of my company's files (DELETE /files/{filename}). Errors are ignored by callers that clean up. */
+export async function deleteFile(filename: string): Promise<void> {
+  if (MOCK_MODE) return;
+  const token =
+    typeof localStorage !== 'undefined' ? localStorage.getItem('tid') : null;
+  if (!token) return;
+  const base = (API_URL || '').replace(/\/$/, '');
+  await fetch(`${base}/files/${encodeURIComponent(filename)}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` }
+  });
 }

@@ -18,6 +18,8 @@ export type Ctx = {
   body: any;
   /** Signed-in demo user's login id, from the Bearer token (null when signed out). */
   userId: string | null;
+  /** The request's Authorization header, so merged handlers can call other routes as the same user. */
+  auth?: string | null;
 };
 
 export type Reply = { status: number; data: any };
@@ -152,7 +154,11 @@ export async function dispatch(
   }
   if (typeof FormData !== 'undefined' && body instanceof FormData) {
     const o: any = {};
-    body.forEach((v, k) => (o[k] = v));
+    // a part sent more than once (several "files") becomes an array
+    body.forEach((v, k) => {
+      if (!(k in o)) o[k] = v;
+      else o[k] = Array.isArray(o[k]) ? [...o[k], v] : [o[k], v];
+    });
     body = o;
   }
   const userId = tokenUser(opts.auth);
@@ -173,7 +179,8 @@ export async function dispatch(
         params,
         query,
         body,
-        userId
+        userId,
+        auth: opts.auth ?? null
       });
       return isReply(out) ? out : ok(out);
     } catch (e: any) {

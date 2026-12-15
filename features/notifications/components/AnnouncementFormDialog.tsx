@@ -19,7 +19,7 @@ import {
   updateAnnouncement,
   type CreateAnnouncementBody
 } from '@/features/notifications/api/announcements';
-import { uploadFile, buildFileUrl } from '@/lib/api/files';
+import { uploadFiles, buildFileUrl } from '@/lib/api/files';
 import { toast } from 'react-hot-toast';
 import { FormSkeleton } from '@/components/ui/skeletons';
 
@@ -148,8 +148,8 @@ export default function AnnouncementFormDialog({
       let uploadedFilenames: string[] = [];
       let uploadedUrls: string[] = [];
       if (newFiles.length > 0) {
-        for (const file of newFiles) {
-          const { filename } = await uploadFile(file);
+        // all attachments in one upload request (repeated "files" parts)
+        for (const { filename } of await uploadFiles(newFiles)) {
           uploadedFilenames.push(filename);
           uploadedUrls.push(buildFileUrl(filename));
         }
@@ -167,12 +167,10 @@ export default function AnnouncementFormDialog({
           title: title.trim(),
           content: content.trim(),
           isActive,
-          isPinned
+          isPinned,
+          // always sent, so removing every attachment clears them
+          attachments: allFilenames
         };
-
-        if (allFilenames.length) {
-          body.attachments = allFilenames;
-        }
 
         await updateAnnouncement(id!, body);
       } else {

@@ -55,19 +55,9 @@ export const navItems: any[] = [
     label: 'leave'
   },
   {
-    title: 'Annual Leave Management',
-    href: '/admin/sdw',
-    label: 'sdw'
-  },
-  {
     title: 'Overtime',
     href: '/summary/overtime',
     label: 'overtime'
-  },
-  {
-    title: 'Calendar Department',
-    href: '/summary/calendardep',
-    label: 'calendardep'
   },
   {
     title: 'Manage Leave',
@@ -100,24 +90,9 @@ export const navItems: any[] = [
     label: 'organization'
   },
   {
-    title: 'Roles & Permissions',
-    href: '/admin/roles',
-    label: 'roles'
-  },
-  {
     title: 'Companies',
     href: '/platform/companies',
     label: 'companies'
-  },
-  {
-    title: 'Manage Device',
-    href: '/admin/devicems',
-    label: 'devicems'
-  },
-  {
-    title: 'Leave Balance',
-    href: '/admin/leavebalances',
-    label: 'leavebalances'
   },
   {
     title: 'Settings',
@@ -130,6 +105,11 @@ export const navItems: any[] = [
     label: 'calendar'
   },
   {
+    title: 'Board',
+    href: '/board',
+    label: 'board'
+  },
+  {
     title: 'Check in',
     href: '/checkin',
     label: 'checkin'
@@ -138,20 +118,5 @@ export const navItems: any[] = [
     title: 'Policies',
     href: '/policies',
     label: 'policies'
-  },
-  {
-    title: 'Leave Operations',
-    href: '/admin/leave-ops',
-    label: 'leaveops'
-  },
-  {
-    title: 'Overtime Operations',
-    href: '/admin/overtime-ops',
-    label: 'overtimeops'
-  },
-  {
-    title: 'Attendance Operations',
-    href: '/admin/attendance-ops',
-    label: 'attendanceops'
   }
 ];

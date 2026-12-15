@@ -31,7 +31,7 @@ export function usePhone(): boolean | null {
 }
 
 /**
- * True inside the CO-HR mobile app (the site in a WebView); false in any browser, and on the server
+ * True inside the E-HRMS mobile app (the site in a WebView); false in any browser, and on the server
  * and first render. Use it to hide what makes no sense in the app, such as "download the app" or
  * browser web push (WebViews have no Push API).
  */
@@ -42,20 +42,11 @@ export function useInApp(): boolean {
 }
 
 /** Menu labels of screens that are set up on a computer (hidden on phones). */
-export const DESKTOP_ONLY_MENUS = new Set([
-  'snp',
-  'roles',
-  'leavebalances',
-  'leaveops',
-  'overtimeops',
-  'attendanceops'
-]);
+export const DESKTOP_ONLY_MENUS = new Set(['snp']);
 
 /** Pages that are set up on a computer. */
 export function isDesktopOnlyPath(pathname: string): boolean {
-  return /^\/admin\/(snp|sdw|roles|leavebalances|leave-ops|overtime-ops|attendance-ops|schedule)(\/|$)/.test(
-    pathname
-  );
+  return /^\/admin\/snp(\/|$)/.test(pathname);
 }
 
 /** Checking in happens on the phone. */

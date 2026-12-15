@@ -1,25 +1,19 @@
 'use client';
 import { tx } from '@/lib/i18n/tableKm';
-import { getLeaveById, updateMyLeave } from '@/features/leave/api/leave';
+import { getLeaveById } from '@/features/leave/api/leave';
 import {
   Button,
-  DatePicker,
   Modal,
   ModalBody,
   ModalContent,
   ModalFooter,
-  ModalHeader,
-  Select,
-  SelectItem,
-  Textarea
+  ModalHeader
 } from '@nextui-org/react';
 import React, { useEffect, useState } from 'react';
-import { parseDate } from '@internationalized/date';
 import toast from 'react-hot-toast';
 import { format } from 'date-fns';
 import Image from 'next/image';
 import { getAssetPath } from '@/lib/utils';
-import { getApprover } from '@/features/requests/api/managerapproved';
 import {
   showToast,
   upDateNewStatusLeave
@@ -30,7 +24,6 @@ import { refreshLeavePendingCount } from '@/lib/deviceRefresh';
 import { getFile } from '@/features/leave/api/leave';
 import { ChevronDownIcon, File } from 'lucide-react';
 import { ConfirmApproveRejectModal } from '@/components/modal/ConfirmApproveRejectModal';
-import { errorMessage } from '@/features/employees/api/management';
 
 const LEAVE_TYPE_LABELS: Record<string, string> = {
   ANNUAL_LEAVE: 'Annual Leave',
@@ -70,7 +63,6 @@ const LeaveDetail = ({
   isOpen,
   setIsOpen,
   param,
-  mode,
   setIsReload,
   refreshData,
   type
@@ -78,7 +70,8 @@ const LeaveDetail = ({
   isOpen: boolean;
   setIsOpen: any;
   param: any;
-  mode: any;
+  // only the read-only view is left (the edit form was never opened)
+  mode?: 'view';
   setIsReload: (value: boolean) => void;
   refreshData?: () => void;
   type: string;
@@ -228,121 +221,6 @@ const LeaveDetail = ({
       return error;
     }
   };
-  const handleselectOption = (e: any) => {
-    const newSelectVal = e.target.value;
-    const defaultVal = leaveDetailList.startShift;
-    if (newSelectVal === '') {
-      setleaveDetailList((prevState: any) => ({
-        ...prevState,
-        startShift: defaultVal
-      }));
-    } else {
-      setleaveDetailList((prevState: any) => ({
-        ...prevState,
-        startShift: newSelectVal
-      }));
-    }
-  };
-  const handleEndShift = (e: any) => {
-    const newSelectVal = e.target.value;
-    const defaultvalue = leaveDetailList.endShift;
-    if (newSelectVal === '') {
-      setleaveDetailList((prevState: any) => ({
-        ...prevState,
-        endShift: defaultvalue
-      }));
-    } else {
-      setleaveDetailList((prevState: any) => ({
-        ...prevState,
-        endShift: newSelectVal
-      }));
-    }
-  };
-  const handleInputTextChange = (e: any) => {
-    const newValue = e.target.value;
-    const defaultValue = leaveDetailList.reason;
-
-    if (newValue === '') {
-      setleaveDetailList((prevState: any) => ({
-        ...prevState,
-        reason: defaultValue
-      }));
-    } else {
-      setleaveDetailList((prevState: any) => ({
-        ...prevState,
-        reason: newValue
-      }));
-    }
-  };
-
-  const handleLeaveType = (e: any) => {
-    const newValue = e.target.value;
-    const defaultValue = leaveDetailList.leaveTypeId;
-
-    if (newValue === '') {
-      setleaveDetailList((prevState: any) => ({
-        ...prevState,
-        leaveTypeId: defaultValue
-      }));
-    } else {
-      setleaveDetailList((prevState: any) => ({
-        ...prevState,
-        leaveTypeId: newValue
-      }));
-    }
-  };
-  //get approved and reference
-  const [approvedata, setData] = useState<any>([]);
-  const [referancedata, setreference] = useState<any>('');
-  useEffect(() => {
-    const fetchManagerApprover = async () => {
-      try {
-        const response = await getApprover();
-        const payload = response.data.payload;
-        // Add null checks for the payload structure
-        if (!payload) {
-          showToast('No manager approver data available');
-          return;
-        }
-        // Safely access referrerLoginId with null check
-        const referrenceId = payload.referrerLoginId?.loginId || '';
-        // Safely map managers with null check
-        const mappedManagers =
-          payload?.managers?.map((manager: any) => ({
-            managerId: manager.managerId,
-            managerName: manager.managerName,
-            loginId: manager.loginId,
-            relationshipType: manager.relationshipType,
-            fullName: '', // Empty as per requirement
-            position: '', // Empty as per requirement
-            department: '' // Empty as per requirement
-          })) || [];
-
-        const newPayload = [...mappedManagers];
-        setData(newPayload);
-        setreference(referrenceId);
-      } catch (error) {
-        toast.error(`Error fetching manager approver: ${errorMessage(error)}`);
-        // console.error('Error fetching manager approver:', error);
-      } finally {
-        // showToast('Loading completed');
-        //setLoading(false);
-      }
-    };
-
-    if (type !== 'leavebalances') {
-      fetchManagerApprover();
-    }
-  }, []);
-
-  const [approvedmanager, setapprovedmanager] = useState<any>([]);
-  useEffect(() => {
-    if (approvedata && approvedata.length > 0) {
-      const loginIds = approvedata.map((data: any) => data.loginId);
-      setapprovedmanager(loginIds);
-    }
-  }, [approvedata]);
-
   const formatDate = (date?: string) => {
     if (!date || date === '0001-01-01') return '-';
 
@@ -354,37 +232,6 @@ const LeaveDetail = ({
     return `${day}/${month}/${year}`;
   };
 
-  const handleUpdate = async () => {
-    const requsetBody = {
-      leaveTypeId: leaveDetailList.leaveTypeId,
-      startDate: leaveDetailList.startDate,
-      endDate: leaveDetailList.endDate,
-      reason: leaveDetailList.reason,
-      startShift: leaveDetailList.startShift,
-      endShift: leaveDetailList.endShift,
-      approverLoginId: approvedmanager,
-      referrerLoginIds: referancedata
-    };
-
-    try {
-      const response = (await updateMyLeave(param, requsetBody)) as {
-        status: number;
-        data: { message: string };
-        message: string;
-      };
-      if (response.status === 500) {
-        toast.error(response.data.message);
-      } else if (response.status === 200) {
-        toast.success(response.data.message);
-      }
-      setIsOpen(false);
-      setIsReload(true);
-    } catch (error) {
-      setIsReload(false);
-      showToast(`Error updating leave: ${errorMessage(error)}`);
-      // console.error('Error:', error);
-    }
-  };
   // useEffect(() => {
   //   handleListOT();
   //   //console.log('leaveDetailList updated:', leaveDetailList.requestDate);
@@ -434,13 +281,6 @@ const LeaveDetail = ({
       setIsConfirmModalOpen(false);
       setPendingApproveRejectAction(null);
     }
-  };
-
-  const handleDateChange = () => {
-    toast.error('Cannot Choose date');
-  };
-  const handleTimeChange = () => {
-    toast.error('Cannot Choose Time');
   };
 
   // Check if file is an image
@@ -499,7 +339,7 @@ const LeaveDetail = ({
     if ((type === 'leave' || type === 'leavems') && param) {
       handleLeaveById();
     }
-  }, [param, mode, type, isOpen]);
+  }, [param, type, isOpen]);
 
   if (!leaveDetailList) return <></>;
 
@@ -547,226 +387,220 @@ const LeaveDetail = ({
           {(closeModal) => (
             <>
               <ModalHeader className="flex flex-col gap-1 px-4 py-3">
-                {/* {mode === 'view' ? 'View leave request' : 'Edit Leave Request'} */}
                 <span className="text-[16px] font-medium capitalize">
                   {leaveDetailList?.user?.fullName} (
                   {leaveDetailList?.user?.internal_id})
                 </span>
               </ModalHeader>
-              {mode === 'view' ? (
-                <ModalBody className="custom-scroll px-4 py-1">
-                  <div className="flex items-start">
-                    <label className="min-w-[90px] pt-2 text-sm text-black dark:text-white">
-                      {tx('Leave type')}
-                    </label>
-                    <div className="flex w-full flex-wrap items-center gap-4">
-                      <div className="flex h-9 w-full items-center rounded-lg border border-gray-200 px-2 dark:border dark:bg-background">
-                        <span className="truncate text-sm text-black dark:text-white">
-                          {LEAVE_TYPE_LABELS[leaveDetailList?.leaveTypeId] ??
-                            leaveDetailList?.leaveTypeId ??
-                            '—'}
-                        </span>
-                      </div>
+              <ModalBody className="custom-scroll px-4 py-1">
+                <div className="flex items-start">
+                  <label className="min-w-[90px] pt-2 text-sm text-black dark:text-white">
+                    {tx('Leave type')}
+                  </label>
+                  <div className="flex w-full flex-wrap items-center gap-4">
+                    <div className="flex h-9 w-full items-center rounded-lg border border-gray-200 px-2 dark:border dark:bg-background">
+                      <span className="truncate text-sm text-black dark:text-white">
+                        {LEAVE_TYPE_LABELS[leaveDetailList?.leaveTypeId] ??
+                          leaveDetailList?.leaveTypeId ??
+                          '—'}
+                      </span>
                     </div>
                   </div>
+                </div>
 
-                  <div className="flex items-start">
-                    <label className="min-w-[90px] pt-2 text-sm text-black dark:text-white">
-                      {tx('Start Date')}
-                    </label>
-                    <div className="flex-1">
-                      <div className="flex flex-wrap items-center gap-4">
-                        <ReadOnlyDateField iso={leaveDetailList?.startDate} />
-                      </div>
+                <div className="flex items-start">
+                  <label className="min-w-[90px] pt-2 text-sm text-black dark:text-white">
+                    {tx('Start Date')}
+                  </label>
+                  <div className="flex-1">
+                    <div className="flex flex-wrap items-center gap-4">
+                      <ReadOnlyDateField iso={leaveDetailList?.startDate} />
                     </div>
                   </div>
+                </div>
 
-                  <div className="flex items-start">
-                    <label className="min-w-[90px] pt-2 text-sm text-black dark:text-white">
-                      {tx('End Date')}
-                    </label>
-                    <div className="flex-1">
-                      <div className="flex flex-wrap items-center gap-4">
-                        <ReadOnlyDateField iso={leaveDetailList?.endDate} />
-                      </div>
+                <div className="flex items-start">
+                  <label className="min-w-[90px] pt-2 text-sm text-black dark:text-white">
+                    {tx('End Date')}
+                  </label>
+                  <div className="flex-1">
+                    <div className="flex flex-wrap items-center gap-4">
+                      <ReadOnlyDateField iso={leaveDetailList?.endDate} />
                     </div>
                   </div>
+                </div>
 
-                  <div className="flex items-start">
-                    <label className="min-w-[90px] pt-2 text-sm text-black dark:text-white">
-                      {tx('Duration')}
-                    </label>
-                    <div className="flex-1">
-                      <div className="flex max-w-full cursor-default items-center justify-between gap-2 rounded-lg border px-[10px] py-1.5 dark:border dark:bg-background">
-                        <Image
-                          src={getAssetPath('/svg/timeicon.svg')}
-                          alt=""
-                          width={16}
-                          height={16}
-                          className="hidden shrink-0 dark:invert"
-                        />
-                        <span className="min-w-0 flex-1 truncate text-sm text-black dark:text-white">
-                          {durationDisplay}
-                        </span>
-                      </div>
+                <div className="flex items-start">
+                  <label className="min-w-[90px] pt-2 text-sm text-black dark:text-white">
+                    {tx('Duration')}
+                  </label>
+                  <div className="flex-1">
+                    <div className="flex max-w-full cursor-default items-center justify-between gap-2 rounded-lg border px-[10px] py-1.5 dark:border dark:bg-background">
+                      <Image
+                        src={getAssetPath('/svg/timeicon.svg')}
+                        alt=""
+                        width={16}
+                        height={16}
+                        className="hidden shrink-0 dark:invert"
+                      />
+                      <span className="min-w-0 flex-1 truncate text-sm text-black dark:text-white">
+                        {durationDisplay}
+                      </span>
                     </div>
                   </div>
+                </div>
 
-                  <div className="flex items-start">
-                    <label className="min-w-[90px] pt-2 text-sm text-black dark:text-white">
-                      {tx('Approver')}
-                    </label>
+                <div className="flex items-start">
+                  <label className="min-w-[90px] pt-2 text-sm text-black dark:text-white">
+                    {tx('Approver')}
+                  </label>
+                  <div
+                    className={`min-w-0 flex-1 rounded-lg border border-[#d4d4d8] dark:border-neutral-600 ${
+                      useApproverScroll
+                        ? 'custom-scroll overflow-x-auto overflow-y-hidden'
+                        : 'overflow-hidden'
+                    }`}
+                  >
                     <div
-                      className={`min-w-0 flex-1 rounded-lg border border-[#d4d4d8] dark:border-neutral-600 ${
-                        useApproverScroll
-                          ? 'custom-scroll overflow-x-auto overflow-y-hidden'
-                          : 'overflow-hidden'
+                      className={`flex min-h-full divide-x divide-[#d4d4d8] dark:divide-neutral-600 ${
+                        useApproverScroll ? 'w-max' : 'w-full'
                       }`}
                     >
-                      <div
-                        className={`flex min-h-full divide-x divide-[#d4d4d8] dark:divide-neutral-600 ${
-                          useApproverScroll ? 'w-max' : 'w-full'
-                        }`}
-                      >
-                        {approverList.length > 0 ? (
-                          approverList.map((manager: any, index: number) => {
-                            const approved =
-                              leaveDetailList.managerApproved?.some(
-                                (a: { loginId: string }) =>
-                                  a.loginId === manager.loginId
-                              );
-                            const rejected =
-                              leaveDetailList.managerRejected?.some(
-                                (r: { loginId: string }) =>
-                                  r.loginId === manager.loginId
-                              );
-                            const actionDate =
-                              leaveDetailList.managerApproved?.find(
-                                (a: { loginId: string; dateTime: string }) =>
-                                  a.loginId === manager.loginId
-                              )?.dateTime ||
-                              leaveDetailList.managerRejected?.find(
-                                (r: { loginId: string; dateTime: string }) =>
-                                  r.loginId === manager.loginId
-                              )?.dateTime;
-
-                            return (
-                              <div
-                                key={
-                                  manager.loginId ??
-                                  manager.id ??
-                                  `appr-${index}`
-                                }
-                                className={`flex flex-col text-sm ${
-                                  useApproverScroll
-                                    ? 'w-[150px] shrink-0 sm:w-[168px]'
-                                    : 'min-w-0 flex-1 basis-0'
-                                }`}
-                              >
-                                <div className="font-lg border-b border-[#d4d4d8] bg-[#f4f4f5] px-2 py-1.5 text-center text-xs text-black dark:border-neutral-600 dark:bg-neutral-800 dark:text-white">
-                                  <span
-                                    className="block truncate"
-                                    title={`Manager ${index + 1}`}
-                                  >
-                                    Manager {index + 1}
-                                  </span>
-                                </div>
-                                <div className="flex min-h-[36px] w-full min-w-0 flex-1 items-center justify-center border-b border-[#d4d4d8] bg-white px-2 py-1 text-blue-600 dark:border-neutral-600 dark:bg-background dark:text-blue-400">
-                                  <span
-                                    className="block w-full truncate text-center text-[13px]"
-                                    title={
-                                      manager.fullName || manager.name || ''
-                                    }
-                                  >
-                                    {manager.fullName || manager.name}
-                                  </span>
-                                </div>
-                                <div
-                                  className={`flex min-h-[30px] items-center justify-center bg-white px-2 py-1 text-center text-xs tabular-nums dark:bg-background ${
-                                    approved
-                                      ? 'text-green-600 dark:text-green-400'
-                                      : rejected
-                                      ? 'text-red-600 dark:text-red-400'
-                                      : 'text-black dark:text-white'
-                                  }`}
-                                  aria-label={
-                                    approved || rejected
-                                      ? formatDate(actionDate)
-                                      : 'Pending approval'
-                                  }
-                                >
-                                  {approved || rejected
-                                    ? formatDate(actionDate)
-                                    : '\u00a0'}
-                                </div>
-                              </div>
+                      {approverList.length > 0 ? (
+                        approverList.map((manager: any, index: number) => {
+                          const approved =
+                            leaveDetailList.managerApproved?.some(
+                              (a: { loginId: string }) =>
+                                a.loginId === manager.loginId
                             );
-                          })
-                        ) : (
-                          <div
-                            className={`flex flex-col text-sm ${
-                              useApproverScroll
-                                ? 'w-[150px] shrink-0 sm:w-[168px]'
-                                : 'w-full min-w-0 flex-1 basis-0'
-                            }`}
-                          >
-                            <div className="flex min-h-[32px] flex-1 items-center justify-center border-[#d4d4d8] bg-white px-2 text-xs text-gray-400 dark:border-neutral-600 dark:text-neutral-500">
-                              {tx('No manager assigned')}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
+                          const rejected =
+                            leaveDetailList.managerRejected?.some(
+                              (r: { loginId: string }) =>
+                                r.loginId === manager.loginId
+                            );
+                          const actionDate =
+                            leaveDetailList.managerApproved?.find(
+                              (a: { loginId: string; dateTime: string }) =>
+                                a.loginId === manager.loginId
+                            )?.dateTime ||
+                            leaveDetailList.managerRejected?.find(
+                              (r: { loginId: string; dateTime: string }) =>
+                                r.loginId === manager.loginId
+                            )?.dateTime;
 
-                  <div className="flex items-start">
-                    <label className="min-w-[90px] pt-2 text-sm text-black dark:text-white">
-                      {tx('Reason')}
-                    </label>
-                    <div className="flex-1">
-                      <div className="mb-1 min-h-[80px] whitespace-pre-wrap rounded-md border border-[#E4E4E7] bg-background px-3 py-2 text-sm text-black dark:border dark:text-white">
-                        {leaveDetailList?.reason?.trim()
-                          ? leaveDetailList.reason
-                          : '—'}
-                      </div>
-                    </div>
-                  </div>
-
-                  {(leaveDetailList?.leaveTypeId === 'SICK_LEAVE' ||
-                    leaveDetailList?.leaveTypeId === 'SPECIAL_LEAVE') &&
-                    leaveDetailList?.file && (
-                      <div className="flex items-start">
-                        <label className="min-w-[90px] pt-2 text-sm text-black dark:text-white">
-                          {tx('Attachment')}
-                        </label>
-                        <div className="flex-1">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (!canViewAttachment) {
-                                return;
+                          return (
+                            <div
+                              key={
+                                manager.loginId ?? manager.id ?? `appr-${index}`
                               }
-                              handleFileClick(leaveDetailList.file);
-                            }}
-                            className={`flex w-full max-w-md items-center gap-2 rounded-[8px] border border-[#E4E4E7] px-[10px] py-2 text-left text-sm text-blue-600 dark:border dark:bg-[#222222] dark:text-blue-400 ${
-                              !canViewAttachment
-                                ? 'cursor-default'
-                                : 'cursor-pointer hover:bg-gray-50 hover:text-blue-800 hover:underline'
-                            }`}
-                            title={leaveDetailList.file}
-                            aria-label={leaveDetailList.file}
-                          >
-                            <File className="h-4 w-4 shrink-0" />
-                            <span className="truncate">
-                              {leaveDetailList.file}
-                            </span>
-                          </button>
+                              className={`flex flex-col text-sm ${
+                                useApproverScroll
+                                  ? 'w-[150px] shrink-0 sm:w-[168px]'
+                                  : 'min-w-0 flex-1 basis-0'
+                              }`}
+                            >
+                              <div className="font-lg border-b border-[#d4d4d8] bg-[#f4f4f5] px-2 py-1.5 text-center text-xs text-black dark:border-neutral-600 dark:bg-neutral-800 dark:text-white">
+                                <span
+                                  className="block truncate"
+                                  title={`Manager ${index + 1}`}
+                                >
+                                  Manager {index + 1}
+                                </span>
+                              </div>
+                              <div className="flex min-h-[36px] w-full min-w-0 flex-1 items-center justify-center border-b border-[#d4d4d8] bg-white px-2 py-1 text-blue-600 dark:border-neutral-600 dark:bg-background dark:text-blue-400">
+                                <span
+                                  className="block w-full truncate text-center text-[13px]"
+                                  title={manager.fullName || manager.name || ''}
+                                >
+                                  {manager.fullName || manager.name}
+                                </span>
+                              </div>
+                              <div
+                                className={`flex min-h-[30px] items-center justify-center bg-white px-2 py-1 text-center text-xs tabular-nums dark:bg-background ${
+                                  approved
+                                    ? 'text-green-600 dark:text-green-400'
+                                    : rejected
+                                    ? 'text-red-600 dark:text-red-400'
+                                    : 'text-black dark:text-white'
+                                }`}
+                                aria-label={
+                                  approved || rejected
+                                    ? formatDate(actionDate)
+                                    : 'Pending approval'
+                                }
+                              >
+                                {approved || rejected
+                                  ? formatDate(actionDate)
+                                  : '\u00a0'}
+                              </div>
+                            </div>
+                          );
+                        })
+                      ) : (
+                        <div
+                          className={`flex flex-col text-sm ${
+                            useApproverScroll
+                              ? 'w-[150px] shrink-0 sm:w-[168px]'
+                              : 'w-full min-w-0 flex-1 basis-0'
+                          }`}
+                        >
+                          <div className="flex min-h-[32px] flex-1 items-center justify-center border-[#d4d4d8] bg-white px-2 text-xs text-gray-400 dark:border-neutral-600 dark:text-neutral-500">
+                            {tx('No manager assigned')}
+                          </div>
                         </div>
-                      </div>
-                    )}
+                      )}
+                    </div>
+                  </div>
+                </div>
 
-                  {/* <div className="flex items-start">
+                <div className="flex items-start">
+                  <label className="min-w-[90px] pt-2 text-sm text-black dark:text-white">
+                    {tx('Reason')}
+                  </label>
+                  <div className="flex-1">
+                    <div className="mb-1 min-h-[80px] whitespace-pre-wrap rounded-md border border-[#E4E4E7] bg-background px-3 py-2 text-sm text-black dark:border dark:text-white">
+                      {leaveDetailList?.reason?.trim()
+                        ? leaveDetailList.reason
+                        : '—'}
+                    </div>
+                  </div>
+                </div>
+
+                {(leaveDetailList?.leaveTypeId === 'SICK_LEAVE' ||
+                  leaveDetailList?.leaveTypeId === 'SPECIAL_LEAVE') &&
+                  leaveDetailList?.file && (
+                    <div className="flex items-start">
+                      <label className="min-w-[90px] pt-2 text-sm text-black dark:text-white">
+                        {tx('Attachment')}
+                      </label>
+                      <div className="flex-1">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (!canViewAttachment) {
+                              return;
+                            }
+                            handleFileClick(leaveDetailList.file);
+                          }}
+                          className={`flex w-full max-w-md items-center gap-2 rounded-[8px] border border-[#E4E4E7] px-[10px] py-2 text-left text-sm text-blue-600 dark:border dark:bg-[#222222] dark:text-blue-400 ${
+                            !canViewAttachment
+                              ? 'cursor-default'
+                              : 'cursor-pointer hover:bg-gray-50 hover:text-blue-800 hover:underline'
+                          }`}
+                          title={leaveDetailList.file}
+                          aria-label={leaveDetailList.file}
+                        >
+                          <File className="h-4 w-4 shrink-0" />
+                          <span className="truncate">
+                            {leaveDetailList.file}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                {/* <div className="flex items-start">
                     <label className="min-w-[100px] pt-2 text-sm text-black dark:text-white">
                       {tx('Request date')}
                     </label>
@@ -787,174 +621,56 @@ const LeaveDetail = ({
                       </div>
                     </div>
                   </div> */}
-                </ModalBody>
-              ) : (
-                <ModalBody>
-                  <p className="text-sm text-black dark:text-white">
-                    {' '}
-                    {tx('Start Date')}
-                  </p>
-                  <DatePicker
-                    value={
-                      leaveDetailList?.startDate
-                        ? (parseDate(leaveDetailList?.startDate) as any)
-                        : undefined
-                    }
-                    onChange={(value: any) => {
-                      if (!value) {
-                        showToast('Date is null or undefined');
-                        // console.error('Date is null or undefined');
-                        return;
-                      }
-
-                      let formattedDate;
-                      try {
-                        // Convert to string and split ISO date
-                        const dateString = value.toString();
-                        formattedDate = dateString.split('T')[0];
-                      } catch (error) {
-                        showToast(`Error formatting date:, ${error}`);
-                        // console.error('Error formatting date:', error);
-                        return;
-                      }
-
-                      setleaveDetailList({
-                        ...leaveDetailList,
-                        requestDate: formattedDate
-                      });
-                    }}
-                  />
-                  <p className="text-sm text-black dark:text-white">
-                    {' '}
-                    {tx('End Date')}
-                  </p>
-                  <DatePicker
-                    value={
-                      leaveDetailList?.endDate
-                        ? (parseDate(leaveDetailList?.endDate) as any)
-                        : undefined
-                    }
-                    onChange={(value: any) => {
-                      if (!value) {
-                        showToast(`Date is null or undefined`);
-                        // console.error('Date is null or undefined');
-                        return;
-                      }
-
-                      let formattedDate;
-                      try {
-                        // Convert to string and split ISO date
-                        const dateString = value.toString();
-                        formattedDate = dateString.split('T')[0];
-                      } catch (error) {
-                        showToast(`Error formatting date:, ${error}`);
-                        // console.error('Error formatting date:', error);
-                        return;
-                      }
-
-                      setleaveDetailList({
-                        ...leaveDetailList,
-                        requestDate: formattedDate
-                      });
-                    }}
-                  />
-                  <p className="text-sm text-black dark:text-white">
-                    {tx('Start Shift')}
-                  </p>
-                  <Select
-                    size="md"
-                    className="w-full"
-                    placeholder={tx('Please Select Type')}
-                    variant="faded"
-                    defaultSelectedKeys={[
-                      leaveDetailList?.startShift
-                        ? leaveDetailList.startShift
-                        : 'Hello'
-                    ]}
-                    onChange={handleselectOption}
-                  >
-                    <SelectItem key="MORNING" value="MORNING">
-                      MORNING
-                    </SelectItem>
-                    <SelectItem key="AFTERNOON" value="AFTERNOON">
-                      {tx('Afternoon')}
-                    </SelectItem>
-                  </Select>
-                  <p className="text-sm text-black dark:text-white">
-                    {tx('End Shift')}
-                  </p>
-                  <Select
-                    size="md"
-                    className="w-full"
-                    placeholder={tx('Please Select Type')}
-                    variant="faded"
-                    defaultSelectedKeys={[leaveDetailList?.endShift]}
-                    onChange={handleEndShift}
-                  >
-                    <SelectItem key="MORNING" value="MORNING">
-                      MORNING
-                    </SelectItem>
-                    <SelectItem key="AFTERNOON" value="AFTERNOON">
-                      AFTERNOON
-                    </SelectItem>
-                  </Select>
-                  <p className="text-sm text-black dark:text-white">
-                    {tx('Reason')}
-                  </p>
-                  <Textarea
-                    variant="faded"
-                    disableAnimation
-                    disableAutosize
-                    classNames={{
-                      input: 'resize-y min-h-[80px]'
-                    }}
-                    defaultValue={leaveDetailList?.reason}
-                    onChange={handleInputTextChange}
-                  />
-                  <p className="text-sm text-black dark:text-white">
-                    {tx('Type')}
-                  </p>
-                  <Select
-                    size="md"
-                    className="w-full"
-                    placeholder={tx('Please Select Type')}
-                    variant="faded"
-                    defaultSelectedKeys={[
-                      leaveDetailList?.leaveTypeId
-                        ? leaveDetailList.leaveTypeId
-                        : 'Hello'
-                    ]}
-                    onChange={handleLeaveType}
-                  >
-                    <SelectItem key="SICK_LEAVE" value="SICK_LEAVE">
-                      SICK_LEAVE
-                    </SelectItem>
-                    <SelectItem key="SPECIAL_LEAVE" value="SPECIAL_LEAVE">
-                      SPECIAL_LEAVE
-                    </SelectItem>
-                    <SelectItem key="ANNUAL_LEAVE" value="ANNUAL_LEAVE">
-                      ANNUAL_LEAVE
-                    </SelectItem>
-                    <SelectItem key="MATERNITY_LEAVE" value="MATERNITY_LEAVE">
-                      MATERNITY_LEAVE
-                    </SelectItem>
-                  </Select>
-                </ModalBody>
-              )}
-              {mode === 'view' ? (
-                <>
-                  {/* Approve/Reject: only on leavems (not Leave tab). Admin: always. Manager: only when approver for this request. */}
-                  {type === 'leavems' &&
-                    (userRoles?.includes('HR_ADMIN') ||
-                      (userRoles?.includes('MANAGER_ADMIN') &&
-                        canUserApproveRequest(leaveDetailList))) && (
-                      <ModalFooter className="px-5">
-                        <div className="flex justify-end gap-2">
-                          {(leaveDetailList?.status === 'REQUEST' ||
-                            leaveDetailList?.status === 'PENDING') && (
+              </ModalBody>
+              <>
+                {/* Approve/Reject: only on leavems (not Leave tab). Admin: always. Manager: only when approver for this request. */}
+                {type === 'leavems' &&
+                  (userRoles?.includes('HR_ADMIN') ||
+                    (userRoles?.includes('MANAGER_ADMIN') &&
+                      canUserApproveRequest(leaveDetailList))) && (
+                    <ModalFooter className="px-5">
+                      <div className="flex justify-end gap-2">
+                        {(leaveDetailList?.status === 'REQUEST' ||
+                          leaveDetailList?.status === 'PENDING') && (
+                          <>
+                            <Button
+                              className="flex h-8 w-[90px] justify-center space-x-1 rounded-lg bg-red-600 p-[6px] text-sm text-white"
+                              onPress={() => {
+                                setPendingApproveRejectAction({
+                                  type: 'leavems',
+                                  action: 'REJECTED',
+                                  user: { id: leaveDetailList?.user },
+                                  isBulk: false
+                                });
+                                setIsConfirmModalOpen(true);
+                              }}
+                            >
+                              <p>{tx('Reject')}</p>
+                            </Button>
+                            {/* Show Approve button only if user hasn't already approved */}
+                            {!isApprovedByCurrentManager(leaveDetailList) && (
+                              <Button
+                                className="dark: flex h-8 w-[90px] justify-center space-x-1 rounded-[6px] bg-[#596AF4] p-[6px] text-sm text-white"
+                                onPress={() => {
+                                  setPendingApproveRejectAction({
+                                    type: 'leavems',
+                                    action: 'ACCEPTED',
+                                    user: { id: leaveDetailList?.user },
+                                    isBulk: false
+                                  });
+                                  setIsConfirmModalOpen(true);
+                                }}
+                              >
+                                <p>{tx('Approve')}</p>
+                              </Button>
+                            )}
+                          </>
+                        )}
+                        {leaveDetailList?.status === 'ACCEPTED' &&
+                          userRoles.includes('HR_ADMIN') && (
                             <>
                               <Button
-                                className="flex h-8 w-[90px] justify-center space-x-1 rounded-lg bg-red-600 p-[6px] text-sm text-white"
+                                className="flex h-7 w-[90px] justify-center space-x-1 rounded-lg bg-red-600 p-[6px] text-sm text-white"
                                 onPress={() => {
                                   setPendingApproveRejectAction({
                                     type: 'leavems',
@@ -967,68 +683,12 @@ const LeaveDetail = ({
                               >
                                 <p>{tx('Reject')}</p>
                               </Button>
-                              {/* Show Approve button only if user hasn't already approved */}
-                              {!isApprovedByCurrentManager(leaveDetailList) && (
-                                <Button
-                                  className="dark: flex h-8 w-[90px] justify-center space-x-1 rounded-[6px] bg-[#596AF4] p-[6px] text-sm text-white"
-                                  onPress={() => {
-                                    setPendingApproveRejectAction({
-                                      type: 'leavems',
-                                      action: 'ACCEPTED',
-                                      user: { id: leaveDetailList?.user },
-                                      isBulk: false
-                                    });
-                                    setIsConfirmModalOpen(true);
-                                  }}
-                                >
-                                  <p>{tx('Approve')}</p>
-                                </Button>
-                              )}
                             </>
                           )}
-                          {leaveDetailList?.status === 'ACCEPTED' &&
-                            userRoles.includes('HR_ADMIN') && (
-                              <>
-                                <Button
-                                  className="flex h-7 w-[90px] justify-center space-x-1 rounded-lg bg-red-600 p-[6px] text-sm text-white"
-                                  onPress={() => {
-                                    setPendingApproveRejectAction({
-                                      type: 'leavems',
-                                      action: 'REJECTED',
-                                      user: { id: leaveDetailList?.user },
-                                      isBulk: false
-                                    });
-                                    setIsConfirmModalOpen(true);
-                                  }}
-                                >
-                                  <p>{tx('Reject')}</p>
-                                </Button>
-                              </>
-                            )}
-                        </div>
-                      </ModalFooter>
-                    )}
-                </>
-              ) : (
-                <ModalFooter>
-                  <Button
-                    size="sm"
-                    color="default"
-                    className="rounded-2xl border border-gray-300 px-4 py-2 hover:bg-gray-200"
-                    onPress={closeModal}
-                  >
-                    Cancle
-                  </Button>
-                  <Button
-                    color="primary"
-                    size="sm"
-                    className="hover:bg-primary-dark rounded-md bg-primary bg-transparent px-4 py-2 text-white shadow focus:ring-primary dark:text-white"
-                    onClick={handleUpdate}
-                  >
-                    {tx('Update')}
-                  </Button>
-                </ModalFooter>
-              )}
+                      </div>
+                    </ModalFooter>
+                  )}
+              </>
             </>
           )}
         </ModalContent>

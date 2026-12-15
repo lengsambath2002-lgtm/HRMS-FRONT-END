@@ -1,13 +1,14 @@
 'use client';
 import React, { useEffect, useState } from 'react';
+import { Button } from '@nextui-org/react';
 import {
-  Button,
-  Modal,
-  ModalBody,
-  ModalContent,
-  ModalFooter,
-  ModalHeader
-} from '@nextui-org/react';
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog';
 import { Danger } from 'iconsax-react';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 
@@ -53,29 +54,27 @@ export function ConfirmHost() {
   };
   const danger = req?.danger !== false;
   return (
-    <Modal
-      isOpen={!!req}
-      onOpenChange={(o) => !o && close(false)}
-      size="sm"
-      placement="center"
-    >
-      <ModalContent>
-        <ModalHeader className="flex items-center gap-3">
-          <span
-            className={`flex h-9 w-9 items-center justify-center rounded-full ${
-              danger ? 'bg-red-50 text-red-600' : 'bg-indigo-50 text-indigo-600'
-            }`}
-          >
-            <Danger size={18} color="currentColor" variant="Bold" />
-          </span>
-          <span className="text-base">{req?.title || t('confirm.title')}</span>
-        </ModalHeader>
-        <ModalBody>
-          <p className="text-sm leading-6 text-gray-600 dark:text-gray-300">
-            {req?.message}
-          </p>
-        </ModalBody>
-        <ModalFooter>
+    // a Radix dialog like the app's other windows, so it also works on top of one of them
+    <Dialog open={!!req} onOpenChange={(o) => !o && close(false)}>
+      <DialogContent className="gap-0 p-0 sm:max-w-sm sm:rounded-2xl">
+        <DialogHeader className="px-6 pb-2 pt-5">
+          <DialogTitle className="flex items-center gap-3 text-base font-semibold">
+            <span
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
+                danger
+                  ? 'bg-red-50 text-red-600'
+                  : 'bg-indigo-50 text-indigo-600'
+              }`}
+            >
+              <Danger size={18} color="currentColor" variant="Bold" />
+            </span>
+            {req?.title || t('confirm.title')}
+          </DialogTitle>
+        </DialogHeader>
+        <DialogDescription className="px-6 py-2 text-sm leading-6 text-gray-600 dark:text-gray-300">
+          {req?.message}
+        </DialogDescription>
+        <DialogFooter className="flex-row justify-end gap-2 px-6 pb-5 pt-3">
           <Button variant="light" onPress={() => close(false)}>
             {t('confirm.cancel')}
           </Button>
@@ -87,8 +86,8 @@ export function ConfirmHost() {
           >
             {req?.confirmLabel || t('confirm.ok')}
           </Button>
-        </ModalFooter>
-      </ModalContent>
-    </Modal>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

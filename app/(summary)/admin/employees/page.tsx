@@ -498,6 +498,11 @@ export default function EmployeesPage() {
         onSelectionChange={(k) => setTab(String(k))}
         variant="underlined"
         color="primary"
+        // phones: the tabs wrap to a second line instead of being cut off
+        classNames={{
+          tabList: 'flex-wrap gap-x-2 gap-y-1 sm:flex-nowrap',
+          tab: 'w-auto'
+        }}
         disabledKeys={[
           ...(access && !access.employees ? ['employees', 'departments'] : []),
           ...(access && !access.accounts ? ['accounts'] : [])

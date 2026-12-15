@@ -72,6 +72,7 @@ export default function MyLeaveList({
   const [year, setYear] = useState(thisYear);
   const [rows, setRows] = useState<LeaveRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>('ALL');
   const [types, setTypes] = useState<Record<string, string>>({});
   const [adding, setAdding] = useState(false);
@@ -91,6 +92,7 @@ export default function MyLeaveList({
 
   const load = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const r: any = await myLeave({
         startDate: `${year}-01-01`,
@@ -102,7 +104,7 @@ export default function MyLeaveList({
       setRows(p.data ?? []);
     } catch (e) {
       setRows([]);
-      toast.error(t('list.loadFailed', { msg: errorMessage(e) }));
+      setError(t('list.loadFailed', { msg: errorMessage(e) }));
     } finally {
       setLoading(false);
     }
@@ -280,6 +282,8 @@ export default function MyLeaveList({
         columns={columns}
         rowKey={(r) => r.id}
         loading={loading}
+        error={error}
+        onRetry={load}
         empty={
           filter === 'ALL'
             ? t('my.noLeave', { year })

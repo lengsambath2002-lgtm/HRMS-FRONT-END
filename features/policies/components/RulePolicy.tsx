@@ -3,17 +3,19 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Button, Input, Textarea } from '@nextui-org/react';
 import toast from 'react-hot-toast';
-import { Eye } from 'iconsax-react';
+import { Eye, NotificationBing } from 'iconsax-react';
 import { errorMessage } from '@/features/employees/api/management';
 import {
   CompanyRules,
-  getRules,
+  getRulesWithContext,
   RuleArea,
+  runAttendanceReminders,
   saveRules
 } from '@/features/policies/api/rules';
+import { confirmAction } from '@/components/ui/confirm';
 import PolicyDocument from '@/features/policies/components/PolicyDocument';
 import {
-  loadPolicyContext,
+  policyContextOf,
   policyMarkdown,
   PolicyContext
 } from '@/features/policies/components/policyText';
@@ -69,6 +71,7 @@ export default function RulePolicy({ area }: { area: RuleArea }) {
   const [notes, setNotes] = useState('');
   const [ctx, setCtx] = useState<PolicyContext>({});
   const [saving, setSaving] = useState(false);
+  const [reminding, setReminding] = useState(false);
 
   const apply = (r: CompanyRules) => {
     setRules(r);
@@ -80,10 +83,13 @@ export default function RulePolicy({ area }: { area: RuleArea }) {
     setNotes(r[area].notes || '');
   };
   useEffect(() => {
-    getRules()
-      .then((res) => apply(res.data.payload))
+    // the rules and the settings this section quotes, in one call
+    getRulesWithContext()
+      .then((res) => {
+        apply(res.data.payload);
+        setCtx(policyContextOf(res.data.payload.context, area));
+      })
       .catch((e) => toast.error(errorMessage(e)));
-    loadPolicyContext(area).then(setCtx);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [area]);
 
@@ -133,6 +139,29 @@ export default function RulePolicy({ area }: { area: RuleArea }) {
       toast.error(errorMessage(e));
     } finally {
       setSaving(false);
+    }
+  };
+
+  // send the check-in / check-out reminders that are due right now (each goes out at most once a day)
+  const remindNow = async () => {
+    if (
+      !(await confirmAction(t('rp.remindConfirm'), {
+        title: t('rp.remindNow'),
+        confirmLabel: t('rp.remindSend'),
+        danger: false
+      }))
+    )
+      return;
+    setReminding(true);
+    try {
+      const res: any = await runAttendanceReminders();
+      const sent = Number(res?.data?.payload?.sent ?? 0);
+      if (sent > 0) toast.success(t('rp.remindSent', { n: sent }));
+      else toast(t('rp.remindNone'));
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setReminding(false);
     }
   };
 
@@ -232,6 +261,26 @@ export default function RulePolicy({ area }: { area: RuleArea }) {
                     : undefined
                 }
               />
+              {f.key === 'remindCheckOutMinutes' && canEdit && (
+                <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3 dark:border-gray-800">
+                  <Button
+                    size="sm"
+                    variant="flat"
+                    isLoading={reminding}
+                    startContent={
+                      !reminding && (
+                        <NotificationBing size={16} color="currentColor" />
+                      )
+                    }
+                    onPress={remindNow}
+                  >
+                    {t('rp.remindNow')}
+                  </Button>
+                  <span className="text-xs text-gray-500">
+                    {t('rp.remindNowHint')}
+                  </span>
+                </div>
+              )}
             </div>
           );
         })}

@@ -1,4 +1,4 @@
-# Google sign-in in the CO-HR mobile app (WebView)
+# Google sign-in in the E-HRMS mobile app (WebView)
 
 The mobile app shows this website in a WebView. Google does not allow sign-in inside embedded
 WebViews (it answers "Error 403: disallowed_useragent"), and the WebView usually cannot open
@@ -19,8 +19,8 @@ None of this needs the Google **client secret**. The backend checks the Google I
 
 ## B. Native sign-in (recommended)
 
-The CO-HR Capacitor app in `android/` and `ios/` already does this; see
-[Setting it up in the CO-HR app](#setting-it-up-in-the-co-hr-app) below. The steps here are the
+The E-HRMS Capacitor app in `android/` and `ios/` already does this; see
+[Setting it up in the E-HRMS app](#setting-it-up-in-the-e-hrms-app) below. The steps here are the
 general contract for any app.
 
 1. In Google Cloud, create an **Android** OAuth client (package `com.cohr.app` and the
@@ -61,7 +61,7 @@ general contract for any app.
 Google ID tokens are valid for about one hour and only for this client ID; the fragment (`#...`) is
 never sent to any server.
 
-## Setting it up in the CO-HR app
+## Setting it up in the E-HRMS app
 
 The code is in place; each platform stays off (no Google button in the app) until it is configured.
 Both hand the token only to a page on the configured site (`server.url` in `capacitor.config.ts`).

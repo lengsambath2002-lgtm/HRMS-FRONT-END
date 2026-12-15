@@ -26,7 +26,6 @@ import debounce from 'lodash.debounce';
 import { HStack, PinInput, PinInputField } from '@chakra-ui/react';
 import {
   authorized,
-  detailUser,
   isAccountSync,
   login,
   updateNewPassword
@@ -286,7 +285,7 @@ export default function Header() {
   // The old single company location dialog edited a field check-in no longer reads.
   const openLocationSettings = () => {
     setIsDropdownOpen(false);
-    router.push('/admin/snp?tab=attendance&sub=locations');
+    router.push('/admin/snp?tab=attendance&sub=methods');
   };
   const dispatch = useDispatch();
 
@@ -421,13 +420,12 @@ export default function Header() {
       const res = await login({ userId: otpId, useInttId: myOrgId });
 
       if (res.status === 200) {
-        const user = await detailUser(otpId, myOrgId);
-        let maskedEmail = user.data.payload.eml.replace(
-          /(?<=.{4})(.*)(?=\d{2}@)/,
-          (match: string) => '*'.repeat(match.length)
-        );
+        // the code reply already carries the masked email
+        const maskedEmail = res.data?.payload?.eml || '';
         toast.success(
-          `Your OTP-Code has been securely delivered to your inbox: ${maskedEmail}`
+          maskedEmail
+            ? t('signin.otpSentTo', { email: maskedEmail })
+            : t('signin.otpSent')
         );
         setOtpPopUp(true);
         setLoadingBtn(false);
@@ -751,13 +749,12 @@ export default function Header() {
       const res = await login({ userId: otpId, useInttId: myOrgId });
 
       if (res.status === 200) {
-        const user = await detailUser(otpId, myOrgId);
-        let maskedEmail = user.data.payload.eml.replace(
-          /(?<=.{4})(.*)(?=\d{2}@)/,
-          (match: string) => '*'.repeat(match.length)
-        );
+        // the code reply already carries the masked email
+        const maskedEmail = res.data?.payload?.eml || '';
         toast.success(
-          `Your OTP-Code has been securely delivered to your inbox: ${maskedEmail}`
+          maskedEmail
+            ? t('signin.otpSentTo', { email: maskedEmail })
+            : t('signin.otpSent')
         );
         setRemoveAccountOtpPopUp(true);
         setIsRemoveAccountLoading(false);
@@ -1035,7 +1032,7 @@ export default function Header() {
     };
   }, [userSessionCustom]);
 
-  // Page titles shown after the CO-HR wordmark: the same (translated) name as the page's sidebar item
+  // Page titles shown after the E-HRMS wordmark: the same (translated) name as the page's sidebar item
   const titleMap: Record<string, string> = {
     '/': 'summary',
     '/summary/attendance': 'attendance',
@@ -1043,14 +1040,13 @@ export default function Header() {
     '/summary/overtime': 'overtime',
     '/admin/leavems': 'leavems',
     '/admin/otms': 'otms',
-    '/admin/attms': 'attms',
-    '/admin/devicems': 'devicems'
+    '/admin/attms': 'attms'
   };
   // keeps the company's brand colour (--brand) applied on every page
   useBranding(
     typeof window !== 'undefined' ? localStorage.getItem('tid') : null
   );
-  // The top bar is the platform's (CO-HR); the signed-in company's logo and name are in the sidebar.
+  // The top bar is the platform's (E-HRMS); the signed-in company's logo and name are in the sidebar.
   const right: string | undefined = titleMap[pathname]
     ? t(`nav.${titleMap[pathname]}`).toUpperCase()
     : undefined;
@@ -1076,7 +1072,7 @@ export default function Header() {
       : navMatch
       ? t(`nav.${navMatch.label}`)
       : '');
-  // Browser tab "<page> · CO-HR", so open tabs and the history can be told apart
+  // Browser tab "<page> · E-HRMS", so open tabs and the history can be told apart
   const tabTitle =
     phoneTitle ||
     (pathname.startsWith('/signin')
@@ -1105,12 +1101,13 @@ export default function Header() {
     imageError || !currentUserData?.prfl_PHTG
       ? '/default_profile.png'
       : currentUserData.prfl_PHTG;
-  const accountRole =
-    reduxUserRoles && reduxUserRoles.length > 0
-      ? (reduxUserRoles.includes('HR_ADMIN') ? 'HR' : reduxUserRoles[0])?.split(
-          '_'
-        )[0] || 'USER'
-      : 'USER';
+  const accountRole = currentUserData?.platformAdmin
+    ? t('nav.platformAdmin')
+    : reduxUserRoles && reduxUserRoles.length > 0
+    ? (reduxUserRoles.includes('HR_ADMIN') ? 'HR' : reduxUserRoles[0])?.split(
+        '_'
+      )[0] || 'USER'
+    : 'USER';
   useEffect(() => {
     if (!isAuthenticated) {
       setAccountMenu(null);
@@ -1296,6 +1293,7 @@ export default function Header() {
                   <DropdownMenuTrigger asChild>
                     <User
                       as="button"
+                      aria-label={t('nav.accountMenu')}
                       avatarProps={{
                         isBordered: false,
                         className: 'flex-shrink-0',
@@ -1314,14 +1312,7 @@ export default function Header() {
                         wrapper: 'hidden min-w-0 flex-1 sm:inline-flex'
                       }}
                       name={currentUserData?.flnm || 'User'}
-                      description={
-                        reduxUserRoles && reduxUserRoles.length > 0
-                          ? (reduxUserRoles.includes('HR_ADMIN')
-                              ? 'HR'
-                              : reduxUserRoles[0]
-                            )?.split('_')[0] || 'USER'
-                          : 'USER'
-                      }
+                      description={accountRole}
                     />
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-64 p-1.5">

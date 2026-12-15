@@ -1,19 +1,6 @@
 /** Fired after a leave or overtime request is handled, so approval counts reload. */
 export const APPROVAL_EVENT = 'cohr:approval-counts';
 
-// Global function to refresh device pending count
-let refreshCallback: (() => void) | null = null;
-
-export const setDevicePendingRefreshCallback = (callback: () => void) => {
-  refreshCallback = callback;
-};
-
-export const refreshDevicePendingCount = () => {
-  if (refreshCallback) {
-    refreshCallback();
-  }
-};
-
 // Global function to refresh UMS pending count
 let umsRefreshCallback: (() => void) | null = null;
 

@@ -20,7 +20,7 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 import org.json.JSONObject;
 
 /**
- * Native Google sign-in for the CO-HR site shown in this app's WebView (Google blocks sign-in
+ * Native Google sign-in for the E-HRMS site shown in this app's WebView (Google blocks sign-in
  * inside WebViews). Contract with the site: lib/appBridge.ts and docs/mobile-google-signin.md.
  *
  * - Exposes window.CoHRApp.googleSignIn() to the page. The site shows its Google button when it
@@ -103,11 +103,11 @@ public class GoogleSignInBridge extends Plugin {
         }
     }
 
-    /** Hands the token to the page, but only if the WebView still shows the CO-HR site. */
+    /** Hands the token to the page, but only if the WebView still shows the E-HRMS site. */
     private void deliver(String idToken) {
         WebView webView = getBridge().getWebView();
         if (!isAppOrigin(webView.getUrl())) {
-            Log.w(TAG, "Not handing the Google token to a page outside the CO-HR site");
+            Log.w(TAG, "Not handing the Google token to a page outside the E-HRMS site");
             return;
         }
         String js =

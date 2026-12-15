@@ -67,3 +67,7 @@ e2e-web-screens/
 e2e-results-mobileweb/
 e2e-report-mobileweb/
 e2e-mobileweb-screens/
+
+# Claude Code personal files
+CLAUDE.local.md
+.claude/settings.local.json

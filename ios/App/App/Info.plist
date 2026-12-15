@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>CO-HR</string>
+        <string>E-HRMS</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -47,11 +47,11 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>CO-HR uses the camera to scan the QR code when you check in.</string>
+	<string>E-HRMS uses the camera to scan the QR code when you check in.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>CO-HR uses your location to confirm you are at the workplace when you check in.</string>
+	<string>E-HRMS uses your location to confirm you are at the workplace when you check in.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>CO-HR lets you choose a photo for your profile or attachments.</string>
+	<string>E-HRMS lets you choose a photo for your profile or attachments.</string>
 	<!-- Native Google sign-in (CapacitorView.swift). Set these build settings on the App target
 	     (Build Settings > + > Add User-Defined Setting); while empty, the feature is off:
 	     GOOGLE_IOS_CLIENT_ID   = the iOS OAuth client ID

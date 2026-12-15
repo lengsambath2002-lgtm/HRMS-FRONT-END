@@ -144,7 +144,7 @@ export default function Sidebar({ className }: SidebarProps) {
 
     const hasRole = (role: string) => currentUserRoles.includes(role);
 
-    if (hasRole('HR_ADMIN') && hasRole('MANAGER_ADMIN')) {
+    if (hasRole('HR_ADMIN')) {
       return navItems.filter((item) =>
         [
           'summary',
@@ -153,37 +153,14 @@ export default function Sidebar({ className }: SidebarProps) {
           'policies',
           'leave',
           'overtime',
-          // 'calendardep',
           'leavems',
           'otms',
           'attms',
           'employees',
           'profilechanges',
-          'devicems',
           'calendar',
+          'board',
           'snp'
-          // 'leavebalances'
-        ].includes(item.label)
-      );
-    } else if (hasRole('HR_ADMIN')) {
-      return navItems.filter((item) =>
-        [
-          'summary',
-          'attendance',
-          'checkin',
-          'policies',
-          'leave',
-          'overtime',
-          // 'calendardep',
-          'leavems',
-          'otms',
-          'attms',
-          'employees',
-          'profilechanges',
-          'devicems',
-          'calendar',
-          'snp'
-          // 'leavebalances'
         ].includes(item.label)
       );
     } else if (hasRole('MANAGER_ADMIN')) {
@@ -195,12 +172,11 @@ export default function Sidebar({ className }: SidebarProps) {
           'policies',
           'leave',
           'overtime',
-          // 'calendardep',
           'leavems',
           'otms',
           'attms',
-          'calendar'
-          // 'leavebalances'
+          'calendar',
+          'board'
         ].includes(item.label)
       );
     } else {
@@ -212,9 +188,8 @@ export default function Sidebar({ className }: SidebarProps) {
           'policies',
           'leave',
           'overtime',
-          'calendar'
-          // 'calendardep',
-          // 'leavebalances'
+          'calendar',
+          'board'
         ].includes(item.label)
       );
     }

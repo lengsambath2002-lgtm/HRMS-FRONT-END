@@ -20,29 +20,16 @@ const SCREENS = [
   '/summary/attendance',
   '/summary/leave',
   '/summary/overtime',
-  '/summary/leavems',
-  '/summary/calendardep',
   '/admin/employees',
   '/admin/organization',
-  '/admin/ums',
-  '/admin/devicems',
   '/admin/profile-changes',
-  '/admin/holiday',
   '/admin/leavems',
   '/admin/otms',
   '/admin/attms',
-  '/admin/addOT',
   '/admin/snp',
   '/admin/snp?tab=attendance&sub=locations',
-  '/admin/sdw',
-  '/admin/roles',
-  '/admin/leavebalances',
-  '/admin/leave-ops',
-  '/admin/overtime-ops',
-  '/admin/attendance-ops',
   '/platform/companies',
   '/checkin', // phone only: a computer should get "use your phone"
-  '/attendance-scan', // old address: goes to /checkin
   '/term_and_conditions'
 ];
 
@@ -226,7 +213,7 @@ async function audit(
     f.improve.push(`${ux.smallText} text elements smaller than 11px`);
   if (ux.h1 === 0)
     f.improve.push('no <h1> (page has no main heading for screen readers)');
-  if (!ux.title || ux.title === 'CO-HR')
+  if (!ux.title || ux.title === 'E-HRMS')
     f.improve.push(`browser tab title is just "${ux.title}"`);
 
   f.console = Array.from(new Set(sink.console.slice(c0))).slice(0, 5);

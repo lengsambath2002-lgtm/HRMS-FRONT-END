@@ -1,10 +1,10 @@
-# Project: CO-HR (HRMS)
+# Project: E-HRMS
 
 Every agent reads this file before starting a task.
 
 ## What it is
 
-CO-HR is a multi-company HR SaaS: attendance and check-in (QR or location), leave, overtime, approvals,
+E-HRMS is a multi-company HR SaaS: attendance and check-in (QR or location), leave, overtime, approvals,
 organization structure, policies, reminders. English and Khmer UI. Each company is a tenant with its own
 code (for example `KOSIGN-1001`); employees join with that code and HR approves them.
 

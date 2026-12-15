@@ -50,8 +50,8 @@ export const listPublicAppVersion = async (params: {
         icon: '',
         ios: [],
         aos: [],
-        app_name: 'CO-HR',
-        app_of_company: 'CO-HR Demo',
+        app_name: 'E-HRMS',
+        app_of_company: 'E-HRMS Demo',
         is_public: true,
         user_access: 0
       }

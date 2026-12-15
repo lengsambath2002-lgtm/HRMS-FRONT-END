@@ -1,5 +1,5 @@
 /**
- * The CO-HR mobile app shows this website in a WebView. Google refuses to sign people in inside
+ * The E-HRMS mobile app shows this website in a WebView. Google refuses to sign people in inside
  * embedded WebViews ("403 disallowed_useragent"), so Google sign-in there goes through the app:
  *
  *  B. Native: the app signs in with Google itself (web client ID as serverClientId) and hands the

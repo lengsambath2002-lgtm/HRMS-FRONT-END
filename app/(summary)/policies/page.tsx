@@ -6,9 +6,13 @@ import { Button, Input } from '@nextui-org/react';
 import { Book1, Edit2, Printer, SearchNormal1 } from 'iconsax-react';
 import PageHeader from '@/components/management/PageHeader';
 import { listPolicies, Policy } from '@/features/policies/api/policies';
-import { getRules, RuleArea } from '@/features/policies/api/rules';
 import {
-  loadPolicyContext,
+  getRules,
+  getRulesWithContext,
+  RuleArea
+} from '@/features/policies/api/rules';
+import {
+  policyContextOf,
   policyMarkdown
 } from '@/features/policies/components/policyText';
 import PolicyDocument from '@/features/policies/components/PolicyDocument';
@@ -81,13 +85,14 @@ function Policies() {
       // the company's leave, overtime and attendance rules, written out as documents
       const builtIn: Doc[] = [];
       try {
-        const rules = (await getRules()).data.payload;
         // Leave types, overtime limits, schedules and check-in places are settings only
-        // HR can read; for everyone else those sections are left out without asking.
-        const ctxs = await Promise.all(
-          AREAS.map((a) =>
-            manager ? loadPolicyContext(a) : Promise.resolve({})
-          )
+        // HR can read: for them the rules come with that context in one call; for everyone
+        // else those sections are left out without asking.
+        const rules: any = manager
+          ? (await getRulesWithContext()).data.payload
+          : (await getRules()).data.payload;
+        const ctxs = AREAS.map((a) =>
+          manager ? policyContextOf(rules.context, a) : {}
         );
         AREAS.forEach((a, i) =>
           builtIn.push({

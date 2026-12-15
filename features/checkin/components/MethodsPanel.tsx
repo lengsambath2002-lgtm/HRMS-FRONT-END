@@ -14,16 +14,7 @@ import {
   Switch
 } from '@nextui-org/react';
 import toast from 'react-hot-toast';
-import {
-  Add,
-  Copy,
-  Edit2,
-  FingerScan,
-  Key,
-  Mobile,
-  ScanBarcode,
-  Trash
-} from 'iconsax-react';
+import { Copy, FingerScan, Key, Mobile, ScanBarcode } from 'iconsax-react';
 import { errorMessage } from '@/features/employees/api/management';
 import {
   CheckInMethod,
@@ -38,7 +29,7 @@ import {
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Loading, PanelSkeleton } from '@/components/ui/skeletons';
-import { formatDateTime } from '@/lib/i18n/tableKm';
+import MachineScan from '@/features/checkin/components/MachineScan';
 
 const METHOD_META: Record<
   CheckInMethod,
@@ -73,14 +64,17 @@ export function MethodsPanel({
   setup,
   onChanged,
   onAddMachine,
-  onEditMachine
+  onEditMachine,
+  locations
 }: {
   setup: CheckInSetup | null;
   onChanged: () => void;
   onAddMachine: () => void;
   onEditMachine: (m: Machine) => void;
+  /** the check-in locations section, shown between the methods and the machines */
+  locations?: React.ReactNode;
 }) {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const [busy, setBusy] = useState<CheckInMethod | null>(null);
   const [revealed, setRevealed] = useState<Machine | null>(null);
   // while loading: the three method cards, then the machines list
@@ -122,8 +116,6 @@ export function MethodsPanel({
     }
   };
   const activeLocations = setup.locations.filter((l) => l.active).length;
-  const locName = (id?: number | null) =>
-    setup.locations.find((l) => l.id === id)?.name;
 
   const toggleMachine = async (m: Machine, active: boolean) => {
     try {
@@ -206,139 +198,16 @@ export function MethodsPanel({
         })}
       </div>
 
-      <div>
-        <div className="mb-3 flex items-center justify-between">
-          <div>
-            <p className="font-semibold text-slate-900 dark:text-white">
-              {t('ckin.machines')}
-            </p>
-            <p className="text-xs text-slate-500 dark:text-gray-400">
-              {t('ckin.machinesHint')}
-            </p>
-          </div>
-          <Button
-            size="sm"
-            variant="flat"
-            color="primary"
-            startContent={<Add size={16} color="currentColor" />}
-            onPress={onAddMachine}
-          >
-            {t('ckin.addMachine')}
-          </Button>
-        </div>
-        {!setup.machines.length ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 py-10 text-center text-sm text-slate-500 dark:border-gray-700 dark:text-gray-400">
-            {t('ckin.noMachines')}
-          </div>
-        ) : (
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-gray-800">
-            <table className="w-full text-sm">
-              <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500 dark:bg-gray-800/60 dark:text-gray-400">
-                <tr>
-                  <th className="px-4 py-2.5 font-medium">
-                    {t('ckin.machine')}
-                  </th>
-                  <th className="px-4 py-2.5 font-medium">
-                    {t('ckin.location')}
-                  </th>
-                  <th className="px-4 py-2.5 font-medium">{t('ckin.key')}</th>
-                  <th className="px-4 py-2.5 font-medium">
-                    {t('ckin.lastSeen')}
-                  </th>
-                  <th className="px-4 py-2.5 font-medium">
-                    {t('ckin.active')}
-                  </th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {setup.machines.map((m) => (
-                  <tr
-                    key={m.id}
-                    className="border-t border-slate-100 dark:border-gray-800"
-                  >
-                    <td className="px-4 py-3">
-                      <p className="font-medium text-slate-900 dark:text-white">
-                        {m.name}
-                      </p>
-                      {m.serialNo && (
-                        <p className="text-xs text-slate-500 dark:text-gray-400">
-                          {m.serialNo}
-                        </p>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-slate-600 dark:text-gray-300">
-                      {locName(m.locationId) || '—'}
-                    </td>
-                    <td className="px-4 py-3">
-                      <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs dark:bg-gray-800">
-                        {m.keyPrefix}…
-                      </code>
-                    </td>
-                    <td className="px-4 py-3 text-slate-600 dark:text-gray-300">
-                      {m.lastSeenAt ? (
-                        <>
-                          {formatDateTime(new Date(m.lastSeenAt), lang)}
-                          <p className="text-xs text-slate-400">
-                            {m.punchCount === 1
-                              ? t('ckin.punchOne')
-                              : t('ckin.punches', { n: m.punchCount })}
-                          </p>
-                        </>
-                      ) : (
-                        <span className="text-slate-400">
-                          {t('ckin.never')}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <Switch
-                        size="sm"
-                        color="success"
-                        isSelected={m.active}
-                        onValueChange={(v) => toggleMachine(m, v)}
-                        aria-label={t('ckin.active')}
-                      />
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex justify-end gap-1">
-                        <Button
-                          size="sm"
-                          variant="light"
-                          isIconOnly
-                          aria-label={t('ckin.edit')}
-                          onPress={() => onEditMachine(m)}
-                        >
-                          <Edit2 size={16} color="currentColor" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="light"
-                          isIconOnly
-                          aria-label={t('ckin.newKey')}
-                          onPress={() => newKey(m)}
-                        >
-                          <Key size={16} color="currentColor" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="light"
-                          color="danger"
-                          isIconOnly
-                          aria-label={t('ckin.delete')}
-                          onPress={() => remove(m)}
-                        >
-                          <Trash size={16} color="currentColor" />
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      {locations}
+      <MachineScan
+        setup={setup}
+        onChanged={onChanged}
+        onAdd={onAddMachine}
+        onEdit={onEditMachine}
+        onNewKey={newKey}
+        onRemove={remove}
+        onToggle={toggleMachine}
+      />
       <MachineKeyDialog machine={revealed} onClose={() => setRevealed(null)} />
     </div>
   );
@@ -360,6 +229,8 @@ export function MachineDialog({
   const [name, setName] = useState('');
   const [serialNo, setSerialNo] = useState('');
   const [locationId, setLocationId] = useState('');
+  const [address, setAddress] = useState('');
+  const [port, setPort] = useState('4370');
   const [saving, setSaving] = useState(false);
   const [revealed, setRevealed] = useState<Machine | null>(null);
 
@@ -369,6 +240,8 @@ export function MachineDialog({
     setName(m?.name || '');
     setSerialNo(m?.serialNo || '');
     setLocationId(m?.locationId ? String(m.locationId) : '');
+    setAddress(m?.address || '');
+    setPort(String(m?.port || 4370));
   }, [machine]);
 
   const save = async () => {
@@ -378,7 +251,9 @@ export function MachineDialog({
         ...(machine && machine !== 'new' ? machine : {}),
         name: name.trim(),
         serialNo: serialNo.trim() || null,
-        locationId: locationId ? Number(locationId) : null
+        locationId: locationId ? Number(locationId) : null,
+        address: address.trim() || null,
+        port: port.trim() ? Number(port) : 4370
       });
       onSaved();
       onClose();
@@ -413,8 +288,27 @@ export function MachineDialog({
               onValueChange={setSerialNo}
               variant="bordered"
             />
+            <div className="grid grid-cols-[1fr_110px] gap-3">
+              <Input
+                label={t('ckin.scan.address')}
+                placeholder="192.168.1.20"
+                description={t('ckin.scan.addressHint')}
+                value={address}
+                onValueChange={setAddress}
+                variant="bordered"
+              />
+              <Input
+                label={t('ckin.scan.port')}
+                type="number"
+                min={1}
+                max={65535}
+                value={port}
+                onValueChange={setPort}
+                variant="bordered"
+              />
+            </div>
             <Select
-              label={t('ckin.location')}
+              label={t('ckin.scan.site')}
               variant="bordered"
               selectedKeys={locationId ? new Set([locationId]) : new Set()}
               onSelectionChange={(k) =>

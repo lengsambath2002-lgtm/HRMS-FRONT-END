@@ -13,7 +13,7 @@ public struct CapacitorView: UIViewControllerRepresentable {
     public func updateUIViewController(_ vc: CAPBridgeViewController, context: Context) {}
 }
 
-/// Capacitor's view controller plus native Google sign-in for the CO-HR site.
+/// Capacitor's view controller plus native Google sign-in for the E-HRMS site.
 class CoHRBridgeViewController: CAPBridgeViewController {
     private var googleSignIn: GoogleSignInBridge?
 
@@ -101,14 +101,14 @@ final class GoogleSignInBridge: NSObject, WKScriptMessageHandler {
         #endif
     }
 
-    /// Hands the token to the page, but only if the WebView still shows the CO-HR site.
+    /// Hands the token to the page, but only if the WebView still shows the E-HRMS site.
     private func deliver(_ idToken: String) {
         guard let vc = viewController, let webView = vc.bridgedWebView,
               let page = webView.url, let app = vc.bridge?.config.serverURL,
               page.scheme?.lowercased() == app.scheme?.lowercased(),
               page.host?.lowercased() == app.host?.lowercased(),
               page.port == app.port else {
-            CAPLog.print("CoHRGoogleSignIn: not handing the Google token to a page outside the CO-HR site")
+            CAPLog.print("CoHRGoogleSignIn: not handing the Google token to a page outside the E-HRMS site")
             return
         }
         guard let data = try? JSONSerialization.data(withJSONObject: [idToken]),

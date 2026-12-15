@@ -7,18 +7,6 @@ export interface MonthWorkingDaysRecord {
   id?: number;
 }
 
-// list all months working days
-export const getMonthWorkingDays = () => {
-  return ihttps.get(`admin/month-working-days`);
-};
-
-// get by year and months
-export const getMonthWorkingDaysByYearAndMonth = (
-  year: number,
-  month: number
-) => {
-  return ihttps.get(`admin/month-working-days/year/${year}/month/${month}`);
-};
 /** Returns working days configuration for each month of the given year */
 export const getMonthWorkingDaysByYear = (year: number) => {
   return ihttps.get(`admin/month-working-days/year/${year}`);

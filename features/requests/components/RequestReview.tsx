@@ -6,6 +6,8 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
+import { useSelector } from 'react-redux';
+import { RootState } from '@/app/service/Redux/store/store';
 import {
   Clock,
   DocumentDownload,
@@ -17,6 +19,9 @@ import ResponsiveList, { Column } from '@/components/lists/ResponsiveList';
 import { FilterChips, RequestStatus } from '@/components/lists/ListControls';
 import LeaveDetail from '@/features/leave/components/leaveDetail';
 import OverTimeDetail from '@/features/overtime/components/overTimeDetail';
+import EditOvertimeTime, {
+  EditableOvertime
+} from '@/features/overtime/components/EditOvertimeTime';
 import { confirmAction } from '@/components/ui/confirm';
 import {
   deleteLeaveAsHr,
@@ -122,6 +127,7 @@ export default function RequestReview({
   const leave = kind === 'leave';
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>('ALL');
   const [period, setPeriod] = useState<Period>('recent');
   const [dept, setDept] = useState('');
@@ -131,6 +137,10 @@ export default function RequestReview({
   const [selected, setSelected] = useState<Set<string | number>>(new Set());
   const [openId, setOpenId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<EditableOvertime | null>(null);
+  // Only HR admins may change overtime times (the backend checks the HR_ADMIN role too).
+  const userRoles = useSelector((s: RootState) => s.usersLMS.userRole);
+  const isHr = Array.isArray(userRoles) && userRoles.includes('HR_ADMIN');
 
   useEffect(() => {
     findAllDepartment()
@@ -158,6 +168,7 @@ export default function RequestReview({
 
   const load = useCallback(async () => {
     setLoading(true);
+    setError(null);
     const [startDate, endDate] = periodRange(period);
     const request = {
       startDate,
@@ -176,7 +187,7 @@ export default function RequestReview({
       setSelected(new Set());
     } catch (e) {
       setRows([]);
-      toast.error(t('list.loadFailed', { msg: errorMessage(e) }));
+      setError(t('list.loadFailed', { msg: errorMessage(e) }));
     } finally {
       setLoading(false);
     }
@@ -524,6 +535,8 @@ export default function RequestReview({
         columns={columns}
         rowKey={(r) => r.id}
         loading={loading}
+        error={error}
+        onRetry={load}
         empty={
           filter === 'ALL' && !query
             ? t('review.none')
@@ -551,6 +564,22 @@ export default function RequestReview({
             danger: true,
             show: (r) => OPEN.has(r.status),
             onPress: (r) => decide([r.id], 'REJECTED')
+          },
+          {
+            label: t('otEdit.action'),
+            ariaLabel: (r: Row) =>
+              t('otEdit.actionOne', { name: personName(r.user) }),
+            // HR corrects the times while the request is still in approval
+            show: (r: Row) => !leave && isHr && OPEN.has(r.status),
+            onPress: (r: Row) =>
+              setEditing({
+                id: r.id,
+                name: personName(r.user),
+                overtimeDate: r.overtimeDate,
+                startTime: r.startTime,
+                endTime: r.endTime,
+                overTimeType: r.overTimeType
+              })
           },
           {
             label: t('leaveAct.delete'),
@@ -596,6 +625,13 @@ export default function RequestReview({
           setIsReload={() => afterChange()}
           refreshData={afterChange}
           type="leavems"
+        />
+      )}
+      {!leave && (
+        <EditOvertimeTime
+          value={editing}
+          onClose={() => setEditing(null)}
+          onSaved={load}
         />
       )}
       {openId !== null && !leave && (

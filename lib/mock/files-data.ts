@@ -85,7 +85,7 @@ export const files = () =>
       'public-holidays-2027.pdf',
       'application/pdf',
       pdf('Public holidays 2027', [
-        'CO-HR Demo - company holiday calendar',
+        'E-HRMS Demo - company holiday calendar',
         '',
         'The office is closed on the public holidays listed in the Calendar page.',
         'When a holiday falls on a weekend, no extra day is given unless HR announces one.',

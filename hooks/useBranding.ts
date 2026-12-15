@@ -1,5 +1,6 @@
 'use client';
 import { sharedRequest, invalidateShared } from '@/lib/sharedRequest';
+import { invalidateBootstrap, viaBootstrap } from '@/lib/api/bootstrap';
 import { useEffect, useState } from 'react';
 import ihttps from '@/lib/api/ihttp';
 
@@ -35,14 +36,17 @@ export const announceBranding = (b: Branding) => {
   window.dispatchEvent(new Event(EVENT));
 };
 
+// The page load's /v1/me/bootstrap carries the same payload (its `branding` part).
 export const getBranding = () =>
-  sharedRequest(
-    'branding',
-    () =>
-      ihttps.get('v1/company/branding', {
-        headers: { Authorization: `Bearer ${localStorage.getItem('tid')}` }
-      }),
-    10_000
+  viaBootstrap('branding', () =>
+    sharedRequest(
+      'branding',
+      () =>
+        ihttps.get('v1/company/branding', {
+          headers: { Authorization: `Bearer ${localStorage.getItem('tid')}` }
+        }),
+      10_000
+    )
   );
 
 export const saveBranding = (body: {
@@ -53,6 +57,7 @@ export const saveBranding = (body: {
   googleDomains?: string[];
 }) => {
   invalidateShared('branding');
+  invalidateBootstrap('branding');
   return ihttps.put('v1/company/branding', body, {
     headers: { Authorization: `Bearer ${localStorage.getItem('tid')}` }
   });

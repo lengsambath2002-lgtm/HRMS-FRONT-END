@@ -25,6 +25,9 @@ export type Machine = {
   name: string;
   serialNo?: string | null;
   locationId?: number | null;
+  /** network address and port the terminal is read from */
+  address?: string | null;
+  port?: number;
   keyPrefix: string;
   active: boolean;
   lastSeenAt?: string | null;
@@ -35,6 +38,15 @@ export type CheckInSetup = {
   methods: CheckInMethod[];
   locations: WorkLocation[];
   machines: Machine[];
+  machineSync?: MachineSync;
+};
+/** When terminals are read: the default schedule, or chosen times on chosen days. */
+export type MachineSync = {
+  mode: 'AUTO' | 'CUSTOM';
+  /** HH:mm */
+  times: string[];
+  /** MON..SUN */
+  days: string[];
 };
 export type Punch = {
   status: 'CHECK_IN' | 'CHECK_OUT';
@@ -80,6 +92,47 @@ export const saveMachine = (m: Partial<Machine>) =>
     : ihttps.post('/v1/checkin/machines', m, auth());
 export const rotateMachineKey = (id: number) =>
   ihttps.post(`/v1/checkin/machines/${id}/key`, {}, auth());
+export const testMachine = (id: number) =>
+  ihttps.post<{
+    payload: {
+      reachable: boolean;
+      ms?: number;
+      message?: string;
+      machine: Machine;
+    };
+  }>(`/v1/checkin/machines/${id}/test`, {}, auth());
+/** What one "Sync now" did. */
+export type MachineSyncResult = {
+  /** first day looked at (yyyy-MM-dd) */
+  from: string;
+  added: number;
+  machines: {
+    id: number;
+    name: string;
+    site?: string | null;
+    address: string;
+    ok: boolean;
+    read?: number;
+    added?: number;
+    unknown?: number;
+    message?: string;
+  }[];
+  /** terminal IDs that match no employee (first 100) */
+  unknownIds: string[];
+  unknownCount: number;
+};
+/** How far back a sync reads: the last 7 days, since the same day last month, or since 1 January. */
+export type SyncPeriod = 'WEEK' | 'MONTH' | 'YEAR';
+/** Read all active machines now and add their punches (no duplicates). */
+export const syncMachines = (period: SyncPeriod = 'WEEK') =>
+  ihttps.post<{ payload: MachineSyncResult }>(
+    '/v1/checkin/machines/sync',
+    {},
+    // a whole year from several machines can take a few minutes
+    { ...auth(), params: { period }, timeout: 300000 }
+  );
+export const saveMachineSync = (s: MachineSync) =>
+  ihttps.put<{ payload: MachineSync }>('/v1/checkin/machine-sync', s, auth());
 export const deleteMachine = (id: number) =>
   ihttps.delete(`/v1/checkin/machines/${id}`, auth());
 

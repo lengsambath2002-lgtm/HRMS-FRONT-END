@@ -1,5 +1,6 @@
 'use client';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import type { Preload } from '@/lib/preload';
 import { Login, Logout, Mobile, Timer1 } from 'iconsax-react';
 import { myCheckIn, MyCheckIn } from '@/features/checkin/api/checkin';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
@@ -20,7 +21,12 @@ const minutesOf = (t?: string) => {
  * Summary card: today's check in / check out and time worked. On a phone, checking in is the Scan
  * button in the tab bar; on a computer the card points to the phone app (rules in lib/device.ts).
  */
-export default function TodayCheckIn() {
+export default function TodayCheckIn({
+  preload
+}: {
+  /** today's status from the dashboard's GET /v1/me/home (first load only) */
+  preload?: Preload<MyCheckIn>;
+} = {}) {
   // reload after a check-in / check-out from the Scan button
   const version = usePunch((s) => s.version);
   const { t, lang } = useI18n();
@@ -34,11 +40,21 @@ export default function TodayCheckIn() {
     const id = setInterval(() => setNow(new Date()), 30_000);
     return () => clearInterval(id);
   }, []);
+  const preloadUsed = useRef(false);
   useEffect(() => {
+    if (preload && !preloadUsed.current) {
+      if (!preload.ready) return; // the page is still loading it
+      preloadUsed.current = true;
+      if (preload.value) {
+        setMe(preload.value);
+        return;
+      }
+    }
     myCheckIn()
       .then((r) => setMe(r.data.payload))
       .catch(() => setFailed(true));
-  }, [version]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [version, preload?.ready]);
   if (failed) return null;
 
   const scans = me?.today || [];

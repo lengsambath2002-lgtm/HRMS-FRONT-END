@@ -2,6 +2,7 @@
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { calendarOfDepartment } from '@/features/leave/api/leave';
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
+import type { Preload } from '@/lib/preload';
 import { DateRangePicker, Select, SelectItem } from '@nextui-org/react';
 import {
   format,
@@ -65,7 +66,12 @@ const formatShift = (shift?: string) => {
 };
 
 type DateFilterType = 'today' | 'thisWeek' | 'lastWeek' | 'manual';
-export default function CalendarListComponent() {
+export default function CalendarListComponent({
+  preload
+}: {
+  /** today's team leave from the dashboard's GET /v1/me/home (first load only) */
+  preload?: Preload<LeaveItem[]>;
+} = {}) {
   const { t } = useI18n();
   const [leaveList, setLeaveList] = useState<LeaveItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -180,7 +186,19 @@ export default function CalendarListComponent() {
   }, []);
 
   /* Fetch leave list */
+  const preloadUsed = useRef(false);
   useEffect(() => {
+    // The dashboard loads today's list with its other data: use it for the first, "today" view
+    if (preload && !preloadUsed.current) {
+      if (!preload.ready) return; // the page is still loading it
+      preloadUsed.current = true;
+      if (Array.isArray(preload.value) && dateFilter === 'today') {
+        setLeaveList(preload.value);
+        setIsLoading(false);
+        previousParamsRef.current = { dateFilter, manualDateRange, dvsn_CD };
+        return;
+      }
+    }
     // Skip if dvsn_CD is not available yet (initial mount)
     if (!dvsn_CD || (dateFilter === 'manual' && !manualDateRange)) return;
 
@@ -277,7 +295,8 @@ export default function CalendarListComponent() {
     };
 
     fetchTeamCalendar();
-  }, [dateFilter, manualDateRange, dvsn_CD]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dateFilter, manualDateRange, dvsn_CD, preload?.ready]);
   /* pagination */
   const paginatedLeaves = leaveList.slice(
     (currentPage - 1) * rowsPerPage,

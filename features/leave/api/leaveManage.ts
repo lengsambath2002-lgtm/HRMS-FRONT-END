@@ -21,18 +21,6 @@ export const leaveManagementList = async (request: any) => {
   }
 };
 
-export const getleavemsByID = async (leaveid: any, userId: any) => {
-  try {
-    const response = await ihttps.get(
-      `admin/leave/leaveRequestById/${leaveid}/${userId}`
-    );
-    return response;
-  } catch (error) {
-    showToast(`API is error: ${errorMessage(error)}`);
-    // console.log('error', error);
-    return error;
-  }
-};
 /** HR deletes a leave request (with its history and attachment). Throws on failure. */
 export const deleteLeaveAsHr = (leaveId: number | string) =>
   ihttps.delete(`admin/leave-requests/${leaveId}`);

@@ -1,5 +1,6 @@
 // Company sign-up, organization management, employee management, departments and company roles.
 import { invalidateShared, sharedRequest } from '@/lib/sharedRequest';
+import { viaBootstrap } from '@/lib/api/bootstrap';
 import ihttps from '@/lib/api/ihttp';
 import { api } from '@/features/auth/api/inteceptor';
 
@@ -65,8 +66,11 @@ export const verifySignupEmail = (body: {
 // ---------------------------------------------------------------- my company
 
 export const getMyCompany = () => ihttps.get('v1/company/me', auth());
+// The page load's /v1/me/bootstrap carries the same payload (its `access` part).
 export const getMyAccess = () =>
-  sharedRequest('me/access', () => ihttps.get('v1/me/access', auth()), 10_000);
+  viaBootstrap('access', () =>
+    sharedRequest('me/access', () => ihttps.get('v1/me/access', auth()), 10_000)
+  );
 
 // ------------------------------------------------- organization management
 
@@ -85,6 +89,15 @@ export type Company = {
   adminId?: string;
   adminName?: string;
   adminEmail?: string;
+  /** The signed-in platform admin's own company (it cannot be suspended) */
+  mine?: boolean;
+  /** Every HR admin of the company */
+  admins?: {
+    userId: string;
+    fullName?: string;
+    email?: string;
+    active: boolean;
+  }[];
 };
 
 export const listCompanies = (status?: string) =>
@@ -105,15 +118,48 @@ export const suspendCompany = (id: string, reason: string) =>
 export const reactivateCompany = (id: string) =>
   ihttps.post(`platform/companies/${id}/reactivate`, {}, auth());
 
-/** Emails a temporary password to a user of any company (e.g. a locked-out HR admin). */
-export const resetCompanyUserPassword = (orgId: string, userId: string) =>
+/** Emails a temporary password to a user of any company (e.g. a locked-out HR admin). Only the user sees it. */
+export const resetCompanyUserPassword = (
+  orgId: string,
+  userId: string,
+  reason: string
+) =>
   ihttps.post(
     `platform/companies/${orgId}/users/${encodeURIComponent(
       userId
     )}/reset-password`,
-    {},
+    { reason },
     auth()
   );
+
+/** One thing a platform admin did to a company. */
+export type PlatformActivity = {
+  id: number;
+  orgId: string;
+  companyName?: string;
+  action:
+    | 'APPROVE'
+    | 'REJECT'
+    | 'SUSPEND'
+    | 'REACTIVATE'
+    | 'EDIT'
+    | 'RESET_PASSWORD'
+    | 'ADMIN_GRANT'
+    | 'ADMIN_REVOKE';
+  actorUserId?: string;
+  actorName?: string;
+  targetUserId?: string;
+  reason?: string;
+  detail?: string;
+  createdAt: string;
+};
+
+/** What platform admins did, newest first; for one company when orgId is given. */
+export const listPlatformActivity = (orgId?: string, limit = 100) =>
+  ihttps.get('platform/activity', {
+    ...auth(),
+    params: orgId ? { orgId, limit } : { limit }
+  });
 
 // ------------------------------------------------------------ platform admins
 
@@ -128,6 +174,12 @@ export type PlatformAdmin = {
 };
 
 export const listPlatformAdmins = () => ihttps.get('platform/admins', auth());
+/** Who a login ID belongs to, to check before making them a platform admin. */
+export const lookupPlatformAdmin = (orgId: string, userId: string) =>
+  ihttps.get('platform/admins/lookup', {
+    ...auth(),
+    params: { orgId, userId }
+  });
 export const addPlatformAdmin = (orgId: string, userId: string) =>
   ihttps.post('platform/admins', { orgId, userId }, auth());
 export const removePlatformAdmin = (orgId: string, userId: string) =>
@@ -308,8 +360,7 @@ export const PERMISSION_NAV: Record<string, string[]> = {
   // User Management is the Accounts tab of Employee Management
   'users.manage': ['employees'],
   // Roles & permissions is a tab of Settings
-  'roles.manage': ['roles', 'snp'],
-  'devices.manage': ['devicems'],
+  'roles.manage': ['snp'],
   'policies.manage': ['snp'],
   'settings.manage': ['snp']
 };

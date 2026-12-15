@@ -63,6 +63,7 @@ export default function MyOvertimeList({
   const [year, setYear] = useState(thisYear);
   const [rows, setRows] = useState<OtRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>('ALL');
   const [adding, setAdding] = useState(false);
   const [prefill, setPrefill] = useState<OvertimePrefill | null>(null);
@@ -71,17 +72,19 @@ export default function MyOvertimeList({
 
   const load = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const r: any = await myOverTime({
         startDate: `${year}-01-01`,
         endDate: `${year}-12-31`,
         pageable: { page: 0, size: 500, sort: ['id'] }
       });
-      const p = r?.data?.payload ?? {};
+      if (r instanceof Error || !r?.data) throw r;
+      const p = r.data.payload ?? {};
       setRows(p.data ?? []);
     } catch (e) {
       setRows([]);
-      toast.error(t('list.loadFailed', { msg: errorMessage(e) }));
+      setError(t('list.loadFailed', { msg: errorMessage(e) }));
     } finally {
       setLoading(false);
     }
@@ -247,6 +250,8 @@ export default function MyOvertimeList({
         columns={columns}
         rowKey={(r) => r.id}
         loading={loading}
+        error={error}
+        onRetry={load}
         empty={
           filter === 'ALL' ? t('my.noOt', { year }) : t('list.noneWithStatus')
         }

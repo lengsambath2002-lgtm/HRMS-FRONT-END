@@ -541,7 +541,8 @@ export default function AttendanceDetail({
                     title: userInternalId
                       ? `${userFullName} (${userInternalId})`
                       : `${userFullName}`,
-                    link: '/admin/attms/profile'
+                    // the current page (not clickable); /admin/attms/profile does not exist
+                    link: getBackLink()
                   }
                 ]}
               />

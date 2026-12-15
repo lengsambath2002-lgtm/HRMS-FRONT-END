@@ -58,7 +58,10 @@ export const deleteScheduleKind = (id: number) =>
 
 /** Kinds of schedule (full time, part time) with their ids */
 export const workTypes = () =>
-  ihttps.get('admin/WorkHour_set/AllWorkHOurs', auth());
+  ihttps.get('admin/hourset/catalog', auth()).then((r: any) => ({
+    ...r,
+    data: { ...r.data, payload: r.data?.payload?.workTypes ?? [] }
+  }));
 export const saveSchedule = (
   id: number | null,
   body: {

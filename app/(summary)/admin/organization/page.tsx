@@ -8,9 +8,10 @@ import { getMyAccess } from '@/features/employees/api/management';
 import OrgOverview from '@/features/org/components/OrgOverview';
 import OrgChart from '@/features/org/components/OrgChart';
 import ReportingView from '@/features/org/components/ReportingView';
+import OrgTable from '@/features/org/components/OrgTable';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 
-const TABS = ['overview', 'chart', 'reporting'];
+const TABS = ['overview', 'chart', 'table', 'reporting'];
 /** Editing tabs that moved to Settings → Organization structure. */
 const SETUP_TABS = ['structure', 'jobs', 'workflows'];
 
@@ -108,6 +109,7 @@ function Organization() {
           canMovePeople={can('employees.manage')}
         />
       )}
+      {tab === 'table' && <OrgTable />}
       {tab === 'reporting' && <ReportingView />}
     </div>
   );

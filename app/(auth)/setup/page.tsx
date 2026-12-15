@@ -18,7 +18,7 @@ import {
 } from '@/features/employees/api/management';
 
 /**
- * First-run setup: shown only while CO-HR has no platform admin. Creates the platform's own company and
+ * First-run setup: shown only while E-HRMS has no platform admin. Creates the platform's own company and
  * its first platform admin. The setup code is printed in the backend's log, so only the person running
  * the server can finish it.
  */
@@ -82,7 +82,7 @@ export default function SetupPage() {
   return (
     <AuthShell
       wide
-      title={done ? `${done.companyName} is ready` : 'Set up CO-HR'}
+      title={done ? `${done.companyName} is ready` : 'Set up E-HRMS'}
       subtitle={
         done
           ? `Sign in with ${done.userId} and the password you chose.`
@@ -112,7 +112,7 @@ export default function SetupPage() {
             {...field}
             isRequired
             label="Setup code"
-            description="Printed in the backend's log when it starts (CO-HR first-run setup)."
+            description="Printed in the backend's log when it starts (E-HRMS first-run setup)."
             value={form.setupCode}
             onValueChange={set('setupCode')}
             classNames={{

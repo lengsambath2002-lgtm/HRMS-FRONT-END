@@ -5,12 +5,19 @@ import {
   Button,
   Card,
   CardBody,
+  Chip,
+  Dropdown,
+  DropdownItem,
+  DropdownMenu,
+  DropdownTrigger,
   Input,
   Modal,
   ModalBody,
   ModalContent,
   ModalFooter,
   ModalHeader,
+  Radio,
+  RadioGroup,
   Tab,
   Table,
   TableBody,
@@ -22,10 +29,14 @@ import {
   Textarea
 } from '@nextui-org/react';
 import toast from 'react-hot-toast';
-import { Buildings2, Edit2, SearchNormal1 } from 'iconsax-react';
+import { Buildings2, More, SearchNormal1 } from 'iconsax-react';
 import PageHeader, { StatusPill } from '@/components/management/PageHeader';
 import PlatformAdmins from '@/features/platform/components/PlatformAdmins';
+import PlatformActivityList from '@/features/platform/components/PlatformActivityList';
 import { ListSkeleton } from '@/components/ui/skeletons';
+import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { formatDate } from '@/lib/i18n/tableKm';
+import { usePhone } from '@/lib/device';
 import {
   Company,
   approveCompany,
@@ -47,16 +58,27 @@ type Stats = {
   employees: number;
 };
 
-const fmt = (d?: string) => (d ? new Date(d).toLocaleDateString() : '-');
+type Status = 'PENDING' | 'ACTIVE' | 'SUSPENDED' | 'REJECTED';
+const STATUSES: Status[] = ['PENDING', 'ACTIVE', 'SUSPENDED', 'REJECTED'];
+const CARD_COLOR: Record<Status, string> = {
+  PENDING: 'text-amber-600',
+  ACTIVE: 'text-green-600',
+  SUSPENDED: 'text-red-600',
+  REJECTED: 'text-gray-500'
+};
 
-/** Organization management for platform admins: review sign-ups, edit, suspend companies. */
+/** Company management for platform admins: review sign-ups, edit, suspend, reset an HR admin's password. */
 export default function CompaniesPage() {
+  const { t, lang } = useI18n();
+  const phone = usePhone();
   const [companies, setCompanies] = useState<Company[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('PENDING');
   const [q, setQ] = useState('');
   const [forbidden, setForbidden] = useState(false);
+  // bumped after every change, so the activity lists reload
+  const [version, setVersion] = useState(0);
 
   const [editing, setEditing] = useState<Company | null>(null);
   const [form, setForm] = useState({
@@ -71,7 +93,22 @@ export default function CompaniesPage() {
     action: 'reject' | 'suspend';
   } | null>(null);
   const [reason, setReason] = useState('');
+  const [reasonTried, setReasonTried] = useState(false);
+  const [resetFor, setResetFor] = useState<Company | null>(null);
+  const [resetUser, setResetUser] = useState('');
+  const [resetReason, setResetReason] = useState('');
+  const [resetTried, setResetTried] = useState(false);
+  const [activityFor, setActivityFor] = useState<Company | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const fmt = (d?: string) =>
+    d
+      ? formatDate(new Date(d), lang, {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric'
+        })
+      : '-';
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -81,11 +118,11 @@ export default function CompaniesPage() {
       setStats(s.data.payload);
     } catch (e: any) {
       if (e?.response?.status === 403) setForbidden(true);
-      else toast.error(errorMessage(e, 'Could not load companies.'));
+      else toast.error(errorMessage(e, t('plat.loadFailed')));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     load();
@@ -109,6 +146,7 @@ export default function CompaniesPage() {
       await fn();
       toast.success(ok);
       load();
+      setVersion((v) => v + 1);
       return true;
     } catch (e) {
       toast.error(errorMessage(e));
@@ -129,84 +167,203 @@ export default function CompaniesPage() {
     });
   };
 
+  const openReset = (c: Company) => {
+    const first = (c.admins || []).find((a) => a.active && a.email);
+    setResetFor(c);
+    setResetUser(first?.userId || '');
+    setResetReason('');
+    setResetTried(false);
+  };
+
+  const approve = async (c: Company) =>
+    (await confirmAction(t('plat.approveConfirm', { name: c.name }), {
+      danger: false,
+      confirmLabel: t('plat.approve')
+    })) &&
+    act(() => approveCompany(c.id), t('plat.approved', { name: c.name }));
+
+  const reactivate = async (c: Company) =>
+    (await confirmAction(t('plat.reactivateConfirm', { name: c.name }), {
+      danger: false,
+      confirmLabel: t('plat.reactivate')
+    })) &&
+    act(() => reactivateCompany(c.id), t('plat.reactivated', { name: c.name }));
+
   if (forbidden) {
     return (
       <div className="flex h-full items-center justify-center text-gray-500">
-        Only platform admins can manage companies.
+        {t('plat.onlyPlatform')}
       </div>
     );
   }
 
-  const cards = [
-    {
-      key: 'PENDING',
-      label: 'Waiting approval',
-      value: stats?.pending,
-      color: 'text-amber-600'
-    },
-    {
-      key: 'ACTIVE',
-      label: 'Active companies',
-      value: stats?.active,
-      color: 'text-green-600'
-    },
-    {
-      key: 'SUSPENDED',
-      label: 'Suspended',
-      value: stats?.suspended,
-      color: 'text-red-600'
-    },
-    {
-      key: 'ALL',
-      label: 'Employees in total',
-      value: stats?.employees,
-      color: 'text-[#596AF4]'
-    }
-  ];
+  /** The status action, then everything else in a menu. */
+  const actions = (c: Company) => (
+    <div className="flex items-center justify-end gap-1">
+      {(c.status === 'PENDING' || c.status === 'REJECTED') && (
+        <Button
+          size="sm"
+          color="success"
+          variant="flat"
+          isDisabled={busy}
+          onPress={() => approve(c)}
+        >
+          {t('plat.approve')}
+        </Button>
+      )}
+      {c.status === 'PENDING' && (
+        <Button
+          size="sm"
+          color="danger"
+          variant="light"
+          isDisabled={busy}
+          onPress={() => {
+            setReason('');
+            setReasonTried(false);
+            setReasonFor({ company: c, action: 'reject' });
+          }}
+        >
+          {t('plat.reject')}
+        </Button>
+      )}
+      {c.status === 'ACTIVE' && !c.mine && (
+        <Button
+          size="sm"
+          color="danger"
+          variant="light"
+          isDisabled={busy}
+          onPress={() => {
+            setReason('');
+            setReasonTried(false);
+            setReasonFor({ company: c, action: 'suspend' });
+          }}
+        >
+          {t('plat.suspend')}
+        </Button>
+      )}
+      {c.status === 'SUSPENDED' && (
+        <Button
+          size="sm"
+          color="primary"
+          variant="flat"
+          isDisabled={busy}
+          onPress={() => reactivate(c)}
+        >
+          {t('plat.reactivate')}
+        </Button>
+      )}
+      <Dropdown placement="bottom-end">
+        <DropdownTrigger>
+          <Button
+            isIconOnly
+            size="sm"
+            variant="light"
+            aria-label={t('plat.more')}
+          >
+            <More size="18" color="#6B7280" />
+          </Button>
+        </DropdownTrigger>
+        <DropdownMenu
+          aria-label={t('plat.more')}
+          disabledKeys={c.status === 'ACTIVE' ? [] : ['reset']}
+          onAction={(key) => {
+            if (key === 'edit') openEdit(c);
+            if (key === 'reset') openReset(c);
+            if (key === 'activity') setActivityFor(c);
+          }}
+        >
+          <DropdownItem key="edit">{t('plat.edit')}</DropdownItem>
+          <DropdownItem key="reset">{t('plat.resetPassword')}</DropdownItem>
+          <DropdownItem key="activity">{t('plat.activity')}</DropdownItem>
+        </DropdownMenu>
+      </Dropdown>
+    </div>
+  );
+
+  const nameCell = (c: Company) => (
+    <>
+      <div className="flex flex-wrap items-center gap-1.5 font-medium">
+        {c.name}
+        {c.mine && (
+          <Chip size="sm" variant="flat" color="primary">
+            {t('plat.yours')}
+          </Chip>
+        )}
+      </div>
+      <div className="text-xs text-gray-500">
+        {[c.contactPhone, c.address].filter(Boolean).join(' · ') || c.id}
+      </div>
+    </>
+  );
+
+  const statusCell = (c: Company) => (
+    <>
+      <StatusPill kind="company" status={c.status} />
+      {c.reason && (
+        <div
+          className="mt-1 max-w-[220px] truncate text-xs text-gray-500"
+          title={c.reason}
+        >
+          {c.reason}
+        </div>
+      )}
+    </>
+  );
+
+  const emptyText =
+    tab === 'PENDING' ? t('plat.emptyPending') : t('plat.empty');
+  const resetAdmins = (resetFor?.admins || []).filter((a) => a.active);
 
   return (
-    <div className="h-full overflow-y-auto px-5 py-5">
+    <div className="h-full overflow-y-auto px-4 py-5 sm:px-5">
       <PageHeader
         icon={<Buildings2 size="24" variant="Bold" color="#596AF4" />}
-        title="Companies"
-        subtitle="Every company on CO-HR. Approve new sign-ups, edit details, suspend access."
+        title={t('plat.title')}
+        subtitle={t('plat.subtitle')}
       />
 
-      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {cards.map((c) => (
+      <div className="mb-2 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {STATUSES.map((s) => (
           <Card
-            key={c.key}
+            key={s}
             isPressable
-            onPress={() => setTab(c.key)}
-            className="rounded-2xl shadow-sm"
+            onPress={() => setTab(s)}
+            className={`rounded-2xl shadow-sm ${
+              tab === s ? 'ring-2 ring-indigo-200' : ''
+            }`}
           >
             <CardBody className="p-4">
-              <p className="text-xs text-gray-500">{c.label}</p>
-              <p className={`mt-1 text-2xl font-bold ${c.color}`}>
-                {c.value ?? '-'}
+              <p className="text-xs text-gray-500">{t(`plat.card.${s}`)}</p>
+              <p className={`mt-1 text-2xl font-bold ${CARD_COLOR[s]}`}>
+                {stats ? stats[s.toLowerCase() as keyof Stats] ?? 0 : '-'}
               </p>
             </CardBody>
           </Card>
         ))}
       </div>
+      {stats && (
+        <p className="mb-4 text-xs text-gray-500">
+          {t('plat.peopleLine', { n: stats.employees, c: stats.active })}
+        </p>
+      )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <Tabs
           selectedKey={tab}
           onSelectionChange={(k) => setTab(String(k))}
           variant="underlined"
           color="primary"
+          classNames={{ tabList: 'flex-wrap gap-x-2', tab: 'w-auto' }}
         >
-          <Tab key="PENDING" title="Pending" />
-          <Tab key="ACTIVE" title="Active" />
-          <Tab key="SUSPENDED" title="Suspended" />
-          <Tab key="REJECTED" title="Rejected" />
-          <Tab key="ALL" title="All" />
+          {[...STATUSES, 'ALL'].map((s) => (
+            <Tab key={s} title={t(`plat.tab.${s}`)} />
+          ))}
         </Tabs>
         <Input
-          className="max-w-xs"
+          className="sm:max-w-xs"
           size="sm"
-          placeholder="Search company, code, admin"
+          aria-label={t('plat.search')}
+          placeholder={t('plat.search')}
           startContent={<SearchNormal1 size="16" color="#9CA3AF" />}
           value={q}
           onChange={(e) => setQ(e.target.value)}
@@ -214,37 +371,67 @@ export default function CompaniesPage() {
       </div>
 
       {loading && visible.length === 0 ? (
-        <ListSkeleton rows={6} columns={7} className="mt-3" />
+        <ListSkeleton rows={6} columns={phone ? 1 : 7} className="mt-3" />
+      ) : phone ? (
+        <div className="mt-3 space-y-3" aria-label={t('plat.title')}>
+          {visible.length === 0 && (
+            <p className="py-10 text-center text-sm text-gray-500">
+              {emptyText}
+            </p>
+          )}
+          {visible.map((c) => (
+            <div
+              key={c.id}
+              className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.03]"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">{nameCell(c)}</div>
+                <StatusPill kind="company" status={c.status} />
+              </div>
+              <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+                <dt className="text-gray-500">{t('plat.col.code')}</dt>
+                <dd className="font-mono">{c.code}</dd>
+                <dt className="text-gray-500">{t('plat.col.admin')}</dt>
+                <dd className="truncate">{c.adminName || '-'}</dd>
+                <dt className="text-gray-500">{t('plat.col.employees')}</dt>
+                <dd>{c.employeeCount}</dd>
+                <dt className="text-gray-500">{t('plat.col.registered')}</dt>
+                <dd>{fmt(c.createdAt)}</dd>
+              </dl>
+              {c.reason && (
+                <p className="mt-2 text-xs text-gray-500">
+                  {t('plat.reasonLabel', { reason: c.reason })}
+                </p>
+              )}
+              <div className="mt-3 border-t pt-2 dark:border-white/10">
+                {actions(c)}
+              </div>
+            </div>
+          ))}
+        </div>
       ) : (
-        <Table aria-label="Companies" removeWrapper isStriped className="mt-3">
+        <Table
+          aria-label={t('plat.title')}
+          removeWrapper
+          isStriped
+          className="mt-3"
+        >
           <TableHeader>
-            <TableColumn>COMPANY</TableColumn>
-            <TableColumn>CODE</TableColumn>
-            <TableColumn>ADMIN</TableColumn>
-            <TableColumn>EMPLOYEES</TableColumn>
-            <TableColumn>REGISTERED</TableColumn>
-            <TableColumn>STATUS</TableColumn>
+            <TableColumn>{t('plat.col.company')}</TableColumn>
+            <TableColumn>{t('plat.col.code')}</TableColumn>
+            <TableColumn>{t('plat.col.admin')}</TableColumn>
+            <TableColumn>{t('plat.col.employees')}</TableColumn>
+            <TableColumn>{t('plat.col.registered')}</TableColumn>
+            <TableColumn>{t('plat.col.status')}</TableColumn>
             <TableColumn align="end"> </TableColumn>
           </TableHeader>
           <TableBody
             isLoading={loading}
-            emptyContent={
-              loading
-                ? ' '
-                : tab === 'PENDING'
-                ? 'No companies are waiting for approval.'
-                : 'No companies.'
-            }
+            emptyContent={loading ? ' ' : emptyText}
           >
             {visible.map((c) => (
               <TableRow key={c.id}>
-                <TableCell>
-                  <div className="font-medium">{c.name}</div>
-                  <div className="text-xs text-gray-500">
-                    {[c.contactPhone, c.address].filter(Boolean).join(' · ') ||
-                      c.id}
-                  </div>
-                </TableCell>
+                <TableCell>{nameCell(c)}</TableCell>
                 <TableCell className="font-mono text-xs">{c.code}</TableCell>
                 <TableCell>
                   <div>{c.adminName || '-'}</div>
@@ -253,109 +440,11 @@ export default function CompaniesPage() {
                   </div>
                 </TableCell>
                 <TableCell>{c.employeeCount}</TableCell>
-                <TableCell>{fmt(c.createdAt)}</TableCell>
-                <TableCell>
-                  <StatusPill kind="company" status={c.status} />
-                  {c.reason && (
-                    <div
-                      className="mt-1 max-w-[180px] truncate text-xs text-gray-500"
-                      title={c.reason}
-                    >
-                      {c.reason}
-                    </div>
-                  )}
+                <TableCell className="whitespace-nowrap">
+                  {fmt(c.createdAt)}
                 </TableCell>
-                <TableCell>
-                  <div className="flex justify-end gap-1">
-                    {(c.status === 'PENDING' || c.status === 'REJECTED') && (
-                      <Button
-                        size="sm"
-                        color="success"
-                        variant="flat"
-                        isDisabled={busy}
-                        onPress={() =>
-                          act(() => approveCompany(c.id), `${c.name} approved`)
-                        }
-                      >
-                        Approve
-                      </Button>
-                    )}
-                    {c.status === 'PENDING' && (
-                      <Button
-                        size="sm"
-                        color="danger"
-                        variant="light"
-                        isDisabled={busy}
-                        onPress={() => {
-                          setReason('');
-                          setReasonFor({ company: c, action: 'reject' });
-                        }}
-                      >
-                        Reject
-                      </Button>
-                    )}
-                    {c.status === 'ACTIVE' && (
-                      <Button
-                        size="sm"
-                        color="danger"
-                        variant="light"
-                        isDisabled={busy}
-                        onPress={() => {
-                          setReason('');
-                          setReasonFor({ company: c, action: 'suspend' });
-                        }}
-                      >
-                        Suspend
-                      </Button>
-                    )}
-                    {c.status === 'SUSPENDED' && (
-                      <Button
-                        size="sm"
-                        color="primary"
-                        variant="flat"
-                        isDisabled={busy}
-                        onPress={() =>
-                          act(
-                            () => reactivateCompany(c.id),
-                            `${c.name} reactivated`
-                          )
-                        }
-                      >
-                        Reactivate
-                      </Button>
-                    )}
-                    {c.status === 'ACTIVE' && c.adminId && (
-                      <Button
-                        size="sm"
-                        variant="light"
-                        isDisabled={busy}
-                        onPress={async () =>
-                          (await confirmAction(
-                            `Email a temporary password to ${
-                              c.adminName || c.adminId
-                            }?`,
-                            { danger: false }
-                          )) &&
-                          act(
-                            () => resetCompanyUserPassword(c.id, c.adminId!),
-                            'Temporary password emailed'
-                          )
-                        }
-                      >
-                        Reset admin password
-                      </Button>
-                    )}
-                    <Button
-                      isIconOnly
-                      size="sm"
-                      variant="light"
-                      aria-label="Edit"
-                      onPress={() => openEdit(c)}
-                    >
-                      <Edit2 size="16" color="#596AF4" />
-                    </Button>
-                  </div>
-                </TableCell>
+                <TableCell>{statusCell(c)}</TableCell>
+                <TableCell>{actions(c)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -363,12 +452,18 @@ export default function CompaniesPage() {
       )}
 
       <div className="mt-10">
-        <h2 className="text-lg font-semibold">Platform admins</h2>
-        <p className="mb-3 text-sm text-gray-500">
-          People who can manage every company. Add someone by their company and
-          login ID; there is always at least one.
-        </p>
-        <PlatformAdmins companies={companies} />
+        <h2 className="text-lg font-semibold">{t('plat.recentTitle')}</h2>
+        <p className="mb-3 text-sm text-gray-500">{t('plat.recentHelp')}</p>
+        <PlatformActivityList limit={20} version={version} showCompany />
+      </div>
+
+      <div className="mt-10">
+        <h2 className="text-lg font-semibold">{t('plat.admins.title')}</h2>
+        <p className="mb-3 text-sm text-gray-500">{t('plat.admins.help')}</p>
+        <PlatformAdmins
+          companies={companies}
+          onChange={() => setVersion((v) => v + 1)}
+        />
       </div>
 
       {/* Edit company */}
@@ -376,23 +471,27 @@ export default function CompaniesPage() {
         isOpen={!!editing}
         onOpenChange={(o) => !o && setEditing(null)}
         size="lg"
+        placement="center"
+        scrollBehavior="inside"
       >
         <ModalContent>
           {(onClose) => (
             <>
-              <ModalHeader>Edit {editing?.name}</ModalHeader>
+              <ModalHeader>
+                {t('plat.editTitle', { name: editing?.name || '' })}
+              </ModalHeader>
               <ModalBody>
                 <Input
                   isRequired
-                  label="Company name"
+                  label={t('plat.name')}
                   value={form.name}
                   onChange={(e) =>
                     setForm((f) => ({ ...f, name: e.target.value }))
                   }
                 />
                 <Input
-                  label="Company code"
-                  description="Employees use it to sign up. Changing it stops the old code from working."
+                  label={t('plat.code')}
+                  description={t('plat.codeHelp')}
                   value={form.code}
                   onChange={(e) =>
                     setForm((f) => ({
@@ -403,7 +502,7 @@ export default function CompaniesPage() {
                 />
                 <Input
                   type="email"
-                  label="Contact email"
+                  label={t('plat.email')}
                   value={form.contactEmail}
                   onChange={(e) =>
                     setForm((f) => ({ ...f, contactEmail: e.target.value }))
@@ -411,14 +510,14 @@ export default function CompaniesPage() {
                 />
                 <Input
                   type="tel"
-                  label="Contact phone"
+                  label={t('plat.phone')}
                   value={form.contactPhone}
                   onChange={(e) =>
                     setForm((f) => ({ ...f, contactPhone: e.target.value }))
                   }
                 />
                 <Input
-                  label="Address"
+                  label={t('plat.address')}
                   value={form.address}
                   onChange={(e) =>
                     setForm((f) => ({ ...f, address: e.target.value }))
@@ -427,7 +526,7 @@ export default function CompaniesPage() {
               </ModalBody>
               <ModalFooter>
                 <Button variant="light" onPress={onClose}>
-                  Cancel
+                  {t('plat.cancel')}
                 </Button>
                 <Button
                   color="primary"
@@ -438,13 +537,13 @@ export default function CompaniesPage() {
                       editing &&
                       (await act(
                         () => updateCompany(editing.id, form),
-                        'Company updated'
+                        t('plat.updated')
                       ))
                     )
                       setEditing(null);
                   }}
                 >
-                  Save
+                  {t('plat.save')}
                 </Button>
               </ModalFooter>
             </>
@@ -456,49 +555,182 @@ export default function CompaniesPage() {
       <Modal
         isOpen={!!reasonFor}
         onOpenChange={(o) => !o && setReasonFor(null)}
+        placement="center"
       >
         <ModalContent>
           {(onClose) => (
             <>
               <ModalHeader>
-                {reasonFor?.action === 'reject' ? 'Reject' : 'Suspend'}{' '}
-                {reasonFor?.company.name}
+                {t(
+                  reasonFor?.action === 'reject'
+                    ? 'plat.rejectTitle'
+                    : 'plat.suspendTitle',
+                  { name: reasonFor?.company.name || '' }
+                )}
               </ModalHeader>
               <ModalBody>
-                <p className="text-sm text-gray-600">
+                <p className="text-sm text-gray-600 dark:text-gray-300">
                   {reasonFor?.action === 'reject'
-                    ? 'The company admin is emailed that the registration was not approved.'
-                    : 'Nobody in this company can sign in until you reactivate it. The admin is emailed.'}
+                    ? t('plat.rejectHelp')
+                    : t('plat.suspendHelp')}
                 </p>
                 <Textarea
-                  label="Reason (included in the email)"
+                  isRequired
+                  label={t('plat.reason')}
+                  description={t('plat.reasonHelp')}
                   value={reason}
+                  maxLength={1000}
+                  validationBehavior="aria"
+                  isInvalid={reasonTried && !reason.trim()}
+                  errorMessage={t('plat.reasonNeeded')}
                   onChange={(e) => setReason(e.target.value)}
                 />
               </ModalBody>
               <ModalFooter>
                 <Button variant="light" onPress={onClose}>
-                  Cancel
+                  {t('plat.cancel')}
                 </Button>
                 <Button
                   color="danger"
                   isLoading={busy}
                   onPress={async () => {
                     if (!reasonFor) return;
+                    if (!reason.trim()) return setReasonTried(true);
                     const { company, action } = reasonFor;
                     const ok = await act(
                       () =>
                         action === 'reject'
-                          ? rejectCompany(company.id, reason)
-                          : suspendCompany(company.id, reason),
-                      `${company.name} ${
-                        action === 'reject' ? 'rejected' : 'suspended'
-                      }`
+                          ? rejectCompany(company.id, reason.trim())
+                          : suspendCompany(company.id, reason.trim()),
+                      t(
+                        action === 'reject'
+                          ? 'plat.rejected'
+                          : 'plat.suspended',
+                        { name: company.name }
+                      )
                     );
                     if (ok) setReasonFor(null);
                   }}
                 >
-                  {reasonFor?.action === 'reject' ? 'Reject' : 'Suspend'}
+                  {reasonFor?.action === 'reject'
+                    ? t('plat.reject')
+                    : t('plat.suspend')}
+                </Button>
+              </ModalFooter>
+            </>
+          )}
+        </ModalContent>
+      </Modal>
+
+      {/* Reset an HR admin's password: choose who, and why */}
+      <Modal
+        isOpen={!!resetFor}
+        onOpenChange={(o) => !o && setResetFor(null)}
+        placement="center"
+      >
+        <ModalContent>
+          {(onClose) => (
+            <>
+              <ModalHeader>{t('plat.resetTitle')}</ModalHeader>
+              <ModalBody>
+                <p className="text-sm text-gray-600 dark:text-gray-300">
+                  {t('plat.resetHelp')}
+                </p>
+                {resetAdmins.length === 0 ? (
+                  <p className="text-sm text-gray-500">{t('plat.resetNone')}</p>
+                ) : (
+                  <RadioGroup
+                    label={t('plat.resetWho')}
+                    value={resetUser}
+                    onValueChange={setResetUser}
+                  >
+                    {resetAdmins.map((a) => (
+                      <Radio
+                        key={a.userId}
+                        value={a.userId}
+                        isDisabled={!a.email}
+                        description={a.email || t('plat.resetNoEmail')}
+                      >
+                        {a.fullName || a.userId}{' '}
+                        <span className="font-mono text-xs text-gray-500">
+                          {a.userId}
+                        </span>
+                      </Radio>
+                    ))}
+                  </RadioGroup>
+                )}
+                <Textarea
+                  isRequired
+                  label={t('plat.reason')}
+                  description={t('plat.reasonHelp')}
+                  value={resetReason}
+                  maxLength={1000}
+                  validationBehavior="aria"
+                  isInvalid={resetTried && !resetReason.trim()}
+                  errorMessage={t('plat.reasonNeeded')}
+                  onChange={(e) => setResetReason(e.target.value)}
+                />
+              </ModalBody>
+              <ModalFooter>
+                <Button variant="light" onPress={onClose}>
+                  {t('plat.cancel')}
+                </Button>
+                <Button
+                  color="primary"
+                  isLoading={busy}
+                  isDisabled={!resetUser}
+                  onPress={async () => {
+                    if (!resetFor || !resetUser) return;
+                    if (!resetReason.trim()) return setResetTried(true);
+                    const who =
+                      resetAdmins.find((a) => a.userId === resetUser)
+                        ?.fullName || resetUser;
+                    const ok = await act(
+                      () =>
+                        resetCompanyUserPassword(
+                          resetFor.id,
+                          resetUser,
+                          resetReason.trim()
+                        ),
+                      t('plat.resetDone', { name: who })
+                    );
+                    if (ok) setResetFor(null);
+                  }}
+                >
+                  {t('plat.resetSend')}
+                </Button>
+              </ModalFooter>
+            </>
+          )}
+        </ModalContent>
+      </Modal>
+
+      {/* One company's activity */}
+      <Modal
+        isOpen={!!activityFor}
+        onOpenChange={(o) => !o && setActivityFor(null)}
+        size="2xl"
+        placement="center"
+        scrollBehavior="inside"
+      >
+        <ModalContent>
+          {(onClose) => (
+            <>
+              <ModalHeader>
+                {t('plat.activityTitle', { name: activityFor?.name || '' })}
+              </ModalHeader>
+              <ModalBody>
+                {activityFor && (
+                  <PlatformActivityList
+                    orgId={activityFor.id}
+                    limit={200}
+                    version={version}
+                  />
+                )}
+              </ModalBody>
+              <ModalFooter>
+                <Button variant="light" onPress={onClose}>
+                  {t('plat.close')}
                 </Button>
               </ModalFooter>
             </>

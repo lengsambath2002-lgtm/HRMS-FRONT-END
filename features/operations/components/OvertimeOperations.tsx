@@ -1,6 +1,5 @@
 'use client';
 import React, { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
 import { Button, Select, SelectItem } from '@nextui-org/react';
 import toast from 'react-hot-toast';
 import {
@@ -9,6 +8,7 @@ import {
   Briefcase,
   CalendarEdit,
   DocumentDownload,
+  MoneyRecive,
   Profile2User,
   Timer1,
   TimerPause
@@ -36,6 +36,7 @@ import {
 } from '@/features/operations/components/controls';
 import MonthWorkingDaysView from '@/features/schedule/components/MonthWorkingDaysView';
 import OvertimeBalancesView from '@/features/overtime/components/OvertimeBalancesView';
+import OvertimePayroll from '@/features/salary/components/OvertimePayroll';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 
 const TABS: OpsTab[] = [
@@ -68,6 +69,14 @@ const TABS: OpsTab[] = [
     icon: Book1,
     permission: 'overtime.policy',
     color: '#DB2777'
+  },
+  {
+    key: 'payroll',
+    icon: MoneyRecive,
+    // /admin/salary-import is for HR admins only: no company role carries this key, so OpsShell
+    // shows the tab to HR admins alone (it always opens every tab for them).
+    permission: 'hr.admin.only',
+    color: '#16A34A'
   }
 ];
 
@@ -113,6 +122,8 @@ export function OvertimeOperations({
         render={(tab, access) =>
           tab === 'policy'
             ? { content: <RulePolicy area="overtime" /> }
+            : tab === 'payroll'
+            ? { content: <OvertimePayroll /> }
             : tab === 'jobtypes'
             ? {
                 toolbar: (
@@ -247,16 +258,20 @@ export function OvertimeOperations({
                       addModalOpen={wdAdd}
                       onAddModalOpenChange={setWdAdd}
                     />
-                    <p className="mt-3 flex items-center gap-2 px-1 text-xs text-gray-500">
-                      <DocumentDownload size={14} color="currentColor" />
-                      {t('otops.reportHint')}{' '}
-                      <Link
-                        href="/admin/otms"
-                        className="font-medium text-indigo-600 hover:underline"
-                      >
-                        {t('nav.otms')}
-                      </Link>
-                    </p>
+                    {/* the payroll report moved to this page's own payroll tab (HR admins) */}
+                    {access.can('hr.admin.only') && (
+                      <p className="mt-3 flex items-center gap-2 px-1 text-xs text-gray-500">
+                        <DocumentDownload size={14} color="currentColor" />
+                        {t('otops.reportHint')}{' '}
+                        <button
+                          type="button"
+                          onClick={() => access.go('payroll')}
+                          className="font-medium text-indigo-600 hover:underline"
+                        >
+                          {t('otops.tab.payroll')}
+                        </button>
+                      </p>
+                    )}
                   </>
                 )
               }

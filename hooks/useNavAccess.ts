@@ -12,9 +12,6 @@ export const MANAGED_LABELS = [
   'attms',
   'employees',
   'organization',
-  'ums',
-  'roles',
-  'devicems',
   'snp',
   'companies'
 ];

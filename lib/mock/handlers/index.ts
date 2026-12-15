@@ -7,3 +7,4 @@ import './org';
 import './admin';
 import './notifications';
 import './misc';
+import './merged';

@@ -375,13 +375,23 @@ route('DELETE', '/v1/policies/:id', ({ params, userId }) => {
 // ================================================================ files
 
 route('POST', '/files/upload', async ({ body }) => {
-  const file = body?.file;
-  if (!file) return fail(400, 'File is empty or not provided');
-  const row = await storeUpload(file);
-  return ok(
-    { filename: row.filename, url: row.url },
-    'File uploaded successfully'
-  );
+  // one file in "file" → { filename }; several in repeated "files" parts → [{ filename }, ...]
+  const many = body?.files
+    ? Array.isArray(body.files)
+      ? body.files
+      : [body.files]
+    : [];
+  const all = [...(body?.file ? [body.file] : []), ...many];
+  if (!all.length) return fail(400, 'File is empty or not provided');
+  if (all.length > 20) return fail(400, 'Upload at most 20 files at a time');
+  if (all.some((f: any) => !f || (typeof f.size === 'number' && !f.size)))
+    return fail(400, 'File is empty or not provided');
+  const rows = [];
+  for (const f of all) rows.push(await storeUpload(f));
+  const out = rows.map((row) => ({ filename: row.filename, url: row.url }));
+  return many.length
+    ? ok(out, `${out.length} files uploaded successfully`)
+    : ok(out[0], 'File uploaded successfully');
 });
 route('GET', '/files/list', () =>
   files().map((f) => ({

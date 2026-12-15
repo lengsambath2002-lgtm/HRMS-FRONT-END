@@ -1,5 +1,4 @@
 import { API_URL } from '@/lib/api/ihttp';
-import { showToast } from '@/features/leave/api/leaveManage';
 import { MOCK_MODE, mockFetch } from '@/lib/mock';
 
 // Demo mode answers file calls from lib/mock instead of the network.
@@ -39,11 +38,7 @@ export const uploadSalaryFile = async (
     }
     return data;
   } catch (error: any) {
-    const errorMessage =
-      error?.response?.data?.message ||
-      error?.message ||
-      'Failed to upload salary file';
-    showToast(`Error: ${errorMessage}`);
+    // no toast here: the payroll screen shows the error inline (OvertimePayroll)
     throw error;
   }
 };

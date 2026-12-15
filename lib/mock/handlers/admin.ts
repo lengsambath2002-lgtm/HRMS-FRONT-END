@@ -46,7 +46,6 @@ const PERMISSION_LABELS: Record<string, string> = {
   'jobs.manage': 'Job levels, career grades & positions',
   'workflows.manage': 'Approval workflows & delegations',
   'roles.manage': 'Roles & permissions',
-  'devices.manage': 'Device approvals',
   'holidays.manage': 'Holidays & company events (calendar)',
   'policies.manage': 'Company policies (write & publish)',
   'settings.manage': 'Company settings (profile, sign-in)'
@@ -793,6 +792,7 @@ route('POST', '/admin/user_management/sync', () =>
   ok(null, 'Users are up to date.')
 );
 route('GET', '/admin/user_management/getAllContract', () => contracts());
+route('GET', '/admin/user_management/contracts', () => contracts());
 route('GET', '/admin/user_management/get/all/user/role/:role', ({ params }) =>
   ok(
     activeUsers()
@@ -1774,8 +1774,18 @@ function demoCompany(): Company {
     employeeCount: people().filter((p) => p.activeStatus !== 'N').length,
     adminId: hr?.loginId ?? null,
     adminName: hr?.fullName ?? null,
-    adminEmail: hr?.email ?? null
-  };
+    adminEmail: hr?.email ?? null,
+    // the demo platform admin works in the demo company
+    mine: true,
+    admins: people()
+      .filter((p) => p.baseRole === 'HR_ADMIN')
+      .map((p) => ({
+        userId: p.loginId,
+        fullName: p.fullName,
+        email: p.email,
+        active: p.activeStatus !== 'N'
+      }))
+  } as Company;
 }
 const allCompanies = () => [demoCompany(), ...companies()];
 const platformOnly = (userId: string | null) =>
@@ -1898,17 +1908,62 @@ route(
 route(
   'POST',
   '/platform/companies/:orgId/users/:userId/reset-password',
-  ({ params, userId }) => {
+  ({ params, body, userId }) => {
     const denied = platformOnly(userId);
     if (denied) return denied;
+    if (!String(body?.reason ?? '').trim())
+      return fail(400, 'Give a reason. It is kept in the record.');
     if (params.orgId === COMPANY.id) {
       const p = personByLogin(params.userId);
       if (!p) return fail(404, 'User not found.');
       setAccount(p.loginId, { locked: false, failedCount: 0 });
     }
-    return ok(tempPassword(params.userId), 'Temporary password issued.');
+    activityLog().unshift({
+      id: nextId(activityLog()),
+      orgId: params.orgId,
+      companyName:
+        allCompanies().find((c) => c.id === params.orgId)?.name ?? params.orgId,
+      action: 'RESET_PASSWORD',
+      actorUserId: userId ?? '',
+      actorName: me(userId).fullName,
+      targetUserId: params.userId,
+      reason: String(body.reason).trim(),
+      createdAt: nowIso()
+    });
+    save('platformActivity');
+    // only the user sees the temporary password (by email)
+    return ok(
+      { userId: params.userId, emailSent: true },
+      'A temporary password was emailed.'
+    );
   }
 );
+
+/** What platform admins did (demo: password resets only). */
+const activityLog = () => table<any>('platformActivity', () => []);
+route('GET', '/platform/activity', ({ query, userId }) => {
+  const denied = platformOnly(userId);
+  if (denied) return denied;
+  const orgId = query.orgId;
+  return activityLog().filter((a: any) => !orgId || a.orgId === orgId);
+});
+route('GET', '/platform/admins/lookup', ({ query, userId }) => {
+  const denied = platformOnly(userId);
+  if (denied) return denied;
+  const p = personByLogin(query.userId ?? '');
+  if (!p || query.orgId !== ORG_ID)
+    return fail(404, 'No account with this login ID in that company.');
+  return {
+    userId: p.loginId,
+    orgId: ORG_ID,
+    companyName: COMPANY.name,
+    fullName: p.fullName,
+    email: p.email,
+    me: p.loginId === userId,
+    active: p.activeStatus !== 'N',
+    platformAdmin: !!p.platformAdmin
+  };
+});
 
 const platformAdmins = () =>
   table<

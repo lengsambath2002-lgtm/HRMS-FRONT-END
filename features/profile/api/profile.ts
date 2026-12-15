@@ -47,9 +47,6 @@ export const withdrawProfileChange = (id: number) =>
 export const listProfileChanges = (status = 'PENDING') =>
   ihttps.get('admin/profile-changes', { params: { status } });
 
-export const profileChangesPending = () =>
-  ihttps.get('admin/profile-changes/pending-count');
-
 export const approveProfileChange = (id: number, note?: string) =>
   ihttps.post(`admin/profile-changes/${id}/approve`, { note });
 

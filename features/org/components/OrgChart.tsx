@@ -4,6 +4,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState
@@ -58,6 +59,12 @@ const CHART_CSS = `
           left: 50%;
           height: 24px;
           border-left: 2px solid #d1d5db;
+        }
+        .org-chart ul.oc-children.oc-top {
+          padding-top: 0;
+        }
+        .org-chart ul.oc-children.oc-top::before {
+          display: none;
         }
         .org-chart li.oc-node {
           list-style: none;
@@ -152,13 +159,19 @@ export default function OrgChart({
     const natural =
       inner.getBoundingClientRect().width / (zoomRef.current || 1);
     const room = view.clientWidth - 48; // p-6 on both sides
-    const z = Math.max(0.75, Math.min(1, room / natural));
+    const z = Math.max(0.5, Math.min(1, room / natural));
+    centre.current = true;
     setZoom(Math.round(z * 100) / 100);
-    requestAnimationFrame(() => {
-      view.scrollLeft = (view.scrollWidth - view.clientWidth) / 2;
-      view.scrollTop = 0;
-    });
   }, []);
+  // centre once the chart is drawn at its new zoom (not before, or it centres the old width)
+  const centre = useRef(false);
+  useLayoutEffect(() => {
+    const view = viewRef.current;
+    if (!centre.current || !view) return;
+    centre.current = false;
+    view.scrollLeft = (view.scrollWidth - view.clientWidth) / 2;
+    view.scrollTop = 0;
+  });
   useEffect(() => {
     if (!chart || fitted.current || chart.units.length === 0) return;
     fitted.current = true;
@@ -320,6 +333,11 @@ export default function OrgChart({
     }
   };
 
+  // one top unit that is the company or group itself: no second company box above it
+  const topIsCompany =
+    chart?.units.length === 1 &&
+    (chart.units[0].type === 'COMPANY' || chart.units[0].type === 'GROUP');
+
   const draggedUnit = dragging?.startsWith('unit:')
     ? index.unit.get(Number(dragging.split(':')[1]))
     : null;
@@ -429,8 +447,9 @@ export default function OrgChart({
             ) : (
               <div ref={chartRef} style={{ zoom }} className="mx-auto w-max">
                 <div className="org-chart flex flex-col items-center">
-                  <CompanyRoot name={chart.company.name} />
-                  <ul className="oc-children">
+                  {/* the company box, unless the top unit already is the company */}
+                  {!topIsCompany && <CompanyRoot name={chart.company.name} />}
+                  <ul className={`oc-children ${topIsCompany ? 'oc-top' : ''}`}>
                     {chart.units.map((u) => (
                       <Branch
                         key={u.id}
@@ -496,6 +515,17 @@ function useDropLook(id: string) {
       </span>
     ) : null
   };
+}
+
+const totals = new WeakMap<ChartNode, number>();
+/** People in a unit and all its sub-units. */
+export function totalPeople(n: ChartNode): number {
+  const known = totals.get(n);
+  if (known != null) return known;
+  const sum =
+    (n.memberCount || 0) + n.children.reduce((a, k) => a + totalPeople(k), 0);
+  totals.set(n, sum);
+  return sum;
 }
 
 function CompanyRoot({ name }: { name: string }) {
@@ -576,7 +606,8 @@ function Branch({
           <div className="flex items-center justify-between gap-2">
             <UnitTypeBadge type={node.type} label={node.typeLabel} />
             <span className="text-[11px] text-gray-400">
-              {t('org.ppl', { n: node.memberCount })}
+              {/* everyone in the unit and its sub-units */}
+              {t('org.ppl', { n: totalPeople(node) })}
             </span>
           </div>
           <p

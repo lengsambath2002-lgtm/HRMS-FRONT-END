@@ -25,15 +25,11 @@ import EventDialog from '@/features/calendar/components/EventDialog';
 import {
   calendarDirectory,
   CalendarEvent,
-  calendarEvents,
+  calendarOverview,
   Directory,
   EVENT_COLORS
 } from '@/features/calendar/api/calendar';
-import {
-  getAllHolidays,
-  syncPublicHoliday
-} from '@/features/calendar/api/publicHoliday';
-import { calendarOfDepartment } from '@/features/leave/api/leave';
+import { syncPublicHoliday } from '@/features/calendar/api/publicHoliday';
 import { errorMessage } from '@/features/employees/api/management';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { formatDate } from '@/lib/i18n/tableKm';
@@ -90,6 +86,15 @@ export default function CalendarPage() {
   const [syncYear, setSyncYear] = useState(String(new Date().getFullYear()));
   const [syncing, setSyncing] = useState(false);
 
+  // ?date=yyyy-MM-dd (or ?start=) opens the month of that day, e.g. from the announcements list.
+  // Read once on mount from the URL, so the page needs no Suspense boundary for useSearchParams.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const v = q.get('date') || q.get('start') || '';
+    const m = /^(\d{4})-(\d{2})(?:-\d{2})?$/.exec(v);
+    if (m) setMonth(new Date(Number(m[1]), Number(m[2]) - 1, 1));
+  }, []);
+
   // 6 weeks starting on the Monday on or before the 1st
   const days = useMemo(() => {
     const start = new Date(month);
@@ -102,11 +107,6 @@ export default function CalendarPage() {
   }, [month]);
   const from = ymd(days[0]);
   const lastShown = ymd(days[41]);
-  const to = (() => {
-    const d = new Date(days[41]);
-    d.setDate(d.getDate() + 1);
-    return ymd(d);
-  })();
 
   useEffect(() => {
     calendarDirectory()
@@ -116,14 +116,22 @@ export default function CalendarPage() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const [ev, hol, leave] = await Promise.allSettled([
-      calendarEvents(from, to),
-      getAllHolidays(from, lastShown),
-      calendarOfDepartment({ startDate: from, endDate: lastShown })
-    ]);
+    // events, holidays and team leave of the shown weeks in one GET /v1/calendar (from and
+    // lastShown inclusive); a part that failed on the server is null
+    let parts: {
+      events: CalendarEvent[] | null;
+      holidays: any[] | null;
+      teamLeave: any[] | null;
+    } | null = null;
+    let failure: unknown = null;
+    try {
+      parts = (await calendarOverview(from, lastShown)).data?.payload ?? null;
+    } catch (e) {
+      failure = e;
+    }
     const out: Item[] = [];
-    if (ev.status === 'fulfilled') {
-      for (const e of (ev.value.data?.payload || []) as CalendarEvent[]) {
+    if (parts?.events) {
+      for (const e of parts.events) {
         out.push({
           key: `e${e.id}`,
           layer: e.type,
@@ -136,10 +144,10 @@ export default function CalendarPage() {
         });
       }
     } else {
-      toast.error(errorMessage(ev.reason, t('cal.loadFailed')));
+      toast.error(errorMessage(failure, t('cal.loadFailed')));
     }
-    if (hol.status === 'fulfilled') {
-      for (const h of (hol.value.data?.payload || []) as any[]) {
+    if (parts?.holidays) {
+      for (const h of parts.holidays) {
         const date = String(h.date ?? h.start_date ?? '').slice(0, 10);
         if (!date) continue;
         out.push({
@@ -153,8 +161,8 @@ export default function CalendarPage() {
         });
       }
     }
-    if (leave.status === 'fulfilled') {
-      for (const l of (leave.value.data?.payload || []) as any[]) {
+    if (parts?.teamLeave) {
+      for (const l of parts.teamLeave) {
         if (!l?.startDate) continue;
         out.push({
           key: `l${l.id ?? `${l.user?.id}-${l.startDate}`}`,
@@ -177,7 +185,7 @@ export default function CalendarPage() {
     );
     setItems(out);
     setLoading(false);
-  }, [from, to, lastShown, t]);
+  }, [from, lastShown, t]);
 
   useEffect(() => {
     load();
@@ -418,87 +426,121 @@ export default function CalendarPage() {
               </div>
             ))}
           </div>
-          <div className="grid grid-cols-7">
-            {days.map((d, idx) => {
-              const key = ymd(d);
-              const inMonth = d.getMonth() === month.getMonth();
-              const weekend = d.getDay() === 0 || d.getDay() === 6;
-              const list = onDay(key);
-              const holiday = list.some((i) => i.layer === 'HOLIDAY');
-              return (
-                <div
-                  key={key}
-                  className={`group relative min-h-[112px] border-gray-100 p-1.5 dark:border-gray-800 ${
-                    idx % 7 ? 'border-l' : ''
-                  } ${idx >= 7 ? 'border-t' : ''} ${
-                    holiday
-                      ? 'bg-red-50/40 dark:bg-red-500/5'
-                      : weekend
-                      ? 'bg-gray-50/70 dark:bg-gray-800/30'
-                      : ''
-                  }`}
-                >
-                  <div className="mb-1 flex items-center justify-between">
-                    <span
-                      className={`flex h-6 min-w-[24px] items-center justify-center rounded-full px-1 text-xs ${
-                        key === today
-                          ? 'bg-indigo-600 font-semibold text-white'
-                          : inMonth
-                          ? 'text-gray-700 dark:text-gray-200'
-                          : 'text-gray-300 dark:text-gray-600'
+          {Array.from({ length: 6 }, (_, w) => {
+            const week = days.slice(w * 7, w * 7 + 7);
+            const keys = week.map(ymd);
+            const { bars, hidden } = layoutWeek(visible, keys);
+            return (
+              <div
+                key={keys[0]}
+                className={`relative grid grid-cols-7 ${
+                  w ? 'border-t border-gray-100 dark:border-gray-800' : ''
+                }`}
+              >
+                {week.map((d, c) => {
+                  const idx = w * 7 + c;
+                  const key = keys[c];
+                  const inMonth = d.getMonth() === month.getMonth();
+                  const weekend = d.getDay() === 0 || d.getDay() === 6;
+                  const list = onDay(key);
+                  const holiday = list.some((i) => i.layer === 'HOLIDAY');
+                  return (
+                    <div
+                      key={key}
+                      className={`group relative min-h-[124px] border-gray-100 p-1.5 dark:border-gray-800 ${
+                        idx % 7 ? 'border-l' : ''
+                      } ${
+                        holiday
+                          ? 'bg-red-50/40 dark:bg-red-500/5'
+                          : weekend
+                          ? 'bg-gray-50/70 dark:bg-gray-800/30'
+                          : ''
                       }`}
                     >
-                      {d.getDate()}
-                    </span>
+                      <div className="mb-1 flex items-center justify-between">
+                        <span
+                          className={`flex h-6 min-w-[24px] items-center justify-center rounded-full px-1 text-xs ${
+                            key === today
+                              ? 'bg-indigo-600 font-semibold text-white'
+                              : inMonth
+                              ? 'text-gray-700 dark:text-gray-200'
+                              : 'text-gray-300 dark:text-gray-600'
+                          }`}
+                        >
+                          {d.getDate()}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={t('cal.addOn', { date: key })}
+                          onClick={() =>
+                            setDialog({ open: true, event: null, day: key })
+                          }
+                          className="rounded p-0.5 text-gray-400 opacity-0 transition hover:bg-gray-100 hover:text-indigo-600 focus:opacity-100 group-hover:opacity-100 dark:hover:bg-gray-800"
+                        >
+                          <Add size={14} color="currentColor" />
+                        </button>
+                      </div>
+                      {/* events still loading: a placeholder bar on some days */}
+                      {loading && list.length === 0 && idx % 3 === 1 && (
+                        <Skeleton className="h-5 w-4/5 rounded" />
+                      )}
+                    </div>
+                  );
+                })}
+                {/* items as bars over the week: one bar from the first to the last day */}
+                <div className="pointer-events-none absolute inset-x-0 top-[34px] grid grid-cols-7 gap-y-0.5">
+                  {bars.map((b) => (
                     <button
+                      key={b.item.key}
                       type="button"
-                      aria-label={t('cal.addOn', { date: key })}
-                      onClick={() =>
-                        setDialog({ open: true, event: null, day: key })
-                      }
-                      className="rounded p-0.5 text-gray-400 opacity-0 transition hover:bg-gray-100 hover:text-indigo-600 focus:opacity-100 group-hover:opacity-100 dark:hover:bg-gray-800"
+                      onClick={() => open(b.item)}
+                      title={[b.item.title, b.item.sub]
+                        .filter(Boolean)
+                        .join(' — ')}
+                      className={`pointer-events-auto flex min-w-0 items-center gap-1 px-1.5 py-0.5 text-left text-[11px] font-medium ${
+                        b.fromPrev ? 'rounded-l-none' : 'ml-1.5 rounded-l'
+                      } ${b.toNext ? 'rounded-r-none' : 'mr-1.5 rounded-r'} ${
+                        b.item.event
+                          ? 'cursor-pointer hover:brightness-95'
+                          : 'cursor-default'
+                      }`}
+                      style={{
+                        gridColumn: `${b.start + 1} / ${b.end + 2}`,
+                        gridRow: b.lane + 1,
+                        background: b.item.color.bg,
+                        color: b.item.color.fg
+                      }}
                     >
-                      <Add size={14} color="currentColor" />
+                      {b.item.time && (
+                        <span className="shrink-0 opacity-70">
+                          {b.item.time}
+                        </span>
+                      )}
+                      <span className="truncate">{b.item.title}</span>
                     </button>
-                  </div>
-                  <div className="space-y-0.5">
-                    {/* events still loading: a placeholder bar on some days */}
-                    {loading && list.length === 0 && idx % 3 === 1 && (
-                      <Skeleton className="h-5 w-4/5 rounded" />
-                    )}
-                    {list.slice(0, 3).map((i) => (
-                      <button
-                        key={i.key}
-                        type="button"
-                        onClick={() => open(i)}
-                        title={[i.title, i.sub].filter(Boolean).join(' — ')}
-                        className={`flex w-full items-center gap-1 truncate rounded px-1.5 py-0.5 text-left text-[11px] font-medium ${
-                          i.event
-                            ? 'cursor-pointer hover:brightness-95'
-                            : 'cursor-default'
-                        }`}
-                        style={{ background: i.color.bg, color: i.color.fg }}
-                      >
-                        {i.time && (
-                          <span className="shrink-0 opacity-70">{i.time}</span>
-                        )}
-                        <span className="truncate">{i.title}</span>
-                      </button>
-                    ))}
-                    {list.length > 3 && (
-                      <DayMore
-                        items={list}
-                        date={d}
-                        locale={locale}
-                        onOpen={open}
-                        label={t('cal.more', { n: list.length - 3 })}
-                      />
-                    )}
-                  </div>
+                  ))}
+                  {hidden.map(
+                    (n, c) =>
+                      n > 0 && (
+                        <div
+                          key={`more-${keys[c]}`}
+                          className="pointer-events-auto px-1.5"
+                          style={{ gridColumn: c + 1, gridRow: MAX_LANES + 1 }}
+                        >
+                          <DayMore
+                            items={onDay(keys[c])}
+                            date={week[c]}
+                            locale={locale}
+                            onOpen={open}
+                            label={t('cal.more', { n })}
+                          />
+                        </div>
+                      )
+                  )}
                 </div>
-              );
-            })}
-          </div>
+              </div>
+            );
+          })}
         </section>
       </div>
 
@@ -547,6 +589,51 @@ export default function CalendarPage() {
       </Modal>
     </div>
   );
+}
+
+/** Bars shown per day before the rest go into "+N more". */
+const MAX_LANES = 3;
+
+type Bar = {
+  item: Item;
+  /** first and last column (0 = Monday) of the bar in this week */
+  start: number;
+  end: number;
+  lane: number;
+  /** the item began before this week / goes on after it */
+  fromPrev: boolean;
+  toNext: boolean;
+};
+
+/**
+ * Lays one week's items out as bars: an item over several days is one bar, put in the first row
+ * (lane) that is free for all its days. Items that do not fit in MAX_LANES are counted per day.
+ */
+function layoutWeek(items: Item[], keys: string[]) {
+  const from = keys[0];
+  const to = keys[6];
+  const laneEnds: number[] = [];
+  const bars: Bar[] = [];
+  const hidden = Array(7).fill(0) as number[];
+  const segs = items
+    .filter((i) => i.first <= to && i.last >= from && i.first <= i.last)
+    .map((i) => ({
+      item: i,
+      start: i.first < from ? 0 : keys.indexOf(i.first),
+      end: i.last > to ? 6 : keys.indexOf(i.last),
+      fromPrev: i.first < from,
+      toNext: i.last > to
+    }))
+    // earlier first, then longer first; the sort is stable, so ties keep the items' order
+    .sort((a, b) => a.start - b.start || b.end - b.start - (a.end - a.start));
+  for (const s of segs) {
+    let lane = laneEnds.findIndex((e) => e < s.start);
+    if (lane < 0) lane = laneEnds.length;
+    laneEnds[lane] = s.end;
+    if (lane < MAX_LANES) bars.push({ ...s, lane });
+    else for (let c = s.start; c <= s.end; c++) hidden[c]++;
+  }
+  return { bars, hidden };
 }
 
 /** "+N more" that lists the whole day. */

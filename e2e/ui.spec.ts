@@ -26,8 +26,6 @@ test.describe('UI', () => {
       '/admin/otms',
       '/admin/attms',
       '/admin/employees',
-      '/admin/ums',
-      '/admin/devicems',
       '/admin/organization',
       '/admin/snp'
     ];
@@ -85,14 +83,21 @@ test.describe('UI', () => {
     await ctx.close();
   });
 
-  test('"+" on Summary opens the announcement form, even with no announcements', async ({
+  // the old "HR Announcements" card is now the Board card (posts are written on the Board page)
+  test('the Board card on Summary leads to the Board page', async ({
     page
   }) => {
     await open(page, '/');
-    await page.getByLabel('Create announcement').click();
-    await expect(
-      page.getByRole('dialog').getByText('Create announcement')
-    ).toBeVisible();
+    const card = page.locator('section').filter({
+      has: page.locator('h2', { hasText: /^Board$/ })
+    });
+    // the Summary cards re-render while they load, so retry the click until the page changes
+    await expect(async () => {
+      await card
+        .getByRole('link', { name: /View board/ })
+        .click({ timeout: 5000 });
+      await expect(page).toHaveURL(/\/board$/, { timeout: 3000 });
+    }).toPass({ timeout: 30000 });
   });
 
   test('calendar form: empty title shows an inline error and Escape keeps the form', async ({
@@ -252,7 +257,10 @@ test.describe('UI', () => {
     await page.addInitScript(() => localStorage.setItem('lang', 'km'));
     await open(page, '/');
     await expect(page.getByText('ច្បាប់ប្រចាំឆ្នាំ').first()).toBeVisible();
-    await expect(page.getByText('សេចក្ដីប្រកាសពី HR')).toBeVisible();
+    // the Board card's title
+    await expect(
+      page.locator('section h2', { hasText: 'ក្ដារព័ត៌មាន' })
+    ).toBeVisible();
     await open(page, '/summary/leave');
     await page
       .getByRole('button', { name: /ស្នើសុំច្បាប់/ })

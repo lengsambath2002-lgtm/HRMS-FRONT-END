@@ -19,6 +19,7 @@ const en = {
     all: 'All',
     noneWithStatus: 'Nothing with this status.',
     loadFailed: 'Could not load the list: {msg}',
+    retry: 'Try again',
     selectAll: 'Select all',
     status: {
       REQUEST: 'Waiting',
@@ -132,32 +133,9 @@ const en = {
       thisWeek: 'This week',
       thisMonth: 'This month',
       lastMonth: 'Last month',
+      thisYear: 'This year',
       custom: 'Choose dates'
     }
-  },
-  dev: {
-    subtitle:
-      'Phones employees use to sign in. Approve a new phone before it can check in.',
-    search: 'Search name, ID or phone',
-    device: 'Phone',
-    deviceId: 'Device ID',
-    requested: 'Added',
-    remove: 'Remove',
-    none: 'No phones have been registered yet.',
-    selectRow: 'Select the phone of {name}',
-    approveOne: 'Approve the phone of {name}',
-    rejectOne: 'Reject the phone of {name}',
-    removeOne: 'Remove the phone of {name}',
-    approved: 'Phone of {name} approved',
-    rejected: 'Phone request rejected',
-    removed: '{n} phone(s) removed',
-    rejectConfirm:
-      'Reject the phone of {name}? They will need to sign in again to ask once more.',
-    removeConfirm:
-      'Remove the phone of {name}? They will need approval again to use it.',
-    removeManyConfirm:
-      'Remove {n} phones? Their owners will need approval again.',
-    s: { PENDING: 'Waiting', ACTIVE: 'Approved', INACTIVE: 'Inactive' }
   },
   demo: {
     title: 'Demo mode',
@@ -212,7 +190,7 @@ const en = {
     sectionPreferences: 'Preferences',
     sectionMore: 'More',
     passwordAccount: 'Password and account',
-    logOutConfirm: 'Log out of CO-HR on this phone?',
+    logOutConfirm: 'Log out of E-HRMS on this phone?',
     contactTitle: 'Contact details',
     contactHint: 'You can change these yourself.',
     personalTitle: 'Personal details',
@@ -309,7 +287,7 @@ const en = {
       'Company set-up is done on a computer. On the phone you can still approve requests and see team attendance.',
     phoneTitle: 'Check in from the phone app',
     phoneBody:
-      'Checking in uses your phone and its location. Open the CO-HR app on your phone.',
+      'Checking in uses your phone and its location. Open the E-HRMS app on your phone.',
     checkInOnPhone: 'Check in with the phone app'
   },
   leaveAct: {
@@ -379,7 +357,7 @@ const en = {
   },
   signin: {
     title: 'Welcome back',
-    subtitle: 'Sign in to your CO-HR account',
+    subtitle: 'Sign in to your E-HRMS account',
     idOrEmail: 'ID or email',
     password: 'Password',
     rememberMe: 'Remember me',
@@ -405,9 +383,9 @@ const en = {
       'Opens your browser; you come back to the app after choosing your Google account.',
     googleAppTitle: 'Sign in with Google',
     googleAppText:
-      'Choose your Google account. You will then go back to the CO-HR app.',
+      'Choose your Google account. You will then go back to the E-HRMS app.',
     googleAppOff: 'Google sign-in for the mobile app is not set up.',
-    googleAppSent: 'Signed in with Google. Going back to the CO-HR app...',
+    googleAppSent: 'Signed in with Google. Going back to the E-HRMS app...',
     googleChooseTitle: 'Choose a company',
     googleChooseHint:
       '{email} is used in more than one company. Which one do you want to open?',
@@ -423,17 +401,25 @@ const en = {
     confirmPassword: 'Confirm password',
     saveNewPassword: 'Save new password',
     idRequired: 'Enter your ID or email.',
+    passwordRequired: 'Enter your password.',
     passwordChanged: 'Your password has been changed.',
     passwordReset: 'Your password has been reset.',
     otpSentTo: 'We sent a code to {email}.',
-    otpSent: 'We emailed you a code.'
+    otpSent: 'We emailed you a code.',
+    otpFailed: 'Could not send a code. Try again.',
+    secondStep:
+      'Platform admins also need a code. We emailed it to you: enter it to finish signing in.',
+    secondStepTo:
+      'Platform admins also need a code. We emailed it to {email}: enter it to finish signing in.',
+    otpSentGeneric:
+      'If this account exists, we sent a code to its email. No code? Ask HR to check your email address.'
   },
   signup: {
-    title: 'Get started with CO-HR',
+    title: 'Get started with E-HRMS',
     howStart: 'How do you want to start?',
     companyTitle: 'Register your company',
     companyText:
-      'For owners and HR. Create your company on CO-HR and become its HR admin. We review new companies before they go live.',
+      'For owners and HR. Create your company on E-HRMS and become its HR admin. We review new companies before they go live.',
     employeeTitle: 'Join your company',
     employeeText:
       'For employees. Enter the company code from your HR. HR approves your request and emails your password.',
@@ -550,6 +536,7 @@ const en = {
       overview: 'Overview',
       structure: 'Structure & people',
       chart: 'Org chart',
+      table: 'Table',
       jobs: 'Jobs & grades',
       reporting: 'Reporting lines',
       workflows: 'Approvals'
@@ -686,6 +673,58 @@ const en = {
     hideSub: 'Hide sub-units',
     showSub: 'Show {n} sub-units',
     ppl: '{n} ppl',
+    doc: {
+      unitsTitle: 'Organization structure',
+      peopleTitle: 'Staff list by unit',
+      asOf: 'as of {date}',
+      filtered: 'search: "{q}"',
+      no: 'No.',
+      staff: 'Staff',
+      total: 'Total',
+      people: '{n} people',
+      headOffice: 'Head office',
+      inTotal: '{n} people in total',
+      inTotalOne: '1 person in total',
+      peopleOne: '1 person',
+      excel: 'Excel',
+      word: 'Word',
+      pdf: 'Print / PDF'
+    },
+    table: {
+      show: 'Show',
+      units: 'Units',
+      people: 'People',
+      search: 'Search units, people, positions…',
+      rows: '{n} rows',
+      rowsOne: '1 row',
+      export: 'Export to Excel',
+      exported: 'Excel file downloaded.',
+      exportFailed: 'Could not export',
+      loadFailed: 'Could not load the organization',
+      noMatch: 'Nothing matches your search.',
+      noHead: 'No head',
+      headTag: 'Head',
+      yes: 'Yes',
+      col: {
+        level: 'Level',
+        unit: 'Unit',
+        code: 'Code',
+        type: 'Type',
+        parent: 'Part of',
+        head: 'Head',
+        headPosition: 'Head position',
+        direct: 'People here',
+        total: 'People in total',
+        subUnits: 'Sub-units',
+        path: 'Where',
+        name: 'Name',
+        id: 'Employee ID',
+        position: 'Position',
+        email: 'Email',
+        isHead: 'Is head',
+        reportsTo: 'Reports to'
+      }
+    },
     jobLevels: 'Job levels',
     jobLevelsHint: 'Most senior first. Drag to change the order.',
     jobLevelsView: 'Most senior first.',
@@ -865,6 +904,255 @@ const en = {
     gradeIs: 'Grade: {name}',
     reportsToName: 'Reports to {name}'
   },
+  boardSet: {
+    intro:
+      'Boards are where posts go. Add as many as you need, e.g. News, Policies, Events.',
+    open: 'Open the board',
+    add: 'Add board',
+    addTitle: 'Add board',
+    editTitle: 'Edit board',
+    empty: 'No boards yet. Add your first board.',
+    name: 'Name',
+    namePlaceholder: 'e.g. HR News',
+    nameRequired: 'Give the board a name.',
+    description: 'Description (optional)',
+    color: 'Colour',
+    whoCanSee: 'Who can see',
+    vis: { PUBLIC: 'All employees', PRIVATE: 'Selected employees' },
+    visHint: {
+      PUBLIC: 'Everyone in the company sees it',
+      PRIVATE: 'Only the departments and employees you select'
+    },
+    privateFor: 'Selected: {who}{more}',
+    invite: 'Select who can see it',
+    inviteNone: 'Select at least one department or employee.',
+    inviteTab: { departments: 'Select department', users: 'Select employee' },
+    inviteSearch: 'Search',
+    inviteEmpty: 'Nothing found.',
+    inviteHint:
+      'A department includes its sub-units. HR always sees every board.',
+    whoCanPost: 'Who can post',
+    post: { MANAGERS: 'HR only', EVERYONE: 'Everyone' },
+    postHint: {
+      MANAGERS: 'HR and roles that manage the board',
+      EVERYONE: 'Anyone who can see the board'
+    },
+    shown: 'Shown',
+    hiddenState: 'Hidden',
+    shownHint: 'Off: employees do not see this board or its posts.',
+    comments: 'Comments',
+    commentsHint: 'Employees can comment on posts.',
+    reactions: 'Reactions',
+    reactionsHint: 'Employees can react with 👍 ❤️ 🎉.',
+    posts: '{n} posts',
+    everyonePosts: 'Everyone can post',
+    hrPosts: 'HR posts',
+    commentsOff: 'Comments off',
+    reactionsOff: 'Reactions off',
+    up: 'Move up',
+    down: 'Move down',
+    edit: 'Edit',
+    delete: 'Delete',
+    cancel: 'Cancel',
+    save: 'Save',
+    added: 'Board added.',
+    saved: 'Board saved.',
+    deleted: 'Board deleted.',
+    saveFailed: 'Could not save the board',
+    loadFailed: 'Could not load the boards',
+    deleteFailed: 'Could not delete the board',
+    deleteTitle: 'Delete “{name}”?',
+    deleteEmpty: 'This board has no posts. It will be removed.',
+    deleteMove: 'This board has {n} posts. Move them to:',
+    moveTo: 'Move posts to',
+    deleteLast:
+      'This board has {n} posts and there is no other board to move them to. Add another board first.'
+  },
+  board: {
+    boards: 'Boards',
+    noBoards: 'No boards yet.',
+    noBoardsHr: 'Your company has no boards yet. Add one to start posting.',
+    addFirst: 'Add a board',
+    manageBoards: 'Manage boards',
+    commentsOff: 'Comments are off on this board.',
+    editor: {
+      toolbar: 'Formatting',
+      bold: 'Bold',
+      italic: 'Italic',
+      underline: 'Underline',
+      strike: 'Strike-through',
+      left: 'Align left',
+      center: 'Center',
+      right: 'Align right',
+      bullets: 'Bulleted list',
+      numbers: 'Numbered list',
+      link: 'Link',
+      linkPrompt: 'Link address',
+      linkAdd: 'Add link',
+      linkBad: 'A link must start with http://, https:// or mailto:',
+      image: 'Picture',
+      imageTooBig: 'A picture can be at most 10MB.',
+      imageFailed: 'Could not upload the picture',
+      uploading: 'Uploading…',
+      table: 'Table'
+    },
+    form: {
+      newTitle: 'New post',
+      editTitle: 'Edit post',
+      board: 'Board',
+      title: 'Title',
+      content: 'Post',
+      shown: 'Shown to employees',
+      pinned: 'Pinned to the top',
+      files: 'Pictures and files',
+      addFiles: 'Add files',
+      remove: 'Remove',
+      cancel: 'Cancel',
+      post: 'Post',
+      save: 'Save',
+      saving: 'Saving…',
+      posted: 'Posted.',
+      saved: 'Post saved.',
+      failed: 'Could not save the post',
+      chooseBoard: 'Choose a board.',
+      required: 'Write a title and the post.',
+      titleRequired: 'Write a title.',
+      contentRequired: 'Write the post.',
+      titlePlaceholder: 'Enter a title',
+      contentPlaceholder:
+        'Write your post… (paste a copied Excel table to insert it as a table)',
+      private: 'Private question',
+      privateHint: 'Only you and HR can see it.',
+      attach: 'Attach files',
+      attachHint: 'Drag files here or click to upload (max 10MB each)',
+      tooBig: '{name} is larger than 10MB.',
+      mustRead: 'Must read',
+      mustReadHint: 'Employees confirm "I have read this".',
+      notify: 'Notify employees',
+      notifyHint: 'Everyone who can see the board gets a notification.',
+      saveDraft: 'Save draft',
+      draftSaved: 'Draft saved. Only you can see it.',
+      preview: 'Preview',
+      previewTitle: 'Preview',
+      backToEdit: 'Back to edit',
+      publish: 'Publish',
+      publishedNotified: 'Published. {n} people notified.',
+      discardTitle: 'Discard this post?',
+      discardConfirm: 'What you wrote will be lost.',
+      discard: 'Discard',
+      keepWriting: 'Keep writing'
+    },
+    mine: 'My posts',
+    allBoards: 'All boards',
+    loadMore: 'Load more',
+    drafts: 'Drafts',
+    draft: 'Draft',
+    markAllRead: 'Mark all as read',
+    allRead: 'All posts marked as read.',
+    pin: {
+      pin: 'Pin to top',
+      unpin: 'Unpin',
+      pinned: 'Pinned',
+      done: 'Board pinned to the top of your list.',
+      undone: 'Board unpinned.',
+      failed: 'Could not change the pin'
+    },
+    must: {
+      chip: 'Must read',
+      confirmedChip: 'Confirmed',
+      view: 'To confirm',
+      banner: '{n} posts need your confirmation.',
+      bannerOne: '1 post needs your confirmation.',
+      show: 'Show',
+      title: 'Please read this post and confirm.',
+      hint: 'HR asks everyone to confirm they have read it.',
+      done: 'You confirmed this post.',
+      doneHint: 'Thank you.',
+      confirm: 'I have read this',
+      thanks: 'Thank you for confirming.',
+      failed: 'Could not confirm',
+      confirmations: '{n} of {total} confirmed',
+      confirmed: 'Confirmed',
+      notConfirmed: 'Not confirmed',
+      remind: 'Remind {n}',
+      reminded: 'Reminder sent to {n} people.',
+      remindFailed: 'Could not send the reminder',
+      lastReminder: 'Last reminder {when}'
+    },
+    pageTitle: 'Board',
+    pageSubtitle: 'Company news and announcements',
+    newPost: 'New post',
+    all: 'All posts',
+    unread: 'Unread',
+    search: 'Search posts',
+    empty: 'No posts yet',
+    noMatch: 'No posts match',
+    pinned: 'Pinned',
+    hidden: 'Hidden',
+    new: 'New',
+    category: 'Category',
+    cat: {
+      GENERAL: 'General',
+      NEWS: 'News',
+      POLICY: 'Policy',
+      EVENT: 'Event',
+      HOLIDAY: 'Holiday'
+    },
+    reaction: {
+      LIKE: 'Like',
+      LOVE: 'Love',
+      CELEBRATE: 'Celebrate',
+      THANKS: 'Thanks',
+      WOW: 'Wow'
+    },
+    addReaction: 'Add a reaction',
+    comments: 'Comments',
+    noComments: 'No comments yet. Be the first.',
+    writeComment: 'Write a comment…',
+    send: 'Send',
+    deleteComment: 'Delete comment',
+    deleteCommentConfirm: 'Delete this comment?',
+    seenBy: 'Seen by {n} of {total}',
+    read: 'Read',
+    notRead: 'Not read yet',
+    edit: 'Edit post',
+    delete: 'Delete post',
+    deleteConfirm:
+      'Delete "{title}"? Its comments and reactions are deleted too.',
+    deleted: 'Post deleted',
+    deleteFailed: 'Could not delete the post',
+    loadFailed: 'Could not load the board',
+    loading: 'Loading…',
+    commentFailed: 'Could not save the comment',
+    reactFailed: 'Could not save the reaction',
+    viewBoard: 'View board',
+    morePosts: '{n} more on the board'
+  },
+  sync: {
+    button: 'Sync machines',
+    running: 'Syncing…',
+    hint: 'Read the punches of every scanning machine now',
+    readFrom: 'Read punches from',
+    period: { WEEK: 'Last week', MONTH: 'Last month', YEAR: 'This year' },
+    periodHint: {
+      WEEK: 'The last 7 days',
+      MONTH: 'Since the same day last month',
+      YEAR: 'Since 1 January (can take a few minutes)'
+    },
+    title: 'Machine sync',
+    summary: '{n} new punches added, looking back to {from}',
+    machine: 'Machine',
+    read: 'Punches read',
+    added: 'Added',
+    unknown: 'Unknown IDs',
+    unknownTitle: '{n} machine IDs match no employee',
+    unknownHint:
+      "Their punches were not added. Enter each person's machine ID as their employee number, then sync again: their punches of the chosen period are picked up.",
+    manage: 'Machine settings',
+    close: 'Close',
+    done: 'Synced: {n} new punches',
+    failed: 'Could not sync the machines'
+  },
   cal: {
     pageTitle: 'Calendar',
     pageSubtitle: 'Meetings, company events, holidays and who is on leave',
@@ -940,16 +1228,62 @@ const en = {
       workingdays: 'Working days',
       jobtypes: 'Job types',
       jobpeople: 'Employee job types',
-      policy: 'Policy'
+      policy: 'Policy',
+      payroll: 'Overtime for payroll'
     },
     hint: {
       balances: 'Monthly limit, used and left',
       workingdays: 'Working days in each month',
       jobtypes: 'Overtime rules for each kind of job',
       jobpeople: 'Who has which job type',
-      policy: 'Rules for overtime requests, shown to everyone'
+      policy: 'Rules for overtime requests, shown to everyone',
+      payroll: 'Salary file in, overtime pay out (HR admins)'
     },
     reportHint: 'The overtime report for payroll is in'
+  },
+  otEdit: {
+    action: 'Edit time',
+    actionOne: 'Edit the overtime time of {name}',
+    title: 'Edit overtime time',
+    start: 'Start time',
+    end: 'End time',
+    hint: 'The rules still apply: on weekdays overtime starts after work hours, and the length must stay within the limits.',
+    required: 'Enter the start and end time.',
+    order: 'The start time must be before the end time.',
+    save: 'Save',
+    saved: 'Overtime time updated'
+  },
+  payroll: {
+    computerOnly: 'Overtime for payroll is done on a computer.',
+    step1: '1. Download the salary template',
+    step1Hint:
+      'Fill in each employee’s ID, name and monthly salary. The salary is only read to calculate overtime pay; it is never stored.',
+    template: 'Download template',
+    step2: '2. Choose the pay period and the file',
+    step2Hint:
+      'Picking a month fills in its first and last day; change the dates if your pay period is different (for example the 16th to the 15th).',
+    month: 'Month',
+    from: 'From',
+    to: 'To',
+    file: 'Salary file (.xlsx, .xls or .csv)',
+    badFile: 'Choose an Excel (.xlsx, .xls) or CSV file.',
+    badPeriod: 'The start date must be on or before the end date.',
+    step3: '3. Check the file and export',
+    step3Hint:
+      'Check shows what the file gives for the period. Export downloads the approved overtime with the pay calculated, for payroll.',
+    check: 'Check file',
+    export: 'Export overtime for payroll',
+    exported: 'Overtime for payroll downloaded',
+    checked: 'File read',
+    total: 'Rows',
+    withOt: 'With overtime',
+    withoutOt: 'No overtime',
+    row: 'Row',
+    hours: 'Hours',
+    fee: 'Pay',
+    noOt: 'No overtime',
+    more: '{n} more rows are in the export.',
+    failed: 'Could not process the file: {msg}'
   },
   exc: {
     add: 'Add exception',
@@ -1136,17 +1470,17 @@ const en = {
       leave: {
         title: 'Leave policy',
         category: 'Leave',
-        body: '# Purpose\n\nThis policy explains the leave employees can take, how much, and how to ask for it.\n\n# Who it applies to\n\nAll employees. Part-time employees receive half the days shown below.\n\n# Leave types and days\n\n{rules}\n\n# How to request leave\n\n1. Request leave in CO-HR under **Leave** before the first day off.\n2. Your approver decides; you are notified either way.\n3. For sick leave of more than 3 days, give HR a medical certificate.\n\n# Unused leave\n\n> Write here whether unused leave carries over to next year.\n'
+        body: '# Purpose\n\nThis policy explains the leave employees can take, how much, and how to ask for it.\n\n# Who it applies to\n\nAll employees. Part-time employees receive half the days shown below.\n\n# Leave types and days\n\n{rules}\n\n# How to request leave\n\n1. Request leave in E-HRMS under **Leave** before the first day off.\n2. Your approver decides; you are notified either way.\n3. For sick leave of more than 3 days, give HR a medical certificate.\n\n# Unused leave\n\n> Write here whether unused leave carries over to next year.\n'
       },
       overtime: {
         title: 'Overtime policy',
         category: 'Working time',
-        body: '# Purpose\n\nThis policy sets how much overtime employees may work and how it is approved.\n\n# Limits by job type\n\n{rules}\n\n# Requesting overtime\n\n1. Request overtime in CO-HR under **Overtime** before you work it.\n2. Your approver must accept it before it counts.\n3. Requests over your monthly limit are refused.\n\n# Pay\n\n> Write here how overtime is paid (rate, payroll month).\n'
+        body: '# Purpose\n\nThis policy sets how much overtime employees may work and how it is approved.\n\n# Limits by job type\n\n{rules}\n\n# Requesting overtime\n\n1. Request overtime in E-HRMS under **Overtime** before you work it.\n2. Your approver must accept it before it counts.\n3. Requests over your monthly limit are refused.\n\n# Pay\n\n> Write here how overtime is paid (rate, payroll month).\n'
       },
       attendance: {
         title: 'Working hours and attendance',
         category: 'Working time',
-        body: '# Working hours\n\n{rules}\n\n# Checking in and out\n\n- Check in when you start and check out when you finish, with the CO-HR app, the QR code at the entrance, or the scanner.\n- Arriving after your start time counts as late; leaving before your end time counts as early.\n- On a **flexible** schedule you may start any time within its hours, then work the full hours.\n\n# Exceptions\n\nHR can excuse days from attendance checks, for example training or a business trip.\n'
+        body: '# Working hours\n\n{rules}\n\n# Checking in and out\n\n- Check in when you start and check out when you finish, with the E-HRMS app, the QR code at the entrance, or the scanner.\n- Arriving after your start time counts as late; leaving before your end time counts as early.\n- On a **flexible** schedule you may start any time within its hours, then work the full hours.\n\n# Exceptions\n\nHR can excuse days from attendance checks, for example training or a business trip.\n'
       },
       conduct: {
         title: 'Code of conduct',
@@ -1157,6 +1491,13 @@ const en = {
   },
   rp: {
     group: 'Company rules',
+    remindNow: 'Send reminders now',
+    remindNowHint: 'Sends the check-in / check-out reminders that are due now.',
+    remindConfirm:
+      'Send the check-in and check-out reminders that are due right now? Each person gets a reminder at most once a day, so no one is reminded twice.',
+    remindSend: 'Send now',
+    remindSent: '{n} reminder(s) sent',
+    remindNone: 'No reminders are due right now.',
     title: {
       leave: 'Leave policy',
       overtime: 'Overtime policy',
@@ -1292,7 +1633,7 @@ const en = {
       types: 'Leave types and days',
       partTime: 'Part-time employees receive half of these days.',
       requesting: 'Requesting leave',
-      req1: 'Request leave in CO-HR under **Leave** before the first day off.',
+      req1: 'Request leave in E-HRMS under **Leave** before the first day off.',
       req2: 'Your approver accepts or refuses it; you are notified either way.',
       sick: 'Sick leave must cover at least **{n} working days**.',
       special: 'Special leave can cover at most **{n} days**.',
@@ -1314,7 +1655,7 @@ const en = {
       urgent:
         'Up to **{n} h** only for urgent work: start the reason with `**`.',
       requesting: 'Requesting overtime',
-      req1: 'Request overtime in CO-HR under **Overtime** before you work it.',
+      req1: 'Request overtime in E-HRMS under **Overtime** before you work it.',
       req2: 'Your approver must accept it before it counts.',
       req3: 'A request over your monthly limit is refused.',
       period: 'Overtime period',
@@ -1337,9 +1678,9 @@ const en = {
       auto: 'Your first punch of the day checks you in; later punches check you out.',
       repeat: 'Punches within {s} seconds of each other count once.',
       remindIn:
-        'If you have not checked in {m} minutes after your start time, CO-HR reminds you.',
+        'If you have not checked in {m} minutes after your start time, E-HRMS reminds you.',
       remindOut:
-        'If you have not checked out {m} minutes after your end time, CO-HR reminds you.',
+        'If you have not checked out {m} minutes after your end time, E-HRMS reminds you.',
       late: 'Late, early and missed',
       penaltyGrace:
         'Up to {m} minutes after your start time is not counted as late.',
@@ -1560,6 +1901,48 @@ const en = {
     loadFailed: 'Could not load leave types.'
   },
   ckin: {
+    scan: {
+      title: 'Machine Scan',
+      hint: 'The biometric terminals that attendance scans are read from, grouped by site. Addresses are DHCP-assigned and change — edit them here.',
+      add: 'Add Machine',
+      site: 'Site',
+      noSite: 'No site',
+      terminalOne: '1 terminal',
+      terminals: '{n} terminals',
+      address: 'Address',
+      addressHint: "The terminal's IP address on the office network",
+      port: 'Port',
+      status: 'Status',
+      lastSeen: 'Last Seen',
+      active: 'Active',
+      off: 'Off',
+      test: 'Test',
+      needAddress: "Enter the machine's address first.",
+      reachable: '{name} answered in {ms} ms.',
+      unreachable: '{name} did not answer at {address}.',
+      syncTitle: 'Sync schedule',
+      syncHint: 'When the system reads the punches from these terminals.',
+      auto: 'Automatic',
+      autoHint:
+        "Every 15 minutes at arrival time (07:00–09:30) and leaving time (16:30–19:00), plus a catch-up read at 09:00 and 19:00 — Monday to Friday. Later check-outs are read the next morning. Public holidays are still read, and Monday's morning read also catches up the weekend.",
+      custom: 'Custom times',
+      customHint:
+        'Read the terminals only at the times and on the days you choose.',
+      times: 'Times',
+      addTime: 'Add time',
+      removeTime: 'Remove {time}',
+      days: 'Days',
+      day: {
+        MON: 'Mon',
+        TUE: 'Tue',
+        WED: 'Wed',
+        THU: 'Thu',
+        FRI: 'Fri',
+        SAT: 'Sat',
+        SUN: 'Sun'
+      },
+      syncSaved: 'Sync schedule saved'
+    },
     holdIn: 'Press and hold Check In/Out below to check in',
     holdOut: 'Press and hold Check In/Out below to check out',
     holdOutAgain:
@@ -1613,7 +1996,7 @@ const en = {
         'People check in from their phone or browser. Their location must be inside a check-in location.',
       QR: 'A screen at the entrance shows a code that changes every 30 seconds. People scan it with their phone camera.',
       MACHINE:
-        'Fingerprint, face or card scanners send punches to CO-HR with their own key.'
+        'Fingerprint, face or card scanners send punches to E-HRMS with their own key.'
     },
     needsLocation: 'Add a check-in location first.',
     machines: 'Scanning machines',
@@ -1705,7 +2088,7 @@ const en = {
       people: 'Who works which schedule',
       exceptions: 'Days excused from attendance checks',
       locations: 'Places and their range in meters',
-      methods: 'Phone, QR code and machines',
+      methods: 'Phone, QR code, locations and machines',
       policy: 'Rules for check-in and lateness, shown to everyone'
     },
     newSchedule: 'New schedule',
@@ -1780,6 +2163,7 @@ const en = {
       org: 'Organization structure',
       policies: 'Policies',
       roles: 'Roles & permissions',
+      board: 'Board',
       leave: 'Leave',
       overtime: 'Overtime',
       attendance: 'Attendance'
@@ -1793,7 +2177,8 @@ const en = {
       leave: 'Balances and leave types',
       overtime: 'Balances, working days, job types',
       attendance: 'Schedules, exceptions, check-in',
-      roles: 'What each role can manage'
+      roles: 'What each role can manage',
+      board: 'Boards, who posts, comments'
     },
     desc: {
       company:
@@ -1809,7 +2194,9 @@ const en = {
       attendance:
         'Work schedules, days excused from attendance checks, and how people check in.',
       roles:
-        'Create roles and choose what each one can manage and whose data it sees.'
+        'Create roles and choose what each one can manage and whose data it sees.',
+      board:
+        "Your company's boards: add, order and set each one up. Employees see them under My workspace → Board."
     },
     related: { title: 'Related:', workflows: 'Approval workflows' }
   },
@@ -1820,7 +2207,12 @@ const en = {
     rejectConfirm:
       'Reject the sign-up request from {name}? They will not get an account, and can sign up again later.',
     rejected: 'Sign-up request from {name} rejected.',
-    rejectFailed: 'Could not reject the request.'
+    rejectFailed: 'Could not reject the request.',
+    bulkApproved: '{ok} of {total} approved.',
+    bulkApproveFailed: 'Not approved: {list}',
+    bulkUnlocked: '{ok} of {total} unlocked.',
+    bulkUnlockFailed: 'Not unlocked: {list}',
+    bulkFailed: 'Could not process the selected accounts.'
   },
   access: {
     deniedTitle: "You don't have access to this page",
@@ -1981,7 +2373,6 @@ const en = {
       jobs_manage: 'Job levels, career grades & positions',
       workflows_manage: 'Approval workflows & delegations',
       roles_manage: 'Roles & permissions',
-      devices_manage: 'Device approvals',
       holidays_manage: 'Holidays & company events (calendar)',
       policies_manage: 'Company policies (write & publish)',
       settings_manage: 'Company settings (profile, sign-in)'
@@ -2002,7 +2393,139 @@ const en = {
     createAnnouncement: 'Create announcement',
     pinned: 'Pinned'
   },
+  plat: {
+    title: 'Companies',
+    subtitle:
+      'Every company on E-HRMS. Approve new sign-ups, edit details, suspend access.',
+    onlyPlatform: 'Only platform admins can manage companies.',
+    loadFailed: 'Could not load companies.',
+    peopleLine: '{n} employees in {c} active companies',
+    card: {
+      PENDING: 'Waiting approval',
+      ACTIVE: 'Active',
+      SUSPENDED: 'Suspended',
+      REJECTED: 'Rejected'
+    },
+    tab: {
+      PENDING: 'Pending',
+      ACTIVE: 'Active',
+      SUSPENDED: 'Suspended',
+      REJECTED: 'Rejected',
+      ALL: 'All'
+    },
+    status: {
+      PENDING: 'Pending',
+      ACTIVE: 'Active',
+      SUSPENDED: 'Suspended',
+      REJECTED: 'Rejected'
+    },
+    search: 'Search company, code, admin',
+    col: {
+      company: 'Company',
+      code: 'Code',
+      admin: 'HR admin',
+      employees: 'Employees',
+      registered: 'Registered',
+      status: 'Status'
+    },
+    emptyPending: 'No companies are waiting for approval.',
+    empty: 'No companies.',
+    yours: 'Your company',
+    employeesN: '{n} employees',
+    approve: 'Approve',
+    reject: 'Reject',
+    suspend: 'Suspend',
+    reactivate: 'Reactivate',
+    more: 'More actions',
+    edit: 'Edit details',
+    resetPassword: "Reset an HR admin's password",
+    activity: 'Activity',
+    approveConfirm:
+      'Approve {name}? Its HR admin is emailed and the company can start using E-HRMS.',
+    reactivateConfirm:
+      'Reactivate {name}? Everyone in the company can sign in again and the HR admin is emailed.',
+    approved: '{name} approved',
+    rejected: '{name} rejected',
+    suspended: '{name} suspended',
+    reactivated: '{name} reactivated',
+    updated: 'Company updated',
+    rejectTitle: 'Reject {name}',
+    suspendTitle: 'Suspend {name}',
+    rejectHelp:
+      'The HR admin is emailed that the registration was not approved.',
+    suspendHelp:
+      'Nobody in this company can sign in until you reactivate it. The HR admin is emailed.',
+    reason: 'Reason',
+    reasonHelp: 'Required. It is in the email and kept in the activity record.',
+    reasonNeeded: 'Give a reason.',
+    editTitle: 'Edit {name}',
+    name: 'Company name',
+    code: 'Company code',
+    codeHelp:
+      'Employees use it to sign up. Changing it stops the old code from working.',
+    email: 'Contact email',
+    phone: 'Contact phone',
+    address: 'Address',
+    save: 'Save',
+    cancel: 'Cancel',
+    close: 'Close',
+    resetTitle: "Reset an HR admin's password",
+    resetHelp:
+      'A temporary password is emailed to the person you choose. You do not see it. They set a new one when they sign in.',
+    resetWho: 'HR admin',
+    resetNoEmail: 'no email',
+    resetNone: 'This company has no active HR admin.',
+    resetSend: 'Email a temporary password',
+    resetDone: 'Temporary password emailed to {name}',
+    activityTitle: 'Activity: {name}',
+    recentTitle: 'Recent activity',
+    recentHelp: 'What platform admins did, newest first.',
+    noActivity: 'Nothing recorded yet.',
+    act: {
+      APPROVE: 'approved the company',
+      REJECT: 'rejected the company',
+      SUSPEND: 'suspended the company',
+      REACTIVATE: 'reactivated the company',
+      EDIT: 'edited the details',
+      RESET_PASSWORD: 'reset the password of {user}',
+      ADMIN_GRANT: 'made {user} a platform admin',
+      ADMIN_REVOKE: 'removed platform admin from {user}'
+    },
+    reasonLabel: 'Reason: {reason}',
+    admins: {
+      title: 'Platform admins',
+      help: 'People who can manage every company. Add someone by their company and login ID; there is always at least one.',
+      company: 'Company',
+      loginId: 'Login ID',
+      add: 'Add platform admin',
+      fill: 'Choose a company and enter the login ID.',
+      notActive: 'This account is not active.',
+      already: '{name} is already a platform admin.',
+      grantConfirm:
+        'Make {name} ({id}, {company}) a platform admin? They will be able to approve, edit and suspend every company.',
+      grantTitle: 'Add a platform admin',
+      grantOk: 'Yes, add',
+      added: '{name} is now a platform admin',
+      removeConfirm: 'Remove platform admin rights from {name}?',
+      removed: 'Platform admin removed',
+      remove: 'Remove',
+      lastOne: 'There must be at least one platform admin.',
+      loadFailed: 'Could not load platform admins.',
+      colName: 'Name',
+      colLogin: 'Login ID',
+      colCompany: 'Company',
+      colLast: 'Last sign-in',
+      never: 'Never',
+      you: '(you)',
+      empty: 'No platform admins.'
+    }
+  },
   nav: {
+    accountMenu: 'Account menu',
+    theme: 'Switch light or dark theme',
+    themeLight: 'Light',
+    themeDark: 'Dark',
+    themeSystem: 'Same as device',
     myRequests: 'My requests',
     checkInBtn: 'Check In',
     checkOutBtn: 'Check Out',
@@ -2012,19 +2535,13 @@ const en = {
     menu: 'Menu',
     openMenu: 'Open menu',
     calendar: 'Calendar',
-    overtimeops: 'Overtime operations',
-    attendanceops: 'Attendance operations',
+    board: 'Board',
     checkin: 'Check in',
     policies: 'Policies',
-    leaveops: 'Leave operations',
-    sec_operations: 'Operations',
     summary: 'Summary',
     attendance: 'Attendance',
     leave: 'Leave',
     overtime: 'Overtime',
-    khmerholiday: 'Holiday',
-    calendardep: 'Calendar Department',
-    sdw: 'Annual Leave Management',
     leavems: 'Leave requests',
     otms: 'Overtime requests',
     attms: 'Team attendance',
@@ -2033,11 +2550,8 @@ const en = {
     roles: 'Roles & Permissions',
     companies: 'Companies',
     organization: 'Organization',
-    devicems: 'Device sign-ins',
     profilechanges: 'Profile changes',
-    leavebalances: 'Leave Balance',
     snp: 'Settings',
-    admin: 'Admin',
     sec_workspace: 'My workspace',
     sec_approvals: 'Requests & review',
     sec_people: 'People',
@@ -2070,6 +2584,7 @@ const km: Messages = {
     all: 'ទាំងអស់',
     noneWithStatus: 'គ្មានអ្វីដែលមានស្ថានភាពនេះទេ។',
     loadFailed: 'មិនអាចផ្ទុកបញ្ជីបាន: {msg}',
+    retry: 'ព្យាយាមម្តងទៀត',
     selectAll: 'ជ្រើសទាំងអស់',
     status: {
       REQUEST: 'កំពុងរង់ចាំ',
@@ -2185,29 +2700,9 @@ const km: Messages = {
       thisWeek: 'សប្តាហ៍នេះ',
       thisMonth: 'ខែនេះ',
       lastMonth: 'ខែមុន',
+      thisYear: 'ឆ្នាំនេះ',
       custom: 'ជ្រើសកាលបរិច្ឆេទ'
     }
-  },
-  dev: {
-    subtitle:
-      'ទូរស័ព្ទដែលបុគ្គលិកប្រើចូលប្រព័ន្ធ។ អនុម័តទូរស័ព្ទថ្មីមុនពេលវាអាចស្កេនវត្តមានបាន។',
-    search: 'ស្វែងរកឈ្មោះ លេខសម្គាល់ ឬទូរស័ព្ទ',
-    device: 'ទូរស័ព្ទ',
-    deviceId: 'លេខឧបករណ៍',
-    requested: 'បានបន្ថែម',
-    remove: 'ដកចេញ',
-    none: 'មិនទាន់មានទូរស័ព្ទចុះឈ្មោះទេ។',
-    selectRow: 'ជ្រើសទូរស័ព្ទរបស់ {name}',
-    approveOne: 'អនុម័តទូរស័ព្ទរបស់ {name}',
-    rejectOne: 'បដិសេធទូរស័ព្ទរបស់ {name}',
-    removeOne: 'ដកទូរស័ព្ទរបស់ {name}',
-    approved: 'បានអនុម័តទូរស័ព្ទរបស់ {name}',
-    rejected: 'បានបដិសេធសំណើទូរស័ព្ទ',
-    removed: 'បានដកទូរស័ព្ទ {n}',
-    rejectConfirm: 'បដិសេធទូរស័ព្ទរបស់ {name}? គាត់ត្រូវចូលម្តងទៀតដើម្បីស្នើ។',
-    removeConfirm: 'ដកទូរស័ព្ទរបស់ {name}? គាត់ត្រូវការការអនុម័តម្តងទៀត។',
-    removeManyConfirm: 'ដកទូរស័ព្ទ {n}? ម្ចាស់ត្រូវការការអនុម័តម្តងទៀត។',
-    s: { PENDING: 'កំពុងរង់ចាំ', ACTIVE: 'បានអនុម័ត', INACTIVE: 'អសកម្ម' }
   },
   demo: {
     title: 'របៀបសាកល្បង',
@@ -2261,7 +2756,7 @@ const km: Messages = {
     sectionPreferences: 'ចំណូលចិត្ត',
     sectionMore: 'ផ្សេងៗ',
     passwordAccount: 'ពាក្យសម្ងាត់ និងគណនី',
-    logOutConfirm: 'ចាកចេញពី CO-HR នៅលើទូរស័ព្ទនេះ?',
+    logOutConfirm: 'ចាកចេញពី E-HRMS នៅលើទូរស័ព្ទនេះ?',
     contactTitle: 'ព័ត៌មានទំនាក់ទំនង',
     contactHint: 'អ្នកអាចកែប្រែដោយខ្លួនឯង។',
     personalTitle: 'ព័ត៌មានផ្ទាល់ខ្លួន',
@@ -2358,7 +2853,7 @@ const km: Messages = {
       'ការកំណត់ក្រុមហ៊ុនធ្វើនៅលើកុំព្យូទ័រ។ នៅលើទូរស័ព្ទ អ្នកនៅតែអាចអនុម័តសំណើ និងមើលវត្តមានក្រុមបាន។',
     phoneTitle: 'ចុះវត្តមានពីកម្មវិធីទូរស័ព្ទ',
     phoneBody:
-      'ការចុះវត្តមានប្រើទូរស័ព្ទ និងទីតាំងរបស់អ្នក។ សូមបើកកម្មវិធី CO-HR នៅលើទូរស័ព្ទ។',
+      'ការចុះវត្តមានប្រើទូរស័ព្ទ និងទីតាំងរបស់អ្នក។ សូមបើកកម្មវិធី E-HRMS នៅលើទូរស័ព្ទ។',
     checkInOnPhone: 'ចុះវត្តមានដោយកម្មវិធីទូរស័ព្ទ'
   },
   leaveAct: {
@@ -2428,7 +2923,7 @@ const km: Messages = {
   },
   signin: {
     title: 'សូមស្វាគមន៍ការត្រឡប់មកវិញ',
-    subtitle: 'ចូលទៅកាន់គណនី CO-HR របស់អ្នក',
+    subtitle: 'ចូលទៅកាន់គណនី E-HRMS របស់អ្នក',
     idOrEmail: 'អត្តសញ្ញាណ (ID) ឬអ៊ីមែល',
     password: 'ពាក្យសម្ងាត់',
     rememberMe: 'ចងចាំខ្ញុំ',
@@ -2453,10 +2948,10 @@ const km: Messages = {
       'នឹងបើកកម្មវិធីរុករករបស់អ្នក; បន្ទាប់ពីជ្រើសគណនី Google អ្នកនឹងត្រឡប់មកកម្មវិធីវិញ។',
     googleAppTitle: 'ចូលដោយប្រើ Google',
     googleAppText:
-      'សូមជ្រើសរើសគណនី Google របស់អ្នក។ បន្ទាប់មកអ្នកនឹងត្រឡប់ទៅកម្មវិធី CO-HR វិញ។',
+      'សូមជ្រើសរើសគណនី Google របស់អ្នក។ បន្ទាប់មកអ្នកនឹងត្រឡប់ទៅកម្មវិធី E-HRMS វិញ។',
     googleAppOff:
       'ការចូលដោយប្រើ Google សម្រាប់កម្មវិធីទូរសព្ទ មិនទាន់បានរៀបចំនៅឡើយ។',
-    googleAppSent: 'បានចូលដោយប្រើ Google។ កំពុងត្រឡប់ទៅកម្មវិធី CO-HR...',
+    googleAppSent: 'បានចូលដោយប្រើ Google។ កំពុងត្រឡប់ទៅកម្មវិធី E-HRMS...',
     googleChooseTitle: 'ជ្រើសរើសក្រុមហ៊ុន',
     googleChooseHint:
       '{email} ត្រូវបានប្រើក្នុងក្រុមហ៊ុនច្រើនជាងមួយ។ តើអ្នកចង់បើកក្រុមហ៊ុនមួយណា?',
@@ -2472,17 +2967,25 @@ const km: Messages = {
     confirmPassword: 'បញ្ជាក់ពាក្យសម្ងាត់',
     saveNewPassword: 'រក្សាទុកពាក្យសម្ងាត់ថ្មី',
     idRequired: 'សូមបញ្ចូលអត្តសញ្ញាណ ឬអ៊ីមែល។',
+    passwordRequired: 'សូមបញ្ចូលពាក្យសម្ងាត់។',
     passwordChanged: 'ពាក្យសម្ងាត់របស់អ្នកត្រូវបានប្តូរហើយ។',
     passwordReset: 'ពាក្យសម្ងាត់របស់អ្នកត្រូវបានកំណត់ឡើងវិញហើយ។',
     otpSentTo: 'យើងបានផ្ញើលេខកូដទៅ {email}។',
-    otpSent: 'យើងបានផ្ញើលេខកូដទៅអ៊ីមែលរបស់អ្នក។'
+    otpSent: 'យើងបានផ្ញើលេខកូដទៅអ៊ីមែលរបស់អ្នក។',
+    otpFailed: 'មិនអាចផ្ញើលេខកូដបានទេ។ សូមព្យាយាមម្ដងទៀត។',
+    secondStep:
+      'អ្នកគ្រប់គ្រងវេទិកាត្រូវការលេខកូដផងដែរ។ យើងបានផ្ញើវាទៅអ៊ីមែលរបស់អ្នក៖ សូមបញ្ចូលវាដើម្បីបញ្ចប់ការចូល។',
+    secondStepTo:
+      'អ្នកគ្រប់គ្រងវេទិកាត្រូវការលេខកូដផងដែរ។ យើងបានផ្ញើវាទៅ {email}៖ សូមបញ្ចូលវាដើម្បីបញ្ចប់ការចូល។',
+    otpSentGeneric:
+      'ប្រសិនបើគណនីនេះមាន យើងបានផ្ញើលេខកូដទៅអ៊ីមែលរបស់វា។ មិនបានទទួលលេខកូដ? សូមសួរ HR ឱ្យពិនិត្យអាសយដ្ឋានអ៊ីមែលរបស់អ្នក។'
   },
   signup: {
-    title: 'ចាប់ផ្តើមជាមួយ CO-HR',
+    title: 'ចាប់ផ្តើមជាមួយ E-HRMS',
     howStart: 'តើអ្នកចង់ចាប់ផ្តើមយ៉ាងដូចម្តេច?',
     companyTitle: 'ចុះឈ្មោះក្រុមហ៊ុនរបស់អ្នក',
     companyText:
-      'សម្រាប់ម្ចាស់ក្រុមហ៊ុន និងផ្នែកធនធានមនុស្ស។ បង្កើតក្រុមហ៊ុនរបស់អ្នកនៅលើ CO-HR ហើយក្លាយជាអ្នកគ្រប់គ្រងធនធានមនុស្ស។ យើងពិនិត្យក្រុមហ៊ុនថ្មីមុននឹងដាក់ឱ្យប្រើប្រាស់។',
+      'សម្រាប់ម្ចាស់ក្រុមហ៊ុន និងផ្នែកធនធានមនុស្ស។ បង្កើតក្រុមហ៊ុនរបស់អ្នកនៅលើ E-HRMS ហើយក្លាយជាអ្នកគ្រប់គ្រងធនធានមនុស្ស។ យើងពិនិត្យក្រុមហ៊ុនថ្មីមុននឹងដាក់ឱ្យប្រើប្រាស់។',
     employeeTitle: 'ចូលរួមក្រុមហ៊ុនរបស់អ្នក',
     employeeText:
       'សម្រាប់បុគ្គលិក។ បញ្ចូលលេខកូដក្រុមហ៊ុនដែលទទួលបានពីផ្នែកធនធានមនុស្ស។ ផ្នែកធនធានមនុស្សនឹងអនុម័តសំណើរបស់អ្នក ហើយផ្ញើពាក្យសម្ងាត់តាមអ៊ីមែល។',
@@ -2560,7 +3063,7 @@ const km: Messages = {
     failed: 'ការចុះឈ្មោះមិនបានសម្រេច។'
   },
   approval: {
-    checkSpam: 'រកអ៊ីមែលមិនឃើញ? សូមពិនិត្យថត Spam។',
+    checkSpam: 'រកអ៊ីមែលមិនឃើញ? សូមពិនិត្យថតសារឥតបានការ (Spam)។',
     title: 'កំពុងរង់ចាំការអនុម័ត',
     sent: 'សំណើចុះឈ្មោះរបស់អ្នកត្រូវបានផ្ញើហើយ។ ផ្នែកធនធានមនុស្សនឹងពិនិត្យ និងអនុម័តគណនីរបស់អ្នក។',
     next: 'បន្ទាប់ពីអនុម័ត អ្នកនឹងទទួលបានពាក្យសម្ងាត់បណ្តោះអាសន្នតាមអ៊ីមែល។ សូមចូលដោយប្រើពាក្យសម្ងាត់នោះ ហើយប្រព័ន្ធនឹងស្នើឱ្យអ្នកកំណត់ពាក្យសម្ងាត់ផ្ទាល់ខ្លួន។'
@@ -2600,6 +3103,7 @@ const km: Messages = {
       overview: 'ទិដ្ឋភាពទូទៅ',
       structure: 'រចនាសម្ព័ន្ធ និងបុគ្គលិក',
       chart: 'គំនូសតាងស្ថាប័ន',
+      table: 'តារាង',
       jobs: 'មុខតំណែង និងថ្នាក់',
       reporting: 'ខ្សែរាយការណ៍',
       workflows: 'ការអនុម័ត'
@@ -2735,6 +3239,58 @@ const km: Messages = {
     hideSub: 'លាក់អង្គភាពរង',
     showSub: 'បង្ហាញអង្គភាពរង {n}',
     ppl: '{n} នាក់',
+    doc: {
+      unitsTitle: 'រចនាសម្ព័ន្ធស្ថាប័ន',
+      peopleTitle: 'បញ្ជីបុគ្គលិកតាមអង្គភាព',
+      asOf: 'គិតត្រឹម {date}',
+      filtered: 'ស្វែងរក៖ «{q}»',
+      no: 'ល.រ',
+      staff: 'បុគ្គលិក',
+      total: 'សរុប',
+      people: '{n} នាក់',
+      headOffice: 'ការិយាល័យកណ្ដាល',
+      inTotal: 'សរុប {n} នាក់',
+      inTotalOne: 'សរុប 1 នាក់',
+      peopleOne: '1 នាក់',
+      excel: 'Excel',
+      word: 'Word',
+      pdf: 'បោះពុម្ព / PDF'
+    },
+    table: {
+      show: 'បង្ហាញ',
+      units: 'អង្គភាព',
+      people: 'បុគ្គលិក',
+      search: 'ស្វែងរកអង្គភាព បុគ្គលិក មុខតំណែង…',
+      rows: '{n} ជួរ',
+      rowsOne: '1 ជួរ',
+      export: 'នាំចេញជា Excel',
+      exported: 'បានទាញយកឯកសារ Excel។',
+      exportFailed: 'មិនអាចនាំចេញបានទេ',
+      loadFailed: 'មិនអាចផ្ទុករចនាសម្ព័ន្ធស្ថាប័នបានទេ',
+      noMatch: 'គ្មានអ្វីត្រូវនឹងការស្វែងរករបស់អ្នកទេ។',
+      noHead: 'គ្មានប្រធាន',
+      headTag: 'ប្រធាន',
+      yes: 'បាទ/ចាស',
+      col: {
+        level: 'កម្រិត',
+        unit: 'អង្គភាព',
+        code: 'កូដ',
+        type: 'ប្រភេទ',
+        parent: 'ស្ថិតក្រោម',
+        head: 'ប្រធាន',
+        headPosition: 'មុខតំណែងប្រធាន',
+        direct: 'បុគ្គលិកនៅទីនេះ',
+        total: 'បុគ្គលិកសរុប',
+        subUnits: 'អង្គភាពរង',
+        path: 'ទីតាំង',
+        name: 'ឈ្មោះ',
+        id: 'លេខសម្គាល់បុគ្គលិក',
+        position: 'មុខតំណែង',
+        email: 'អ៊ីមែល',
+        isHead: 'ជាប្រធាន',
+        reportsTo: 'រាយការណ៍ទៅ'
+      }
+    },
     jobLevels: 'កម្រិតការងារ',
     jobLevelsHint: 'ជាន់ខ្ពស់បំផុតនៅខាងលើ។ អូសដើម្បីប្តូរលំដាប់។',
     jobLevelsView: 'ជាន់ខ្ពស់បំផុតនៅខាងលើ។',
@@ -2913,6 +3469,255 @@ const km: Messages = {
     gradeIs: 'ថ្នាក់៖ {name}',
     reportsToName: 'រាយការណ៍ទៅ {name}'
   },
+  boardSet: {
+    intro:
+      'ក្ដារគឺជាកន្លែងដាក់ការបង្ហោះ។ បន្ថែមតាមតម្រូវការ ឧ. ព័ត៌មាន គោលការណ៍ ព្រឹត្តិការណ៍។',
+    open: 'បើកក្ដារ',
+    add: 'បន្ថែមក្ដារ',
+    addTitle: 'បន្ថែមក្ដារ',
+    editTitle: 'កែក្ដារ',
+    empty: 'មិនទាន់មានក្ដារទេ។ បន្ថែមក្ដារដំបូងរបស់អ្នក។',
+    name: 'ឈ្មោះ',
+    namePlaceholder: 'ឧ. ព័ត៌មាន HR',
+    nameRequired: 'សូមដាក់ឈ្មោះក្ដារ។',
+    description: 'ការពិពណ៌នា (ស្រេចចិត្ត)',
+    color: 'ពណ៌',
+    whoCanSee: 'អ្នកណាអាចមើល',
+    vis: { PUBLIC: 'បុគ្គលិកទាំងអស់', PRIVATE: 'បុគ្គលិកដែលបានជ្រើស' },
+    visHint: {
+      PUBLIC: 'មនុស្សគ្រប់គ្នាក្នុងក្រុមហ៊ុនមើលឃើញ',
+      PRIVATE: 'តែនាយកដ្ឋាន និងបុគ្គលិកដែលអ្នកជ្រើស'
+    },
+    privateFor: 'បានជ្រើស៖ {who}{more}',
+    invite: 'ជ្រើសអ្នកដែលអាចមើល',
+    inviteNone: 'សូមជ្រើសយ៉ាងហោចណាស់នាយកដ្ឋាន ឬបុគ្គលិកម្នាក់។',
+    inviteTab: { departments: 'ជ្រើសនាយកដ្ឋាន', users: 'ជ្រើសបុគ្គលិក' },
+    inviteSearch: 'ស្វែងរក',
+    inviteEmpty: 'រកមិនឃើញ។',
+    inviteHint:
+      'នាយកដ្ឋានរួមបញ្ចូលអង្គភាពរងរបស់វា។ HR តែងតែមើលឃើញក្ដារទាំងអស់។',
+    whoCanPost: 'អ្នកណាអាចបង្ហោះ',
+    post: { MANAGERS: 'តែ HR', EVERYONE: 'មនុស្សគ្រប់គ្នា' },
+    postHint: {
+      MANAGERS: 'HR និងតួនាទីដែលគ្រប់គ្រងក្ដារ',
+      EVERYONE: 'អ្នកណាដែលមើលឃើញក្ដារ'
+    },
+    shown: 'បង្ហាញ',
+    hiddenState: 'លាក់',
+    shownHint: 'បិទ៖ បុគ្គលិកមិនឃើញក្ដារនេះ ឬការបង្ហោះរបស់វាទេ។',
+    comments: 'មតិយោបល់',
+    commentsHint: 'បុគ្គលិកអាចផ្ដល់មតិលើការបង្ហោះ។',
+    reactions: 'ប្រតិកម្ម',
+    reactionsHint: 'បុគ្គលិកអាចប្រតិកម្មដោយ 👍 ❤️ 🎉។',
+    posts: 'ការបង្ហោះ {n}',
+    everyonePosts: 'មនុស្សគ្រប់គ្នាអាចបង្ហោះ',
+    hrPosts: 'HR បង្ហោះ',
+    commentsOff: 'បិទមតិយោបល់',
+    reactionsOff: 'បិទប្រតិកម្ម',
+    up: 'ផ្លាស់ទីឡើង',
+    down: 'ផ្លាស់ទីចុះ',
+    edit: 'កែ',
+    delete: 'លុប',
+    cancel: 'បោះបង់',
+    save: 'រក្សាទុក',
+    added: 'បានបន្ថែមក្ដារ។',
+    saved: 'បានរក្សាទុកក្ដារ។',
+    deleted: 'បានលុបក្ដារ។',
+    saveFailed: 'មិនអាចរក្សាទុកក្ដារបានទេ',
+    loadFailed: 'មិនអាចផ្ទុកក្ដារបានទេ',
+    deleteFailed: 'មិនអាចលុបក្ដារបានទេ',
+    deleteTitle: 'លុប “{name}”?',
+    deleteEmpty: 'ក្ដារនេះគ្មានការបង្ហោះទេ។ វានឹងត្រូវបានលុប។',
+    deleteMove: 'ក្ដារនេះមានការបង្ហោះ {n}។ ផ្លាស់ទីទៅ៖',
+    moveTo: 'ផ្លាស់ទីការបង្ហោះទៅ',
+    deleteLast:
+      'ក្ដារនេះមានការបង្ហោះ {n} ហើយគ្មានក្ដារផ្សេងដើម្បីផ្លាស់ទីទៅទេ។ សូមបន្ថែមក្ដារមួយទៀតជាមុន។'
+  },
+  board: {
+    boards: 'ក្ដារ',
+    noBoards: 'មិនទាន់មានក្ដារទេ។',
+    noBoardsHr:
+      'ក្រុមហ៊ុនរបស់អ្នកមិនទាន់មានក្ដារទេ។ បន្ថែមមួយដើម្បីចាប់ផ្ដើមបង្ហោះ។',
+    addFirst: 'បន្ថែមក្ដារ',
+    manageBoards: 'គ្រប់គ្រងក្ដារ',
+    commentsOff: 'មតិយោបល់ត្រូវបានបិទនៅលើក្ដារនេះ។',
+    editor: {
+      toolbar: 'ទម្រង់អក្សរ',
+      bold: 'ដិត',
+      italic: 'ទ្រេត',
+      underline: 'គូសបន្ទាត់ក្រោម',
+      strike: 'គូសកាត់',
+      left: 'តម្រឹមឆ្វេង',
+      center: 'កណ្ដាល',
+      right: 'តម្រឹមស្ដាំ',
+      bullets: 'បញ្ជីចំណុច',
+      numbers: 'បញ្ជីលេខ',
+      link: 'តំណ',
+      linkPrompt: 'អាសយដ្ឋានតំណ',
+      linkAdd: 'បន្ថែមតំណ',
+      linkBad: 'តំណត្រូវចាប់ផ្ដើមដោយ http://, https:// ឬ mailto:',
+      image: 'រូបភាព',
+      imageTooBig: 'រូបភាពមួយអាចមានទំហំអតិបរមា 10MB។',
+      imageFailed: 'មិនអាចផ្ទុករូបភាពឡើងបានទេ',
+      uploading: 'កំពុងផ្ទុកឡើង…',
+      table: 'តារាង'
+    },
+    form: {
+      newTitle: 'ការបង្ហោះថ្មី',
+      editTitle: 'កែការបង្ហោះ',
+      board: 'ក្ដារ',
+      title: 'ចំណងជើង',
+      content: 'ខ្លឹមសារ',
+      shown: 'បង្ហាញដល់បុគ្គលិក',
+      pinned: 'ខ្ទាស់នៅខាងលើ',
+      files: 'រូបភាព និងឯកសារ',
+      addFiles: 'បន្ថែមឯកសារ',
+      remove: 'ដកចេញ',
+      cancel: 'បោះបង់',
+      post: 'បង្ហោះ',
+      save: 'រក្សាទុក',
+      saving: 'កំពុងរក្សាទុក…',
+      posted: 'បានបង្ហោះ។',
+      saved: 'បានរក្សាទុកការបង្ហោះ។',
+      failed: 'មិនអាចរក្សាទុកការបង្ហោះបានទេ',
+      chooseBoard: 'សូមជ្រើសក្ដារ។',
+      required: 'សូមសរសេរចំណងជើង និងខ្លឹមសារ។',
+      titleRequired: 'សូមសរសេរចំណងជើង។',
+      contentRequired: 'សូមសរសេរខ្លឹមសារ។',
+      titlePlaceholder: 'បញ្ចូលចំណងជើង',
+      contentPlaceholder:
+        'សរសេរការបង្ហោះ… (បិទភ្ជាប់តារាង Excel ដើម្បីបញ្ចូលជាតារាង)',
+      private: 'សំណួរឯកជន',
+      privateHint: 'មានតែអ្នក និង HR ទេដែលអាចមើលឃើញ។',
+      attach: 'ភ្ជាប់ឯកសារ',
+      attachHint: 'អូសឯកសារមកទីនេះ ឬចុចដើម្បីផ្ទុកឡើង (អតិបរមា 10MB ក្នុងមួយ)',
+      tooBig: '{name} ធំជាង 10MB។',
+      mustRead: 'ត្រូវតែអាន',
+      mustReadHint: 'បុគ្គលិកបញ្ជាក់ថា «ខ្ញុំបានអានហើយ»។',
+      notify: 'ជូនដំណឹងបុគ្គលិក',
+      notifyHint: 'អ្នកដែលអាចមើលក្ដារនេះទាំងអស់នឹងទទួលបានការជូនដំណឹង។',
+      saveDraft: 'រក្សាទុកសេចក្ដីព្រាង',
+      draftSaved: 'បានរក្សាទុកសេចក្ដីព្រាង។ មានតែអ្នកទេដែលមើលឃើញ។',
+      preview: 'មើលជាមុន',
+      previewTitle: 'មើលជាមុន',
+      backToEdit: 'ត្រឡប់ទៅកែ',
+      publish: 'ផ្សព្វផ្សាយ',
+      publishedNotified: 'បានផ្សព្វផ្សាយ។ បានជូនដំណឹងដល់ {n} នាក់។',
+      discardTitle: 'បោះបង់ការបង្ហោះនេះ?',
+      discardConfirm: 'អ្វីដែលអ្នកបានសរសេរនឹងបាត់បង់។',
+      discard: 'បោះបង់',
+      keepWriting: 'បន្តសរសេរ'
+    },
+    mine: 'ការបង្ហោះរបស់ខ្ញុំ',
+    allBoards: 'ក្ដារទាំងអស់',
+    loadMore: 'ផ្ទុកបន្ថែម',
+    drafts: 'សេចក្ដីព្រាង',
+    draft: 'សេចក្ដីព្រាង',
+    markAllRead: 'សម្គាល់ថាបានអានទាំងអស់',
+    allRead: 'បានសម្គាល់ការបង្ហោះទាំងអស់ថាបានអាន។',
+    pin: {
+      pin: 'ខ្ទាស់នៅខាងលើ',
+      unpin: 'ឈប់ខ្ទាស់',
+      pinned: 'បានខ្ទាស់',
+      done: 'បានខ្ទាស់ក្ដារនៅខាងលើបញ្ជីរបស់អ្នក។',
+      undone: 'បានឈប់ខ្ទាស់ក្ដារ។',
+      failed: 'មិនអាចប្ដូរការខ្ទាស់បានទេ'
+    },
+    must: {
+      chip: 'ត្រូវតែអាន',
+      confirmedChip: 'បានបញ្ជាក់',
+      view: 'ត្រូវបញ្ជាក់',
+      banner: 'មាន {n} ការបង្ហោះត្រូវការការបញ្ជាក់របស់អ្នក។',
+      bannerOne: 'មាន 1 ការបង្ហោះត្រូវការការបញ្ជាក់របស់អ្នក។',
+      show: 'បង្ហាញ',
+      title: 'សូមអានការបង្ហោះនេះ ហើយបញ្ជាក់។',
+      hint: 'HR ស្នើឲ្យគ្រប់គ្នាបញ្ជាក់ថាបានអានហើយ។',
+      done: 'អ្នកបានបញ្ជាក់ការបង្ហោះនេះហើយ។',
+      doneHint: 'សូមអរគុណ។',
+      confirm: 'ខ្ញុំបានអានហើយ',
+      thanks: 'សូមអរគុណសម្រាប់ការបញ្ជាក់។',
+      failed: 'មិនអាចបញ្ជាក់បានទេ',
+      confirmations: 'បានបញ្ជាក់ {n} ក្នុងចំណោម {total}',
+      confirmed: 'បានបញ្ជាក់',
+      notConfirmed: 'មិនទាន់បញ្ជាក់',
+      remind: 'រំលឹក {n} នាក់',
+      reminded: 'បានផ្ញើការរំលឹកទៅ {n} នាក់។',
+      remindFailed: 'មិនអាចផ្ញើការរំលឹកបានទេ',
+      lastReminder: 'រំលឹកចុងក្រោយ {when}'
+    },
+    pageTitle: 'ក្ដារព័ត៌មាន',
+    pageSubtitle: 'ព័ត៌មាន និងសេចក្ដីប្រកាសរបស់ក្រុមហ៊ុន',
+    newPost: 'ប្រកាសថ្មី',
+    all: 'ប្រកាសទាំងអស់',
+    unread: 'មិនទាន់អាន',
+    search: 'ស្វែងរកប្រកាស',
+    empty: 'មិនទាន់មានប្រកាសទេ',
+    noMatch: 'គ្មានប្រកាសត្រូវនឹងការស្វែងរកទេ',
+    pinned: 'បានខ្ទាស់',
+    hidden: 'បានលាក់',
+    new: 'ថ្មី',
+    category: 'ប្រភេទ',
+    cat: {
+      GENERAL: 'ទូទៅ',
+      NEWS: 'ព័ត៌មាន',
+      POLICY: 'គោលការណ៍',
+      EVENT: 'ព្រឹត្តិការណ៍',
+      HOLIDAY: 'ថ្ងៃឈប់សម្រាក'
+    },
+    reaction: {
+      LIKE: 'ចូលចិត្ត',
+      LOVE: 'ស្រឡាញ់',
+      CELEBRATE: 'អបអរ',
+      THANKS: 'អរគុណ',
+      WOW: 'អស្ចារ្យ'
+    },
+    addReaction: 'បញ្ចេញអារម្មណ៍',
+    comments: 'មតិយោបល់',
+    noComments: 'មិនទាន់មានមតិយោបល់ទេ។ សូមជាអ្នកដំបូង។',
+    writeComment: 'សរសេរមតិយោបល់…',
+    send: 'ផ្ញើ',
+    deleteComment: 'លុបមតិយោបល់',
+    deleteCommentConfirm: 'លុបមតិយោបល់នេះ?',
+    seenBy: 'បានមើល {n} នាក់ ក្នុងចំណោម {total}',
+    read: 'បានអាន',
+    notRead: 'មិនទាន់អាន',
+    edit: 'កែប្រកាស',
+    delete: 'លុបប្រកាស',
+    deleteConfirm: 'លុប "{title}"? មតិយោបល់ និងការបញ្ចេញអារម្មណ៍ក៏ត្រូវលុបដែរ។',
+    deleted: 'បានលុបប្រកាស',
+    deleteFailed: 'មិនអាចលុបប្រកាសបានទេ',
+    loadFailed: 'មិនអាចផ្ទុកក្ដារព័ត៌មានបានទេ',
+    loading: 'កំពុងផ្ទុក…',
+    commentFailed: 'មិនអាចរក្សាទុកមតិយោបល់បានទេ',
+    reactFailed: 'មិនអាចរក្សាទុកការបញ្ចេញអារម្មណ៍បានទេ',
+    viewBoard: 'មើលក្ដារព័ត៌មាន',
+    morePosts: '{n} ប្រកាសទៀតនៅលើក្ដារ'
+  },
+  sync: {
+    button: 'ទាញទិន្នន័យម៉ាស៊ីន',
+    running: 'កំពុងទាញ…',
+    hint: 'អានការស្កេនពីម៉ាស៊ីនទាំងអស់ឥឡូវនេះ',
+    readFrom: 'អានការស្កេនចាប់ពី',
+    period: { WEEK: 'សប្ដាហ៍មុន', MONTH: 'ខែមុន', YEAR: 'ឆ្នាំនេះ' },
+    periodHint: {
+      WEEK: '7 ថ្ងៃចុងក្រោយ',
+      MONTH: 'ចាប់ពីថ្ងៃដដែលនៃខែមុន',
+      YEAR: 'ចាប់ពីថ្ងៃទី 1 មករា (អាចចំណាយពេលពីរបីនាទី)'
+    },
+    title: 'ទាញទិន្នន័យម៉ាស៊ីន',
+    summary: 'បានបន្ថែមការស្កេនថ្មី {n} ចាប់ពី {from}',
+    machine: 'ម៉ាស៊ីន',
+    read: 'ការស្កេនដែលបានអាន',
+    added: 'បានបន្ថែម',
+    unknown: 'លេខមិនស្គាល់',
+    unknownTitle: 'លេខម៉ាស៊ីន {n} មិនត្រូវនឹងបុគ្គលិកណាម្នាក់ទេ',
+    unknownHint:
+      'ការស្កេនរបស់ពួកគេមិនត្រូវបានបន្ថែមទេ។ សូមបញ្ចូលលេខម៉ាស៊ីនរបស់បុគ្គលិកម្នាក់ៗជាលេខបុគ្គលិក រួចទាញម្ដងទៀត៖ ការស្កេនក្នុងរយៈពេលដែលបានជ្រើសនឹងត្រូវបានយកមក។',
+    manage: 'ការកំណត់ម៉ាស៊ីន',
+    close: 'បិទ',
+    done: 'បានទាញ៖ ការស្កេនថ្មី {n}',
+    failed: 'មិនអាចទាញទិន្នន័យម៉ាស៊ីនបានទេ'
+  },
   cal: {
     pageTitle: 'ប្រតិទិន',
     pageSubtitle:
@@ -2989,16 +3794,62 @@ const km: Messages = {
       workingdays: 'ថ្ងៃធ្វើការ',
       jobtypes: 'ប្រភេទការងារ',
       jobpeople: 'ប្រភេទការងារបុគ្គលិក',
-      policy: 'គោលការណ៍'
+      policy: 'គោលការណ៍',
+      payroll: 'ម៉ោងបន្ថែមសម្រាប់បើកប្រាក់ខែ'
     },
     hint: {
       balances: 'ដែនកំណត់ប្រចាំខែ ប្រើ និងនៅសល់',
       workingdays: 'ថ្ងៃធ្វើការក្នុងខែនីមួយៗ',
       jobtypes: 'ច្បាប់ម៉ោងបន្ថែមសម្រាប់ការងារនីមួយៗ',
       jobpeople: 'អ្នកណាមានប្រភេទការងារណា',
-      policy: 'ច្បាប់សម្រាប់សំណើម៉ោងបន្ថែម ដែលបង្ហាញដល់មនុស្សគ្រប់គ្នា'
+      policy: 'ច្បាប់សម្រាប់សំណើម៉ោងបន្ថែម ដែលបង្ហាញដល់មនុស្សគ្រប់គ្នា',
+      payroll: 'បញ្ចូលឯកសារប្រាក់ខែ ទាញយកប្រាក់ម៉ោងបន្ថែម (HR)'
     },
     reportHint: 'របាយការណ៍ម៉ោងបន្ថែមសម្រាប់បើកប្រាក់ខែ មាននៅក្នុង'
+  },
+  otEdit: {
+    action: 'កែម៉ោង',
+    actionOne: 'កែម៉ោងបន្ថែមរបស់ {name}',
+    title: 'កែម៉ោងបន្ថែម',
+    start: 'ម៉ោងចាប់ផ្តើម',
+    end: 'ម៉ោងបញ្ចប់',
+    hint: 'ច្បាប់នៅតែអនុវត្ត៖ ថ្ងៃធ្វើការ ម៉ោងបន្ថែមចាប់ផ្តើមក្រោយម៉ោងធ្វើការ ហើយរយៈពេលត្រូវនៅក្នុងដែនកំណត់។',
+    required: 'សូមបញ្ចូលម៉ោងចាប់ផ្តើម និងម៉ោងបញ្ចប់។',
+    order: 'ម៉ោងចាប់ផ្តើមត្រូវមុនម៉ោងបញ្ចប់។',
+    save: 'រក្សាទុក',
+    saved: 'បានកែម៉ោងបន្ថែម'
+  },
+  payroll: {
+    computerOnly: 'ម៉ោងបន្ថែមសម្រាប់បើកប្រាក់ខែ ធ្វើនៅលើកុំព្យូទ័រ។',
+    step1: '១. ទាញយកគំរូប្រាក់ខែ',
+    step1Hint:
+      'បំពេញលេខសម្គាល់ ឈ្មោះ និងប្រាក់ខែប្រចាំខែរបស់បុគ្គលិកម្នាក់ៗ។ ប្រាក់ខែត្រូវបានអានតែដើម្បីគណនាប្រាក់ម៉ោងបន្ថែម ហើយមិនត្រូវបានរក្សាទុកទេ។',
+    template: 'ទាញយកគំរូ',
+    step2: '២. ជ្រើសរយៈពេលបើកប្រាក់ និងឯកសារ',
+    step2Hint:
+      'ការជ្រើសខែ នឹងបំពេញថ្ងៃដំបូង និងថ្ងៃចុងក្រោយរបស់ខែ។ សូមប្តូរកាលបរិច្ឆេទ បើរយៈពេលបើកប្រាក់ខុសពីនេះ (ឧ. ថ្ងៃទី១៦ ដល់ថ្ងៃទី១៥)។',
+    month: 'ខែ',
+    from: 'ពី',
+    to: 'ដល់',
+    file: 'ឯកសារប្រាក់ខែ (.xlsx, .xls ឬ .csv)',
+    badFile: 'សូមជ្រើសឯកសារ Excel (.xlsx, .xls) ឬ CSV។',
+    badPeriod: 'ថ្ងៃចាប់ផ្តើមត្រូវនៅមុន ឬស្មើថ្ងៃបញ្ចប់។',
+    step3: '៣. ពិនិត្យឯកសារ និងនាំចេញ',
+    step3Hint:
+      'ពិនិត្យ បង្ហាញអ្វីដែលឯកសារផ្តល់សម្រាប់រយៈពេលនេះ។ នាំចេញ ទាញយកម៉ោងបន្ថែមដែលបានអនុម័ត ជាមួយប្រាក់ដែលបានគណនា សម្រាប់បើកប្រាក់ខែ។',
+    check: 'ពិនិត្យឯកសារ',
+    export: 'នាំចេញម៉ោងបន្ថែមសម្រាប់បើកប្រាក់ខែ',
+    exported: 'បានទាញយកម៉ោងបន្ថែមសម្រាប់បើកប្រាក់ខែ',
+    checked: 'បានអានឯកសារ',
+    total: 'ជួរ',
+    withOt: 'មានម៉ោងបន្ថែម',
+    withoutOt: 'គ្មានម៉ោងបន្ថែម',
+    row: 'ជួរ',
+    hours: 'ម៉ោង',
+    fee: 'ប្រាក់',
+    noOt: 'គ្មានម៉ោងបន្ថែម',
+    more: 'មានជួរ {n} ទៀតនៅក្នុងឯកសារនាំចេញ។',
+    failed: 'មិនអាចដំណើរការឯកសារបាន: {msg}'
   },
   exc: {
     add: 'បន្ថែមករណីលើកលែង',
@@ -3184,17 +4035,17 @@ const km: Messages = {
       leave: {
         title: 'គោលការណ៍ច្បាប់ឈប់សម្រាក',
         category: 'ច្បាប់ឈប់សម្រាក',
-        body: '# គោលបំណង\n\nគោលការណ៍នេះពន្យល់អំពីច្បាប់ឈប់សម្រាកដែលបុគ្គលិកអាចយក ចំនួនប៉ុន្មាន និងរបៀបស្នើសុំ។\n\n# អ្នកដែលពាក់ព័ន្ធ\n\nបុគ្គលិកទាំងអស់។ បុគ្គលិកក្រៅម៉ោងទទួលបានពាក់កណ្ដាលនៃចំនួនថ្ងៃខាងក្រោម។\n\n# ប្រភេទច្បាប់ និងចំនួនថ្ងៃ\n\n{rules}\n\n# របៀបស្នើសុំច្បាប់\n\n1. ស្នើសុំច្បាប់ក្នុង CO-HR នៅ **ច្បាប់ឈប់សម្រាក** មុនថ្ងៃឈប់ដំបូង។\n2. អ្នកអនុម័តសម្រេច ហើយអ្នកនឹងទទួលបានការជូនដំណឹង។\n3. សម្រាប់ច្បាប់ឈឺលើសពី 3 ថ្ងៃ សូមផ្ដល់លិខិតបញ្ជាក់ពីគ្រូពេទ្យដល់ធនធានមនុស្ស។\n\n# ច្បាប់មិនបានប្រើ\n\n> សរសេរនៅទីនេះថាតើច្បាប់មិនបានប្រើត្រូវបានផ្ទេរទៅឆ្នាំក្រោយឬទេ។\n'
+        body: '# គោលបំណង\n\nគោលការណ៍នេះពន្យល់អំពីច្បាប់ឈប់សម្រាកដែលបុគ្គលិកអាចយក ចំនួនប៉ុន្មាន និងរបៀបស្នើសុំ។\n\n# អ្នកដែលពាក់ព័ន្ធ\n\nបុគ្គលិកទាំងអស់។ បុគ្គលិកក្រៅម៉ោងទទួលបានពាក់កណ្ដាលនៃចំនួនថ្ងៃខាងក្រោម។\n\n# ប្រភេទច្បាប់ និងចំនួនថ្ងៃ\n\n{rules}\n\n# របៀបស្នើសុំច្បាប់\n\n1. ស្នើសុំច្បាប់ក្នុង E-HRMS នៅ **ច្បាប់ឈប់សម្រាក** មុនថ្ងៃឈប់ដំបូង។\n2. អ្នកអនុម័តសម្រេច ហើយអ្នកនឹងទទួលបានការជូនដំណឹង។\n3. សម្រាប់ច្បាប់ឈឺលើសពី 3 ថ្ងៃ សូមផ្ដល់លិខិតបញ្ជាក់ពីគ្រូពេទ្យដល់ធនធានមនុស្ស។\n\n# ច្បាប់មិនបានប្រើ\n\n> សរសេរនៅទីនេះថាតើច្បាប់មិនបានប្រើត្រូវបានផ្ទេរទៅឆ្នាំក្រោយឬទេ។\n'
       },
       overtime: {
         title: 'គោលការណ៍ម៉ោងបន្ថែម',
         category: 'ម៉ោងការងារ',
-        body: '# គោលបំណង\n\nគោលការណ៍នេះកំណត់ចំនួនម៉ោងបន្ថែមដែលបុគ្គលិកអាចធ្វើ និងរបៀបអនុម័ត។\n\n# ដែនកំណត់តាមប្រភេទការងារ\n\n{rules}\n\n# ការស្នើសុំម៉ោងបន្ថែម\n\n1. ស្នើសុំម៉ោងបន្ថែមក្នុង CO-HR នៅ **ម៉ោងបន្ថែម** មុនពេលធ្វើ។\n2. អ្នកអនុម័តត្រូវយល់ព្រមមុនពេលវារាប់។\n3. សំណើលើសដែនកំណត់ប្រចាំខែនឹងត្រូវបដិសេធ។\n\n# ប្រាក់ឈ្នួល\n\n> សរសេរនៅទីនេះអំពីរបៀបបង់ប្រាក់ម៉ោងបន្ថែម (អត្រា ខែបើកប្រាក់)។\n'
+        body: '# គោលបំណង\n\nគោលការណ៍នេះកំណត់ចំនួនម៉ោងបន្ថែមដែលបុគ្គលិកអាចធ្វើ និងរបៀបអនុម័ត។\n\n# ដែនកំណត់តាមប្រភេទការងារ\n\n{rules}\n\n# ការស្នើសុំម៉ោងបន្ថែម\n\n1. ស្នើសុំម៉ោងបន្ថែមក្នុង E-HRMS នៅ **ម៉ោងបន្ថែម** មុនពេលធ្វើ។\n2. អ្នកអនុម័តត្រូវយល់ព្រមមុនពេលវារាប់។\n3. សំណើលើសដែនកំណត់ប្រចាំខែនឹងត្រូវបដិសេធ។\n\n# ប្រាក់ឈ្នួល\n\n> សរសេរនៅទីនេះអំពីរបៀបបង់ប្រាក់ម៉ោងបន្ថែម (អត្រា ខែបើកប្រាក់)។\n'
       },
       attendance: {
         title: 'ម៉ោងការងារ និងវត្តមាន',
         category: 'ម៉ោងការងារ',
-        body: '# ម៉ោងការងារ\n\n{rules}\n\n# ការចុះវត្តមានចូល និងចេញ\n\n- ចុះវត្តមានពេលចាប់ផ្ដើម និងពេលបញ្ចប់ ដោយប្រើកម្មវិធី CO-HR កូដ QR នៅច្រកចូល ឬម៉ាស៊ីនស្កេន។\n- មកក្រោយម៉ោងចាប់ផ្ដើមត្រូវរាប់ថាយឺត ចេញមុនម៉ោងបញ្ចប់ត្រូវរាប់ថាចេញមុន។\n- លើកាលវិភាគ **បត់បែន** អ្នកអាចចូលពេលណាក៏បានក្នុងម៉ោងនោះ ហើយធ្វើការគ្រប់ម៉ោង។\n\n# ករណីលើកលែង\n\nធនធានមនុស្សអាចលើកលែងថ្ងៃពីការពិនិត្យវត្តមាន ឧទាហរណ៍វគ្គបណ្ដុះបណ្ដាល ឬបេសកកម្ម។\n'
+        body: '# ម៉ោងការងារ\n\n{rules}\n\n# ការចុះវត្តមានចូល និងចេញ\n\n- ចុះវត្តមានពេលចាប់ផ្ដើម និងពេលបញ្ចប់ ដោយប្រើកម្មវិធី E-HRMS កូដ QR នៅច្រកចូល ឬម៉ាស៊ីនស្កេន។\n- មកក្រោយម៉ោងចាប់ផ្ដើមត្រូវរាប់ថាយឺត ចេញមុនម៉ោងបញ្ចប់ត្រូវរាប់ថាចេញមុន។\n- លើកាលវិភាគ **បត់បែន** អ្នកអាចចូលពេលណាក៏បានក្នុងម៉ោងនោះ ហើយធ្វើការគ្រប់ម៉ោង។\n\n# ករណីលើកលែង\n\nធនធានមនុស្សអាចលើកលែងថ្ងៃពីការពិនិត្យវត្តមាន ឧទាហរណ៍វគ្គបណ្ដុះបណ្ដាល ឬបេសកកម្ម។\n'
       },
       conduct: {
         title: 'ក្រមសីលធម៌',
@@ -3205,6 +4056,13 @@ const km: Messages = {
   },
   rp: {
     group: 'ច្បាប់ក្រុមហ៊ុន',
+    remindNow: 'ផ្ញើការរំលឹកឥឡូវ',
+    remindNowHint: 'ផ្ញើការរំលឹកចុះវត្តមានចូល / ចេញ ដែលដល់ពេលឥឡូវនេះ។',
+    remindConfirm:
+      'ផ្ញើការរំលឹកចុះវត្តមានចូល និងចេញ ដែលដល់ពេលឥឡូវនេះ? ម្នាក់ៗទទួលបានការរំលឹកយ៉ាងច្រើនម្តងក្នុងមួយថ្ងៃ ដូច្នេះគ្មាននរណាត្រូវបានរំលឹកពីរដងទេ។',
+    remindSend: 'ផ្ញើឥឡូវ',
+    remindSent: 'បានផ្ញើការរំលឹក {n}',
+    remindNone: 'គ្មានការរំលឹកដែលដល់ពេលឥឡូវនេះទេ។',
     title: {
       leave: 'គោលការណ៍ច្បាប់ឈប់សម្រាក',
       overtime: 'គោលការណ៍ម៉ោងបន្ថែម',
@@ -3337,7 +4195,7 @@ const km: Messages = {
       types: 'ប្រភេទច្បាប់ និងចំនួនថ្ងៃ',
       partTime: 'បុគ្គលិកក្រៅម៉ោងទទួលបានពាក់កណ្ដាលនៃថ្ងៃទាំងនេះ។',
       requesting: 'ការស្នើសុំច្បាប់',
-      req1: 'ស្នើសុំច្បាប់ក្នុង CO-HR នៅ **ច្បាប់ឈប់សម្រាក** មុនថ្ងៃឈប់ដំបូង។',
+      req1: 'ស្នើសុំច្បាប់ក្នុង E-HRMS នៅ **ច្បាប់ឈប់សម្រាក** មុនថ្ងៃឈប់ដំបូង។',
       req2: 'អ្នកអនុម័តយល់ព្រម ឬបដិសេធ ហើយអ្នកនឹងទទួលបានការជូនដំណឹង។',
       sick: 'ច្បាប់ឈឺត្រូវមានយ៉ាងហោចណាស់ **{n} ថ្ងៃធ្វើការ**។',
       special: 'ច្បាប់ពិសេសអាចមានច្រើនបំផុត **{n} ថ្ងៃ**។',
@@ -3359,7 +4217,7 @@ const km: Messages = {
       urgent:
         'រហូតដល់ **{n} ម៉ោង** សម្រាប់តែការងារបន្ទាន់៖ ចាប់ផ្ដើមមូលហេតុដោយ `**`។',
       requesting: 'ការស្នើសុំម៉ោងបន្ថែម',
-      req1: 'ស្នើសុំម៉ោងបន្ថែមក្នុង CO-HR នៅ **ម៉ោងបន្ថែម** មុនពេលធ្វើ។',
+      req1: 'ស្នើសុំម៉ោងបន្ថែមក្នុង E-HRMS នៅ **ម៉ោងបន្ថែម** មុនពេលធ្វើ។',
       req2: 'អ្នកអនុម័តត្រូវយល់ព្រមមុនពេលវារាប់។',
       req3: 'សំណើលើសដែនកំណត់ប្រចាំខែនឹងត្រូវបដិសេធ។',
       period: 'រយៈពេលម៉ោងបន្ថែម',
@@ -3381,9 +4239,9 @@ const km: Messages = {
       auto: 'ការស្កេនដំបូងនៃថ្ងៃគឺចុះវត្តមានចូល ការស្កេនបន្ទាប់គឺចុះវត្តមានចេញ។',
       repeat: 'ការស្កេនក្នុងរយៈពេល {s} វិនាទីពីគ្នា រាប់តែម្ដង។',
       remindIn:
-        'បើអ្នកមិនទាន់ចុះវត្តមានចូល {m} នាទីក្រោយម៉ោងចាប់ផ្ដើម CO-HR នឹងរំលឹកអ្នក។',
+        'បើអ្នកមិនទាន់ចុះវត្តមានចូល {m} នាទីក្រោយម៉ោងចាប់ផ្ដើម E-HRMS នឹងរំលឹកអ្នក។',
       remindOut:
-        'បើអ្នកមិនទាន់ចុះវត្តមានចេញ {m} នាទីក្រោយម៉ោងបញ្ចប់ CO-HR នឹងរំលឹកអ្នក។',
+        'បើអ្នកមិនទាន់ចុះវត្តមានចេញ {m} នាទីក្រោយម៉ោងបញ្ចប់ E-HRMS នឹងរំលឹកអ្នក។',
       late: 'យឺត ចេញមុន និងខកខាន',
       penaltyGrace: 'រហូតដល់ {m} នាទី បន្ទាប់ពីម៉ោងចាប់ផ្ដើម មិនរាប់ថាយឺតទេ។',
       penaltyRates:
@@ -3604,6 +4462,47 @@ const km: Messages = {
     loadFailed: 'មិនអាចផ្ទុកប្រភេទច្បាប់បានទេ។'
   },
   ckin: {
+    scan: {
+      title: 'ម៉ាស៊ីនស្កេន',
+      hint: 'ម៉ាស៊ីនស្កេនស្នាមម្រាមដៃដែលប្រព័ន្ធអានវត្តមានពី ដាក់ជាក្រុមតាមទីតាំង។ អាសយដ្ឋានត្រូវបានផ្ដល់ដោយ DHCP ហើយអាចប្ដូរ — សូមកែវានៅទីនេះ។',
+      add: 'បន្ថែមម៉ាស៊ីន',
+      site: 'ទីតាំង',
+      noSite: 'គ្មានទីតាំង',
+      terminalOne: 'ម៉ាស៊ីន 1',
+      terminals: 'ម៉ាស៊ីន {n}',
+      address: 'អាសយដ្ឋាន',
+      addressHint: 'អាសយដ្ឋាន IP របស់ម៉ាស៊ីនក្នុងបណ្ដាញការិយាល័យ',
+      port: 'ច្រក',
+      status: 'ស្ថានភាព',
+      lastSeen: 'ឃើញចុងក្រោយ',
+      active: 'កំពុងប្រើ',
+      off: 'បិទ',
+      test: 'សាកល្បង',
+      needAddress: 'សូមបញ្ចូលអាសយដ្ឋានម៉ាស៊ីនជាមុនសិន។',
+      reachable: '{name} បានឆ្លើយតបក្នុងរយៈពេល {ms} ms។',
+      unreachable: '{name} មិនឆ្លើយតបនៅ {address} ទេ។',
+      syncTitle: 'កាលវិភាគទាញទិន្នន័យ',
+      syncHint: 'ពេលដែលប្រព័ន្ធអានការស្កេនពីម៉ាស៊ីនទាំងនេះ។',
+      auto: 'ស្វ័យប្រវត្តិ',
+      autoHint:
+        'រៀងរាល់ 15 នាទីនៅម៉ោងចូល (07:00–09:30) និងម៉ោងចេញ (16:30–19:00) បូកការអានបង្គ្រប់នៅម៉ោង 09:00 និង 19:00 — ពីថ្ងៃច័ន្ទដល់ថ្ងៃសុក្រ។ ការចេញយឺតជាងនេះត្រូវអាននៅព្រឹកបន្ទាប់។ ថ្ងៃឈប់សម្រាកសាធារណៈនៅតែអាន ហើយការអានព្រឹកថ្ងៃច័ន្ទក៏ចាប់យកចុងសប្ដាហ៍ផងដែរ។',
+      custom: 'ម៉ោងកំណត់ដោយខ្លួនឯង',
+      customHint: 'អានម៉ាស៊ីនតែនៅម៉ោង និងថ្ងៃដែលអ្នកជ្រើសរើសប៉ុណ្ណោះ។',
+      times: 'ម៉ោង',
+      addTime: 'បន្ថែមម៉ោង',
+      removeTime: 'ដក {time}',
+      days: 'ថ្ងៃ',
+      day: {
+        MON: 'ច័ន្ទ',
+        TUE: 'អង្គារ',
+        WED: 'ពុធ',
+        THU: 'ព្រហ',
+        FRI: 'សុក្រ',
+        SAT: 'សៅរ៍',
+        SUN: 'អាទិត្យ'
+      },
+      syncSaved: 'បានរក្សាទុកកាលវិភាគ'
+    },
     holdIn: 'ចុចជាប់ប៊ូតុង ចូល/ចេញ ខាងក្រោម ដើម្បីចុះវត្តមានចូល',
     holdOut: 'ចុចជាប់ប៊ូតុង ចូល/ចេញ ខាងក្រោម ដើម្បីចុះវត្តមានចេញ',
     holdOutAgain:
@@ -3655,7 +4554,7 @@ const km: Messages = {
         'បុគ្គលិកចុះវត្តមានពីទូរស័ព្ទ ឬកម្មវិធីរុករក។ ទីតាំងរបស់ពួកគេត្រូវនៅក្នុងទីតាំងចុះវត្តមាន។',
       QR: 'អេក្រង់នៅច្រកចូលបង្ហាញកូដដែលប្ដូររៀងរាល់ ៣០ វិនាទី។ បុគ្គលិកស្កេនវាដោយកាមេរ៉ាទូរស័ព្ទ។',
       MACHINE:
-        'ម៉ាស៊ីនស្កេនស្នាមម្រាមដៃ មុខ ឬកាត ផ្ញើវត្តមានមក CO-HR ដោយប្រើសោផ្ទាល់ខ្លួន។'
+        'ម៉ាស៊ីនស្កេនស្នាមម្រាមដៃ មុខ ឬកាត ផ្ញើវត្តមានមក E-HRMS ដោយប្រើសោផ្ទាល់ខ្លួន។'
     },
     needsLocation: 'សូមបន្ថែមទីតាំងចុះវត្តមានជាមុនសិន។',
     machines: 'ម៉ាស៊ីនស្កេន',
@@ -3743,7 +4642,7 @@ const km: Messages = {
       people: 'អ្នកណាធ្វើការតាមកាលវិភាគណា',
       exceptions: 'ថ្ងៃដែលមិនពិនិត្យវត្តមាន',
       locations: 'ទីកន្លែង និងចម្ងាយគិតជាម៉ែត្រ',
-      methods: 'ទូរស័ព្ទ កូដ QR និងម៉ាស៊ីន',
+      methods: 'ទូរស័ព្ទ កូដ QR ទីតាំង និងម៉ាស៊ីន',
       policy: 'ច្បាប់សម្រាប់ការចុះវត្តមាន និងការយឺត ដែលបង្ហាញដល់មនុស្សគ្រប់គ្នា'
     },
     newSchedule: 'កាលវិភាគថ្មី',
@@ -3815,6 +4714,7 @@ const km: Messages = {
       org: 'រចនាសម្ព័ន្ធស្ថាប័ន',
       policies: 'គោលការណ៍',
       roles: 'តួនាទី និងសិទ្ធិ',
+      board: 'ក្ដារ',
       leave: 'ច្បាប់ឈប់សម្រាក',
       overtime: 'ម៉ោងបន្ថែម',
       attendance: 'វត្តមាន'
@@ -3828,7 +4728,8 @@ const km: Messages = {
       leave: 'សមតុល្យ និងប្រភេទច្បាប់',
       overtime: 'សមតុល្យ ថ្ងៃធ្វើការ ប្រភេទការងារ',
       attendance: 'កាលវិភាគ ករណីលើកលែង ការចុះវត្តមាន',
-      roles: 'អ្វីដែលតួនាទីនីមួយៗអាចគ្រប់គ្រង'
+      roles: 'អ្វីដែលតួនាទីនីមួយៗអាចគ្រប់គ្រង',
+      board: 'ក្ដារ អ្នកបង្ហោះ មតិយោបល់'
     },
     desc: {
       company:
@@ -3842,7 +4743,9 @@ const km: Messages = {
         'ដែនកំណត់ម៉ោងបន្ថែមប្រចាំខែ ថ្ងៃធ្វើការសម្រាប់គណនាប្រាក់ម៉ោងបន្ថែម និងប្រភេទការងារ។',
       attendance: 'កាលវិភាគការងារ ថ្ងៃដែលមិនពិនិត្យវត្តមាន និងរបៀបចុះវត្តមាន។',
       roles:
-        'បង្កើតតួនាទី និងជ្រើសអ្វីដែលតួនាទីនីមួយៗអាចគ្រប់គ្រង និងទិន្នន័យរបស់អ្នកណាដែលវាអាចមើល។'
+        'បង្កើតតួនាទី និងជ្រើសអ្វីដែលតួនាទីនីមួយៗអាចគ្រប់គ្រង និងទិន្នន័យរបស់អ្នកណាដែលវាអាចមើល។',
+      board:
+        'ក្ដាររបស់ក្រុមហ៊ុន៖ បន្ថែម រៀបលំដាប់ និងកំណត់នីមួយៗ។ បុគ្គលិកមើលឃើញនៅ កន្លែងការងារខ្ញុំ → ក្ដារ។'
     },
     related: { title: 'ពាក់ព័ន្ធ៖', workflows: 'លំហូរការអនុម័ត' }
   },
@@ -3853,7 +4756,12 @@ const km: Messages = {
     rejectConfirm:
       'បដិសេធសំណើចុះឈ្មោះពី {name}? គាត់នឹងមិនទទួលបានគណនីទេ ហើយអាចចុះឈ្មោះម្ដងទៀតនៅពេលក្រោយ។',
     rejected: 'បានបដិសេធសំណើចុះឈ្មោះពី {name}។',
-    rejectFailed: 'មិនអាចបដិសេធសំណើបានទេ។'
+    rejectFailed: 'មិនអាចបដិសេធសំណើបានទេ។',
+    bulkApproved: 'បានអនុម័ត {ok} ក្នុងចំណោម {total}។',
+    bulkApproveFailed: 'មិនបានអនុម័ត៖ {list}',
+    bulkUnlocked: 'បានដោះសោ {ok} ក្នុងចំណោម {total}។',
+    bulkUnlockFailed: 'មិនបានដោះសោ៖ {list}',
+    bulkFailed: 'មិនអាចដំណើរការគណនីដែលបានជ្រើសរើសបានទេ។'
   },
   access: {
     deniedTitle: 'អ្នកមិនមានសិទ្ធិចូលទំព័រនេះទេ',
@@ -4015,7 +4923,6 @@ const km: Messages = {
       jobs_manage: 'កម្រិតការងារ ថ្នាក់អាជីព និងមុខតំណែង',
       workflows_manage: 'លំហូរការអនុម័ត និងការផ្ទេរសិទ្ធិ',
       roles_manage: 'តួនាទី និងសិទ្ធិ',
-      devices_manage: 'ការអនុម័តឧបករណ៍',
       holidays_manage: 'ថ្ងៃឈប់សម្រាក និងព្រឹត្តិការណ៍ក្រុមហ៊ុន (ប្រតិទិន)',
       policies_manage: 'គោលការណ៍ក្រុមហ៊ុន (សរសេរ និងផ្សព្វផ្សាយ)',
       settings_manage: 'ការកំណត់ក្រុមហ៊ុន (ព័ត៌មាន ការចូលប្រព័ន្ធ)'
@@ -4036,7 +4943,141 @@ const km: Messages = {
     createAnnouncement: 'បង្កើតសេចក្ដីប្រកាស',
     pinned: 'បានខ្ទាស់'
   },
+  plat: {
+    title: 'ក្រុមហ៊ុន',
+    subtitle:
+      'ក្រុមហ៊ុនទាំងអស់នៅលើ E-HRMS។ អនុម័តការចុះឈ្មោះថ្មី កែព័ត៌មាន និងផ្អាកការចូលប្រើ។',
+    onlyPlatform:
+      'មានតែអ្នកគ្រប់គ្រងវេទិកាប៉ុណ្ណោះដែលអាចគ្រប់គ្រងក្រុមហ៊ុនបាន។',
+    loadFailed: 'មិនអាចផ្ទុកក្រុមហ៊ុនបានទេ។',
+    peopleLine: 'បុគ្គលិក {n} នាក់ ក្នុងក្រុមហ៊ុនសកម្ម {c}',
+    card: {
+      PENDING: 'រង់ចាំការអនុម័ត',
+      ACTIVE: 'សកម្ម',
+      SUSPENDED: 'បានផ្អាក',
+      REJECTED: 'បានបដិសេធ'
+    },
+    tab: {
+      PENDING: 'រង់ចាំ',
+      ACTIVE: 'សកម្ម',
+      SUSPENDED: 'បានផ្អាក',
+      REJECTED: 'បានបដិសេធ',
+      ALL: 'ទាំងអស់'
+    },
+    status: {
+      PENDING: 'រង់ចាំ',
+      ACTIVE: 'សកម្ម',
+      SUSPENDED: 'បានផ្អាក',
+      REJECTED: 'បានបដិសេធ'
+    },
+    search: 'ស្វែងរកក្រុមហ៊ុន លេខកូដ អ្នកគ្រប់គ្រង',
+    col: {
+      company: 'ក្រុមហ៊ុន',
+      code: 'លេខកូដ',
+      admin: 'អ្នកគ្រប់គ្រងធនធានមនុស្ស',
+      employees: 'បុគ្គលិក',
+      registered: 'ថ្ងៃចុះឈ្មោះ',
+      status: 'ស្ថានភាព'
+    },
+    emptyPending: 'មិនមានក្រុមហ៊ុនរង់ចាំការអនុម័តទេ។',
+    empty: 'មិនមានក្រុមហ៊ុនទេ។',
+    yours: 'ក្រុមហ៊ុនរបស់អ្នក',
+    employeesN: 'បុគ្គលិក {n} នាក់',
+    approve: 'អនុម័ត',
+    reject: 'បដិសេធ',
+    suspend: 'ផ្អាក',
+    reactivate: 'បើកឡើងវិញ',
+    more: 'សកម្មភាពផ្សេងទៀត',
+    edit: 'កែព័ត៌មាន',
+    resetPassword: 'កំណត់ពាក្យសម្ងាត់អ្នកគ្រប់គ្រងធនធានមនុស្សឡើងវិញ',
+    activity: 'សកម្មភាព',
+    approveConfirm:
+      'អនុម័ត {name}? អ្នកគ្រប់គ្រងធនធានមនុស្សនឹងទទួលអ៊ីមែល ហើយក្រុមហ៊ុនអាចចាប់ផ្ដើមប្រើ E-HRMS។',
+    reactivateConfirm:
+      'បើក {name} ឡើងវិញ? មនុស្សគ្រប់គ្នាក្នុងក្រុមហ៊ុនអាចចូលបានវិញ ហើយអ្នកគ្រប់គ្រងធនធានមនុស្សនឹងទទួលអ៊ីមែល។',
+    approved: 'បានអនុម័ត {name}',
+    rejected: 'បានបដិសេធ {name}',
+    suspended: 'បានផ្អាក {name}',
+    reactivated: 'បានបើក {name} ឡើងវិញ',
+    updated: 'បានកែក្រុមហ៊ុន',
+    rejectTitle: 'បដិសេធ {name}',
+    suspendTitle: 'ផ្អាក {name}',
+    rejectHelp:
+      'អ្នកគ្រប់គ្រងធនធានមនុស្សនឹងទទួលអ៊ីមែលថា ការចុះឈ្មោះមិនត្រូវបានអនុម័ត។',
+    suspendHelp:
+      'គ្មាននរណាម្នាក់ក្នុងក្រុមហ៊ុននេះអាចចូលបានទេ រហូតដល់អ្នកបើកវាឡើងវិញ។ អ្នកគ្រប់គ្រងធនធានមនុស្សនឹងទទួលអ៊ីមែល។',
+    reason: 'មូលហេតុ',
+    reasonHelp:
+      'ត្រូវតែបំពេញ។ វាមាននៅក្នុងអ៊ីមែល ហើយត្រូវបានរក្សាទុកក្នុងកំណត់ត្រាសកម្មភាព។',
+    reasonNeeded: 'សូមផ្ដល់មូលហេតុ។',
+    editTitle: 'កែ {name}',
+    name: 'ឈ្មោះក្រុមហ៊ុន',
+    code: 'លេខកូដក្រុមហ៊ុន',
+    codeHelp:
+      'បុគ្គលិកប្រើវាដើម្បីចុះឈ្មោះ។ ការប្ដូរវានឹងធ្វើឱ្យលេខកូដចាស់លែងដំណើរការ។',
+    email: 'អ៊ីមែលទំនាក់ទំនង',
+    phone: 'ទូរស័ព្ទទំនាក់ទំនង',
+    address: 'អាសយដ្ឋាន',
+    save: 'រក្សាទុក',
+    cancel: 'បោះបង់',
+    close: 'បិទ',
+    resetTitle: 'កំណត់ពាក្យសម្ងាត់អ្នកគ្រប់គ្រងធនធានមនុស្សឡើងវិញ',
+    resetHelp:
+      'ពាក្យសម្ងាត់បណ្ដោះអាសន្នត្រូវបានផ្ញើតាមអ៊ីមែលទៅអ្នកដែលអ្នកជ្រើសរើស។ អ្នកមិនឃើញវាទេ។ ពួកគេកំណត់ពាក្យសម្ងាត់ថ្មីពេលចូល។',
+    resetWho: 'អ្នកគ្រប់គ្រងធនធានមនុស្ស',
+    resetNoEmail: 'គ្មានអ៊ីមែល',
+    resetNone: 'ក្រុមហ៊ុននេះមិនមានអ្នកគ្រប់គ្រងធនធានមនុស្សសកម្មទេ។',
+    resetSend: 'ផ្ញើពាក្យសម្ងាត់បណ្ដោះអាសន្នតាមអ៊ីមែល',
+    resetDone: 'បានផ្ញើពាក្យសម្ងាត់បណ្ដោះអាសន្នទៅ {name}',
+    activityTitle: 'សកម្មភាព៖ {name}',
+    recentTitle: 'សកម្មភាពថ្មីៗ',
+    recentHelp: 'អ្វីដែលអ្នកគ្រប់គ្រងវេទិកាបានធ្វើ ថ្មីបំផុតមុនគេ។',
+    noActivity: 'មិនទាន់មានកំណត់ត្រានៅឡើយទេ។',
+    act: {
+      APPROVE: 'បានអនុម័តក្រុមហ៊ុន',
+      REJECT: 'បានបដិសេធក្រុមហ៊ុន',
+      SUSPEND: 'បានផ្អាកក្រុមហ៊ុន',
+      REACTIVATE: 'បានបើកក្រុមហ៊ុនឡើងវិញ',
+      EDIT: 'បានកែព័ត៌មាន',
+      RESET_PASSWORD: 'បានកំណត់ពាក្យសម្ងាត់របស់ {user} ឡើងវិញ',
+      ADMIN_GRANT: 'បានតែងតាំង {user} ជាអ្នកគ្រប់គ្រងវេទិកា',
+      ADMIN_REVOKE: 'បានដក {user} ពីអ្នកគ្រប់គ្រងវេទិកា'
+    },
+    reasonLabel: 'មូលហេតុ៖ {reason}',
+    admins: {
+      title: 'អ្នកគ្រប់គ្រងវេទិកា',
+      help: 'អ្នកដែលអាចគ្រប់គ្រងក្រុមហ៊ុនទាំងអស់។ បន្ថែមដោយជ្រើសក្រុមហ៊ុន និងលេខសម្គាល់ចូល។ ត្រូវមានយ៉ាងហោចណាស់ម្នាក់ជានិច្ច។',
+      company: 'ក្រុមហ៊ុន',
+      loginId: 'លេខសម្គាល់ចូល',
+      add: 'បន្ថែមអ្នកគ្រប់គ្រងវេទិកា',
+      fill: 'សូមជ្រើសក្រុមហ៊ុន ហើយបញ្ចូលលេខសម្គាល់ចូល។',
+      notActive: 'គណនីនេះមិនសកម្មទេ។',
+      already: '{name} ជាអ្នកគ្រប់គ្រងវេទិការួចហើយ។',
+      grantConfirm:
+        'តែងតាំង {name} ({id}, {company}) ជាអ្នកគ្រប់គ្រងវេទិកា? ពួកគេនឹងអាចអនុម័ត កែ និងផ្អាកក្រុមហ៊ុនទាំងអស់។',
+      grantTitle: 'បន្ថែមអ្នកគ្រប់គ្រងវេទិកា',
+      grantOk: 'បាទ/ចាស បន្ថែម',
+      added: '{name} ឥឡូវជាអ្នកគ្រប់គ្រងវេទិកា',
+      removeConfirm: 'ដកសិទ្ធិអ្នកគ្រប់គ្រងវេទិកាពី {name}?',
+      removed: 'បានដកអ្នកគ្រប់គ្រងវេទិកា',
+      remove: 'ដកចេញ',
+      lastOne: 'ត្រូវមានអ្នកគ្រប់គ្រងវេទិកាយ៉ាងហោចណាស់ម្នាក់។',
+      loadFailed: 'មិនអាចផ្ទុកអ្នកគ្រប់គ្រងវេទិកាបានទេ។',
+      colName: 'ឈ្មោះ',
+      colLogin: 'លេខសម្គាល់ចូល',
+      colCompany: 'ក្រុមហ៊ុន',
+      colLast: 'ចូលចុងក្រោយ',
+      never: 'មិនដែល',
+      you: '(អ្នក)',
+      empty: 'មិនមានអ្នកគ្រប់គ្រងវេទិកាទេ។'
+    }
+  },
   nav: {
+    accountMenu: 'ម៉ឺនុយគណនី',
+    theme: 'ប្ដូរផ្ទៃភ្លឺ ឬងងឹត',
+    themeLight: 'ភ្លឺ',
+    themeDark: 'ងងឹត',
+    themeSystem: 'ដូចឧបករណ៍',
     myRequests: 'សំណើរបស់ខ្ញុំ',
     checkInBtn: 'ចូល',
     checkOutBtn: 'ចេញ',
@@ -4046,19 +5087,13 @@ const km: Messages = {
     menu: 'ម៉ឺនុយ',
     openMenu: 'បើកម៉ឺនុយ',
     calendar: 'ប្រតិទិន',
-    overtimeops: 'ប្រតិបត្តិការម៉ោងបន្ថែម',
-    attendanceops: 'ប្រតិបត្តិការវត្តមាន',
+    board: 'ក្ដារព័ត៌មាន',
     checkin: 'ចុះវត្តមាន',
     policies: 'គោលការណ៍',
-    leaveops: 'ប្រតិបត្តិការច្បាប់',
-    sec_operations: 'ប្រតិបត្តិការ',
     summary: 'សង្ខេប',
     attendance: 'វត្តមាន',
     leave: 'ច្បាប់ឈប់សម្រាក',
     overtime: 'ម៉ោងបន្ថែម',
-    khmerholiday: 'ថ្ងៃឈប់សម្រាក',
-    calendardep: 'ប្រតិទិននាយកដ្ឋាន',
-    sdw: 'គ្រប់គ្រងច្បាប់ប្រចាំឆ្នាំ',
     leavems: 'សំណើច្បាប់ឈប់សម្រាក',
     otms: 'សំណើម៉ោងបន្ថែម',
     attms: 'វត្តមានក្រុម',
@@ -4067,11 +5102,8 @@ const km: Messages = {
     roles: 'តួនាទី និងសិទ្ធិ',
     companies: 'ក្រុមហ៊ុន',
     organization: 'ស្ថាប័ន',
-    devicems: 'ការចូលពីឧបករណ៍',
     profilechanges: 'ការផ្លាស់ប្ដូរប្រវត្តិរូប',
-    leavebalances: 'សមតុល្យច្បាប់ឈប់សម្រាក',
     snp: 'ការកំណត់',
-    admin: 'អ្នកគ្រប់គ្រង',
     sec_workspace: 'ការងាររបស់ខ្ញុំ',
     sec_approvals: 'ការអនុម័ត',
     sec_people: 'បុគ្គលិក',

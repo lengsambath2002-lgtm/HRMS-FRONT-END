@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test';
 
-// The website in a phone's normal browser (Chrome on Android), not the CO-HR app: same screens as
+// The website in a phone's normal browser (Chrome on Android), not the E-HRMS app: same screens as
 // the WebView run, plus what only a browser gets (Mobile App download, web push).
 //   npx playwright test -c playwright.mobileweb.config.ts
 process.env.PHONE_BROWSER = '1';

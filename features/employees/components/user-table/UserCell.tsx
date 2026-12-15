@@ -89,38 +89,18 @@ export const getRoleDisplay = (userData: UserData) => {
   return list.length > 0 ? list[0] : null;
 };
 
-// Flexible User Cell Renderer Component
+/** Name, email and role badges of an account in the accounts table (client.tsx, type "ums"). */
 export const UserCellRenderer: React.FC<{
   userData: UserData;
-  type: string;
+  type: 'ums';
   activeTab: string;
 }> = ({ userData, type, activeTab }) => {
-  if (type === 'attms') {
-    return (
-      <User
-        avatarProps={{
-          radius: 'full',
-          size: 'sm',
-          src: userData.profilePhoto || undefined,
-          classNames: {
-            base: 'rounded-full overflow-hidden',
-            img: 'object-cover'
-          }
-        }}
-        classNames={{
-          description: 'text-default-500',
-          name: 'truncate max-w-[240px] text-black font-normal dark:text-white'
-        }}
-        name={userData.name || userData.fullName}
-      />
-    );
-  }
   const { name, email, avatarSrc } = normalizeUserData(
     userData,
     type,
     activeTab
   );
-  const roleDisplayList = type === 'ums' ? getRoleDisplayList(userData) : [];
+  const roleDisplayList = getRoleDisplayList(userData);
   return (
     <div className="flex items-center gap-2">
       <User
@@ -131,15 +111,8 @@ export const UserCellRenderer: React.FC<{
         }}
         classNames={{
           description: 'text-default-500',
-          name: ` ${
-            type === 'leavems' || type === 'otms'
-              ? 'text-black font-normal'
-              : type === 'attms' || type === 'ums'
-              ? 'text-black font-normal dark:text-white'
-              : 'text-default-600'
-          }`
+          name: 'text-black font-normal dark:text-white'
         }}
-        // description={email}
         name={name}
       >
         {email}

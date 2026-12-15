@@ -1,4 +1,5 @@
 import ihttps from '@/lib/api/ihttp';
+import { invalidateShared, sharedRequest } from '@/lib/sharedRequest';
 
 /** All active users of my company (HR admins). */
 export const getUseManage = async () => {
@@ -91,24 +92,19 @@ export const AssignRole = async (loginIds: string[], role: string) => {
   }
 };
 
-/** Assign multiple roles so user ends up with all of them (current + new). */
+/**
+ * Set the users' roles to exactly `roles` in one call. The backend's
+ * PUT .../update/user/{loginIds}/role/{r1,r2} replaces the whole set, so there is no
+ * one-call-per-role fallback (each such call would replace the previous one). Errors are thrown.
+ */
 export const AssignRoles = async (loginIds: string[], roles: string[]) => {
-  if (!roles?.length) return;
-  const uniqueRoles = [...new Set(roles.filter(Boolean))];
-  if (uniqueRoles.length === 1) {
-    return AssignRole(loginIds, uniqueRoles[0]);
-  }
-  try {
-    return await ihttps.put(
-      `admin/user_management/update/user/${loginIds.join(
-        ','
-      )}/role/${uniqueRoles.join(',')}`
-    );
-  } catch (_) {
-    for (const role of uniqueRoles) {
-      await AssignRole(loginIds, role);
-    }
-  }
+  const uniqueRoles = Array.from(new Set((roles || []).filter(Boolean)));
+  if (!uniqueRoles.length) return;
+  return ihttps.put(
+    `admin/user_management/update/user/${loginIds
+      .map(encodeURIComponent)
+      .join(',')}/role/${uniqueRoles.join(',')}`
+  );
 };
 
 export const syncUser = async () => {
@@ -154,62 +150,50 @@ export const removeAccount = async (
   }
 };
 
-// Function to insert user via approval
-export const insertUser = async (userData: {
-  userId: string;
-  status: string;
-  activeStatus: string;
-  use_INTT_ID: string;
-  eml: string;
-  dvsn_NM: string;
-  prfl_PHTG: string;
-  jbcl_NM: string;
-  clph_NO: string;
-  flnm: string;
-  dvsn_CD: string;
-  clph_NTNL_CD: string;
-  emp_NO: string;
-  etr_DT: string;
-}) => {
-  try {
-    const response = await ihttps.post(
-      `/admin/user_management/insert_user`,
-      userData
-    );
-    const data = await response.data;
-    return data;
-  } catch (error) {
-    throw error;
-  }
-};
+/**
+ * GET /admin/hourset/catalog → { hourSets, workTypes }: both work-hour lists in one call.
+ * The screens that need both (UpdateWorkHoursModal, update-user-info) ask for them at the same
+ * time, so the reply is shared for a moment; createHours drops it.
+ */
+export const getWorkHourCatalog = () =>
+  sharedRequest(
+    'hourCatalog',
+    () => ihttps.get('admin/hourset/catalog'),
+    3_000
+  ) as Promise<any>;
 
-// Get all work hours
+const catalogError = (error: any) =>
+  new Error(
+    error?.response?.data?.detail ||
+      error?.response?.data?.message ||
+      error?.data?.message ||
+      error?.message ||
+      'Unknown error occurred'
+  );
+
+// Get all work hours (the catalog's hourSets, shaped like the old getAllHourSet reply)
 export const getAllWorkHours = async () => {
   try {
-    const response = await ihttps.get(`admin/hourset/getAllHourSet`);
-    return response.data;
+    const response = await getWorkHourCatalog();
+    return {
+      ...response.data,
+      payload: response.data?.payload?.hourSets ?? []
+    };
   } catch (error: any) {
-    const message =
-      error.response?.data?.detail ||
-      error.response?.data?.message ||
-      error.message ||
-      'Unknown error occurred';
-    throw new Error(message);
+    throw catalogError(error);
   }
 };
 
-// Get all work types
+// Get all work types (the catalog's workTypes, shaped like the old AllWorkHOurs reply)
 export const getAllWorkTypes = async () => {
   try {
-    const response = await ihttps.get(`admin/WorkHour_set/AllWorkHOurs`);
-    return response.data;
+    const response = await getWorkHourCatalog();
+    return {
+      ...response.data,
+      payload: response.data?.payload?.workTypes ?? []
+    };
   } catch (error: any) {
-    const message =
-      error.response?.data?.detail ||
-      error.response?.data?.message ||
-      error.message ||
-      'Unknown error occurred';
-    throw new Error(message);
+    throw catalogError(error);
   }
 };
 
@@ -229,6 +213,8 @@ export const createHours = async (requestBody: {
         }
       }
     );
+    // the next read of the work hours includes the new one
+    invalidateShared('hourCatalog');
     return response.data;
   } catch (error: any) {
     const message = error?.data?.message;

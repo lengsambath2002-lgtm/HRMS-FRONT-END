@@ -21,7 +21,6 @@ import {
   Category,
   Clock,
   Edit2,
-  Location,
   People,
   ScanBarcode,
   Star1,
@@ -96,12 +95,6 @@ const TABS: OpsTab[] = [
     icon: CalendarRemove,
     permission: 'attendance.policy',
     color: '#7C3AED'
-  },
-  {
-    key: 'locations',
-    icon: Location,
-    permission: 'attendance.policy',
-    color: '#E11D48'
   },
   {
     key: 'methods',
@@ -229,29 +222,7 @@ export function AttendanceOperations({
               )
             };
           }
-          if (tab === 'locations') {
-            return {
-              toolbar: (
-                <Button
-                  size="sm"
-                  color="primary"
-                  className="bg-indigo-600"
-                  startContent={<Add size={16} color="currentColor" />}
-                  onPress={() => setEditingLocation('new')}
-                >
-                  {t('ckin.addLocation')}
-                </Button>
-              ),
-              content: (
-                <LocationsGrid
-                  locations={setup?.locations ?? null}
-                  qrOn={!!setup?.methods.includes('QR')}
-                  onEdit={setEditingLocation}
-                  onChanged={loadSetup}
-                />
-              )
-            };
-          }
+          // methods, check-in locations and machines on one tab
           if (tab === 'methods') {
             return {
               content: (
@@ -260,6 +231,35 @@ export function AttendanceOperations({
                   onChanged={loadSetup}
                   onAddMachine={() => setEditingMachine('new')}
                   onEditMachine={setEditingMachine}
+                  locations={
+                    <section>
+                      <div className="mb-3 flex items-start justify-between gap-4">
+                        <div>
+                          <p className="font-semibold text-slate-900 dark:text-white">
+                            {t('attops.tab.locations')}
+                          </p>
+                          <p className="text-xs text-slate-500 dark:text-gray-400">
+                            {t('attops.hint.locations')}
+                          </p>
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="flat"
+                          color="primary"
+                          startContent={<Add size={16} color="currentColor" />}
+                          onPress={() => setEditingLocation('new')}
+                        >
+                          {t('ckin.addLocation')}
+                        </Button>
+                      </div>
+                      <LocationsGrid
+                        locations={setup?.locations ?? null}
+                        qrOn={!!setup?.methods.includes('QR')}
+                        onEdit={setEditingLocation}
+                        onChanged={loadSetup}
+                      />
+                    </section>
+                  }
                 />
               )
             };

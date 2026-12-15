@@ -11,11 +11,12 @@ import NextTopLoader from 'nextjs-toploader';
 import { ConfirmHost } from '@/components/ui/confirm';
 
 export const metadata: Metadata = {
-  title: { default: 'CO-HR', template: '%s · CO-HR' },
+  title: { default: 'E-HRMS', template: '%s · E-HRMS' },
   description:
-    'CO-HR: attendance, leave, overtime and approvals for every company, in one place.',
-  keywords: 'CO-HR, HR, attendance, leave, overtime, payroll',
-  applicationName: 'CO-HR'
+    'E-HRMS, the electric HR management system: attendance, leave, overtime and approvals for every company, in one place.',
+  keywords:
+    'E-HRMS, electric HR, HRMS, HR, attendance, leave, overtime, payroll',
+  applicationName: 'E-HRMS'
 };
 
 // viewport-fit=cover lets env(safe-area-inset-*) report the notch and home-bar

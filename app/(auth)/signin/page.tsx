@@ -20,8 +20,6 @@ import { get_session } from '@/app/service/Redux/userDataSlice';
 import {
   credentials,
   login,
-  detailUser,
-  isAccountSync,
   authorized,
   forgotPassword,
   otpConfirm,
@@ -49,6 +47,10 @@ import AuthShell, {
 import { getSetupStatus } from '@/features/employees/api/management';
 import { sessionReq } from '@/features/auth/api/session';
 import { showToast } from '@/features/leave/api/leaveManage';
+
+/** Platform admins start on Companies, their main job; everyone else on Summary. */
+const homeAfterSignIn = (session: any) =>
+  session?.platformAdmin ? '/platform/companies' : '/';
 
 const Signin = () => {
   const { t, lang } = useI18n();
@@ -98,7 +100,8 @@ const Signin = () => {
   const debounceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const isVerificationBlocked = useRef(false);
   const isFromPaste = useRef(false);
-  const isButtonDisabled = !id || !password || loadingBtn;
+  // set when Sign in is pressed with an empty field: the field then says what is missing
+  const [tried, setTried] = useState(false);
   const [forgotPasswordModalOpen, setForgotPasswordModalOpen] = useState(false);
   const [forgotResendLoading, setForgotResendLoading] = useState(false);
   const [isForgotPasswordOtpFlow, setIsForgotPasswordOtpFlow] = useState(false);
@@ -163,33 +166,35 @@ const Signin = () => {
     setLoadingBtn(true);
 
     try {
-      const isSync = await isAccountSync(id.trim(), orgHint);
-      if (!isSync.data) {
-        setLoadingBtn(false);
-        toast.error('Account is not synchronized');
-        return;
-      }
-
+      // The same answer whether or not the ID exists, so the page never tells which IDs are real.
       const res = await login({ userId: id.trim(), useInttId: orgHint });
       rememberOrg(res);
 
       if (res.status === 200) {
-        const user = await detailUser(id.trim(), orgHint);
-        let maskedEmail = user.data.payload.eml.replace(
-          /(?<=.{4})(.*)(?=\d{2}@)/,
-          (match: string) => '*'.repeat(match.length)
-        );
-        toast.success(t('signin.otpSentTo', { email: maskedEmail }));
+        toast.success(t('signin.otpSentGeneric'));
         setOtpPopUp(true);
         setLoadingBtn(false);
       } else {
         toast.error('Internal Server Error.');
         setLoadingBtn(false);
       }
-    } catch (error) {
+    } catch (error: any) {
       setLoadingBtn(false);
-      toast.error('This user is not registered yet.');
+      toast.error(error?.response?.data?.message || t('signin.otpFailed'));
     }
+  };
+
+  /** Platform admins: after the right password, finish signing in with the emailed code. */
+  const openSecondStep = (payload: any) => {
+    setIsForgotPasswordOtpFlow(false);
+    setLastOtpSubmitted('');
+    setOtpPopUp(true);
+    toast.success(
+      payload?.eml
+        ? t('signin.secondStepTo', { email: payload.eml })
+        : t('signin.secondStep'),
+      { duration: 6000 }
+    );
   };
 
   // Handle OTP Verification
@@ -266,7 +271,7 @@ const Signin = () => {
         toast.success(response.data.message);
         setOtpPopUp(false);
         setIsOtpVerifying(false);
-        router.push('/');
+        router.push(homeAfterSignIn(sessionData));
       } else {
         setIsOtpVerifying(false);
         toast.error(response.data.message);
@@ -403,11 +408,7 @@ const Signin = () => {
           res.status === 200 &&
           (!isForgotPasswordOtpFlow || res.data !== false);
         if (success) {
-          toast.success(
-            isForgotPasswordOtpFlow
-              ? 'OTP has been sent to your registered email. Please check your inbox and use the code to reset your password.'
-              : 'Your OTP code is on its way. Check your messages!'
-          );
+          toast.success(t('signin.otpSentGeneric'));
           setOtpPopUp(true);
           setMLoading(false);
         } else {
@@ -449,7 +450,7 @@ const Signin = () => {
     if (typeof window !== 'undefined') {
       sessionStorage.setItem('justLoggedIn', 'true');
     }
-    router.push('/');
+    router.push(homeAfterSignIn(sessionData));
   };
 
   useEffect(() => {
@@ -526,6 +527,9 @@ const Signin = () => {
         setNewPasswordTried(false);
         setNewPasswordModalOpen(true);
         toast(response.data.message || 'Please set a new password.');
+      } else if (response?.data?.payload?.secondStepRequired) {
+        // Platform admins: the password was right; now the code we emailed them
+        openSecondStep(response.data.payload);
       } else if (response?.status === 200 && response?.data?.payload) {
         completeLogin(response.data.payload);
       } else {
@@ -565,7 +569,9 @@ const Signin = () => {
           useInttId: orgHint
         });
         toast.success(t('signin.passwordChanged'));
-        if (loginRes?.data?.payload?.token) {
+        if (loginRes?.data?.payload?.secondStepRequired) {
+          openSecondStep(loginRes.data.payload);
+        } else if (loginRes?.data?.payload?.token) {
           completeLogin(loginRes.data.payload);
         }
       } else {
@@ -595,7 +601,7 @@ const Signin = () => {
       .then((res: any) => {
         rememberOrg(res);
         if (res.status === 200 && res.data !== false) {
-          toast.success(t('signin.otpSent'));
+          toast.success(t('signin.otpSentGeneric'));
           setForgotPasswordModalOpen(false);
           setIsForgotPasswordOtpFlow(true);
           setPinValues(['', '', '', '', '', '']);
@@ -637,7 +643,7 @@ const Signin = () => {
         setRememberMe(true);
       }
       if (userSessionCustom) {
-        router.push('/');
+        router.push(homeAfterSignIn(userSessionCustom));
       }
     };
     checkSession();
@@ -688,7 +694,15 @@ const Signin = () => {
 
         {!showOtpTab ? (
           // Password Login Form
-          <form className="flex flex-col gap-4" onSubmit={loginWithCredential}>
+          <form
+            className="flex flex-col gap-4"
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!id.trim() || !password) return setTried(true);
+              if (!loadingBtn) loginWithCredential(e);
+            }}
+          >
             <DemoAccounts
               onPick={(demoId, demoPassword) => {
                 setId(demoId);
@@ -703,28 +717,22 @@ const Signin = () => {
               type="text"
               autoComplete="username"
               isRequired
+              validationBehavior="aria"
+              isInvalid={tried && !id.trim()}
+              errorMessage={t('signin.idRequired')}
               classNames={authInputClassNames}
-              onKeyDown={(e: any) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  if (!isButtonDisabled) loginWithCredential(e);
-                }
-              }}
             />
             <Input
               label={t('signin.password')}
               type={showPassword ? 'text' : 'password'}
               autoComplete="current-password"
               isRequired
+              validationBehavior="aria"
+              isInvalid={tried && !password}
+              errorMessage={t('signin.passwordRequired')}
               classNames={authInputClassNames}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              onKeyDown={(e: any) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  if (!isButtonDisabled) loginWithCredential(e);
-                }
-              }}
               endContent={
                 <button
                   type="button"
@@ -767,7 +775,7 @@ const Signin = () => {
 
             <Button
               type="submit"
-              isDisabled={isButtonDisabled}
+              isDisabled={loadingBtn}
               className={`mt-1 ${authPrimaryButton}`}
               startContent={
                 loadingBtn ? (
@@ -785,9 +793,11 @@ const Signin = () => {
           // OTP Login Form
           <form
             className="flex flex-col gap-4"
+            noValidate
             onSubmit={(e) => {
               e.preventDefault();
-              if (id && !loadingBtn) sendOtpCode();
+              if (!id.trim()) return setTried(true);
+              if (!loadingBtn) sendOtpCode();
             }}
           >
             <Input
@@ -797,6 +807,9 @@ const Signin = () => {
               type="text"
               autoComplete="username"
               isRequired
+              validationBehavior="aria"
+              isInvalid={tried && !id.trim()}
+              errorMessage={t('signin.idRequired')}
               classNames={authInputClassNames}
               description={t('signin.emailCodeHint')}
             />
@@ -812,7 +825,7 @@ const Signin = () => {
             </Checkbox>
             <Button
               type="submit"
-              isDisabled={!id || loadingBtn}
+              isDisabled={loadingBtn}
               className={`mt-1 ${authPrimaryButton}`}
               startContent={
                 loadingBtn ? (

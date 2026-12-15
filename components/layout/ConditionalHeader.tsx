@@ -18,19 +18,15 @@ export function isAuthPage(pathname: string) {
 export default function ConditionalHeader() {
   const pathname = usePathname() || '/';
 
-  // no top bar: terms, the old scan address, the offline page (the server is down), and sign-in / sign-up
-  if (
-    pathname === '/term_and_conditions' ||
-    pathname === '/attendance-scan' ||
-    pathname === '/offline'
-  )
+  // no top bar: terms, the offline page (the server is down), and sign-in / sign-up
+  if (pathname === '/term_and_conditions' || pathname === '/offline')
     return null;
   if (isAuthPage(pathname)) return <AuthTabTitle pathname={pathname} />;
 
   return <Header />;
 }
 
-/** The browser tab title the header would have set ("Sign in · CO-HR"). */
+/** The browser tab title the header would have set ("Sign in · E-HRMS"). */
 function AuthTabTitle({ pathname }: { pathname: string }) {
   const { t } = useI18n();
   const title = pathname.startsWith('/signin')

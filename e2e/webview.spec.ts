@@ -21,31 +21,16 @@ const SCREENS = [
   '/summary/attendance',
   '/summary/leave',
   '/summary/overtime',
-  '/summary/leavems',
-  '/summary/calendardep',
-  '/attendance-scan',
   '/admin/employees',
   '/admin/organization',
-  '/admin/ums',
-  '/admin/devicems',
   '/admin/profile-changes',
-  '/admin/holiday',
   '/admin/leavems',
   '/admin/otms',
-  '/admin/attms',
-  '/admin/addOT'
+  '/admin/attms'
 ];
 
 // Set-up screens: phones get a "use a computer" message instead (lib/device.ts)
-const DESKTOP_ONLY = [
-  '/admin/snp',
-  '/admin/sdw',
-  '/admin/roles',
-  '/admin/leavebalances',
-  '/admin/leave-ops',
-  '/admin/overtime-ops',
-  '/admin/attendance-ops'
-];
+const DESKTOP_ONLY = ['/admin/snp'];
 
 // PHONE_BROWSER=1 (playwright.mobileweb.config.ts): the website in a phone's normal browser, not the app
 const PHONE_BROWSER = process.env.PHONE_BROWSER === '1';
@@ -185,7 +170,7 @@ test('WebView: in-app fixes', async ({ page }) => {
   // log out asks first
   await page.getByRole('button', { name: 'Log out' }).click();
   await page.waitForTimeout(600);
-  if (!(await page.getByText('Log out of CO-HR on this phone?').count()))
+  if (!(await page.getByText('Log out of E-HRMS on this phone?').count()))
     fails.push('log out does not ask to confirm');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(400);

@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test';
 
-// The site as the CO-HR mobile app shows it: Android WebView user agent, phone-sized touch screen.
+// The site as the E-HRMS mobile app shows it: Android WebView user agent, phone-sized touch screen.
 // Uses the saved session from the normal e2e run (e2e/.auth/admin.json); no sign-in step here.
 //   npx playwright test -c playwright.webview.config.ts
 export default defineConfig({

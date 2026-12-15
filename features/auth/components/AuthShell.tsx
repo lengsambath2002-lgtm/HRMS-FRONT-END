@@ -2,7 +2,7 @@
 import React from 'react';
 import { Calendar2, Clock, Global, ShieldTick } from 'iconsax-react';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
-import { ProductWordmark } from '@/components/brand/AppLogo';
+import { PRODUCT_MARK, ProductWordmark } from '@/components/brand/AppLogo';
 import LanguageSwitcher from '@/components/layout/LanguageSwitcher';
 import MobileAppDialog from '@/components/layout/MobileAppDialog';
 import { Smartphone } from 'lucide-react';
@@ -21,7 +21,7 @@ type Props = {
 };
 
 /**
- * Layout of the public pages (sign in, sign up, setup): a CO-HR brand panel on large screens and the
+ * Layout of the public pages (sign in, sign up, setup): an E-HRMS brand panel on large screens and the
  * form on the right. These pages have no app top bar (ConditionalHeader): the logo and the language
  * switch are part of this layout. It fills the window; the panel never moves and only the form
  * column scrolls when a form is long.
@@ -87,7 +87,7 @@ export default function AuthShell({
         </div>
 
         <p className="relative text-xs text-indigo-200">
-          © {new Date().getFullYear()} CO-HR. {t('auth.rights')}
+          © {new Date().getFullYear()} E-HRMS. {t('auth.rights')}
         </p>
       </aside>
 
@@ -167,26 +167,15 @@ export default function AuthShell({
   );
 }
 
-/** The CO-HR ring mark, drawn as a large decoration on the brand surfaces. */
+/** The E-HRMS people mark as a white silhouette, drawn large on the brand surfaces. */
 function BrandRing({ className }: { className?: string }) {
+  const mask = `url(${PRODUCT_MARK}) center / contain no-repeat`;
   return (
-    <svg aria-hidden className={className} viewBox="0 0 64 64">
-      <circle
-        cx="40"
-        cy="32"
-        r="10.5"
-        fill="none"
-        stroke="#fff"
-        strokeWidth="5"
-      />
-      <path
-        d="M31.5 23.5 A12 12 0 1 0 31.5 40.5"
-        fill="none"
-        stroke="#fff"
-        strokeWidth="5.5"
-        strokeLinecap="round"
-      />
-    </svg>
+    <span
+      aria-hidden
+      className={`block bg-white ${className ?? ''}`}
+      style={{ mask, WebkitMask: mask }}
+    />
   );
 }
 

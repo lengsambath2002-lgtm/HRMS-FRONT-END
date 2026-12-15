@@ -96,6 +96,8 @@ export function StatusPill({
     >
       {kind === 'login' && LOGIN_STATUS[status]
         ? t(`emp.loginStatus.${status}`)
+        : kind === 'company' && COMPANY_STATUS[status]
+        ? t(`plat.status.${status}`)
         : s.label}
     </span>
   );

@@ -2,8 +2,12 @@
 import {
   getSummary,
   getOvertimeBalance,
-  calculateAnnualLeavePenalty
+  calculateAnnualLeavePenalty,
+  getHome,
+  HomeData
 } from '@/features/summary/api/summary';
+import { useUserSession } from '@/features/auth/api/UserSession';
+import { format } from 'date-fns';
 
 import AttendanceCard from '@/features/attendance/components/AttendanceCard';
 import {
@@ -15,9 +19,9 @@ import {
 } from '@/components/ui/carousel';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import CalendarListComponent from '@/features/calendar/components/CalendarListComponent';
-import HRAnnouncements from '@/features/notifications/components/HRAnnouncements';
+import BoardPreview from '@/features/board/components/BoardPreview';
 import TodayCheckIn from '@/features/attendance/components/TodayCheckIn';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import toast from 'react-hot-toast';
@@ -64,8 +68,6 @@ const Page = () => {
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [overtimeBalance, setOvertimeBalance] = useState<any>(null);
   const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
-  const [startDate, setStartDate] = useState<string>('');
-  const [endDate, setEndDate] = useState<string>('');
   const [attendancePenalty, setAttendancePenalty] = useState<any>(0);
   const [annualLeaveDeducted, setAnnualLeaveDeducted] = useState(0);
   // the company's rule: 0 = not counted, 1 = warning only, 2 = taken off annual leave
@@ -81,89 +83,145 @@ const Page = () => {
       .catch(() => setPenaltyMode(1));
   }, []);
 
-  // Keep penalty date range in sync with the currently selected year.
+  const applySummary = (payload: any) => {
+    // setTotalAttend(payload?.attendanceCount);
+    setAnnualLeave(payload?.leaveBalances?.annual_leave_available);
+    setAnnualLeaveTaken(payload?.leaveBalances?.annual_leave_taken);
+    // days the company took off for late / missed check-ins (Deduct mode); part of the total, not "taken"
+    setAnnualLeaveDeducted(
+      Number(payload?.leaveBalances?.annual_leave_attendance_deduction ?? 0)
+    );
+    setSickLeave(payload?.leaveBalances?.sick_leave_available);
+    setTotalSickLeaveTaken(payload?.leaveBalances?.sick_leave_taken);
+    setTotalSpecial(payload?.leaveBalances?.special_leave_available);
+    setTotalSpecialTaken(payload?.leaveBalances?.special_leave_taken);
+    setOvertime(payload?.totalOverTimePerMonth);
+    setTotalOvertimeTaken(payload?.overtimeUsedCount);
+    setOvertimeHourCount(payload?.overtimeHourCount);
+  };
+
+  // Single reads, used after the user picks another year / month (and if /v1/me/home fails)
+  const loadSummary = async (year: number) => {
+    setSummaryLoading(true);
+    try {
+      const response = await getSummary(year);
+      applySummary(response?.data?.payload);
+    } catch (error) {
+      console.error('API is error', error);
+    } finally {
+      setSummaryLoading(false);
+    }
+  };
+  const loadOvertimeBalance = async (month: Date) => {
+    setOtLoading(true);
+    try {
+      const response = await getOvertimeBalance({
+        month: month.getMonth() + 1,
+        year: month.getFullYear()
+      });
+      setOvertimeBalance(response?.data?.payload);
+    } catch (error) {
+      console.error('Error fetching overtime balance:', error);
+    } finally {
+      setOtLoading(false);
+    }
+  };
+  const loadPenalty = async (year: number) => {
+    try {
+      const response = await calculateAnnualLeavePenalty(
+        `${year}-01-01`,
+        `${year}-12-31`
+      );
+      setAttendancePenalty(response?.data?.payload?.[0]?.penalty);
+    } catch (error) {
+      console.error('Error fetching attendance penalty:', error);
+      setAttendancePenalty(0);
+    }
+  };
+
+  // The first load: everything on the page from one GET /v1/me/home. The team leave list is
+  // filtered by the signed-in user's division, so wait until the saved session is read.
+  const { userSessionCustom, loading: sessionLoading } = useUserSession();
+  const [home, setHome] = useState<HomeData | null | undefined>(undefined);
+  const homeStarted = useRef(false);
+  // the year / month the home call answered; a different pick loads that part on its own
+  const homeFor = useRef<{ year: number; month: string } | null>(null);
+  const monthKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}`;
+  const latest = useRef({ year: currentYear, month: currentMonth });
+  latest.current = { year: currentYear, month: currentMonth };
+
   useEffect(() => {
-    setStartDate(`${currentYear}-01-01`);
-    setEndDate(`${currentYear}-12-31`);
-  }, [currentYear]);
-  // Handle summary attendances
+    if (sessionLoading || homeStarted.current) return;
+    homeStarted.current = true;
+    const year = currentYear;
+    const month = currentMonth;
+    const today = format(new Date(), 'yyyy-MM-dd');
+    getHome({
+      year,
+      month: month.getMonth() + 1,
+      monthYear: month.getFullYear(),
+      penaltyFrom: `${year}-01-01`,
+      penaltyTo: `${year}-12-31`,
+      from: today,
+      to: today,
+      dvsn_CD: userSessionCustom?.dvsn_NM || undefined
+    })
+      .then((r) => {
+        const h = r.data.payload;
+        homeFor.current = { year, month: monthKey(month) };
+        const now = latest.current;
+        // a part that failed on the server is null: ask its own endpoint
+        if (now.year !== year || h.summary == null) loadSummary(now.year);
+        else {
+          applySummary(h.summary);
+          setSummaryLoading(false);
+        }
+        if (now.year !== year || h.penalty == null) loadPenalty(now.year);
+        else setAttendancePenalty(h.penalty?.[0]?.penalty);
+        if (monthKey(now.month) !== monthKey(month))
+          loadOvertimeBalance(now.month);
+        else {
+          // null = no balance record for the month, as the single endpoint answers
+          setOvertimeBalance(h.overtimeBalance);
+          setOtLoading(false);
+        }
+        setHome(h);
+      })
+      .catch((error) => {
+        console.error('Error fetching the dashboard:', error);
+        homeFor.current = { year: NaN, month: '' };
+        const now = latest.current;
+        loadSummary(now.year);
+        loadOvertimeBalance(now.month);
+        loadPenalty(now.year);
+        setHome(null);
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionLoading]);
+
+  // Another year picked on a card
   useEffect(() => {
-    const handleSummaryAttend = async () => {
-      setSummaryLoading(true);
-      try {
-        const response = await getSummary(currentYear);
-        // setTotalAttend(response?.data?.payload?.attendanceCount);
-        setAnnualLeave(
-          response?.data?.payload?.leaveBalances?.annual_leave_available
-        );
-        setAnnualLeaveTaken(
-          response?.data?.payload?.leaveBalances?.annual_leave_taken
-        );
-        // days the company took off for late / missed check-ins (Deduct mode); part of the total, not "taken"
-        setAnnualLeaveDeducted(
-          Number(
-            response?.data?.payload?.leaveBalances
-              ?.annual_leave_attendance_deduction ?? 0
-          )
-        );
-        setSickLeave(
-          response?.data?.payload?.leaveBalances?.sick_leave_available
-        );
-        setTotalSickLeaveTaken(
-          response?.data?.payload?.leaveBalances?.sick_leave_taken
-        );
-        setTotalSpecial(
-          response?.data?.payload?.leaveBalances?.special_leave_available
-        );
-        setTotalSpecialTaken(
-          response?.data?.payload?.leaveBalances?.special_leave_taken
-        );
-        setOvertime(response?.data?.payload?.totalOverTimePerMonth);
-        setTotalOvertimeTaken(response?.data?.payload?.overtimeUsedCount);
-        setOvertimeHourCount(response?.data?.payload?.overtimeHourCount);
-        return response;
-      } catch (error) {
-        console.error('API is error', error);
-        return error;
-      } finally {
-        setSummaryLoading(false);
-      }
-    };
-    handleSummaryAttend();
+    if (!homeFor.current || homeFor.current.year === currentYear) return;
+    homeFor.current.year = NaN; // from now on every pick loads its year
+    loadSummary(currentYear);
+    loadPenalty(currentYear);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentYear]);
 
-  // Handle overtime balance
+  // Another month picked on the overtime card
   useEffect(() => {
-    const handleOvertimeBalance = async () => {
-      setOtLoading(true);
-      try {
-        const response = await getOvertimeBalance({
-          month: currentMonth.getMonth() + 1,
-          year: currentMonth.getFullYear()
-        });
-        setOvertimeBalance(response?.data?.payload);
-      } catch (error) {
-        console.error('Error fetching overtime balance:', error);
-      } finally {
-        setOtLoading(false);
-      }
-    };
-    handleOvertimeBalance();
+    if (!homeFor.current || homeFor.current.month === monthKey(currentMonth))
+      return;
+    homeFor.current.month = '';
+    loadOvertimeBalance(currentMonth);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentMonth]);
-  useEffect(() => {
-    const handleAttendancePenalty = async () => {
-      if (!startDate || !endDate) return;
-      try {
-        const response = await calculateAnnualLeavePenalty(startDate, endDate);
-        const payload = response?.data?.payload?.[0]?.penalty;
-        setAttendancePenalty(payload);
-      } catch (error) {
-        console.error('Error fetching attendance penalty:', error);
-        setAttendancePenalty(0);
-      }
-    };
-    handleAttendancePenalty();
-  }, [startDate, endDate]);
+
+  // what the dashboard widgets get from the home call (they load it themselves elsewhere)
+  const preload = <T,>(value: T | null | undefined) => ({
+    ready: home !== undefined,
+    value: home ? value ?? null : null
+  });
 
   return (
     <ScrollArea className="h-full w-full bg-gray-50 dark:bg-background">
@@ -173,7 +231,7 @@ const Page = () => {
           <h1 className="sr-only">{t('nav.summary')}</h1>
           <Tabs defaultValue="overview">
             <TabsContent value="overview" className="mt-0">
-              <TodayCheckIn />
+              <TodayCheckIn preload={preload(home?.checkinToday)} />
               {/* 2x2 grid: same width for all four cards */}
               <div className="grid min-w-0 grid-cols-1 gap-2 lg:grid-cols-2">
                 {/* Row 1 left: Leave balance */}
@@ -270,11 +328,11 @@ const Page = () => {
                 </div>
 
                 <div className="flex h-[32rem] min-h-0 min-w-0 flex-col lg:h-[36rem]">
-                  <CalendarListComponent />
+                  <CalendarListComponent preload={preload(home?.teamLeave)} />
                 </div>
 
                 <div className="flex h-[32rem] min-h-0 min-w-0 flex-col lg:h-[36rem]">
-                  <HRAnnouncements />
+                  <BoardPreview preload={preload(home?.announcements)} />
                 </div>
               </div>
             </TabsContent>

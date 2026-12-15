@@ -2,6 +2,7 @@
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import type { Preload } from '@/lib/preload';
 import { DateRangePicker } from '@nextui-org/react';
 import { DateValue, parseDate } from '@internationalized/date';
 import { RangeValue } from '@react-types/shared';
@@ -121,7 +122,12 @@ const formatDisplayDate = (dateStr: string) => {
   }
 };
 
-export default function HRAnnouncements() {
+export default function HRAnnouncements({
+  preload
+}: {
+  /** the list from the dashboard's GET /v1/me/home (first load only; same rule for who sees what) */
+  preload?: Preload<Record<string, unknown>[]>;
+} = {}) {
   const { t } = useI18n();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -182,11 +188,21 @@ export default function HRAnnouncements() {
   }, [userRoles]);
 
   useEffect(() => {
-    if (!userRoles || userRoles.length === 0 || initialFetchDone.current)
-      return;
+    if (initialFetchDone.current) return;
+    if (preload) {
+      if (!preload.ready) return; // the page is still loading it
+      if (Array.isArray(preload.value)) {
+        initialFetchDone.current = true;
+        setItems(preload.value.map((x) => mapApiToItem(x)));
+        setIsLoading(false);
+        return;
+      }
+    }
+    if (!userRoles || userRoles.length === 0) return;
     initialFetchDone.current = true;
     fetchAnnouncements();
-  }, [userRoles, fetchAnnouncements]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userRoles, fetchAnnouncements, preload?.ready]);
 
   const handleDeleteConfirm = useCallback(async () => {
     if (!deleteId) return;
@@ -213,15 +229,14 @@ export default function HRAnnouncements() {
     []
   );
 
-  // handle click on calendar button navigate to Holidate page with date range as query params
+  // open the company calendar at the month the chosen range starts in
   const handleClickCalendarButton = useCallback(() => {
-    if (dateValue?.start && dateValue?.end) {
-      const start = dateValue.start; // format YYYY-MM-DD
-      const end = dateValue.end; // format YYYY-MM-DD
-      // Navigate to Holidate page with date range as query params
-      router.push(`/admin/holiday?start=${start}&end=${end}`);
-    }
-  }, [dateValue]);
+    router.push(
+      dateValue?.start
+        ? `/calendar?date=${dateValue.start.toString()}`
+        : '/calendar'
+    );
+  }, [dateValue, router]);
 
   const filtered = useMemo(() => {
     let list = [...items];

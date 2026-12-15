@@ -326,7 +326,6 @@ export const initials = (name?: string | null) =>
 // ------------------------------------------------------------------ API
 
 export const orgSummary = () => ihttps.get('admin/org/summary', auth());
-export const myOrgScope = () => ihttps.get('admin/org/my-scope', auth());
 
 export const orgTree = () => ihttps.get('admin/org/units', auth());
 export const createUnit = (body: Record<string, any>) =>
@@ -355,8 +354,6 @@ export const addUnitMembers = (
     { userIds, effectiveDate, reason },
     auth()
   );
-export const unassignedPeople = () =>
-  ihttps.get('admin/org/unassigned', auth());
 export const orgPeople = (q?: string) =>
   ihttps.get(
     `admin/org/people${q ? `?q=${encodeURIComponent(q)}` : ''}`,

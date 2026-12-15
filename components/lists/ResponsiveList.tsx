@@ -5,6 +5,9 @@
  *
  * Each column says how it shows on a phone card: 'title' (bold first line), 'aside' (right of the
  * title, e.g. a status badge), 'line' (a "Label: value" line) or 'hide'.
+ *
+ * A list that failed to load passes `error` (and `onRetry`): it shows the error with a Retry button
+ * instead of the empty-state text, so a failure never looks like "nothing here".
  */
 import React, { useState } from 'react';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
@@ -34,6 +37,8 @@ export default function ResponsiveList<T>({
   rowKey,
   loading,
   empty,
+  error,
+  onRetry,
   onOpen,
   openLabel,
   actions = [],
@@ -46,6 +51,10 @@ export default function ResponsiveList<T>({
   loading?: boolean;
   /** text shown when there are no rows */
   empty: string;
+  /** the list could not be loaded: this message is shown instead of `empty` */
+  error?: string | null;
+  /** shows a Retry button with the error */
+  onRetry?: () => void;
   /** opening a row (its detail); adds a "View" action too */
   onOpen?: (row: T) => void;
   openLabel?: string;
@@ -115,6 +124,8 @@ export default function ResponsiveList<T>({
       />
     );
   }
+
+  if (error) return <ListError message={error} onRetry={onRetry} />;
 
   if (rows.length === 0) {
     return (
@@ -270,6 +281,34 @@ export default function ResponsiveList<T>({
             {t('list.showMore', { n: rows.length - shown })}
           </button>
         </div>
+      )}
+    </div>
+  );
+}
+
+/** A list that could not be loaded: what went wrong and a Retry button. */
+export function ListError({
+  message,
+  onRetry
+}: {
+  message: string;
+  onRetry?: () => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <div
+      role="alert"
+      className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-red-200 bg-red-50/40 px-6 py-10 text-center dark:border-red-500/30 dark:bg-red-500/5"
+    >
+      <p className="text-sm text-red-700 dark:text-red-300">{message}</p>
+      {onRetry && (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="rounded-xl border border-red-200 bg-white px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400 dark:border-red-500/40 dark:bg-gray-900 dark:text-red-300"
+        >
+          {t('list.retry')}
+        </button>
       )}
     </div>
   );

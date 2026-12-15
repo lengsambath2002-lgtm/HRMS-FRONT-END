@@ -521,7 +521,9 @@ export default function UserManagementDetail({ param: { id, userType } }: any) {
     ];
     return ordinals[n] || `${n + 1}th`;
   };
-  const breadcrumbItems = [{ title: 'Profile', link: '/admin/ums/profile' }];
+  // Accounts live in Employee Management → Accounts; /admin/ums/profile does not exist
+  const accountsLink = '/admin/employees?tab=accounts';
+  const breadcrumbItems = [{ title: 'Profile', link: accountsLink }];
   return (
     <>
       {loading ? (
@@ -534,7 +536,7 @@ export default function UserManagementDetail({ param: { id, userType } }: any) {
               <span className="gradient-text mr-2">
                 <span className="flex items-center gap-2 text-[#596AF4] ">
                   <BreadCrumb
-                    root={{ title: 'User Management', link: '/admin/ums' }}
+                    root={{ title: 'User Management', link: accountsLink }}
                     items={breadcrumbItems}
                   />
                 </span>

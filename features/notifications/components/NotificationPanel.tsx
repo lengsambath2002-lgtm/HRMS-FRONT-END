@@ -38,6 +38,8 @@ interface Notification {
   createdDate: string;
   type?: string;
   status?: string;
+  /** for board notifications: the post's id */
+  requestId?: number;
   duration?: string;
   startDate?: string;
   endDate?: string;
@@ -161,6 +163,17 @@ export default function NotificationPanel() {
       // Mark as read if unread
       if (!notification.isRead) {
         await markAsRead(notification.notificationId);
+      }
+
+      // Board posts open the post on the Board page
+      if ((notification.type || '').startsWith('BOARD_')) {
+        setIsOpen(false);
+        router.push(
+          notification.requestId
+            ? `/board?post=${notification.requestId}`
+            : '/board'
+        );
+        return;
       }
 
       // Check-in / check-out reminders open the Check in page
@@ -344,6 +357,19 @@ export default function NotificationPanel() {
         return (
           <span className="text-base leading-none" aria-hidden>
             ⏰
+          </span>
+        );
+      case 'BOARD_POST':
+        return (
+          <span className="text-base leading-none" aria-hidden>
+            📢
+          </span>
+        );
+      case 'BOARD_MUST_READ':
+      case 'BOARD_REMINDER':
+        return (
+          <span className="text-base leading-none" aria-hidden>
+            📌
           </span>
         );
     }
