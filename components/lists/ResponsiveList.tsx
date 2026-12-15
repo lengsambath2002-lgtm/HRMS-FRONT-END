@@ -10,6 +10,13 @@
  * instead of the empty-state text, so a failure never looks like "nothing here".
  */
 import React, { useState } from 'react';
+import {
+  Dropdown,
+  DropdownItem,
+  DropdownMenu,
+  DropdownTrigger
+} from '@nextui-org/react';
+import { More } from 'iconsax-react';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { ListSkeleton } from '@/components/ui/skeletons';
 
@@ -79,6 +86,18 @@ export default function ResponsiveList<T>({
     ...actions
   ];
   const actionsOf = (r: T) => allActions.filter((a) => !a.show || a.show(r));
+  /**
+   * Desktop row: up to INLINE_ACTIONS buttons. With more, the row's own actions come first (two of
+   * them) and View goes under "More" with the rest: clicking the row opens it anyway.
+   */
+  const deskSplit = (r: T) => {
+    const all = actionsOf(r);
+    if (all.length <= INLINE_ACTIONS) return { inline: all, more: [] };
+    const view = onOpen ? all.slice(0, 1) : [];
+    const own = onOpen ? all.slice(1) : all;
+    const inline = own.slice(0, INLINE_ACTIONS - 1);
+    return { inline, more: [...view, ...own.slice(INLINE_ACTIONS - 1)] };
+  };
   const title = columns.find((c) => c.phone === 'title');
   const aside = columns.find((c) => c.phone === 'aside');
   const lines = columns.filter((c) => (c.phone ?? 'line') === 'line');
@@ -202,7 +221,7 @@ export default function ResponsiveList<T>({
           <thead>
             <tr className="border-b border-gray-100 bg-gray-50/80 text-[11px] uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:bg-gray-800/40">
               {selection && (
-                <th scope="col" className="w-10 px-4 py-3">
+                <th scope="col" className="w-10 px-3 py-3 2xl:px-4">
                   <input
                     type="checkbox"
                     className="h-4 w-4 cursor-pointer accent-indigo-600"
@@ -217,13 +236,13 @@ export default function ResponsiveList<T>({
                 <th
                   key={c.key}
                   scope="col"
-                  className="whitespace-nowrap px-4 py-3 font-semibold"
+                  className="whitespace-nowrap px-3 py-3 font-semibold 2xl:px-4"
                 >
                   {c.header}
                 </th>
               ))}
               {allActions.length > 0 && (
-                <th scope="col" className="px-4 py-3">
+                <th scope="col" className="px-3 py-3 2xl:px-4">
                   <span className="sr-only">{t('list.actions')}</span>
                 </th>
               )}
@@ -241,27 +260,37 @@ export default function ResponsiveList<T>({
                 }`}
               >
                 {selection && (
-                  <td className="w-10 px-4 py-3 align-top">
+                  <td className="w-10 px-3 py-3 align-top 2xl:px-4">
                     <Check r={r} />
                   </td>
                 )}
                 {columns.map((c) => (
                   <td
                     key={c.key}
-                    className={`px-4 py-3 align-top ${c.className ?? ''}`}
+                    className={`px-3 py-3 align-top 2xl:px-4 ${
+                      c.className ?? ''
+                    }`}
                   >
                     {c.cell(r)}
                   </td>
                 ))}
                 {allActions.length > 0 && (
-                  <td className="whitespace-nowrap px-4 py-3 text-right align-top">
+                  <td className="whitespace-nowrap px-3 py-3 text-right align-top 2xl:px-4">
                     <div
                       className="inline-flex gap-1"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      {actionsOf(r).map((a) => (
+                      {/* the first few on the row, the rest under "More", so the table fits the page */}
+                      {deskSplit(r).inline.map((a) => (
                         <ActionButton key={a.label} action={a} row={r} />
                       ))}
+                      {deskSplit(r).more.length > 0 && (
+                        <MoreActions
+                          actions={deskSplit(r).more}
+                          row={r}
+                          label={t('list.moreActions')}
+                        />
+                      )}
                     </div>
                   </td>
                 )}
@@ -311,6 +340,48 @@ export function ListError({
         </button>
       )}
     </div>
+  );
+}
+
+/** Row actions shown as buttons on a desktop row; any more go in a "More" menu. */
+const INLINE_ACTIONS = 3;
+
+function MoreActions<T>({
+  actions,
+  row,
+  label
+}: {
+  actions: RowAction<T>[];
+  row: T;
+  label: string;
+}) {
+  return (
+    <Dropdown placement="bottom-end">
+      <DropdownTrigger>
+        <button
+          type="button"
+          aria-label={label}
+          className="rounded-lg px-1.5 py-1.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
+        >
+          <More size="16" color="currentColor" />
+        </button>
+      </DropdownTrigger>
+      <DropdownMenu
+        aria-label={label}
+        onAction={(k) => actions[Number(k)]?.onPress(row)}
+      >
+        {actions.map((a, i) => (
+          <DropdownItem
+            key={i}
+            aria-label={a.ariaLabel?.(row) || a.label}
+            className={a.danger ? 'text-danger' : ''}
+            color={a.danger ? 'danger' : 'default'}
+          >
+            {a.label}
+          </DropdownItem>
+        ))}
+      </DropdownMenu>
+    </Dropdown>
   );
 }
 

@@ -310,7 +310,8 @@ function BoardView() {
         {/* filters */}
         <aside className="min-w-0">
           <section className="rounded-2xl border border-gray-100 bg-white p-3 dark:border-gray-800 dark:bg-gray-900">
-            <div className="flex gap-1 overflow-x-auto xl:flex-col">
+            {/* phones: two per row, so no filter is cut off; wider screens: one row, or a column on xl */}
+            <div className="grid grid-cols-2 gap-1 sm:flex sm:overflow-x-auto xl:flex-col">
               {views.map((v) => item(v.key, v.label, v.dot))}
               <div className="hidden shrink-0 items-center gap-1 px-2.5 pb-1 xl:flex xl:pt-3">
                 <p className="hidden text-[11px] font-semibold uppercase tracking-wide text-gray-400 xl:block">

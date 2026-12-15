@@ -1,12 +1,12 @@
-import { Suspense } from 'react';
-import ApprovalsHub from '@/features/requests/components/ApprovalsHub';
-import { PageSkeleton } from '@/components/ui/skeletons';
+import { redirect } from 'next/navigation';
 
-export default function ApprovalsPage() {
-  // ApprovalsHub reads ?type=, which Next.js needs inside a Suspense boundary
-  return (
-    <Suspense fallback={<PageSkeleton kind="list" />}>
-      <ApprovalsHub />
-    </Suspense>
+/** Old address of the approvals inbox: it now lives at /admin/leavems and /admin/otms. */
+export default function ApprovalsPage({
+  searchParams
+}: {
+  searchParams: { type?: string };
+}) {
+  redirect(
+    searchParams?.type === 'overtime' ? '/admin/otms' : '/admin/leavems'
   );
 }

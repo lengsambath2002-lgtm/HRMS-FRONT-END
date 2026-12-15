@@ -63,7 +63,6 @@ export default function CompanyInfo() {
   const set = (k: Field) => (v: string) => setForm({ ...form, [k]: v });
   const errors: Partial<Record<Field, string>> = {};
   if (!form.name.trim()) errors.name = t('companyInfo.required');
-  if (!form.taxId.trim()) errors.taxId = t('companyInfo.required');
   (['email', 'hrContactEmail'] as Field[]).forEach((k) => {
     if (form[k].trim() && !EMAIL.test(form[k].trim()))
       errors[k] = t('companyInfo.badEmail');
@@ -161,7 +160,7 @@ export default function CompanyInfo() {
           <div className="md:col-span-2">
             {field('name', { required: true })}
           </div>
-          {field('taxId', { required: true, placeholder: '000-00-00000' })}
+          {field('taxId', { placeholder: '000-00-00000' })}
           {field('phone', { type: 'tel', placeholder: '+855 12 345 678' })}
           {field('email', { type: 'email' })}
           {field('address', {
@@ -217,7 +216,7 @@ export default function CompanyInfo() {
               try {
                 set('seal')(await toLogoDataUrl(file, 480));
               } catch (err: any) {
-                toast.error(err.message);
+                toast.error(t(err.message));
               }
             }}
           />

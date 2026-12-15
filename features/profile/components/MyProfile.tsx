@@ -5,6 +5,7 @@
  * - personal details: the employee sends a change request, HR approves or rejects it;
  * - job details: managed by HR, read-only here.
  */
+import { patchStoredSession } from '@/lib/sessionUpdate';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Camera, Edit2, Profile } from 'iconsax-react';
@@ -130,6 +131,10 @@ export default function MyProfile() {
         profilePhoto: buildFileUrl(filename)
       });
       setData(r.data.payload);
+      // the header shows the photo from the stored session: update it too
+      patchStoredSession({
+        prfl_PHTG: r.data.payload?.profile?.profilePhoto || null
+      });
       toast.success(t('profile.photoSaved'));
     } catch (e) {
       toast.error(errorMessage(e));

@@ -1,5 +1,6 @@
 'use client';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { fmtDay } from '@/lib/listFormat';
 import { calendarOfDepartment } from '@/features/leave/api/leave';
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import type { Preload } from '@/lib/preload';
@@ -39,32 +40,6 @@ interface LeaveItem {
   reason?: string;
 }
 
-const formatDate = (dateString: string) => {
-  if (!dateString) return '-';
-  try {
-    return format(new Date(dateString), 'MMM dd, yyyy');
-  } catch {
-    return dateString;
-  }
-};
-
-const formatDateShort = (dateString: string) => {
-  if (!dateString) return '-';
-  try {
-    return format(new Date(dateString), 'yyyy-MM-dd');
-  } catch {
-    return dateString;
-  }
-};
-
-const formatShift = (shift?: string) => {
-  if (!shift) return '';
-  const s = shift.toUpperCase();
-  if (s === 'MORNING') return 'AM';
-  if (s === 'EVENING') return 'PM';
-  return shift;
-};
-
 type DateFilterType = 'today' | 'thisWeek' | 'lastWeek' | 'manual';
 export default function CalendarListComponent({
   preload
@@ -72,7 +47,7 @@ export default function CalendarListComponent({
   /** today's team leave from the dashboard's GET /v1/me/home (first load only) */
   preload?: Preload<LeaveItem[]>;
 } = {}) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [leaveList, setLeaveList] = useState<LeaveItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -419,19 +394,29 @@ export default function CalendarListComponent({
     return type ? `${name} (${type})` : name;
   };
 
-  /** Second line: date/time range – lighter, smaller */
+  /** Second line: the dates in the app's usual style; a half day says morning or afternoon */
   const getLeaveDateRange = (leave: LeaveItem) => {
-    const startShiftStr = formatShift(leave.startShift);
-    const endShiftStr = formatShift(leave.endShift);
-    const startPart = `${formatDate(leave.startDate)}${
-      startShiftStr ? `(${startShiftStr})` : ''
-    }`;
-    const endPart = `${formatDate(leave.endDate)}${
-      endShiftStr ? `(${endShiftStr})` : ''
-    }`;
-    return leave.startDate === leave.endDate && !leave.endShift
-      ? startPart
-      : `${startPart} ~ ${endPart}`;
+    const half = (shift?: string) => {
+      const s = (shift || '').toUpperCase();
+      return s === 'MORNING'
+        ? ` (${t('rf.morning').toLowerCase()})`
+        : s === 'EVENING' || s === 'AFTERNOON'
+        ? ` (${t('rf.afternoon').toLowerCase()})`
+        : '';
+    };
+    const oneDay = !leave.endDate || leave.endDate === leave.startDate;
+    if (oneDay) {
+      // the same half on both ends is a half day; morning to afternoon is the whole day
+      const same =
+        (leave.startShift || '').toUpperCase() ===
+        (leave.endShift || '').toUpperCase();
+      return (
+        fmtDay(leave.startDate, lang) + (same ? half(leave.startShift) : '')
+      );
+    }
+    return `${fmtDay(leave.startDate, lang)}${half(
+      leave.startShift
+    )} – ${fmtDay(leave.endDate, lang)}${half(leave.endShift)}`;
   };
 
   return (

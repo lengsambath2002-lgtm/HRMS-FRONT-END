@@ -55,7 +55,8 @@ export default function BottomNav() {
 
   const approval: Tab | null = canApprove
     ? {
-        href: '/approvals',
+        // the approvals inbox: leave first, overtime when the person only approves overtime
+        href: allowed?.has('leavems') ? '/admin/leavems' : '/admin/otms',
         label: t('nav.approval'),
         icon: TaskSquare,
         match: APPROVAL_PATHS,

@@ -1,7 +1,7 @@
 'use client';
-import RequestReview from '@/features/requests/components/RequestReview';
+import ApprovalsHub from '@/features/requests/components/ApprovalsHub';
 
-/** Leave requests to review (HR and managers). */
+/** Leave requests to review (HR and managers), in the approvals inbox with its Leave | Overtime switch. */
 export default function Page() {
-  return <RequestReview kind="leave" />;
+  return <ApprovalsHub kind="leave" />;
 }

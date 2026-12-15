@@ -1,5 +1,6 @@
 'use client';
 import { createContext, useContext, useState, useEffect } from 'react';
+import { SESSION_UPDATED } from '@/lib/sessionUpdate';
 
 interface UserSessionContextType {
   userSessionCustom: any;
@@ -76,9 +77,13 @@ export const UserSessionProvider = ({
     };
 
     window.addEventListener('storage', handleStorageChange);
+    // this tab changed the stored session (e.g. a new profile photo): read it again
+    const handleSessionUpdated = () => fetchUserSession();
+    window.addEventListener(SESSION_UPDATED, handleSessionUpdated);
 
     return () => {
       window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener(SESSION_UPDATED, handleSessionUpdated);
     };
   }, []);
 

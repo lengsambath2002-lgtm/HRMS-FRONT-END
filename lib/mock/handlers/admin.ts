@@ -1325,8 +1325,6 @@ route('GET', '/v1/company/info', () => companyInfoView());
 route('PUT', '/v1/company/info', ({ body }) => {
   if (body?.name !== undefined && !String(body.name).trim())
     return fail(400, 'Enter the company name.');
-  if (body?.taxId !== undefined && !String(body.taxId).trim())
-    return fail(400, "Enter the company's tax ID (TIN).");
   const info = companyInfo();
   Object.keys(body || {}).forEach((k) => {
     if (k === 'name') COMPANY.name = String(body.name).trim();

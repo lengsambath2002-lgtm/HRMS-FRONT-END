@@ -146,6 +146,103 @@ const attachmentNames = (v: any): string[] =>
     .map((s: any) => String(s).split('/').pop() || '')
     .filter(Boolean);
 
+// ----- Board page (v1/board): demo is read-only, showing the same posts as the Summary widget
+
+const DEMO_BOARD = {
+  id: 1,
+  name: 'Company news',
+  description: 'News and announcements from HR.',
+  color: '#596AF4',
+  sortOrder: 0,
+  active: true,
+  visibility: 'PUBLIC',
+  whoCanPost: 'MANAGERS',
+  allowComments: true,
+  allowReactions: true
+};
+const boardPosts = (userId: number) =>
+  announcements()
+    .filter((a) => a.isActive)
+    .sort((a, b) =>
+      a.isPinned === b.isPinned
+        ? b.createdAt.localeCompare(a.createdAt)
+        : a.isPinned
+        ? -1
+        : 1
+    )
+    .map((a) => ({
+      id: a.id,
+      title: a.title,
+      content: a.content,
+      contentFormat: 'TEXT',
+      html: a.content,
+      text: a.content,
+      isDraft: false,
+      isPrivate: false,
+      isMine: a.createdById === userId,
+      boardId: DEMO_BOARD.id,
+      boardName: DEMO_BOARD.name,
+      boardColor: DEMO_BOARD.color,
+      allowComments: true,
+      allowReactions: true,
+      canEdit: false,
+      mustRead: false,
+      acked: false,
+      ackCount: 0,
+      isPinned: a.isPinned,
+      isActive: true,
+      attachmentsFileUrl: [],
+      attachmentsImageUrl: [],
+      createdBy: personById(a.createdById)?.fullName || 'HR',
+      createdAt: a.createdAt,
+      updatedAt: a.updatedAt,
+      commentCount: 0,
+      reactions: {},
+      myReactions: [],
+      readCount: 0,
+      read: true
+    }));
+route('GET', '/v1/board', ({ query, userId }) => {
+  const q = String(query.q || '')
+    .trim()
+    .toLowerCase();
+  const all = boardPosts(me(userId)?.id ?? -1);
+  const view = String(query.view || 'ALL');
+  const posts = all.filter(
+    (p) =>
+      (view === 'ALL' || (view === 'MINE' && p.isMine)) &&
+      (!q || (p.title + ' ' + p.text).toLowerCase().includes(q))
+  );
+  return {
+    posts,
+    boards: [
+      { ...DEMO_BOARD, postCount: all.length, unread: 0, canPost: false }
+    ],
+    canManage: false,
+    canPost: false,
+    toConfirm: 0,
+    total: posts.length,
+    hasMore: false,
+    counts: {
+      ALL: all.length,
+      UNREAD: 0,
+      CONFIRM: 0,
+      MINE: all.filter((p) => p.isMine).length,
+      DRAFTS: 0
+    },
+    reactions: ['👍', '❤️', '🎉'],
+    employees: people().filter((p) => p.activeStatus !== 'N').length
+  };
+});
+route('GET', '/v1/board/boards', () => [
+  {
+    ...DEMO_BOARD,
+    postCount: announcements().length,
+    unread: 0,
+    canPost: false
+  }
+]);
+
 // user side: active ones only
 route('GET', '/summary/announcements', ({ query }) =>
   ok(

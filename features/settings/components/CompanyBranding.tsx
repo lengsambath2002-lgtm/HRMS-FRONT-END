@@ -12,6 +12,7 @@ import {
 } from '@/hooks/useBranding';
 import { Skeleton } from '@/components/ui/skeleton';
 import { FormSkeleton } from '@/components/ui/skeletons';
+import { useI18n } from '@/lib/i18n/LanguageProvider';
 
 const PRESETS = [
   '#4F46E5',
@@ -32,7 +33,7 @@ const PRESETS = [
 export function toLogoDataUrl(file: File, max = 320): Promise<string> {
   return new Promise((resolve, reject) => {
     if (!/^image\/(png|jpeg|webp|svg\+xml)$/.test(file.type))
-      return reject(new Error('Choose a PNG, JPEG, WebP or SVG image.'));
+      return reject(new Error('brand.badType'));
     const img = new Image();
     const url = URL.createObjectURL(file);
     img.onload = () => {
@@ -89,7 +90,7 @@ export function toLogoDataUrl(file: File, max = 320): Promise<string> {
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
-      reject(new Error('This image could not be read.'));
+      reject(new Error('brand.unreadable'));
     };
     img.src = url;
   });
@@ -97,6 +98,7 @@ export function toLogoDataUrl(file: File, max = 320): Promise<string> {
 
 /** Company logo, icon and main colour. The logo shows in the open sidebar, the icon in the closed one. */
 export default function CompanyBranding() {
+  const { t } = useI18n();
   const [brand, setBrand] = useState<Branding | null>(null);
   const [logo, setLogo] = useState<string | null>(null);
   const [icon, setIcon] = useState<string | null>(null);
@@ -112,7 +114,7 @@ export default function CompanyBranding() {
         setIcon(b.icon || null);
         setColor(b.brandColor || DEFAULT_BRAND_COLOR);
       })
-      .catch((e) => toast.error(errorMessage(e, 'Could not load branding.')));
+      .catch((e) => toast.error(errorMessage(e, t('brand.loadFailed'))));
   }, []);
 
   const save = async () => {
@@ -125,9 +127,9 @@ export default function CompanyBranding() {
       });
       announceBranding(res.data.payload);
       setBrand(res.data.payload);
-      toast.success('Branding saved');
+      toast.success(t('brand.saved'));
     } catch (e) {
-      toast.error(errorMessage(e, 'Could not save branding.'));
+      toast.error(errorMessage(e, t('brand.saveFailed')));
     } finally {
       setSaving(false);
     }
@@ -151,22 +153,22 @@ export default function CompanyBranding() {
     <div className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1fr)_320px]">
       <div className="space-y-5">
         <ImageSlot
-          title="Logo"
-          hint="Shown at the top of the open sidebar, up to 216 x 44 px. Best: a wide logo (about 4:1, for example 800 x 200 px) on a clear background. Blank margins are cut off for you."
+          title={t('brand.logo')}
+          hint={t('brand.logoHint')}
           value={logo}
           onChange={setLogo}
           wide
           max={880}
         />
         <ImageSlot
-          title="Icon"
-          hint="A square mark shown when the sidebar is closed (40 x 40 px). Best: at least 160 x 160 px. Without one, the company name is shown."
+          title={t('brand.icon')}
+          hint={t('brand.iconHint')}
           value={icon}
           onChange={setIcon}
           max={240}
         />
         <div>
-          <p className="mb-2 text-sm font-medium">Main colour</p>
+          <p className="mb-2 text-sm font-medium">{t('brand.color')}</p>
           <div className="flex flex-wrap items-center gap-2">
             {PRESETS.map((c) => (
               <button
@@ -199,15 +201,15 @@ export default function CompanyBranding() {
           isLoading={saving}
           onPress={save}
         >
-          Save branding
+          {t('brand.save')}
         </Button>
       </div>
       <div>
-        <p className="mb-2 text-sm font-medium">Preview</p>
+        <p className="mb-2 text-sm font-medium">{t('brand.preview')}</p>
         <div className="flex gap-3">
           <div className="flex-1 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
             <p className="border-b px-3 py-1.5 text-[11px] font-semibold uppercase text-gray-400">
-              Sidebar open
+              {t('brand.sidebarOpen')}
             </p>
             <div className="flex h-16 items-center px-3">
               {logo ? (
@@ -229,13 +231,13 @@ export default function CompanyBranding() {
                 className="inline-block rounded-md px-3 py-1 text-xs text-white"
                 style={{ background: color }}
               >
-                Button
+                {t('brand.button')}
               </span>
             </div>
           </div>
           <div className="w-[76px] overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
             <p className="border-b px-1 py-1.5 text-center text-[11px] font-semibold uppercase text-gray-400">
-              Closed
+              {t('brand.sidebarClosed')}
             </p>
             <div className="flex h-16 items-center justify-center px-1">
               {icon ? (
@@ -273,13 +275,14 @@ function ImageSlot({
   wide?: boolean;
   max: number;
 }) {
+  const { t } = useI18n();
   const fileRef = useRef<HTMLInputElement>(null);
   const pick = async (file?: File) => {
     if (!file) return;
     try {
       onChange(await toLogoDataUrl(file, max));
     } catch (e: any) {
-      toast.error(e.message);
+      toast.error(t(e.message));
     }
   };
   return (
@@ -299,7 +302,7 @@ function ImageSlot({
               className="max-h-full max-w-full object-contain"
             />
           ) : (
-            <span className="text-xs text-gray-400">None</span>
+            <span className="text-xs text-gray-400">{t('brand.none')}</span>
           )}
         </div>
         <div className="flex flex-col gap-2">
@@ -321,8 +324,8 @@ function ImageSlot({
               onPress={() => fileRef.current?.click()}
             >
               {value
-                ? `Change ${title.toLowerCase()}`
-                : `Upload ${title.toLowerCase()}`}
+                ? t('brand.change', { what: title.toLowerCase() })
+                : t('brand.upload', { what: title.toLowerCase() })}
             </Button>
             {value && (
               <Button
@@ -331,12 +334,12 @@ function ImageSlot({
                 color="danger"
                 onPress={() => onChange(null)}
               >
-                Remove
+                {t('brand.remove')}
               </Button>
             )}
           </div>
           <p className="max-w-sm text-[11px] text-gray-500">
-            {hint} PNG, JPEG, WebP or SVG.
+            {hint} {t('brand.formats')}
           </p>
         </div>
       </div>

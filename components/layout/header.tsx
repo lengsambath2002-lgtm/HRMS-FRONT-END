@@ -1,4 +1,5 @@
 'use client';
+import { SESSION_UPDATED } from '@/lib/sessionUpdate';
 import Link from 'next/link';
 import {
   Button,
@@ -1030,8 +1031,16 @@ export default function Header() {
     };
 
     window.addEventListener('storage', handleStorageChange);
+    // this tab changed the session (e.g. a new profile photo): re-read it
+    const handleSessionUpdated = () => {
+      setImageLoaded(false);
+      setImageError(false);
+      setCurrentUserData(getUserData());
+    };
+    window.addEventListener(SESSION_UPDATED, handleSessionUpdated);
 
     return () => {
+      window.removeEventListener(SESSION_UPDATED, handleSessionUpdated);
       window.removeEventListener('storage', handleStorageChange);
     };
   }, [userSessionCustom]);
@@ -1107,11 +1116,13 @@ export default function Header() {
       : currentUserData.prfl_PHTG;
   const accountRole = currentUserData?.platformAdmin
     ? t('nav.platformAdmin')
-    : reduxUserRoles && reduxUserRoles.length > 0
-    ? (reduxUserRoles.includes('HR_ADMIN') ? 'HR' : reduxUserRoles[0])?.split(
-        '_'
-      )[0] || 'USER'
-    : 'USER';
+    : t(
+        `nav.roleLabel.${
+          ['HR_ADMIN', 'CEO', 'MANAGER_ADMIN'].find(
+            (r) => reduxUserRoles?.includes(r)
+          ) || 'USER'
+        }`
+      );
   useEffect(() => {
     if (!isAuthenticated) {
       setAccountMenu(null);

@@ -1,10 +1,10 @@
 'use client';
 /**
- * Approval page: the leave and overtime requests waiting for the signed-in approver, in one place.
- * A Leave | Overtime switch on top, then the same review list as /admin/leavems and /admin/otms.
- * Other HR work (devices, profile changes, sign-ups, team attendance) stays in the side menu.
+ * The one approvals inbox: leave (/admin/leavems) and overtime (/admin/otms) requests waiting for the
+ * signed-in approver, with a Leave | Overtime switch on top. The side menu's "Leave requests" and
+ * "Overtime requests" and the phone's "Approval" tab all open it; /approvals forwards here.
  */
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import RequestReview from '@/features/requests/components/RequestReview';
 import { useSidebar } from '@/hooks/useSidebar';
 import { useApprovalCounts } from '@/features/requests/hooks/useApprovalCounts';
@@ -15,16 +15,19 @@ import { ListSkeleton } from '@/components/ui/skeletons';
 
 type Kind = 'leave' | 'overtime';
 
-export default function ApprovalsHub() {
+const PATH: Record<Kind, string> = {
+  leave: '/admin/leavems',
+  overtime: '/admin/otms'
+};
+
+export default function ApprovalsHub({ kind: wanted }: { kind: Kind }) {
   const { t } = useI18n();
   const router = useRouter();
-  const params = useSearchParams();
   const allowed = useSidebar((s) => s.allowedLabels);
   const counts = useApprovalCounts(allowed);
 
   const canLeave = !!allowed?.has('leavems');
   const canOt = !!allowed?.has('otms');
-  const wanted: Kind = params.get('type') === 'overtime' ? 'overtime' : 'leave';
   const kind: Kind =
     wanted === 'overtime' && !canOt
       ? 'leave'
@@ -74,14 +77,7 @@ export default function ApprovalsHub() {
               type="button"
               role="tab"
               aria-selected={on}
-              onClick={() =>
-                router.replace(
-                  o.key === 'leave' ? '/approvals' : '/approvals?type=overtime',
-                  {
-                    scroll: false
-                  }
-                )
-              }
+              onClick={() => router.replace(PATH[o.key], { scroll: false })}
               className={cn(
                 'flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-medium transition',
                 on
@@ -102,12 +98,5 @@ export default function ApprovalsHub() {
     ) : null;
 
   // key: a fresh list (and filters) when switching between leave and overtime
-  return (
-    <RequestReview
-      key={kind}
-      kind={kind}
-      title={t('nav.approval')}
-      above={switcher}
-    />
-  );
+  return <RequestReview key={kind} kind={kind} above={switcher} />;
 }

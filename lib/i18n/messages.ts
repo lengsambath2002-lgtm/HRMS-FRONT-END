@@ -14,6 +14,7 @@ const en = {
     actions: 'Actions',
     loading: 'Loading',
     showMore: 'Show more ({n})',
+    moreActions: 'More actions',
     previous: 'Previous',
     next: 'Next',
     all: 'All',
@@ -184,7 +185,7 @@ const en = {
     companyLocation: 'Company location',
     logOut: 'Log out',
     // phone: the Settings page the avatar opens (app/(summary)/account)
-    settingsTitle: 'Settings',
+    settingsTitle: 'My account',
     viewProfile: 'View my profile',
     sectionAccount: 'Account',
     sectionPreferences: 'Preferences',
@@ -354,6 +355,30 @@ const en = {
     f3: "Each company's data stays its own",
     f4: 'Works in English and Khmer',
     rights: 'All rights reserved.'
+  },
+  brand: {
+    logo: 'Logo',
+    logoHint:
+      'Shown at the top of the open sidebar, up to 216 × 44 px. Best: a wide logo (about 4:1, for example 800 × 200 px) on a clear background. Blank margins are cut off for you.',
+    icon: 'Icon',
+    iconHint:
+      'A square mark shown when the sidebar is closed (40 × 40 px). Best: at least 160 × 160 px. Without one, the company name is shown.',
+    color: 'Main colour',
+    save: 'Save logo and colours',
+    saved: 'Logo and colours saved.',
+    saveFailed: 'Could not save the logo and colours.',
+    loadFailed: 'Could not load the logo and colours.',
+    preview: 'Preview',
+    sidebarOpen: 'Sidebar open',
+    sidebarClosed: 'Closed',
+    button: 'Button',
+    none: 'None',
+    change: 'Change {what}',
+    upload: 'Upload {what}',
+    remove: 'Remove',
+    formats: 'PNG, JPEG, WebP or SVG.',
+    badType: 'Choose a PNG, JPEG, WebP or SVG image.',
+    unreadable: 'This image could not be read.'
   },
   companyInfo: {
     title: 'Company information',
@@ -2696,6 +2721,12 @@ const en = {
     sec_company: 'Administration',
     sec_platform: 'Platform',
     platformAdmin: 'Platform admin',
+    roleLabel: {
+      USER: 'Employee',
+      MANAGER_ADMIN: 'Manager',
+      HR_ADMIN: 'HR admin',
+      CEO: 'CEO'
+    },
     role_HR_ADMIN: 'HR Admin',
     role_MANAGER_ADMIN: 'Manager',
     role_CEO: 'CEO',
@@ -2714,6 +2745,7 @@ export type Messages = typeof en;
 const km: Messages = {
   list: {
     view: 'មើល',
+    moreActions: 'សកម្មភាពផ្សេងទៀត',
     actions: 'សកម្មភាព',
     loading: 'កំពុងផ្ទុក',
     showMore: 'បង្ហាញបន្ថែម ({n})',
@@ -2888,7 +2920,7 @@ const km: Messages = {
     accountMenu: 'គណនី និងការជូនដំណឹង',
     companyLocation: 'ទីតាំងក្រុមហ៊ុន',
     logOut: 'ចាកចេញ',
-    settingsTitle: 'ការកំណត់',
+    settingsTitle: 'គណនីរបស់ខ្ញុំ',
     viewProfile: 'មើលប្រវត្តិរូបរបស់ខ្ញុំ',
     sectionAccount: 'គណនី',
     sectionPreferences: 'ចំណូលចិត្ត',
@@ -3058,6 +3090,30 @@ const km: Messages = {
     f3: 'ទិន្នន័យក្រុមហ៊ុននីមួយៗ ត្រូវបានរក្សាទុកដាច់ដោយឡែក',
     f4: 'ប្រើបានជាភាសាអង់គ្លេស និងខ្មែរ',
     rights: 'រក្សាសិទ្ធិគ្រប់យ៉ាង។'
+  },
+  brand: {
+    logo: 'ឡូហ្គោ',
+    logoHint:
+      'បង្ហាញនៅខាងលើរបារចំហៀងពេលបើក ទំហំអតិបរមា 216 × 44 px។ ល្អបំផុត៖ ឡូហ្គោវែង (ប្រហែល 4:1 ឧ. 800 × 200 px) លើផ្ទៃថ្លា។ គែមទទេនឹងត្រូវកាត់ចេញដោយស្វ័យប្រវត្តិ។',
+    icon: 'រូបតំណាង',
+    iconHint:
+      'សញ្ញាការ៉េបង្ហាញពេលរបារចំហៀងបិទ (40 × 40 px)។ ល្អបំផុត៖ យ៉ាងតិច 160 × 160 px។ បើគ្មាន នឹងបង្ហាញឈ្មោះក្រុមហ៊ុន។',
+    color: 'ពណ៌ចម្បង',
+    save: 'រក្សាទុកឡូហ្គោ និងពណ៌',
+    saved: 'បានរក្សាទុកឡូហ្គោ និងពណ៌។',
+    saveFailed: 'មិនអាចរក្សាទុកឡូហ្គោ និងពណ៌បានទេ។',
+    loadFailed: 'មិនអាចផ្ទុកឡូហ្គោ និងពណ៌បានទេ។',
+    preview: 'មើលជាមុន',
+    sidebarOpen: 'របារចំហៀងបើក',
+    sidebarClosed: 'បិទ',
+    button: 'ប៊ូតុង',
+    none: 'គ្មាន',
+    change: 'ប្ដូរ{what}',
+    upload: 'ផ្ទុកឡើង{what}',
+    remove: 'លុប',
+    formats: 'PNG, JPEG, WebP ឬ SVG។',
+    badType: 'សូមជ្រើសរើសរូបភាព PNG, JPEG, WebP ឬ SVG។',
+    unreadable: 'មិនអាចអានរូបភាពនេះបានទេ។'
   },
   companyInfo: {
     title: 'ព័ត៌មានក្រុមហ៊ុន',
@@ -5389,6 +5445,12 @@ const km: Messages = {
     sec_company: 'ការគ្រប់គ្រងប្រព័ន្ធ',
     sec_platform: 'វេទិកា',
     platformAdmin: 'អ្នកគ្រប់គ្រងវេទិកា',
+    roleLabel: {
+      USER: 'បុគ្គលិក',
+      MANAGER_ADMIN: 'អ្នកគ្រប់គ្រង',
+      HR_ADMIN: 'អ្នកគ្រប់គ្រង HR',
+      CEO: 'នាយកប្រតិបត្តិ'
+    },
     role_HR_ADMIN: 'អ្នកគ្រប់គ្រងធនធានមនុស្ស',
     role_MANAGER_ADMIN: 'អ្នកគ្រប់គ្រង',
     role_CEO: 'នាយកប្រតិបត្តិ',
