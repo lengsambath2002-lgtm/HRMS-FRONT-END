@@ -1298,6 +1298,53 @@ route(
 
 // ================================================================== company settings (branding)
 
+// Settings > Company: company details kept in the companySettings table
+const companyInfo = () =>
+  table<Record<string, any>>('settings.companyInfo', () => ({
+    taxId: '100-20-30405',
+    phone: '023 999 888',
+    email: 'office@example.com',
+    address: 'Street 271, Toul Tompoung, Chamkarmon, Phnom Penh',
+    hrContactName: 'Sophea Chan',
+    hrContactTitle: 'HR Manager',
+    hrContactPhone: '012 345 678',
+    hrContactEmail: 'hr.admin@example.com',
+    seal: null
+  }));
+const companyInfoView = () => ({
+  id: COMPANY.id,
+  code: COMPANY.code,
+  name: COMPANY.name,
+  ...companyInfo(),
+  plan: 'TRIAL',
+  employeeLimit: 50,
+  trialEndsAt: new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10),
+  activeEmployeeCount: people().filter((p) => p.activeStatus !== 'N').length
+});
+route('GET', '/v1/company/info', () => companyInfoView());
+route('PUT', '/v1/company/info', ({ body }) => {
+  if (body?.name !== undefined && !String(body.name).trim())
+    return fail(400, 'Enter the company name.');
+  if (body?.taxId !== undefined && !String(body.taxId).trim())
+    return fail(400, "Enter the company's tax ID (TIN).");
+  const info = companyInfo();
+  Object.keys(body || {}).forEach((k) => {
+    if (k === 'name') COMPANY.name = String(body.name).trim();
+    else if (k in info || k === 'seal') info[k] = body[k] || null;
+  });
+  save('settings.companyInfo');
+  return ok(companyInfoView(), 'Company information saved.');
+});
+route('GET', '/v1/company/hr-contact', () => {
+  const i = companyInfo();
+  return {
+    company: COMPANY.name,
+    name: i.hrContactName,
+    title: i.hrContactTitle,
+    phone: i.hrContactPhone,
+    email: i.hrContactEmail
+  };
+});
 route('PUT', '/v1/company/branding', ({ body }) => {
   const s = companySettings();
   ['brandColor', 'defaultHourSetId', 'googleDomains', 'logo', 'icon'].forEach(

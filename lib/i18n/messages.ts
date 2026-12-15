@@ -355,6 +355,43 @@ const en = {
     f4: 'Works in English and Khmer',
     rights: 'All rights reserved.'
   },
+  companyInfo: {
+    title: 'Company information',
+    name: 'Company name',
+    taxId: 'Tax ID (TIN)',
+    phone: 'Phone',
+    email: 'Email',
+    address: 'Address',
+    addressPlaceholder: 'Street, Sangkat, Khan, Phnom Penh',
+    taxHelp: 'A tax ID that another company already uses cannot be saved.',
+    hrTitle: 'HR contact',
+    hrHelp:
+      'Shown to employees when they need help ("Contact HR"). Anything left empty shows N/A.',
+    hrContactName: 'Name',
+    hrContactTitle: 'Title',
+    hrContactPhone: 'Phone',
+    hrContactEmail: 'Email',
+    seal: 'Company seal',
+    sealHelp:
+      'Used as the company stamp on certificates and printed HR documents. PNG, JPEG or WebP.',
+    none: 'None',
+    upload: 'Upload',
+    replace: 'Replace',
+    remove: 'Remove',
+    save: 'Save company information',
+    discard: 'Discard changes',
+    saved: 'Company information saved.',
+    saveFailed: 'Could not save the company information.',
+    loadFailed: 'Could not load the company information.',
+    required: 'Required.',
+    badEmail: 'Enter a valid email address.',
+    badPhone: 'Enter a valid phone number.',
+    planLine: 'Plan: {plan}',
+    noPlan: 'No plan',
+    planHelp:
+      'Company code {code}. To change your plan or employee limit, contact E-HRMS support.',
+    brandingTitle: 'Logo and colours'
+  },
   twofa: {
     menu: 'Authenticator app',
     title: 'Authenticator app (two-factor sign-in)',
@@ -2206,7 +2243,7 @@ const en = {
     },
     desc: {
       company:
-        'Your logo and colour appear at the top of every page for everyone in your company.',
+        'Your company details, HR contact, seal, logo and colours. Your plan is shown here too.',
       work: 'Which Google accounts can sign in to your company.',
       org: 'Your units and who works in each, the job catalogue, and who approves what.',
       policies:
@@ -3021,6 +3058,43 @@ const km: Messages = {
     f3: 'ទិន្នន័យក្រុមហ៊ុននីមួយៗ ត្រូវបានរក្សាទុកដាច់ដោយឡែក',
     f4: 'ប្រើបានជាភាសាអង់គ្លេស និងខ្មែរ',
     rights: 'រក្សាសិទ្ធិគ្រប់យ៉ាង។'
+  },
+  companyInfo: {
+    title: 'ព័ត៌មានក្រុមហ៊ុន',
+    name: 'ឈ្មោះក្រុមហ៊ុន',
+    taxId: 'លេខអត្តសញ្ញាណកម្មសារពើពន្ធ (TIN)',
+    phone: 'ទូរស័ព្ទ',
+    email: 'អ៊ីមែល',
+    address: 'អាសយដ្ឋាន',
+    addressPlaceholder: 'ផ្លូវ សង្កាត់ ខណ្ឌ ភ្នំពេញ',
+    taxHelp: 'មិនអាចរក្សាទុកលេខពន្ធដែលក្រុមហ៊ុនផ្សេងកំពុងប្រើបានទេ។',
+    hrTitle: 'អ្នកទំនាក់ទំនង HR',
+    hrHelp:
+      'បង្ហាញដល់បុគ្គលិកនៅពេលពួកគេត្រូវការជំនួយ ("ទាក់ទង HR")។ អ្វីដែលទុកទទេនឹងបង្ហាញ N/A។',
+    hrContactName: 'ឈ្មោះ',
+    hrContactTitle: 'តួនាទី',
+    hrContactPhone: 'ទូរស័ព្ទ',
+    hrContactEmail: 'អ៊ីមែល',
+    seal: 'ត្រាក្រុមហ៊ុន',
+    sealHelp:
+      'ប្រើជាត្រាក្រុមហ៊ុនលើវិញ្ញាបនបត្រ និងឯកសារ HR ដែលបោះពុម្ព។ PNG, JPEG ឬ WebP។',
+    none: 'គ្មាន',
+    upload: 'ផ្ទុកឡើង',
+    replace: 'ប្ដូរ',
+    remove: 'លុប',
+    save: 'រក្សាទុកព័ត៌មានក្រុមហ៊ុន',
+    discard: 'បោះបង់ការកែប្រែ',
+    saved: 'បានរក្សាទុកព័ត៌មានក្រុមហ៊ុន។',
+    saveFailed: 'មិនអាចរក្សាទុកព័ត៌មានក្រុមហ៊ុនបានទេ។',
+    loadFailed: 'មិនអាចផ្ទុកព័ត៌មានក្រុមហ៊ុនបានទេ។',
+    required: 'ត្រូវបំពេញ។',
+    badEmail: 'សូមបញ្ចូលអាសយដ្ឋានអ៊ីមែលត្រឹមត្រូវ។',
+    badPhone: 'សូមបញ្ចូលលេខទូរស័ព្ទត្រឹមត្រូវ។',
+    planLine: 'គម្រោង៖ {plan}',
+    noPlan: 'គ្មានគម្រោង',
+    planHelp:
+      'លេខកូដក្រុមហ៊ុន {code}។ ដើម្បីប្ដូរគម្រោង ឬចំនួនបុគ្គលិកអតិបរមា សូមទាក់ទងផ្នែកជំនួយ E-HRMS។',
+    brandingTitle: 'ឡូហ្គោ និងពណ៌'
   },
   twofa: {
     menu: 'កម្មវិធីផ្ទៀងផ្ទាត់',
@@ -4858,7 +4932,7 @@ const km: Messages = {
     },
     desc: {
       company:
-        'ស្លាកសញ្ញា និងពណ៌របស់អ្នកបង្ហាញនៅខាងលើទំព័រនីមួយៗសម្រាប់មនុស្សគ្រប់គ្នាក្នុងក្រុមហ៊ុន។',
+        'ព័ត៌មានក្រុមហ៊ុន អ្នកទំនាក់ទំនង HR ត្រា ឡូហ្គោ និងពណ៌។ គម្រោងរបស់អ្នកក៏បង្ហាញនៅទីនេះដែរ។',
       work: 'គណនី Google ណាខ្លះដែលអាចចូលក្រុមហ៊ុនរបស់អ្នក។',
       org: 'អង្គភាព និងអ្នកធ្វើការក្នុងអង្គភាពនីមួយៗ បញ្ជីមុខតំណែង និងអ្នកណាអនុម័តអ្វី។',
       policies:

@@ -23,6 +23,7 @@ import { OvertimeOperations } from '@/features/operations/components/OvertimeOpe
 import { AttendanceOperations } from '@/features/operations/components/AttendanceOperations';
 import PageHeader from '@/components/management/PageHeader';
 import CompanyBranding from '@/features/settings/components/CompanyBranding';
+import CompanyInfo from '@/features/settings/components/CompanyInfo';
 import CompanyPolicies from '@/features/policies/components/CompanyPolicies';
 import RolesSettings from '@/features/settings/components/RolesSettings';
 import { useMyAccess } from '@/hooks/useNavAccess';
@@ -276,7 +277,17 @@ function Settings() {
                 </div>
               </header>
               <div className="px-4 py-4 sm:px-6 sm:py-5">
-                {current.key === 'company' && <CompanyBranding />}
+                {current.key === 'company' && (
+                  <div className="space-y-8">
+                    <CompanyInfo />
+                    <section className="border-t pt-6 dark:border-white/10">
+                      <h3 className="mb-4 font-semibold">
+                        {t('companyInfo.brandingTitle')}
+                      </h3>
+                      <CompanyBranding />
+                    </section>
+                  </div>
+                )}
                 {current.key === 'work' && <CompanyPolicies />}
                 {current.key === 'org' && <OrgSetup />}
                 {current.key === 'policies' && <PoliciesManager />}

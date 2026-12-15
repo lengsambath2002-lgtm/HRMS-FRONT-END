@@ -29,7 +29,7 @@ const PRESETS = [
  * Cuts off the blank (white or clear) margins around an image, then shrinks it so its longer side
  * is at most `max` px. Returns a PNG data URL. Without the trim, a logo with wide margins shows tiny.
  */
-function toLogoDataUrl(file: File, max = 320): Promise<string> {
+export function toLogoDataUrl(file: File, max = 320): Promise<string> {
   return new Promise((resolve, reject) => {
     if (!/^image\/(png|jpeg|webp|svg\+xml)$/.test(file.type))
       return reject(new Error('Choose a PNG, JPEG, WebP or SVG image.'));

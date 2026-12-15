@@ -66,6 +66,29 @@ export const verifySignupEmail = (body: {
 // ---------------------------------------------------------------- my company
 
 export const getMyCompany = () => ihttps.get('v1/company/me', auth());
+
+/** Settings > Company: my company's details, HR contact, seal and (read-only) plan. */
+export type CompanyInfo = {
+  id: string;
+  code: string;
+  name: string;
+  taxId?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  hrContactName?: string | null;
+  hrContactTitle?: string | null;
+  hrContactPhone?: string | null;
+  hrContactEmail?: string | null;
+  seal?: string | null;
+  plan?: string | null;
+  employeeLimit?: number | null;
+  trialEndsAt?: string | null;
+  activeEmployeeCount?: number;
+};
+export const getCompanyInfo = () => ihttps.get('v1/company/info', auth());
+export const saveCompanyInfo = (body: Partial<CompanyInfo>) =>
+  ihttps.put('v1/company/info', body, auth());
 // The page load's /v1/me/bootstrap carries the same payload (its `access` part).
 export const getMyAccess = () =>
   viaBootstrap('access', () =>
