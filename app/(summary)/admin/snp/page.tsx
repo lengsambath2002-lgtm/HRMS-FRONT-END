@@ -9,6 +9,7 @@ import {
   Book1,
   Briefcase,
   Building4,
+  DocumentText,
   Hierarchy2,
   Key,
   Setting4,
@@ -26,6 +27,7 @@ import CompanyBranding from '@/features/settings/components/CompanyBranding';
 import CompanyInfo from '@/features/settings/components/CompanyInfo';
 import CompanyPolicies from '@/features/policies/components/CompanyPolicies';
 import RolesSettings from '@/features/settings/components/RolesSettings';
+import RequestFormsManager from '@/features/requests/components/forms/RequestFormsManager';
 import { useMyAccess } from '@/hooks/useNavAccess';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 
@@ -67,6 +69,13 @@ const TABS = [
     icon: Book1,
     permissions: ['policies.manage'],
     color: '#DB2777'
+  },
+  {
+    key: 'forms',
+    group: 'company',
+    icon: DocumentText,
+    permissions: ['settings.manage'],
+    color: '#0D9488'
   },
   {
     key: 'roles',
@@ -291,6 +300,7 @@ function Settings() {
                 {current.key === 'work' && <CompanyPolicies />}
                 {current.key === 'org' && <OrgSetup />}
                 {current.key === 'policies' && <PoliciesManager />}
+                {current.key === 'forms' && <RequestFormsManager />}
                 {current.key === 'roles' && <RolesSettings embedded />}
                 {current.key === 'leave' && <LeaveOperations embedded />}
                 {current.key === 'overtime' && <OvertimeOperations embedded />}

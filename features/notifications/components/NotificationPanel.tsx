@@ -176,6 +176,23 @@ export default function NotificationPanel() {
         return;
       }
 
+      // Request forms: waiting for my decision → Approvals; decided → My requests
+      if (
+        notification.type === 'FORM_REQUEST' ||
+        notification.type === 'FORM_DECIDED'
+      ) {
+        setIsOpen(false);
+        const open = notification.requestId
+          ? `open=${notification.requestId}`
+          : '';
+        router.push(
+          notification.type === 'FORM_REQUEST'
+            ? `/admin/requests${open ? `?${open}` : ''}`
+            : `/requests?type=forms${open ? `&${open}` : ''}`
+        );
+        return;
+      }
+
       // Check-in / check-out reminders open the Check in page
       if ((notification.type || '').startsWith('REMINDER_')) {
         setIsOpen(false);
@@ -357,6 +374,13 @@ export default function NotificationPanel() {
         return (
           <span className="text-base leading-none" aria-hidden>
             ⏰
+          </span>
+        );
+      case 'FORM_REQUEST':
+      case 'FORM_DECIDED':
+        return (
+          <span className="text-base leading-none" aria-hidden>
+            📝
           </span>
         );
       case 'BOARD_POST':

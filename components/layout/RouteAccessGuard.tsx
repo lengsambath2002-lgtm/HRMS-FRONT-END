@@ -21,6 +21,8 @@ export function requiredMenus(pathname: string): string[] | null {
       return ['leavems'];
     case 'otms':
       return ['otms'];
+    case 'requests': // request forms: whoever approves leave or overtime
+      return ['leavems', 'otms'];
     case 'attms':
       return ['attms'];
     case 'profile-changes':

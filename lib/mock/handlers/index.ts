@@ -6,5 +6,6 @@ import './attendance';
 import './org';
 import './admin';
 import './notifications';
+import './forms';
 import './misc';
 import './merged';

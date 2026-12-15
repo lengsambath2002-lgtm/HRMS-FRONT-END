@@ -17,6 +17,8 @@ export type BadgeCounts = {
   /** Leave / overtime requests waiting (null when the caller may not open the approval lists) */
   pendingLeave: number | null;
   pendingOvertime: number | null;
+  /** request forms waiting for my decision */
+  pendingForms?: number | null;
   /** board posts I have not opened / must-read posts I have not confirmed */
   boardUnread?: number | null;
   boardToConfirm?: number | null;

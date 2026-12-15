@@ -4,6 +4,8 @@
  * so the numbers always match the single endpoints. A part that fails is null, as on the server.
  */
 import { dispatch, fail, ok, route, Ctx } from '../core';
+import { me } from '../people';
+import { pendingFormsFor } from './forms';
 
 /** Payload of another demo route for the same user, or null when it fails (403, 404 ...). */
 async function part(
@@ -55,7 +57,8 @@ async function badgeCounts(ctx: Ctx, q: Record<string, string>) {
       '/team/overtime-requests',
       q.overtimeStartDate || day(shift(-1)),
       q.overtimeEndDate || day(new Date())
-    )
+    ),
+    pendingForms: pendingFormsFor(me(ctx.userId))
   };
 }
 

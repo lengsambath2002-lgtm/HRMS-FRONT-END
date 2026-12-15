@@ -1,6 +1,6 @@
 'use client';
 /**
- * Requests waiting for a decision (leave, overtime, profile changes, sign-ups), for the Approvals
+ * Requests waiting for a decision (leave, overtime, request forms, profile changes, sign-ups), for the Approvals
  * page and the phone tab bar.
  * Reads the same GET /v1/me/badge-counts (same ranges and cache key) as the sidebar badges
  * (components/dashboard-nav.tsx), so the numbers match and nothing is fetched twice.
@@ -12,6 +12,8 @@ import { getMyBadgeCounts, invalidateBadgeCounts } from '@/lib/api/badges';
 export type ApprovalCounts = {
   leavems?: number;
   otms?: number;
+  /** request forms (allowance, trip, attendance correction, ...) waiting for me */
+  forms?: number;
   profilechanges?: number;
   signups?: number;
 };
@@ -49,6 +51,8 @@ export function useApprovalCounts(allowed: Set<string> | null): ApprovalCounts {
         const patch: ApprovalCounts = {};
         if (allowed.has('leavems')) patch.leavems = Number(c.pendingLeave) || 0;
         if (allowed.has('otms')) patch.otms = Number(c.pendingOvertime) || 0;
+        if (allowed.has('leavems') || allowed.has('otms'))
+          patch.forms = Number(c.pendingForms) || 0;
         if (allowed.has('profilechanges'))
           patch.profilechanges = Number(c.pendingProfileChanges) || 0;
         if (allowed.has('employees'))

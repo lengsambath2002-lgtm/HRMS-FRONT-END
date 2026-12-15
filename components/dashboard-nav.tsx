@@ -70,6 +70,7 @@ export function DashboardNav({
   const [pendingSignupCount, setPendingSignupCount] = useState(0);
   const [pendingLeaveCount, setPendingLeaveCount] = useState(0);
   const [pendingOvertimeCount, setPendingOvertimeCount] = useState(0);
+  const [pendingFormsCount, setPendingFormsCount] = useState(0);
   const [boardUnread, setBoardUnread] = useState(0);
   const [boardToConfirm, setBoardToConfirm] = useState(0);
   const { t } = useI18n();
@@ -95,6 +96,7 @@ export function DashboardNav({
         setPendingUmsCount(Number(c?.lockedAccounts) || 0);
         setPendingLeaveCount(Number(c?.pendingLeave) || 0);
         setPendingOvertimeCount(Number(c?.pendingOvertime) || 0);
+        setPendingFormsCount(Number(c?.pendingForms) || 0);
         setBoardUnread(Number(c?.boardUnread) || 0);
         setBoardToConfirm(Number(c?.boardToConfirm) || 0);
       } catch {
@@ -104,6 +106,7 @@ export function DashboardNav({
         setPendingUmsCount(0);
         setPendingLeaveCount(0);
         setPendingOvertimeCount(0);
+        setPendingFormsCount(0);
         setBoardUnread(0);
         setBoardToConfirm(0);
       }
@@ -167,6 +170,7 @@ export function DashboardNav({
       const n =
         pendingLeaveCount +
         pendingOvertimeCount +
+        pendingFormsCount +
         pendingProfileCount +
         pendingSignupCount;
       return n > 0 ? { count: n } : null;
@@ -196,13 +200,22 @@ export function DashboardNav({
         href: APPROVAL_KINDS.find((k) => k.menu === reviewMenus[0])!.path
       }
     : null;
+  // My leave, my overtime and my request forms are one page with a tab each: one menu item
+  const myRequestsItem = {
+    label: 'myRequests',
+    title: 'My requests',
+    href: '/requests'
+  };
+  const MY_REQUEST_PATHS = ['/requests', '/summary/leave', '/summary/overtime'];
   const mergedIntoApprovals = (label: string) =>
     !!approvalsItem && reviewMenus.includes(label);
   const sections = NAV_SECTIONS.map((section) => ({
     ...section,
     items: section.labels
       .flatMap((label) =>
-        mergedIntoApprovals(label)
+        label === 'myRequests'
+          ? [myRequestsItem]
+          : mergedIntoApprovals(label)
           ? label === reviewMenus[0]
             ? [approvalsItem]
             : []
@@ -233,6 +246,8 @@ export function DashboardNav({
                 const active =
                   item.label === 'approvals'
                     ? APPROVAL_PATHS.some(isPathActive)
+                    : item.label === 'myRequests'
+                    ? MY_REQUEST_PATHS.some(isPathActive)
                     : isPathActive(item.href);
                 const Icon = NAV_ICONS[item.label] || Note;
                 const badge = badgeOf(item.label);
@@ -321,8 +336,8 @@ const NAV_SECTIONS: { key: string; labels: string[] }[] = [
       'board',
       'attendance',
       'checkin',
-      'leave',
-      'overtime',
+      // leave, overtime and request forms (Leave | Overtime | Forms tabs)
+      'myRequests',
       'organization',
       'policies'
     ]
@@ -341,6 +356,7 @@ const NAV_ICONS: Record<string, any> = {
   checkin: ScanBarcode,
   policies: Book1,
   leave: DocumentText,
+  myRequests: DocumentText,
   overtime: Timer1,
   calendar: Calendar2,
   board: Notepad2,

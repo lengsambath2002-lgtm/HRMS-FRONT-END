@@ -77,7 +77,7 @@ export default function BottomNav() {
     label: t('nav.attendance'),
     icon: CalendarTick
   };
-  // Leave and overtime share one tab; /requests has a Leave | Overtime switch.
+  // Leave, overtime and request forms share one tab; /requests has a Leave | Overtime | Forms switch.
   const requests: Tab = {
     href: '/requests',
     label: t('nav.myRequests'),
