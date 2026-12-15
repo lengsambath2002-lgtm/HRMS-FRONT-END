@@ -27,6 +27,8 @@ export type Column<T> = {
   phone?: 'title' | 'aside' | 'line' | 'hide';
   /** extra classes for the desktop cell */
   className?: string;
+  /** desktop table: only from this width up (still on phone cards and in the detail) */
+  wideOnly?: boolean;
 };
 
 export type RowAction<T> = {
@@ -36,6 +38,11 @@ export type RowAction<T> = {
   show?: (row: T) => boolean;
   /** fuller accessible name, e.g. with the person's name */
   ariaLabel?: (row: T) => string;
+  /**
+   * A button on the desktop row (e.g. Approve, Reject). Once any action of a list sets this, every
+   * other action (View included) goes under the row's "⋯" menu, so the column lines up.
+   */
+  inline?: 'solid' | 'outline';
 };
 
 export default function ResponsiveList<T>({
@@ -90,8 +97,14 @@ export default function ResponsiveList<T>({
    * Desktop row: up to INLINE_ACTIONS buttons. With more, the row's own actions come first (two of
    * them) and View goes under "More" with the rest: clicking the row opens it anyway.
    */
+  const pinned = allActions.some((a) => a.inline);
   const deskSplit = (r: T) => {
     const all = actionsOf(r);
+    if (pinned)
+      return {
+        inline: all.filter((a) => a.inline),
+        more: all.filter((a) => !a.inline)
+      };
     if (all.length <= INLINE_ACTIONS) return { inline: all, more: [] };
     const view = onOpen ? all.slice(0, 1) : [];
     const own = onOpen ? all.slice(1) : all;
@@ -221,7 +234,10 @@ export default function ResponsiveList<T>({
           <thead>
             <tr className="border-b border-gray-100 bg-gray-50/80 text-[11px] uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:bg-gray-800/40">
               {selection && (
-                <th scope="col" className="w-10 px-3 py-3 2xl:px-4">
+                <th
+                  scope="col"
+                  className="w-10 px-2.5 py-3 min-[1400px]:px-3 2xl:px-4"
+                >
                   <input
                     type="checkbox"
                     className="h-4 w-4 cursor-pointer accent-indigo-600"
@@ -236,13 +252,18 @@ export default function ResponsiveList<T>({
                 <th
                   key={c.key}
                   scope="col"
-                  className="whitespace-nowrap px-3 py-3 font-semibold 2xl:px-4"
+                  className={`whitespace-nowrap px-2.5 py-3 font-semibold min-[1400px]:px-3 2xl:px-4 ${
+                    c.wideOnly ? 'hidden min-[1400px]:table-cell' : ''
+                  }`}
                 >
                   {c.header}
                 </th>
               ))}
               {allActions.length > 0 && (
-                <th scope="col" className="px-3 py-3 2xl:px-4">
+                <th
+                  scope="col"
+                  className="px-2.5 py-3 min-[1400px]:px-3 2xl:px-4"
+                >
                   <span className="sr-only">{t('list.actions')}</span>
                 </th>
               )}
@@ -260,16 +281,16 @@ export default function ResponsiveList<T>({
                 }`}
               >
                 {selection && (
-                  <td className="w-10 px-3 py-3 align-top 2xl:px-4">
+                  <td className="w-10 px-2.5 py-3 align-top min-[1400px]:px-3 2xl:px-4">
                     <Check r={r} />
                   </td>
                 )}
                 {columns.map((c) => (
                   <td
                     key={c.key}
-                    className={`px-3 py-3 align-top 2xl:px-4 ${
+                    className={`px-2.5 py-3 align-top min-[1400px]:px-3 2xl:px-4 ${
                       c.className ?? ''
-                    }`}
+                    } ${c.wideOnly ? 'hidden min-[1400px]:table-cell' : ''}`}
                   >
                     {c.cell(r)}
                   </td>
@@ -277,7 +298,7 @@ export default function ResponsiveList<T>({
                 {allActions.length > 0 && (
                   <td className="whitespace-nowrap px-3 py-3 text-right align-top 2xl:px-4">
                     <div
-                      className="inline-flex gap-1"
+                      className="inline-flex items-center gap-1.5"
                       onClick={(e) => e.stopPropagation()}
                     >
                       {/* the first few on the row, the rest under "More", so the table fits the page */}
@@ -392,7 +413,15 @@ function ActionButton<T>({ action, row }: { action: RowAction<T>; row: T }) {
       onClick={() => action.onPress(row)}
       aria-label={action.ariaLabel?.(row)}
       className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
-        action.danger
+        action.inline === 'solid'
+          ? 'bg-indigo-600 px-3 text-white hover:bg-indigo-700'
+          : action.inline === 'outline'
+          ? `border px-3 ${
+              action.danger
+                ? 'border-red-200 text-red-600 hover:bg-red-50 dark:border-red-500/30 dark:hover:bg-red-500/10'
+                : 'border-gray-200 text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200'
+            }`
+          : action.danger
           ? 'text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10'
           : 'text-indigo-600 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-500/10'
       }`}

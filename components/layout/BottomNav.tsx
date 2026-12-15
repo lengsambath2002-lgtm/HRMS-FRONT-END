@@ -17,6 +17,11 @@ import {
 import ScanButton from '@/components/layout/ScanButton';
 import { useSidebar } from '@/hooks/useSidebar';
 import { useApprovalCounts } from '@/features/requests/hooks/useApprovalCounts';
+import {
+  APPROVAL_KINDS,
+  APPROVAL_PATHS,
+  firstApprovalPath
+} from '@/features/requests/approvalKinds';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { cn } from '@/lib/utils';
 
@@ -30,8 +35,8 @@ type Tab = {
   badge?: number;
 };
 
-/** Pages that belong to the Approval tab (leave and overtime requests to review). */
-const APPROVAL_PATHS = ['/admin/leavems', '/admin/otms', '/admin/overtime'];
+/** Pages that belong to the Approvals tab (every kind of request to decide). */
+const APPROVAL_TAB_PATHS = [...APPROVAL_PATHS, '/admin/overtime', '/approvals'];
 
 function isActive(pathname: string, tab: Tab): boolean {
   const roots = [tab.href, ...(tab.match ?? [])];
@@ -48,18 +53,20 @@ export default function BottomNav() {
   // Final menu set the sidebar works out from role + company-role permissions (null until known).
   const allowed = useSidebar((s) => s.allowedLabels);
 
-  // Approvers: people who review leave or overtime requests.
-  const canApprove = !!(allowed?.has('leavems') || allowed?.has('otms'));
-  const counts = useApprovalCounts(canApprove ? allowed : null);
-  const waiting = (counts.leavems || 0) + (counts.otms || 0);
+  // Approvers: people who decide on any kind of request (leave, overtime, profile changes, sign-ups)
+  const firstApproval = firstApprovalPath(allowed);
+  const counts = useApprovalCounts(firstApproval ? allowed : null);
+  const waiting = APPROVAL_KINDS.reduce(
+    (n, k) => n + (counts[k.count] || 0),
+    0
+  );
 
-  const approval: Tab | null = canApprove
+  const approval: Tab | null = firstApproval
     ? {
-        // the approvals inbox: leave first, overtime when the person only approves overtime
-        href: allowed?.has('leavems') ? '/admin/leavems' : '/admin/otms',
-        label: t('nav.approval'),
+        href: firstApproval,
+        label: t('nav.approvals'),
         icon: TaskSquare,
-        match: APPROVAL_PATHS,
+        match: APPROVAL_TAB_PATHS,
         badge: waiting
       }
     : null;

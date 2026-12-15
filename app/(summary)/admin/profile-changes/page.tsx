@@ -1,6 +1,7 @@
 'use client';
-import ProfileChangesReview from '@/features/profile/components/ProfileChangesReview';
+import ApprovalsHub from '@/features/requests/components/ApprovalsHub';
 
+/** Profile changes to review (HR), as the Profile changes tab of the Approvals page. */
 export default function Page() {
-  return <ProfileChangesReview />;
+  return <ApprovalsHub kind="profile" />;
 }

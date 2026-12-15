@@ -66,8 +66,8 @@ type Row = {
   status: string;
   reason?: string;
   approver?: Person[];
-  managerApproved?: { loginId: string }[];
-  managerRejected?: { loginId: string }[];
+  managerApproved?: { loginId: string; fullName?: string }[];
+  managerRejected?: { loginId: string; fullName?: string }[];
   // leave
   leaveTypeId?: string;
   startDate?: string;
@@ -312,6 +312,8 @@ export default function RequestReview({
   const approvers: Column<Row> = {
     key: 'approvers',
     header: t('my.approvers'),
+    // hidden on narrower desktops so the table fits; the request detail still shows them
+    wideOnly: true,
     cell: (r) => <Approvers row={r} />
   };
 
@@ -506,8 +508,12 @@ export default function RequestReview({
           value={filter}
           onChange={setFilter}
         />
-        {/* bulk actions: always visible on larger screens, disabled until something is selected */}
-        <div className="hidden items-center gap-2 md:flex">
+        {/* bulk actions, once something is selected (phones: the bar at the bottom) */}
+        <div
+          className={`hidden items-center gap-2 ${
+            selected.size ? 'md:flex' : ''
+          }`}
+        >
           <span className="text-sm text-gray-500">
             {t('review.selected', { n: selected.size })}
           </span>
@@ -555,6 +561,7 @@ export default function RequestReview({
             ariaLabel: (r) =>
               t('review.approveOne', { name: personName(r.user) }),
             show: (r) => OPEN.has(r.status),
+            inline: 'solid',
             onPress: (r) => decide([r.id], 'ACCEPTED')
           },
           {
@@ -563,6 +570,7 @@ export default function RequestReview({
               t('review.rejectOne', { name: personName(r.user) }),
             danger: true,
             show: (r) => OPEN.has(r.status),
+            inline: 'outline',
             onPress: (r) => decide([r.id], 'REJECTED')
           },
           {
@@ -650,7 +658,18 @@ export default function RequestReview({
 function Approvers({ row }: { row: Row }) {
   const ok = new Set((row.managerApproved ?? []).map((m) => m.loginId));
   const no = new Set((row.managerRejected ?? []).map((m) => m.loginId));
-  const list = row.approver ?? [];
+  // everyone on the request: still to decide, and those who already approved or rejected it
+  const seen = new Set<string>();
+  const list: Person[] = [
+    ...(row.approver ?? []),
+    ...(row.managerApproved ?? []),
+    ...(row.managerRejected ?? [])
+  ].filter((p) => {
+    const id = p.loginId || personName(p);
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
   if (!list.length) return <span className="text-gray-400">—</span>;
   return (
     <span className="flex flex-wrap gap-x-2 gap-y-0.5">

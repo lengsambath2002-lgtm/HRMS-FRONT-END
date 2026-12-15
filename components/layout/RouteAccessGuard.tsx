@@ -26,6 +26,7 @@ export function requiredMenus(pathname: string): string[] | null {
     case 'profile-changes':
       return ['profilechanges'];
     case 'employees':
+    case 'signups': // sign-up requests: a tab of the Approvals page
     case 'ums': // /admin/ums/[id]: an account opened from Employee Management → Accounts
       return ['employees'];
     case 'snp':

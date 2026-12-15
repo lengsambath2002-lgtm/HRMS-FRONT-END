@@ -23,7 +23,11 @@ const refreshBadges = () =>
   typeof window !== 'undefined' &&
   window.dispatchEvent(new Event('cohr:hr-badges'));
 
-export default function ProfileChangesReview() {
+/** title / above: when shown as a tab of the Approvals page (its name, and the tab switch). */
+export default function ProfileChangesReview({
+  title,
+  above
+}: { title?: string; above?: React.ReactNode } = {}) {
   const { t, lang } = useI18n();
   const [filter, setFilter] = useState<Filter>('PENDING');
   const [rows, setRows] = useState<ProfileChange[]>([]);
@@ -176,9 +180,10 @@ export default function ProfileChangesReview() {
     <div className="h-full overflow-y-auto px-4 py-5 sm:px-5">
       <PageHeader
         icon={<UserEdit size={22} color="#596AF4" variant="Bold" />}
-        title={t('nav.profilechanges')}
+        title={title ?? t('nav.profilechanges')}
         subtitle={t('pc.subtitle')}
       />
+      {above}
       <div className="mb-3">
         <FilterChips
           label={t('my.status')}

@@ -2,6 +2,10 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import {
+  APPROVAL_KINDS,
+  APPROVAL_PATHS
+} from '@/features/requests/approvalKinds';
 import { cn } from '@/lib/utils';
 import { Dispatch, SetStateAction, useEffect, useState } from 'react';
 import { useSidebar } from '@/hooks/useSidebar';
@@ -63,6 +67,7 @@ export function DashboardNav({
   const { isMinimized } = useSidebar();
   const [pendingUmsCount, setPendingUmsCount] = useState(0);
   const [pendingProfileCount, setPendingProfileCount] = useState(0);
+  const [pendingSignupCount, setPendingSignupCount] = useState(0);
   const [pendingLeaveCount, setPendingLeaveCount] = useState(0);
   const [pendingOvertimeCount, setPendingOvertimeCount] = useState(0);
   const [boardUnread, setBoardUnread] = useState(0);
@@ -85,9 +90,9 @@ export function DashboardNav({
         const c = await getMyBadgeCounts(ranges);
         if (!alive) return;
         setPendingProfileCount(Number(c?.pendingProfileChanges) || 0);
-        setPendingUmsCount(
-          (Number(c?.pendingSignups) || 0) + (Number(c?.lockedAccounts) || 0)
-        );
+        setPendingSignupCount(Number(c?.pendingSignups) || 0);
+        // Employee Management: locked accounts (sign-ups are counted on Approvals)
+        setPendingUmsCount(Number(c?.lockedAccounts) || 0);
         setPendingLeaveCount(Number(c?.pendingLeave) || 0);
         setPendingOvertimeCount(Number(c?.pendingOvertime) || 0);
         setBoardUnread(Number(c?.boardUnread) || 0);
@@ -95,6 +100,7 @@ export function DashboardNav({
       } catch {
         if (!alive) return;
         setPendingProfileCount(0);
+        setPendingSignupCount(0);
         setPendingUmsCount(0);
         setPendingLeaveCount(0);
         setPendingOvertimeCount(0);
@@ -156,6 +162,15 @@ export function DashboardNav({
       return { count: pendingLeaveCount };
     if (label === 'otms' && pendingOvertimeCount > 0)
       return { count: pendingOvertimeCount };
+    if (label === 'approvals') {
+      // everything waiting for a decision, sign-ups included (HR)
+      const n =
+        pendingLeaveCount +
+        pendingOvertimeCount +
+        pendingProfileCount +
+        pendingSignupCount;
+      return n > 0 ? { count: n } : null;
+    }
     // sign-up requests and locked accounts are handled on Employee Management → Accounts
     if (label === 'employees' && pendingUmsCount > 0)
       return { count: pendingUmsCount };
@@ -168,10 +183,31 @@ export function DashboardNav({
     return null;
   };
 
+  // Every kind of request to decide is one Approvals page (a tab per kind): one menu item
+  const reviewMenus = APPROVAL_KINDS.filter((k) =>
+    k.menu === 'employees'
+      ? false // sign-ups are a tab there, but Employee Management keeps its own menu item
+      : items.some((i) => i.label === k.menu && i.href)
+  ).map((k) => k.menu);
+  const approvalsItem = reviewMenus.length
+    ? {
+        label: 'approvals',
+        title: 'Approvals',
+        href: APPROVAL_KINDS.find((k) => k.menu === reviewMenus[0])!.path
+      }
+    : null;
+  const mergedIntoApprovals = (label: string) =>
+    !!approvalsItem && reviewMenus.includes(label);
   const sections = NAV_SECTIONS.map((section) => ({
     ...section,
     items: section.labels
-      .map((label) => items.find((i) => i.label === label && i.href))
+      .flatMap((label) =>
+        mergedIntoApprovals(label)
+          ? label === reviewMenus[0]
+            ? [approvalsItem]
+            : []
+          : [items.find((i) => i.label === label && i.href)]
+      )
       .filter(Boolean) as any[]
   }))
     .filter((section) => section.items.length > 0)
@@ -194,7 +230,10 @@ export function DashboardNav({
             )}
             <div className="space-y-0.5">
               {section.items.map((item) => {
-                const active = isPathActive(item.href);
+                const active =
+                  item.label === 'approvals'
+                    ? APPROVAL_PATHS.some(isPathActive)
+                    : isPathActive(item.href);
                 const Icon = NAV_ICONS[item.label] || Note;
                 const badge = badgeOf(item.label);
                 return (
@@ -289,8 +328,8 @@ const NAV_SECTIONS: { key: string; labels: string[] }[] = [
     ]
   },
   // requests waiting for a decision
-  { key: 'approvals', labels: ['leavems', 'otms', 'attms'] },
-  { key: 'people', labels: ['employees', 'profilechanges'] },
+  { key: 'approvals', labels: ['leavems', 'otms', 'profilechanges', 'attms'] },
+  { key: 'people', labels: ['employees'] },
   // one Settings page: company profile, sign-in, roles, and leave / overtime / attendance operations
   { key: 'company', labels: ['snp'] },
   { key: 'platform', labels: ['companies'] }
@@ -307,6 +346,7 @@ const NAV_ICONS: Record<string, any> = {
   board: Notepad2,
   organization: Hierarchy2,
   leavems: TaskSquare,
+  approvals: TaskSquare,
   otms: Clock,
   attms: UserTick,
   employees: People,

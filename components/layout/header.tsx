@@ -1063,7 +1063,7 @@ export default function Header() {
     (pathname === '/profile' || pathname.startsWith('/profile/')
       ? t('profile.title')
       : pathname === '/approvals'
-      ? t('nav.approval') // known before the menu (and its roles) has loaded
+      ? t('nav.approvals') // known before the menu (and its roles) has loaded
       : navMatch
       ? t(`nav.${navMatch.label}`)
       : '');

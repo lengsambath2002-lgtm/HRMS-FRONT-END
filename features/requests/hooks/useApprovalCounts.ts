@@ -1,6 +1,7 @@
 'use client';
 /**
- * Leave and overtime requests waiting, for the Approval page and the phone tab bar.
+ * Requests waiting for a decision (leave, overtime, profile changes, sign-ups), for the Approvals
+ * page and the phone tab bar.
  * Reads the same GET /v1/me/badge-counts (same ranges and cache key) as the sidebar badges
  * (components/dashboard-nav.tsx), so the numbers match and nothing is fetched twice.
  */
@@ -11,7 +12,17 @@ import { getMyBadgeCounts, invalidateBadgeCounts } from '@/lib/api/badges';
 export type ApprovalCounts = {
   leavems?: number;
   otms?: number;
+  profilechanges?: number;
+  signups?: number;
 };
+
+/** Menu labels whose requests are decided on the Approvals page ('employees': sign-ups). */
+export const APPROVAL_MENUS = [
+  'leavems',
+  'otms',
+  'profilechanges',
+  'employees'
+];
 
 /** allowed: the menu labels the user may open (null while unknown). */
 export function useApprovalCounts(allowed: Set<string> | null): ApprovalCounts {
@@ -30,7 +41,7 @@ export function useApprovalCounts(allowed: Set<string> | null): ApprovalCounts {
 
   useEffect(() => {
     if (!allowed) return;
-    if (!allowed.has('leavems') && !allowed.has('otms')) return;
+    if (!APPROVAL_MENUS.some((m) => allowed.has(m))) return;
     let cancelled = false;
     getMyBadgeCounts()
       .then((c) => {
@@ -38,6 +49,10 @@ export function useApprovalCounts(allowed: Set<string> | null): ApprovalCounts {
         const patch: ApprovalCounts = {};
         if (allowed.has('leavems')) patch.leavems = Number(c.pendingLeave) || 0;
         if (allowed.has('otms')) patch.otms = Number(c.pendingOvertime) || 0;
+        if (allowed.has('profilechanges'))
+          patch.profilechanges = Number(c.pendingProfileChanges) || 0;
+        if (allowed.has('employees'))
+          patch.signups = Number(c.pendingSignups) || 0;
         setCounts((prev) => ({ ...prev, ...patch }));
       })
       .catch(() => {});
