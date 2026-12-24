@@ -18,7 +18,6 @@ import toast from 'react-hot-toast';
 import TimePicker from '@/components/ui/time-picker';
 import { Spinner } from '@nextui-org/react';
 import { MessageDialog } from '@/components/ui/message-dialog';
-import { sendWebPushNotification } from '@/features/notifications/api/notification';
 import { DatePickerInput } from '@/components/datecustom/DatePickerInput';
 import {
   Popover,
@@ -441,31 +440,12 @@ const AddOverTime = ({
       }
     };
     setLoading(true);
-    let approverIds: Array<number> = [];
-    approvedata.map((item: any) => {
-      if (item.loginId == selectedApprovers) {
-        console.log({ item });
-        approverIds.push(item.managerId);
-      }
-    });
     try {
       const response = await addOverTime(requestBody);
       setIsOpen(false);
       // setIsReload(true);
       setIsReload((prev) => !prev);
       toast.success('Overtime request submitted successfully.');
-      // if (approverIds.length > 0) {
-      //   await sendWebPushNotification({
-      //     title: t('rf.requestOvertime'),
-      //     body: 'You have a new Request Overtime',
-
-      //     icon: '/logo/kosign.png',
-      //     badge: '/logo/kosign.png',
-      //     url: '/summary/overtime',
-      //     image: null,
-      //     userIds: approverIds
-      //   });
-      // }
     } catch (error: any) {
       setIsReload(false);
       const message = error.data.message;

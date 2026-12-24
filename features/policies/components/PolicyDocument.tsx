@@ -1,10 +1,24 @@
 'use client';
 import React from 'react';
-import { Policy } from '@/features/policies/api/policies';
 import PolicyMarkdown, {
   headingsOf
 } from '@/features/policies/components/PolicyMarkdown';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+
+/** A company policy document; content is Markdown. */
+export type Policy = {
+  id: number;
+  title: string;
+  category: string | null;
+  summary: string | null;
+  content: string;
+  status: 'DRAFT' | 'PUBLISHED';
+  effectiveDate: string | null;
+  version: number;
+  publishedAt: string | null;
+  updatedAt: string | null;
+  updatedBy: string | null;
+};
 
 const day = (d?: string | null) =>
   d

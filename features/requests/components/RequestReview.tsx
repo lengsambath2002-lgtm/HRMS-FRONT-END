@@ -8,15 +8,17 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useSelector } from 'react-redux';
 import { RootState } from '@/app/service/Redux/store/store';
-import {
-  Clock,
-  DocumentDownload,
-  SearchNormal1,
-  TaskSquare
-} from 'iconsax-react';
+import { Clock, DocumentDownload, TaskSquare } from 'iconsax-react';
 import PageHeader from '@/components/management/PageHeader';
 import ResponsiveList, { Column } from '@/components/lists/ResponsiveList';
 import { FilterChips, RequestStatus } from '@/components/lists/ListControls';
+import {
+  Period,
+  PeriodSelect,
+  periodRange,
+  SearchBox,
+  selectCls
+} from '@/components/lists/RequestFilters';
 import LeaveDetail from '@/features/leave/components/leaveDetail';
 import OverTimeDetail from '@/features/overtime/components/overTimeDetail';
 import EditOvertimeTime, {
@@ -43,13 +45,7 @@ import {
 } from '@/lib/deviceRefresh';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { usePhone } from '@/lib/device';
-import {
-  fmtDay,
-  fmtRange,
-  fmtTime,
-  fmtWeekday,
-  isoDay
-} from '@/lib/listFormat';
+import { fmtDay, fmtRange, fmtTime, fmtWeekday } from '@/lib/listFormat';
 
 type Kind = 'leave' | 'overtime';
 type Person = {
@@ -89,25 +85,8 @@ type Filter =
   | 'ACCEPTED'
   | 'REJECTED'
   | 'CANCELLED';
-type Period = 'recent' | 'thisMonth' | 'lastMonth' | 'thisYear';
 
 const OPEN = new Set(['REQUEST', 'PENDING']);
-
-function periodRange(p: Period): [string, string] {
-  const now = new Date();
-  const y = now.getFullYear(),
-    m = now.getMonth();
-  if (p === 'thisMonth')
-    return [isoDay(new Date(y, m, 1)), isoDay(new Date(y, m + 1, 0))];
-  if (p === 'lastMonth')
-    return [isoDay(new Date(y, m - 1, 1)), isoDay(new Date(y, m, 0))];
-  if (p === 'thisYear') return [`${y}-01-01`, `${y}-12-31`];
-  // recent and upcoming: a month back, three months ahead
-  return [
-    isoDay(new Date(y, m, now.getDate() - 30)),
-    isoDay(new Date(y, m + 3, now.getDate()))
-  ];
-}
 
 const personName = (p?: Person) => p?.fullName || p?.name || p?.loginId || '—';
 
@@ -421,9 +400,6 @@ export default function RequestReview({
       label: k === 'ALL' ? t('list.all') : t(`list.status.${k}`),
       count: counts[k]
     }));
-  const selectCls =
-    'h-10 rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200';
-
   return (
     <div className="h-full overflow-y-auto px-4 py-5 sm:px-5">
       <PageHeader
@@ -458,20 +434,13 @@ export default function RequestReview({
       {/* filters */}
       {/* phones: search on its own row, department and period side by side under it */}
       <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
-        <label className="relative col-span-2 block sm:col-span-1">
-          <span className="sr-only">{t('review.search')}</span>
-          <SearchNormal1
-            size={16}
-            color="#9CA3AF"
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
-          />
-          <input
+        <div className="col-span-2 sm:col-span-1">
+          <SearchBox
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={setQuery}
             placeholder={t('review.search')}
-            className={`${selectCls} w-full pl-9`}
           />
-        </label>
+        </div>
         <select
           aria-label={t('review.department')}
           value={dept}
@@ -485,20 +454,7 @@ export default function RequestReview({
             </option>
           ))}
         </select>
-        <select
-          aria-label={t('review.period')}
-          value={period}
-          onChange={(e) => setPeriod(e.target.value as Period)}
-          className={`${selectCls} min-w-0 truncate`}
-        >
-          {(['recent', 'thisMonth', 'lastMonth', 'thisYear'] as Period[]).map(
-            (p) => (
-              <option key={p} value={p}>
-                {t(`review.periods.${p}`)}
-              </option>
-            )
-          )}
-        </select>
+        <PeriodSelect value={period} onChange={setPeriod} />
       </div>
 
       <div className="mb-3 flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">

@@ -15,12 +15,13 @@ function savedToken(): string | undefined {
 }
 
 /**
- * An API client signed in as the test user: a fresh token from /v1/auth/credentials when E2E_USER and
- * E2E_PASS are set, otherwise the token saved by the last sign-in.
+ * An API client signed in as the test user: the token saved by the last sign-in (global-setup keeps it
+ * fresh), or, when there is none, one from /v1/auth/credentials with E2E_USER and E2E_PASS (accounts
+ * without an authenticator app only).
  */
 export async function apiAs(): Promise<APIRequestContext> {
-  let token: string | undefined;
-  if (process.env.E2E_USER && process.env.E2E_PASS) {
+  let token: string | undefined = savedToken();
+  if (!token && process.env.E2E_USER && process.env.E2E_PASS) {
     const anon = await request.newContext();
     const r = await anon.post(`${API}/v1/auth/credentials`, {
       data: { userId: process.env.E2E_USER, password: process.env.E2E_PASS }
@@ -30,12 +31,10 @@ export async function apiAs(): Promise<APIRequestContext> {
     token = body?.payload?.token;
     if (!token)
       throw new Error(`Sign-in for the API tests failed (HTTP ${r.status()})`);
-  } else {
-    token = savedToken();
-    if (!token)
-      throw new Error(
-        'API tests need E2E_USER and E2E_PASS, or a saved session in e2e/.auth/admin.json'
-      );
+  } else if (!token) {
+    throw new Error(
+      'API tests need E2E_USER and E2E_PASS, or a saved session in e2e/.auth/admin.json'
+    );
   }
   return request.newContext({
     extraHTTPHeaders: { Authorization: `Bearer ${token}` }

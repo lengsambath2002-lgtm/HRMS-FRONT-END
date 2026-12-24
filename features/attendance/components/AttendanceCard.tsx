@@ -75,9 +75,9 @@ const AttendanceCard = ({
       type === 'special_leave' ||
       type === 'sick_leave'
     ) {
-      router.push(`/summary/leave`);
+      router.push('/requests');
     } else if (type === 'total_overtime') {
-      router.push(`/summary/overtime`);
+      router.push('/requests?type=overtime');
     } else {
       router.push('/summary/attendance');
     }

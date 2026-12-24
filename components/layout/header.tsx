@@ -1225,12 +1225,6 @@ export default function Header() {
                         </li>
                       )}
                     </ul>
-                    <Link
-                      href="/policies"
-                      className="mt-3 inline-block text-sm font-medium text-[#596AF4] hover:underline"
-                    >
-                      {t('leaveTip.more')} →
-                    </Link>
                   </div>
                 </PopoverContent>
               </Popover>

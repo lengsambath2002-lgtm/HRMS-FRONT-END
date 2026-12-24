@@ -8,6 +8,7 @@ import AuthShell, {
   authPrimaryButton
 } from '@/features/auth/components/AuthShell';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { Loading, SkeletonLines } from '@/components/ui/skeletons';
 
 /** Shown after an employee's sign-up request: HR still has to approve it. */
 const Approval = () => {
@@ -16,11 +17,17 @@ const Approval = () => {
   const { t } = useI18n();
 
   useEffect(() => {
-    if (localStorage.getItem('tid')) router.push('/');
+    // already signed in: nothing to wait for (replace, so Back does not return here)
+    if (localStorage.getItem('tid')) router.replace('/');
     else setChecking(false);
   }, [router]);
 
-  if (checking) return null;
+  if (checking)
+    return (
+      <Loading className="mx-auto max-w-md p-8">
+        <SkeletonLines />
+      </Loading>
+    );
 
   const steps = [
     {

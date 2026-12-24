@@ -46,7 +46,6 @@ import AuthShell, {
   passwordMeetsRules
 } from '@/features/auth/components/AuthShell';
 import { getSetupStatus } from '@/features/employees/api/management';
-import { sessionReq } from '@/features/auth/api/session';
 import { showToast } from '@/features/leave/api/leaveManage';
 
 /** Platform admins start on Companies, their main job; everyone else on Summary. */
@@ -126,28 +125,6 @@ const Signin = () => {
   const togglePasswordVisibility = () => {
     setShowPassword(!showPassword);
   };
-  // Requesting Session
-  const sessionFunc = (data: any) => {
-    const headers = {
-      Authorization: `Bearer ${data.token}`
-    };
-    sessionReq(
-      {
-        userId: data.userId,
-        use_intt_id: data.use_intt_id,
-        token: data.token,
-        eml: data.eml,
-        flnm: data.flnm,
-        dvsn_CD: data.dvsn_CD,
-        jbcl_NM: data.jbcl_NM,
-        dvsn_NM: data.dvsn_NM,
-        clph_NO: data.clph_NO,
-        prfl_PHTG: data.prfl_PHTG
-      },
-      headers
-    );
-  };
-
   const onChangeRemember = (isSelected: boolean) => {
     setRememberMe(isSelected);
     if (typeof window !== 'undefined') {
@@ -314,7 +291,6 @@ const Signin = () => {
         if (typeof window !== 'undefined') {
           sessionStorage.setItem('justLoggedIn', 'true');
         }
-        sessionFunc(response.data.payload);
         toast.success(response.data.message);
         setOtpPopUp(false);
         setIsOtpVerifying(false);
@@ -483,7 +459,6 @@ const Signin = () => {
 
   // Store the session returned by the backend and go to the dashboard
   const completeLogin = (sessionData: any) => {
-    sessionFunc(sessionData);
     setUserSession(sessionData);
     dispatch(get_session(sessionData));
     const status = localStorage.getItem('isSave') || 'false';

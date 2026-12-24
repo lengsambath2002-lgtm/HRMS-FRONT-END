@@ -10,11 +10,6 @@ function isReasonableYear(year: number): boolean {
   return Number.isInteger(year) && year >= 1000 && year <= 9999;
 }
 
-/** Used by HRAnnouncements filter only; accepts any 4-digit year. */
-export function isAllowedYear(year: number): boolean {
-  return isReasonableYear(year);
-}
-
 /**
  * Safely get year from a DateValue-like object (e.g. @internationalized/date).
  */

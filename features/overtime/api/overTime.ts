@@ -4,13 +4,13 @@ import { errorMessage } from '@/features/employees/api/management';
 
 export const myOverTime = async (request: any) => {
   return ihttps.get(
-    `overtime/my_overtime_request?startDate=${request.startDate}&endDate=${request.endDate}&page=${request.pageable.page}&size=${request.pageable.size}&sort=${request.pageable.sort[0]}`
+    `v1/requests/mine?docId=overtime&startDate=${request.startDate}&endDate=${request.endDate}&page=${request.pageable.page}&size=${request.pageable.size}`
   );
 };
 
 export const allOverTimeRuquest = async (request: any) => {
   try {
-    let query = `team/overtime-requests?startDate=${request.startDate}&endDate=${request.endDate}&page=${request.pageable.page}&size=${request.pageable.size}&sortDirection=${request.pageable.sort}`;
+    let query = `v1/approvals?docId=overtime&startDate=${request.startDate}&endDate=${request.endDate}&page=${request.pageable.page}&size=${request.pageable.size}&sortDirection=${request.pageable.sort}`;
     if (request.dvsn_CD) {
       query += `&dvsn_CD=${request.dvsn_CD}`;
     }
@@ -23,15 +23,18 @@ export const allOverTimeRuquest = async (request: any) => {
 
 /** The employee withdraws their own overtime request before the final approval. */
 export const cancelMyOvertime = (overtimeId: number | string) =>
-  ihttps.post(`overtime/${overtimeId}/cancel`);
+  ihttps.post(`v1/requests/${overtimeId}/cancel?docId=overtime`);
 
 export const addOverTime = async (requestBody: any) => {
-  return ihttps.post(`overtime/request`, requestBody);
+  return ihttps.post(`v1/requests`, {
+    docId: 'overtime',
+    values: requestBody
+  });
 };
 
 export const overTimeRequestByID = async (overTimeRequestId: any) => {
   const response = ihttps.get(
-    `/overtime/overtime_request_id/${overTimeRequestId}`
+    `v1/requests/${overTimeRequestId}?docId=overtime`
   );
   return response;
 };
@@ -41,16 +44,11 @@ export const upDateNewStatusOvertime = async (
   overtimeStatus: string
 ) => {
   try {
-    const token = localStorage.getItem('token');
-    const overtimeIds = overtime_request_id.join(',');
-    const response = await ihttps.put(
-      `team/overtime-requests/${overtimeIds}/status/${overtimeStatus}`,
-      {
-        headers: {
-          Authorization: `Bearer ${token}`
-        }
-      }
-    );
+    const response = await ihttps.post(`v1/approvals/decide`, {
+      docId: 'overtime',
+      ids: overtime_request_id,
+      decision: overtimeStatus
+    });
     return response.data;
   } catch (error) {
     console.log('error', error);
@@ -61,22 +59,6 @@ export const upDateNewStatusOvertime = async (
 /** HR deletes an overtime request (with its approvals and history). Throws on failure. */
 export const deleteOvertimeAsHr = (overtimeId: number | string) =>
   ihttps.delete(`admin/overtime-requests/${overtimeId}`);
-
-export const deleteOverTime = async (overtimeRequestId: any) => {
-  try {
-    const response = await ihttps.delete(
-      `admin/overtime-requests/${overtimeRequestId}`,
-      {
-        headers: {
-          'Content-Type': 'application/json'
-        }
-      }
-    );
-    return response;
-  } catch (error) {
-    return error;
-  }
-};
 
 export const updateOvertime = async (
   overtimeId: number,

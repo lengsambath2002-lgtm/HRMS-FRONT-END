@@ -219,21 +219,3 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const rawData = atob(base64);
   return Uint8Array.from([...rawData].map((c) => c.charCodeAt(0)));
 }
-
-export async function sendWebPushNotification(payload: any) {
-  try {
-    const response = await ihttps.post('/notification/web-push/send', {
-      title: payload.title,
-      body: payload.body,
-      icon: payload.icon,
-      badge: payload.badge,
-      image: payload.image,
-      url: payload.url,
-      userIds: payload.userIds
-    });
-    return response.data;
-  } catch (err) {
-    console.error('[WebPush] Send notification failed:', err);
-    throw err;
-  }
-}

@@ -414,7 +414,6 @@ export function pageKindOf(pathname: string): PageKind {
   if (p === '/account') return 'settings';
   if (p === '/checkin') return 'checkin';
   if (p === '/calendar' || p === '/summary/calendardep') return 'calendar';
-  if (p === '/policies') return 'cards';
   if (
     p === '/signin' ||
     p.startsWith('/signin/') ||

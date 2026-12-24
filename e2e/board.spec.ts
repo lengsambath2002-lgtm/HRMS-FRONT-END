@@ -201,9 +201,10 @@ test.describe('Board', () => {
     const remind = await api.post(`${B}/${p.id}/remind`);
     if (!remind.ok()) expect(remind.status()).toBe(400);
 
-    const counts = await payload(await api.get(`${B}/me/counts`));
-    expect(counts).toHaveProperty('unread');
-    expect(counts).toHaveProperty('toConfirm');
+    // the board numbers come with the other badge counts
+    const counts = await payload(await api.get(`${API}/v1/me/badge-counts`));
+    expect(counts).toHaveProperty('boardUnread');
+    expect(counts).toHaveProperty('boardToConfirm');
   });
 
   test('API: paging, lists and search', async () => {

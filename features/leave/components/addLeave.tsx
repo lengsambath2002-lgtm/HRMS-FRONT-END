@@ -28,7 +28,6 @@ import { getSummary } from '@/features/summary/api/summary';
 import { Spinner } from '@nextui-org/react';
 import { MessageDialog } from '@/components/ui/message-dialog';
 import { X } from 'lucide-react';
-import { sendWebPushNotification } from '@/features/notifications/api/notification';
 import {
   Select,
   SelectContent,
@@ -429,13 +428,6 @@ const AddLeave = ({
       file: fileId || null // Send file ID/name or null if no file
     };
 
-    let approverIds: Array<number> = [];
-    approvedata.map((item: any) => {
-      if (item.loginId == selectedApprovers) {
-        console.log({ item });
-        approverIds.push(item.managerId);
-      }
-    });
     setLoading(true);
     try {
       const response = await addleave(requestLeaveBody);
@@ -450,19 +442,6 @@ const AddLeave = ({
       // setIsReload(true);
       setIsReload((prev) => !prev);
       toast.success(response?.message);
-
-      // if (approverIds.length > 0) {
-      //   await sendWebPushNotification({
-      //     title: t('rf.requestLeave'),
-      //     body: 'You have a new Request Leave',
-
-      //     icon: '/logo/kosign.png',
-      //     badge: '/logo/kosign.png',
-      //     url: '/summary/leave',
-      //     image: null,
-      //     userIds: approverIds
-      //   });
-      // }
     } catch (error: any) {
       setIsReload(false);
       const errorMessage =

@@ -6,7 +6,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { PanelSkeleton } from '@/components/ui/skeletons';
 import {
   ArrowRight2,
-  Book1,
   Briefcase,
   Building4,
   DocumentText,
@@ -18,7 +17,6 @@ import {
   WatchStatus
 } from 'iconsax-react';
 import OrgSetup from '@/features/org/components/OrgSetup';
-import PoliciesManager from '@/features/policies/components/PoliciesManager';
 import { LeaveOperations } from '@/features/operations/components/LeaveOperations';
 import { OvertimeOperations } from '@/features/operations/components/OvertimeOperations';
 import { AttendanceOperations } from '@/features/operations/components/AttendanceOperations';
@@ -62,13 +60,6 @@ const TABS = [
       'workflows.manage'
     ],
     color: '#7C3AED'
-  },
-  {
-    key: 'policies',
-    group: 'company',
-    icon: Book1,
-    permissions: ['policies.manage'],
-    color: '#DB2777'
   },
   {
     key: 'forms',
@@ -197,18 +188,18 @@ function Settings() {
         </p>
       ) : (
         <div className="grid grid-cols-1 gap-4 2xl:grid-cols-[248px_minmax(0,1fr)] 2xl:gap-5">
-          {/* Sections: a column only on very wide screens; otherwise a scrolling row above the content,
-              so the content (tables, tab rows, toolbars) gets the full width. */}
+          {/* Sections: a column only on very wide screens; otherwise a row above the content (wrapping from md
+              up so no section is hidden off the edge; scrolling on phones), so the content gets the full width. */}
           <nav
             ref={navRef}
-            className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 2xl:mx-0 2xl:flex-col 2xl:gap-1 2xl:overflow-visible 2xl:px-0 2xl:pb-0"
+            className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 md:flex-wrap md:gap-y-2 md:overflow-visible 2xl:mx-0 2xl:flex-col 2xl:flex-nowrap 2xl:gap-1 2xl:px-0 2xl:pb-0"
             aria-label={t('settings.title')}
           >
             {GROUPS.filter((g) => allowed.some((x) => x.group === g)).map(
               (g, i) => (
                 <div
                   key={g}
-                  className={`flex gap-2 2xl:flex-col 2xl:gap-1 ${
+                  className={`flex gap-2 md:flex-wrap 2xl:flex-col 2xl:flex-nowrap 2xl:gap-1 ${
                     i > 0
                       ? 'border-l border-gray-200 pl-2 dark:border-gray-800 2xl:mt-4 2xl:border-l-0 2xl:border-t 2xl:pl-0 2xl:pt-4 2xl:dark:border-gray-800'
                       : ''
@@ -299,7 +290,6 @@ function Settings() {
                 )}
                 {current.key === 'work' && <CompanyPolicies />}
                 {current.key === 'org' && <OrgSetup />}
-                {current.key === 'policies' && <PoliciesManager />}
                 {current.key === 'forms' && <RequestFormsManager />}
                 {current.key === 'roles' && <RolesSettings embedded />}
                 {current.key === 'leave' && <LeaveOperations embedded />}

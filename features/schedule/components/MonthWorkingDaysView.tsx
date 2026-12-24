@@ -39,6 +39,7 @@ import {
 } from '@/features/schedule/api/monthWorkingDays';
 import { showToast } from '@/features/leave/api/leaveManage';
 import { VerticalDotsIcon } from '@/components/tables/table/VerticalDotsIcon';
+import { useI18n } from '@/lib/i18n/LanguageProvider';
 
 const MONTH_NAMES = [
   'January',
@@ -81,6 +82,7 @@ export default function MonthWorkingDaysView({
   addModalOpen: addModalOpenProp,
   onAddModalOpenChange
 }: MonthWorkingDaysViewProps = {}) {
+  const { t } = useI18n();
   const [internalYear, setInternalYear] = useState<number>(
     new Date().getFullYear()
   );
@@ -299,13 +301,16 @@ export default function MonthWorkingDaysView({
                     </Chip>
                   </TableCell>
                   <TableCell align="right">
-                    <Dropdown className="w-[120px]rounded-lg min-w-[120px]">
+                    <Dropdown className="w-[120px] min-w-[120px] rounded-lg">
                       <DropdownTrigger>
                         <Button
                           isIconOnly
                           radius="full"
                           size="sm"
                           variant="light"
+                          aria-label={`${t('list.moreActions')}: ${monthName(
+                            row.month
+                          )} ${row.year}`}
                         >
                           <VerticalDotsIcon className="size-4" />
                         </Button>

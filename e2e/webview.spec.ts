@@ -13,14 +13,16 @@ const SCREENS = [
   '/calendar',
   '/checkin',
   '/requests',
+  '/requests?type=overtime',
+  '/requests?type=forms',
   '/approvals',
   '/approval',
+  '/board',
+  '/admin/requests',
+  '/admin/signups',
   '/profile',
   '/account',
-  '/policies',
   '/summary/attendance',
-  '/summary/leave',
-  '/summary/overtime',
   '/admin/employees',
   '/admin/organization',
   '/admin/profile-changes',
@@ -148,9 +150,9 @@ test('WebView: in-app fixes', async ({ page }) => {
   test.skip(PHONE_BROWSER, 'in-app only');
   mkdirSync(SHOTS, { recursive: true });
   const fails: string[] = [];
-  // phone: the avatar opens the Settings page (not a dropdown)
+  // phone: the avatar opens the account (Settings) page, not a dropdown
   await open(page, '/');
-  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'My account' }).click();
   await page.waitForURL('**/account');
   await page.waitForTimeout(1200);
   await page.screenshot({ path: `${SHOTS}/fix_settings.png`, fullPage: true });

@@ -27,6 +27,13 @@ const oldPages = [
     destination: '/summary/attendance',
     permanent: false
   },
+  // My leave / My overtime: the same lists are the tabs of My requests
+  { source: '/summary/leave', destination: '/requests', permanent: false },
+  {
+    source: '/summary/overtime',
+    destination: '/requests?type=overtime',
+    permanent: false
+  },
   { source: '/admin/overtime', destination: '/admin/otms', permanent: false },
   {
     source: '/admin/editleavems',

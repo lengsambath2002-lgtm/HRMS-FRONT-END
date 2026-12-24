@@ -462,6 +462,7 @@ export default function OvertimeBalancesView({
                       variant="flat"
                       className="h-7 bg-white dark:bg-transparent"
                       onPress={() => openEdit(row)}
+                      aria-label={`${t('common.edit')}: ${displayName(row)}`}
                     >
                       <EditIcon className="h-4 w-4" />
                     </Button>

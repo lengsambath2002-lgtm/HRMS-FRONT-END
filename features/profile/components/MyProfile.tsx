@@ -19,6 +19,7 @@ import {
   withdrawProfileChange
 } from '@/features/profile/api/profile';
 import { buildFileUrl, uploadFile } from '@/lib/api/files';
+import { shrinkImage } from '@/lib/shrinkImage';
 import { errorMessage } from '@/features/employees/api/management';
 import { confirmAction } from '@/components/ui/confirm';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
@@ -126,7 +127,8 @@ export default function MyProfile() {
     if (file.size > 5 * 1024 * 1024) return toast.error(t('profile.photoSize'));
     setBusy(true);
     try {
-      const { filename } = await uploadFile(file);
+      // shown at avatar size on every page: send a small copy, not the original
+      const { filename } = await uploadFile(await shrinkImage(file));
       const r: any = await saveMyContact({
         profilePhoto: buildFileUrl(filename)
       });

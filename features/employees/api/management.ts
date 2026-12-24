@@ -132,11 +132,6 @@ export type Company = {
   }[];
 };
 
-export const listCompanies = (status?: string) =>
-  ihttps.get('platform/companies', {
-    ...auth(),
-    params: status ? { status } : {}
-  });
 /** One page of companies (page from 0), newest first; q searches name, code and email. */
 export const searchCompanies = (params: {
   status?: string;

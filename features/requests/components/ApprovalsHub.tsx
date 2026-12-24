@@ -22,7 +22,7 @@ import {
   kindAllowed
 } from '@/features/requests/approvalKinds';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
-import { cn } from '@/lib/utils';
+import { RequestTabs } from '@/components/lists/RequestFilters';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ListSkeleton } from '@/components/ui/skeletons';
 
@@ -56,42 +56,20 @@ export default function ApprovalsHub({ kind: wanted }: { kind: ApprovalKind }) {
   const many = options.length > 1;
 
   const switcher = many ? (
-    // one row of tabs; on a phone it scrolls sideways, with a fade showing there is more
-    <div className="relative mb-4">
-      <div
-        role="tablist"
-        aria-label={t('nav.approvals')}
-        className="flex gap-1 overflow-x-auto rounded-xl bg-gray-100 p-1 dark:bg-gray-800 sm:inline-flex sm:overflow-visible"
-      >
-        {options.map((o) => {
-          const on = o.key === kind;
-          const n = counts[o.count];
-          return (
-            <button
-              key={o.key}
-              type="button"
-              role="tab"
-              aria-selected={on}
-              onClick={() => router.replace(o.path, { scroll: false })}
-              className={cn(
-                'flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-medium transition sm:px-5',
-                on
-                  ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-950 dark:text-white'
-                  : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'
-              )}
-            >
-              {t(o.label)}
-              {!!n && (
-                <span className="min-w-[20px] rounded-full bg-red-500 px-1.5 text-center text-[11px] font-semibold leading-5 text-white">
-                  {n > 99 ? '99+' : n}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-      <div className="pointer-events-none absolute inset-y-0 right-0 w-8 rounded-r-xl bg-gradient-to-l from-gray-100 to-transparent dark:from-gray-800 sm:hidden" />
-    </div>
+    <RequestTabs
+      label={t('nav.approvals')}
+      options={options.map((o) => ({
+        key: o.key,
+        label: t(o.label),
+        count: counts[o.count]
+      }))}
+      value={kind}
+      onChange={(k) =>
+        router.replace(options.find((o) => o.key === k)!.path, {
+          scroll: false
+        })
+      }
+    />
   ) : null;
 
   // one page for all of them is "Approvals"; someone with a single kind keeps that kind's name

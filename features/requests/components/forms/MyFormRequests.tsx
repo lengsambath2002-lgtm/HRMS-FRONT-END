@@ -6,6 +6,13 @@ import { useSearchParams } from 'next/navigation';
 import PageHeader from '@/components/management/PageHeader';
 import ResponsiveList, { Column } from '@/components/lists/ResponsiveList';
 import { FilterChips, RequestStatus } from '@/components/lists/ListControls';
+import {
+  matches,
+  Period,
+  PeriodSelect,
+  periodRange,
+  SearchBox
+} from '@/components/lists/RequestFilters';
 import { fmtDay } from '@/lib/listFormat';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import {
@@ -50,6 +57,8 @@ export default function MyFormRequests({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>('ALL');
+  const [period, setPeriod] = useState<Period>('thisYear');
+  const [query, setQuery] = useState('');
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState<FormRequest | null>(null);
 
@@ -74,23 +83,39 @@ export default function MyFormRequests({
 
   const isOpen = (r: FormRequest) =>
     r.status === 'PENDING' || r.status === 'IN_APPROVAL';
+  // the period is on the day it was sent; the list itself comes in one piece
+  const inPeriod = useMemo(() => {
+    const [from, to] = periodRange(period);
+    return rows.filter((r) => {
+      const d = r.submittedAt?.slice(0, 10);
+      return !d || (d >= from && d <= to);
+    });
+  }, [rows, period]);
   const counts = useMemo(() => {
     const c: Record<Filter, number> = {
-      ALL: rows.length,
+      ALL: inPeriod.length,
       OPEN: 0,
       APPROVED: 0,
       REJECTED: 0,
       CANCELLED: 0
     };
-    rows.forEach((r) => (isOpen(r) ? c.OPEN++ : c[r.status as Filter]++));
+    inPeriod.forEach((r) => (isOpen(r) ? c.OPEN++ : c[r.status as Filter]++));
     return c;
-  }, [rows]);
-  const shown = rows.filter((r) =>
-    filter === 'ALL'
-      ? true
-      : filter === 'OPEN'
-      ? isOpen(r)
-      : r.status === filter
+  }, [inPeriod]);
+  const shown = inPeriod.filter(
+    (r) =>
+      (filter === 'ALL'
+        ? true
+        : filter === 'OPEN'
+        ? isOpen(r)
+        : r.status === filter) &&
+      matches(
+        query,
+        r.formName,
+        summary(r),
+        r.decidedBy,
+        fmtDay(r.submittedAt?.slice(0, 10), lang)
+      )
   );
 
   const replace = (next: FormRequest) => {
@@ -174,6 +199,15 @@ export default function MyFormRequests({
         }
       />
       {above}
+      {/* same filters as Approvals: search and period, then status */}
+      <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+        <SearchBox
+          value={query}
+          onChange={setQuery}
+          placeholder={t('my.search')}
+        />
+        <PeriodSelect value={period} onChange={setPeriod} pastYears={5} />
+      </div>
       <div className="mb-3">
         <FilterChips
           label={t('my.status')}
@@ -189,7 +223,13 @@ export default function MyFormRequests({
         loading={loading}
         error={error}
         onRetry={load}
-        empty={filter === 'ALL' ? t('forms.my.none') : t('list.noneWithStatus')}
+        empty={
+          filter !== 'ALL' || query.trim()
+            ? t('list.noneWithStatus')
+            : rows.length
+            ? t('my.noneInPeriod')
+            : t('forms.my.none')
+        }
         onOpen={setOpen}
         openLabel={t('forms.view')}
       />

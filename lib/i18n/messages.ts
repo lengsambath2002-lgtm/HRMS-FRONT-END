@@ -49,8 +49,8 @@ const en = {
     checkOut: 'Check out',
     result: 'Result',
     note: 'Note',
-    noLeave: 'No leave requests in {year}.',
-    noOt: 'No overtime requests in {year}.',
+    noneInPeriod: 'No requests in this period.',
+    search: 'Search type, reason or date',
     noDays: 'No working days to show for this month yet.',
     noneOfThese: 'No days like this in this month.',
     allDays: 'All days',
@@ -310,8 +310,7 @@ const en = {
     special:
       '**Special leave** (marriage, a birth in the family, a death in the close family): taken from annual leave first, then from special leave.',
     specialMax: 'A special leave request can cover at most {n} days.',
-    sickMin: 'A sick leave request must cover at least {n} working days.',
-    more: "Your company's full leave policy"
+    sickMin: 'A sick leave request must cover at least {n} working days.'
   },
   download: {
     excel: 'Download as Excel',
@@ -1469,114 +1468,7 @@ const en = {
     updated: 'Last updated',
     contents: 'Contents',
     empty: 'Nothing written yet.',
-    general: 'General',
-    status: {
-      DRAFT: 'Draft',
-      PUBLISHED: 'Published'
-    },
-    pageTitle: 'Policies',
-    pageSubtitle: "Your company's rules and guidelines.",
-    noneYet: 'Your company has not published any policies yet.',
-    search: 'Search policies',
-    noMatch: 'No policy matches.',
-    manage: 'Manage policies',
-    print: 'Print',
-    open: 'Open',
-    edit: 'Edit',
-    delete: 'Delete',
-    cancel: 'Cancel',
-    manageHint: 'Drafts stay here until you publish them.',
-    viewAsEmployee: 'See what employees see',
-    new: 'New policy',
-    editTitle: 'Edit policy',
-    noneTitle: 'No policies yet',
-    noneHint:
-      'Write your first policy, or start from a template such as Leave or Overtime, which fills in your current rules.',
-    writeFirst: 'Write a policy',
-    noSummary: 'No summary',
-    updatedOn: 'updated {date}',
-    deleteConfirm: 'Delete "{title}"? Employees will no longer see it.',
-    deleted: 'Policy deleted.',
-    title: 'Title',
-    category: 'Category',
-    categoryPlaceholder: 'Leave, Working time, Conduct…',
-    summary: 'Summary',
-    summaryPlaceholder: 'One or two sentences on what this policy covers.',
-    contentPlaceholder:
-      'Write the policy here. Use the buttons above for headings and lists, or start from a template.',
-    formatHint:
-      '# Heading, ## Subheading, **bold**, *italic*, - bullet, 1. numbered, > note, --- divider. Tables update only when you insert them again.',
-    preview: 'Preview — how employees will see it',
-    view: {
-      write: 'Write',
-      preview: 'Preview'
-    },
-    insertRules: 'Insert current rules',
-    template: 'Template',
-    rules: {
-      leave: 'Leave types and days',
-      leaveHint: 'From Settings → Leave → Leave types',
-      overtime: 'Overtime limits by job type',
-      overtimeHint: 'From Settings → Overtime → Job types',
-      schedules: 'Work schedules',
-      schedulesHint: 'From Settings → Attendance → Work schedules'
-    },
-    replaceConfirm: 'Replace what you have written with the template?',
-    saveDraft: 'Save draft',
-    unpublish: 'Unpublish (save as draft)',
-    publish: 'Publish',
-    publishChanges: 'Publish changes',
-    published: 'Policy published. Everyone can read it now.',
-    savedDraft: 'Draft saved.',
-    tool: {
-      h1: 'Heading',
-      h2: 'Subheading',
-      bold: 'Bold',
-      italic: 'Italic',
-      bullets: 'Bulleted list',
-      numbers: 'Numbered list',
-      note: 'Note',
-      divider: 'Divider'
-    },
-    col: {
-      leaveType: 'Leave type',
-      daysYear: 'Days per year',
-      notes: 'Notes',
-      jobType: 'Job type',
-      otMonth: 'Overtime per month',
-      otWeekend: 'Max on a weekend or holiday',
-      hours: 'Hours',
-      kind: 'Kind',
-      default: 'Default'
-    },
-    yes: 'Yes',
-    tpl: {
-      blank: {
-        title: 'Blank',
-        category: '',
-        body: ''
-      },
-      leave: {
-        title: 'Leave policy',
-        category: 'Leave',
-        body: '# Purpose\n\nThis policy explains the leave employees can take, how much, and how to ask for it.\n\n# Who it applies to\n\nAll employees. Part-time employees receive half the days shown below.\n\n# Leave types and days\n\n{rules}\n\n# How to request leave\n\n1. Request leave in E-HRMS under **Leave** before the first day off.\n2. Your approver decides; you are notified either way.\n3. For sick leave of more than 3 days, give HR a medical certificate.\n\n# Unused leave\n\n> Write here whether unused leave carries over to next year.\n'
-      },
-      overtime: {
-        title: 'Overtime policy',
-        category: 'Working time',
-        body: '# Purpose\n\nThis policy sets how much overtime employees may work and how it is approved.\n\n# Limits by job type\n\n{rules}\n\n# Requesting overtime\n\n1. Request overtime in E-HRMS under **Overtime** before you work it.\n2. Your approver must accept it before it counts.\n3. Requests over your monthly limit are refused.\n\n# Pay\n\n> Write here how overtime is paid (rate, payroll month).\n'
-      },
-      attendance: {
-        title: 'Working hours and attendance',
-        category: 'Working time',
-        body: '# Working hours\n\n{rules}\n\n# Checking in and out\n\n- Check in when you start and check out when you finish, with the E-HRMS app, the QR code at the entrance, or the scanner.\n- Arriving after your start time counts as late; leaving before your end time counts as early.\n- On a **flexible** schedule you may start any time within its hours, then work the full hours.\n\n# Exceptions\n\nHR can excuse days from attendance checks, for example training or a business trip.\n'
-      },
-      conduct: {
-        title: 'Code of conduct',
-        category: 'Conduct',
-        body: '# Our standards\n\n- Treat colleagues, customers and partners with respect.\n- Protect company and customer information.\n- Avoid conflicts of interest and report them when they arise.\n\n# Reporting a concern\n\n> Write here who employees contact, and that reports are handled confidentially.\n\n# Consequences\n\nBreaking this code may lead to disciplinary action.\n'
-      }
-    }
+    preview: 'Preview — how employees will see it'
   },
   rp: {
     group: 'Company rules',
@@ -2433,7 +2325,6 @@ const en = {
       company: 'Company profile',
       work: 'Sign-in',
       org: 'Organization structure',
-      policies: 'Policies',
       forms: 'Request forms',
       roles: 'Roles & permissions',
       board: 'Board',
@@ -2446,7 +2337,6 @@ const en = {
       company: 'Logo and brand colour',
       work: 'Google sign-in domains',
       org: 'Units, jobs, approval workflows',
-      policies: 'Write and publish company policies',
       leave: 'Balances and leave types',
       overtime: 'Balances, working days, job types',
       attendance: 'Schedules, exceptions, check-in',
@@ -2459,8 +2349,6 @@ const en = {
         'Your company details, HR contact, seal, logo and colours. Your plan is shown here too.',
       work: 'Which Google accounts can sign in to your company.',
       org: 'Your units and who works in each, the job catalogue, and who approves what.',
-      policies:
-        'Policy documents every employee can read under My workspace → Policies.',
       leave:
         'What each employee has left, and the leave types your company offers.',
       overtime:
@@ -2903,7 +2791,6 @@ const en = {
     calendar: 'Calendar',
     board: 'Board',
     checkin: 'Check in',
-    policies: 'Policies',
     summary: 'Summary',
     attendance: 'Attendance',
     leave: 'Leave',
@@ -2986,8 +2873,8 @@ const km: Messages = {
     checkOut: 'ចេញ',
     result: 'លទ្ធផល',
     note: 'កំណត់ចំណាំ',
-    noLeave: 'គ្មានសំណើច្បាប់នៅឆ្នាំ {year} ទេ។',
-    noOt: 'គ្មានសំណើម៉ោងបន្ថែមនៅឆ្នាំ {year} ទេ។',
+    noneInPeriod: 'គ្មានសំណើក្នុងរយៈពេលនេះទេ។',
+    search: 'ស្វែងរកប្រភេទ មូលហេតុ ឬកាលបរិច្ឆេទ',
     noDays: 'មិនទាន់មានថ្ងៃធ្វើការសម្រាប់ខែនេះទេ។',
     noneOfThese: 'គ្មានថ្ងៃបែបនេះក្នុងខែនេះទេ។',
     allDays: 'គ្រប់ថ្ងៃ',
@@ -3248,8 +3135,7 @@ const km: Messages = {
     special:
       '**ច្បាប់ពិសេស** (រៀបការ ការសម្រាលកូនក្នុងគ្រួសារ មរណភាពសមាជិកគ្រួសារជិតស្និទ្ធ): កាត់ពីច្បាប់ប្រចាំឆ្នាំមុន បន្ទាប់មកពីច្បាប់ពិសេស។',
     specialMax: 'សំណើច្បាប់ពិសេសអាចមានច្រើនបំផុត {n} ថ្ងៃ។',
-    sickMin: 'សំណើច្បាប់ឈឺត្រូវមានយ៉ាងហោចណាស់ {n} ថ្ងៃធ្វើការ។',
-    more: 'គោលការណ៍ច្បាប់ឈប់សម្រាកពេញលេញរបស់ក្រុមហ៊ុន'
+    sickMin: 'សំណើច្បាប់ឈឺត្រូវមានយ៉ាងហោចណាស់ {n} ថ្ងៃធ្វើការ។'
   },
   download: {
     excel: 'ទាញយកជា Excel',
@@ -4406,114 +4292,7 @@ const km: Messages = {
     updated: 'កែចុងក្រោយ',
     contents: 'មាតិកា',
     empty: 'មិនទាន់សរសេរអ្វីទេ។',
-    general: 'ទូទៅ',
-    status: {
-      DRAFT: 'សេចក្ដីព្រាង',
-      PUBLISHED: 'បានផ្សព្វផ្សាយ'
-    },
-    pageTitle: 'គោលការណ៍',
-    pageSubtitle: 'ច្បាប់ និងគោលការណ៍ណែនាំរបស់ក្រុមហ៊ុន។',
-    noneYet: 'ក្រុមហ៊ុនរបស់អ្នកមិនទាន់ផ្សព្វផ្សាយគោលការណ៍ណាមួយទេ។',
-    search: 'ស្វែងរកគោលការណ៍',
-    noMatch: 'គ្មានគោលការណ៍ត្រូវគ្នាទេ។',
-    manage: 'គ្រប់គ្រងគោលការណ៍',
-    print: 'បោះពុម្ព',
-    open: 'បើក',
-    edit: 'កែ',
-    delete: 'លុប',
-    cancel: 'បោះបង់',
-    manageHint: 'សេចក្ដីព្រាងនៅទីនេះរហូតដល់អ្នកផ្សព្វផ្សាយ។',
-    viewAsEmployee: 'មើលដូចបុគ្គលិក',
-    new: 'គោលការណ៍ថ្មី',
-    editTitle: 'កែគោលការណ៍',
-    noneTitle: 'មិនទាន់មានគោលការណ៍',
-    noneHint:
-      'សរសេរគោលការណ៍ដំបូងរបស់អ្នក ឬចាប់ផ្ដើមពីគំរូដូចជា ច្បាប់ឈប់សម្រាក ឬម៉ោងបន្ថែម ដែលបំពេញច្បាប់បច្ចុប្បន្នរបស់អ្នក។',
-    writeFirst: 'សរសេរគោលការណ៍',
-    noSummary: 'គ្មានសេចក្ដីសង្ខេប',
-    updatedOn: 'កែ {date}',
-    deleteConfirm: 'លុប "{title}"? បុគ្គលិកនឹងមិនឃើញវាទៀតទេ។',
-    deleted: 'បានលុបគោលការណ៍។',
-    title: 'ចំណងជើង',
-    category: 'ប្រភេទ',
-    categoryPlaceholder: 'ច្បាប់ឈប់សម្រាក ម៉ោងការងារ អាកប្បកិរិយា…',
-    summary: 'សេចក្ដីសង្ខេប',
-    summaryPlaceholder: 'មួយ ឬពីរប្រយោគអំពីអ្វីដែលគោលការណ៍នេះគ្របដណ្ដប់។',
-    contentPlaceholder:
-      'សរសេរគោលការណ៍នៅទីនេះ។ ប្រើប៊ូតុងខាងលើសម្រាប់ចំណងជើង និងបញ្ជី ឬចាប់ផ្ដើមពីគំរូ។',
-    formatHint:
-      '# ចំណងជើង, ## ចំណងជើងរង, **ដិត**, *ទ្រេត*, - ចំណុច, 1. លេខ, > កំណត់ចំណាំ, --- បន្ទាត់។ តារាងធ្វើបច្ចុប្បន្នភាពតែពេលអ្នកបញ្ចូលវាម្ដងទៀត។',
-    preview: 'មើលជាមុន — របៀបដែលបុគ្គលិកនឹងឃើញ',
-    view: {
-      write: 'សរសេរ',
-      preview: 'មើលជាមុន'
-    },
-    insertRules: 'បញ្ចូលច្បាប់បច្ចុប្បន្ន',
-    template: 'គំរូ',
-    rules: {
-      leave: 'ប្រភេទច្បាប់ និងចំនួនថ្ងៃ',
-      leaveHint: 'ពី ការកំណត់ → ច្បាប់ឈប់សម្រាក → ប្រភេទច្បាប់',
-      overtime: 'ដែនកំណត់ម៉ោងបន្ថែមតាមប្រភេទការងារ',
-      overtimeHint: 'ពី ការកំណត់ → ម៉ោងបន្ថែម → ប្រភេទការងារ',
-      schedules: 'កាលវិភាគការងារ',
-      schedulesHint: 'ពី ការកំណត់ → វត្តមាន → កាលវិភាគការងារ'
-    },
-    replaceConfirm: 'ជំនួសអ្វីដែលអ្នកបានសរសេរដោយគំរូ?',
-    saveDraft: 'រក្សាទុកសេចក្ដីព្រាង',
-    unpublish: 'ឈប់ផ្សព្វផ្សាយ (រក្សាទុកជាសេចក្ដីព្រាង)',
-    publish: 'ផ្សព្វផ្សាយ',
-    publishChanges: 'ផ្សព្វផ្សាយការកែប្រែ',
-    published: 'បានផ្សព្វផ្សាយគោលការណ៍។ មនុស្សគ្រប់គ្នាអាចអានបានឥឡូវនេះ។',
-    savedDraft: 'បានរក្សាទុកសេចក្ដីព្រាង។',
-    tool: {
-      h1: 'ចំណងជើង',
-      h2: 'ចំណងជើងរង',
-      bold: 'ដិត',
-      italic: 'ទ្រេត',
-      bullets: 'បញ្ជីចំណុច',
-      numbers: 'បញ្ជីលេខ',
-      note: 'កំណត់ចំណាំ',
-      divider: 'បន្ទាត់ខណ្ឌ'
-    },
-    col: {
-      leaveType: 'ប្រភេទច្បាប់',
-      daysYear: 'ថ្ងៃក្នុងមួយឆ្នាំ',
-      notes: 'កំណត់ចំណាំ',
-      jobType: 'ប្រភេទការងារ',
-      otMonth: 'ម៉ោងបន្ថែមក្នុងមួយខែ',
-      otWeekend: 'អតិបរមានៅចុងសប្ដាហ៍ ឬថ្ងៃឈប់សម្រាក',
-      hours: 'ម៉ោង',
-      kind: 'ប្រភេទ',
-      default: 'លំនាំដើម'
-    },
-    yes: 'បាទ/ចាស',
-    tpl: {
-      blank: {
-        title: 'ទទេ',
-        category: '',
-        body: ''
-      },
-      leave: {
-        title: 'គោលការណ៍ច្បាប់ឈប់សម្រាក',
-        category: 'ច្បាប់ឈប់សម្រាក',
-        body: '# គោលបំណង\n\nគោលការណ៍នេះពន្យល់អំពីច្បាប់ឈប់សម្រាកដែលបុគ្គលិកអាចយក ចំនួនប៉ុន្មាន និងរបៀបស្នើសុំ។\n\n# អ្នកដែលពាក់ព័ន្ធ\n\nបុគ្គលិកទាំងអស់។ បុគ្គលិកក្រៅម៉ោងទទួលបានពាក់កណ្ដាលនៃចំនួនថ្ងៃខាងក្រោម។\n\n# ប្រភេទច្បាប់ និងចំនួនថ្ងៃ\n\n{rules}\n\n# របៀបស្នើសុំច្បាប់\n\n1. ស្នើសុំច្បាប់ក្នុង E-HRMS នៅ **ច្បាប់ឈប់សម្រាក** មុនថ្ងៃឈប់ដំបូង។\n2. អ្នកអនុម័តសម្រេច ហើយអ្នកនឹងទទួលបានការជូនដំណឹង។\n3. សម្រាប់ច្បាប់ឈឺលើសពី 3 ថ្ងៃ សូមផ្ដល់លិខិតបញ្ជាក់ពីគ្រូពេទ្យដល់ធនធានមនុស្ស។\n\n# ច្បាប់មិនបានប្រើ\n\n> សរសេរនៅទីនេះថាតើច្បាប់មិនបានប្រើត្រូវបានផ្ទេរទៅឆ្នាំក្រោយឬទេ។\n'
-      },
-      overtime: {
-        title: 'គោលការណ៍ម៉ោងបន្ថែម',
-        category: 'ម៉ោងការងារ',
-        body: '# គោលបំណង\n\nគោលការណ៍នេះកំណត់ចំនួនម៉ោងបន្ថែមដែលបុគ្គលិកអាចធ្វើ និងរបៀបអនុម័ត។\n\n# ដែនកំណត់តាមប្រភេទការងារ\n\n{rules}\n\n# ការស្នើសុំម៉ោងបន្ថែម\n\n1. ស្នើសុំម៉ោងបន្ថែមក្នុង E-HRMS នៅ **ម៉ោងបន្ថែម** មុនពេលធ្វើ។\n2. អ្នកអនុម័តត្រូវយល់ព្រមមុនពេលវារាប់។\n3. សំណើលើសដែនកំណត់ប្រចាំខែនឹងត្រូវបដិសេធ។\n\n# ប្រាក់ឈ្នួល\n\n> សរសេរនៅទីនេះអំពីរបៀបបង់ប្រាក់ម៉ោងបន្ថែម (អត្រា ខែបើកប្រាក់)។\n'
-      },
-      attendance: {
-        title: 'ម៉ោងការងារ និងវត្តមាន',
-        category: 'ម៉ោងការងារ',
-        body: '# ម៉ោងការងារ\n\n{rules}\n\n# ការចុះវត្តមានចូល និងចេញ\n\n- ចុះវត្តមានពេលចាប់ផ្ដើម និងពេលបញ្ចប់ ដោយប្រើកម្មវិធី E-HRMS កូដ QR នៅច្រកចូល ឬម៉ាស៊ីនស្កេន។\n- មកក្រោយម៉ោងចាប់ផ្ដើមត្រូវរាប់ថាយឺត ចេញមុនម៉ោងបញ្ចប់ត្រូវរាប់ថាចេញមុន។\n- លើកាលវិភាគ **បត់បែន** អ្នកអាចចូលពេលណាក៏បានក្នុងម៉ោងនោះ ហើយធ្វើការគ្រប់ម៉ោង។\n\n# ករណីលើកលែង\n\nធនធានមនុស្សអាចលើកលែងថ្ងៃពីការពិនិត្យវត្តមាន ឧទាហរណ៍វគ្គបណ្ដុះបណ្ដាល ឬបេសកកម្ម។\n'
-      },
-      conduct: {
-        title: 'ក្រមសីលធម៌',
-        category: 'អាកប្បកិរិយា',
-        body: '# ស្តង់ដាររបស់យើង\n\n- គោរពសហការី អតិថិជន និងដៃគូ។\n- ការពារព័ត៌មានក្រុមហ៊ុន និងអតិថិជន។\n- ជៀសវាងទំនាស់ផលប្រយោជន៍ ហើយរាយការណ៍នៅពេលកើតមាន។\n\n# ការរាយការណ៍បញ្ហា\n\n> សរសេរនៅទីនេះអំពីអ្នកដែលបុគ្គលិកត្រូវទាក់ទង ហើយថាការរាយការណ៍ត្រូវបានរក្សាការសម្ងាត់។\n\n# ផលវិបាក\n\nការបំពានក្រមនេះអាចនាំឱ្យមានវិធានការវិន័យ។\n'
-      }
-    }
+    preview: 'មើលជាមុន — របៀបដែលបុគ្គលិកនឹងឃើញ'
   },
   rp: {
     group: 'ច្បាប់ក្រុមហ៊ុន',
@@ -5353,7 +5132,6 @@ const km: Messages = {
       company: 'ព័ត៌មានក្រុមហ៊ុន',
       work: 'ការចូលគណនី',
       org: 'រចនាសម្ព័ន្ធស្ថាប័ន',
-      policies: 'គោលការណ៍',
       forms: 'ទម្រង់សំណើ',
       roles: 'តួនាទី និងសិទ្ធិ',
       board: 'ក្ដារ',
@@ -5366,7 +5144,6 @@ const km: Messages = {
       company: 'ស្លាកសញ្ញា និងពណ៌',
       work: 'ដែនអ៊ីមែលសម្រាប់ចូលដោយ Google',
       org: 'អង្គភាព មុខតំណែង លំហូរការអនុម័ត',
-      policies: 'សរសេរ និងផ្សព្វផ្សាយគោលការណ៍ក្រុមហ៊ុន',
       leave: 'សមតុល្យ និងប្រភេទច្បាប់',
       overtime: 'សមតុល្យ ថ្ងៃធ្វើការ ប្រភេទការងារ',
       attendance: 'កាលវិភាគ ករណីលើកលែង ការចុះវត្តមាន',
@@ -5379,8 +5156,6 @@ const km: Messages = {
         'ព័ត៌មានក្រុមហ៊ុន អ្នកទំនាក់ទំនង HR ត្រា ឡូហ្គោ និងពណ៌។ គម្រោងរបស់អ្នកក៏បង្ហាញនៅទីនេះដែរ។',
       work: 'គណនី Google ណាខ្លះដែលអាចចូលក្រុមហ៊ុនរបស់អ្នក។',
       org: 'អង្គភាព និងអ្នកធ្វើការក្នុងអង្គភាពនីមួយៗ បញ្ជីមុខតំណែង និងអ្នកណាអនុម័តអ្វី។',
-      policies:
-        'ឯកសារគោលការណ៍ដែលបុគ្គលិកគ្រប់រូបអាចអាននៅ កន្លែងការងារខ្ញុំ → គោលការណ៍។',
       leave: 'ច្បាប់ដែលបុគ្គលិកនីមួយៗនៅសល់ និងប្រភេទច្បាប់ដែលក្រុមហ៊ុនផ្ដល់។',
       overtime:
         'ដែនកំណត់ម៉ោងបន្ថែមប្រចាំខែ ថ្ងៃធ្វើការសម្រាប់គណនាប្រាក់ម៉ោងបន្ថែម និងប្រភេទការងារ។',
@@ -5827,7 +5602,6 @@ const km: Messages = {
     calendar: 'ប្រតិទិន',
     board: 'ក្ដារព័ត៌មាន',
     checkin: 'ចុះវត្តមាន',
-    policies: 'គោលការណ៍',
     summary: 'សង្ខេប',
     attendance: 'វត្តមាន',
     leave: 'ច្បាប់ឈប់សម្រាក',

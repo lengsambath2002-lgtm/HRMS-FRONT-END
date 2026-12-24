@@ -9,3 +9,4 @@ import './notifications';
 import './forms';
 import './misc';
 import './merged';
+import './requestHub';

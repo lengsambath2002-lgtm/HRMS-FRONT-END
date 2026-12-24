@@ -342,7 +342,6 @@ route('POST', '/notification/web-push/subscribe', () =>
 route('DELETE', '/notification/web-push/unsubscribe', () =>
   ok(null, 'Unsubscribed.')
 );
-route('POST', '/notification/web-push/send', () => ok(null, 'Sent (demo).'));
 route('POST', '/notification/register', () =>
   ok(null, 'Device token registered (demo).')
 );

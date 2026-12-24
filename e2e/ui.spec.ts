@@ -18,10 +18,9 @@ test.describe('UI', () => {
       '/',
       '/calendar',
       '/checkin',
-      '/policies',
       '/summary/attendance',
-      '/summary/leave',
-      '/summary/overtime',
+      '/requests',
+      '/requests?type=overtime',
       '/admin/leavems',
       '/admin/otms',
       '/admin/attms',
@@ -91,13 +90,16 @@ test.describe('UI', () => {
     const card = page.locator('section').filter({
       has: page.locator('h2', { hasText: /^Board$/ })
     });
-    // the Summary cards re-render while they load, so retry the click until the page changes
+    // the Summary cards re-render while they load, so retry the click until the page changes; a click
+    // before the app has started is a full page load, slow in dev mode, so a retry may find the Board
+    // page already open
     await expect(async () => {
-      await card
-        .getByRole('link', { name: /View board/ })
-        .click({ timeout: 5000 });
-      await expect(page).toHaveURL(/\/board$/, { timeout: 3000 });
-    }).toPass({ timeout: 30000 });
+      if (!/\/board$/.test(new URL(page.url()).pathname))
+        await card
+          .getByRole('link', { name: /View board/ })
+          .click({ timeout: 5000 });
+      await expect(page).toHaveURL(/\/board$/, { timeout: 10000 });
+    }).toPass({ timeout: 60000 });
   });
 
   test('calendar form: empty title shows an inline error and Escape keeps the form', async ({
@@ -158,10 +160,19 @@ test.describe('UI', () => {
     }
   });
 
-  test('leave form: an approver is filled in (no "no approver" block) for the top admin', async ({
+  test('old My leave / My overtime addresses open My requests', async ({
     page
   }) => {
     await open(page, '/summary/leave');
+    await expect(page).toHaveURL(/\/requests$/);
+    await open(page, '/summary/overtime');
+    await expect(page).toHaveURL(/\/requests\?type=overtime$/);
+  });
+
+  test('leave form: an approver is filled in (no "no approver" block) for the top admin', async ({
+    page
+  }) => {
+    await open(page, '/requests');
     await page
       .getByRole('button', { name: /Request Leave/i })
       .first()
@@ -169,35 +180,6 @@ test.describe('UI', () => {
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText(/no approver/i)).toHaveCount(0);
-  });
-
-  test('Policies page lists the built-in leave, overtime and attendance policies', async ({
-    page
-  }) => {
-    await open(page, '/policies');
-    for (const t of [/leave/i, /overtime/i, /attendance/i])
-      await expect(page.getByRole('main').getByText(t).first()).toBeVisible();
-  });
-
-  test('deleting a policy asks with the styled dialog (cancelled)', async ({
-    page
-  }) => {
-    await open(page, '/admin/snp?tab=policies');
-    const del = page.getByRole('button', { name: 'Delete' }).first();
-    await del.waitFor({ timeout: 30_000 }).catch(() => {});
-    test.skip(!(await del.count()), 'no policy to delete');
-    let nativeDialog = false;
-    page.on('dialog', (d) => {
-      nativeDialog = true;
-      d.dismiss();
-    });
-    await del.click();
-    const confirm = page
-      .getByRole('dialog')
-      .filter({ hasText: /Are you sure|Delete/ });
-    await expect(confirm.getByRole('button', { name: 'Cancel' })).toBeVisible();
-    await confirm.getByRole('button', { name: 'Cancel' }).click();
-    expect(nativeDialog).toBeFalsy();
   });
 
   test('User Management is the Accounts tab of Employee Management; the old link redirects', async ({
@@ -261,7 +243,7 @@ test.describe('UI', () => {
     await expect(
       page.locator('section h2', { hasText: 'ក្ដារព័ត៌មាន' })
     ).toBeVisible();
-    await open(page, '/summary/leave');
+    await open(page, '/requests');
     await page
       .getByRole('button', { name: /ស្នើសុំច្បាប់/ })
       .first()

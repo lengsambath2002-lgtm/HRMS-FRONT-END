@@ -6,7 +6,7 @@ import { MOCK_MODE, mockFetch } from '@/lib/mock';
 export const myLeave = async (request: any) => {
   try {
     const response = await ihttps.get(
-      `leave/my_leaves?startDate=${request.startDate}&endDate=${request.endDate}&page=${request.pageable.page}&size=${request.pageable.size}&sort=${request.pageable.sort[0]}`
+      `v1/requests/mine?docId=leave&startDate=${request.startDate}&endDate=${request.endDate}&page=${request.pageable.page}&size=${request.pageable.size}`
     );
     return response;
   } catch (error) {
@@ -17,7 +17,10 @@ export const myLeave = async (request: any) => {
 /* -----  Request leaves ----- */
 export const addleave = async (requestBody: any) => {
   try {
-    const response = await ihttps.post(`leave/request`, requestBody);
+    const response = await ihttps.post(`v1/requests`, {
+      docId: 'leave',
+      values: requestBody
+    });
     return response.data;
   } catch (error) {
     throw error;
@@ -27,10 +30,10 @@ export const addleave = async (requestBody: any) => {
 /** The employee cancels their own request while nobody has approved it yet. Throws on failure. */
 /** The employee withdraws their own request before the final approval (kept as CANCELLED). */
 export const cancelMyLeave = (leaveId: number | string) =>
-  ihttps.post(`leave/${leaveId}/cancel`);
+  ihttps.post(`v1/requests/${leaveId}/cancel?docId=leave`);
 
 export const getLeaveById = (id: any) => {
-  return ihttps.get(`leave/getLeaveBy/${id}`);
+  return ihttps.get(`v1/requests/${id}?docId=leave`);
 };
 
 /* -----  List leave type ----- */
@@ -41,10 +44,6 @@ export const leavesTypes = async (): Promise<any> => {
   } catch (error) {
     throw error;
   }
-};
-
-export const request = () => {
-  return ihttps.post(`leave/request`);
 };
 
 /* -----  Upload file ----- */

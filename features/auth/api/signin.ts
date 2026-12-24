@@ -63,12 +63,6 @@ export const isAccountSync = (userId: string, useInttId?: string) => {
   });
 };
 
-export const detailUser = (userId: string, useInttId?: string) => {
-  return api.get(`/api/v1/auth/users/${encodeURIComponent(userId)}`, {
-    params: useInttId ? { useInttId } : undefined
-  });
-};
-
 export const updateNewPassword = async (
   userId: any,
   useInttId: any,

@@ -214,15 +214,27 @@ export default function ResponsiveList<T>({
                   )}
                 </button>
               </div>
-              {acts.filter((a) => a.onPress !== onOpen).length > 0 && (
-                <div className="mt-2 flex flex-wrap justify-end gap-2 border-t border-gray-50 pt-2 dark:border-gray-800">
-                  {acts
-                    .filter((a) => a.onPress !== onOpen)
-                    .map((a) => (
+              {(() => {
+                const own = acts.filter((a) => a.onPress !== onOpen);
+                // a plain danger action (Delete) is not one tap away: it waits under "⋯";
+                // main buttons (Approve, Reject: inline) stay on the card
+                const tucked = own.filter((a) => a.danger && !a.inline);
+                const shownActs = own.filter((a) => !tucked.includes(a));
+                return own.length > 0 ? (
+                  <div className="mt-2 flex flex-wrap items-center justify-end gap-2 border-t border-gray-50 pt-2 dark:border-gray-800">
+                    {shownActs.map((a) => (
                       <ActionButton key={a.label} action={a} row={r} />
                     ))}
-                </div>
-              )}
+                    {tucked.length > 0 && (
+                      <MoreActions
+                        actions={tucked}
+                        row={r}
+                        label={t('list.moreActions')}
+                      />
+                    )}
+                  </div>
+                ) : null;
+              })()}
             </li>
           );
         })}

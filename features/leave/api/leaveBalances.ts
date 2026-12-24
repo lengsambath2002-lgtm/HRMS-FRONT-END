@@ -1,18 +1,5 @@
 import ihttps from '@/lib/api/ihttp';
 
-export const getLeaveAllBalances = async (requestBody: any) => {
-  try {
-    let query = `subordinate/get/leave_balance_detail?filter_date=${requestBody.filterDate}&page=${requestBody.pageable.page}&size=${requestBody.pageable.size}&sortDirection=${requestBody.pageable.sort}`;
-    if (requestBody.dvsn_CD) {
-      query += `&dvsn_CD=${requestBody.dvsn_CD}`;
-    }
-    const response = await ihttps.get(query);
-    return response;
-  } catch (error) {
-    return { success: false, message: 'Failed to fetch leave balances', error };
-  }
-};
-
 /** Generate the company's leave balances for a period: usable from startDate, expired after endDate. */
 export const initializeLeavePeriod = (startDate: string, endDate: string) =>
   ihttps.post('admin/leave_balance/initialize/period', { startDate, endDate });

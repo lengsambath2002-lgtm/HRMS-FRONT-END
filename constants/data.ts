@@ -51,12 +51,12 @@ export const navItems: any[] = [
   },
   {
     title: 'Leave',
-    href: '/summary/leave',
+    href: '/requests',
     label: 'leave'
   },
   {
     title: 'Overtime',
-    href: '/summary/overtime',
+    href: '/requests?type=overtime',
     label: 'overtime'
   },
   {
@@ -113,10 +113,5 @@ export const navItems: any[] = [
     title: 'Check in',
     href: '/checkin',
     label: 'checkin'
-  },
-  {
-    title: 'Policies',
-    href: '/policies',
-    label: 'policies'
   }
 ];

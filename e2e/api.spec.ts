@@ -132,18 +132,6 @@ test.describe('API', () => {
     expect(urgentBelow.ok()).toBeFalsy();
   });
 
-  test('a policy cannot be published without content', async () => {
-    const r = await api.post(`${API}/v1/policies`, {
-      data: {
-        title: 'E2E empty',
-        category: 'General',
-        content: '',
-        status: 'PUBLISHED'
-      }
-    });
-    expect(r.ok()).toBeFalsy();
-  });
-
   test('weekend overtime limit above the 10 h legal cap is refused', async () => {
     const types = (await (await api.get(`${API}/v1/job-types`)).json())
       .payload as any[];

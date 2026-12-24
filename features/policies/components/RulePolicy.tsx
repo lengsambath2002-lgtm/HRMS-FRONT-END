@@ -1,9 +1,8 @@
 'use client';
 import React, { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
 import { Button, Input, Textarea } from '@nextui-org/react';
 import toast from 'react-hot-toast';
-import { Eye, NotificationBing } from 'iconsax-react';
+import { NotificationBing } from 'iconsax-react';
 import { errorMessage } from '@/features/employees/api/management';
 import {
   CompanyRules,
@@ -306,14 +305,6 @@ export default function RulePolicy({ area }: { area: RuleArea }) {
               {t('rp.save')}
             </Button>
           )}
-          <Button
-            as={Link}
-            href={`/policies?id=${area}`}
-            variant="flat"
-            startContent={<Eye size={16} color="currentColor" />}
-          >
-            {t('pol.viewAsEmployee')}
-          </Button>
         </div>
         {area === 'overtime' && (
           <p className="text-xs text-gray-500">{t('rp.lawFixed')}</p>

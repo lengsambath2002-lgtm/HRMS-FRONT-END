@@ -9,8 +9,6 @@ const auth = () => {
 };
 
 export type CheckInMethod = 'MOBILE' | 'QR' | 'MACHINE';
-export const CHECKIN_METHODS: CheckInMethod[] = ['MOBILE', 'QR', 'MACHINE'];
-
 export type WorkLocation = {
   id: number;
   name: string;

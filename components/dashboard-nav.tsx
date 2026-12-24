@@ -338,8 +338,7 @@ const NAV_SECTIONS: { key: string; labels: string[] }[] = [
       'checkin',
       // leave, overtime and request forms (Leave | Overtime | Forms tabs)
       'myRequests',
-      'organization',
-      'policies'
+      'organization'
     ]
   },
   // requests waiting for a decision

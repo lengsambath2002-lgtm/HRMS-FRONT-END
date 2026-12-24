@@ -1,19 +1,21 @@
 'use client';
 /**
- * My overtime: the employee's own overtime requests for a year, as cards on phones and a table on
+ * My overtime: the employee's own overtime requests for a period, as cards on phones and a table on
  * larger screens. Request new overtime or open one to see its approval line.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Add, Timer1 } from 'iconsax-react';
 import toast from 'react-hot-toast';
 import PageHeader from '@/components/management/PageHeader';
-import { usePhone } from '@/lib/device';
 import ResponsiveList, { Column } from '@/components/lists/ResponsiveList';
+import { FilterChips, RequestStatus } from '@/components/lists/ListControls';
 import {
-  FilterChips,
-  PeriodStepper,
-  RequestStatus
-} from '@/components/lists/ListControls';
+  matches,
+  Period,
+  PeriodSelect,
+  periodRange,
+  SearchBox
+} from '@/components/lists/RequestFilters';
 import AddOverTime, {
   OvertimePrefill
 } from '@/features/overtime/components/addOverTime';
@@ -58,9 +60,8 @@ export default function MyOvertimeList({
   above?: React.ReactNode;
 } = {}) {
   const { t, lang } = useI18n();
-  const phone = usePhone();
-  const thisYear = new Date().getFullYear();
-  const [year, setYear] = useState(thisYear);
+  const [period, setPeriod] = useState<Period>('thisYear');
+  const [query, setQuery] = useState('');
   const [rows, setRows] = useState<OtRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -74,9 +75,10 @@ export default function MyOvertimeList({
     setLoading(true);
     setError(null);
     try {
+      const [startDate, endDate] = periodRange(period);
       const r: any = await myOverTime({
-        startDate: `${year}-01-01`,
-        endDate: `${year}-12-31`,
+        startDate,
+        endDate,
         pageable: { page: 0, size: 500, sort: ['id'] }
       });
       if (r instanceof Error || !r?.data) throw r;
@@ -88,7 +90,7 @@ export default function MyOvertimeList({
     } finally {
       setLoading(false);
     }
-  }, [year, t]);
+  }, [period, t]);
 
   useEffect(() => {
     load();
@@ -131,11 +133,20 @@ export default function MyOvertimeList({
   const shown = useMemo(
     () =>
       (filter === 'ALL' ? rows : rows.filter((r) => r.status === filter))
+        .filter((r) =>
+          matches(
+            query,
+            r.reason,
+            fmtDay(r.overtimeDate, lang),
+            r.overTimeType && t(`my.otType.${r.overTimeType}`),
+            t(`list.status.${r.status}`)
+          )
+        )
         .slice()
         .sort((a, b) =>
           (b.overtimeDate || '').localeCompare(a.overtimeDate || '')
         ),
-    [rows, filter]
+    [rows, filter, query, lang, t]
   );
 
   const columns: Column<OtRow>[] = [
@@ -215,18 +226,20 @@ export default function MyOvertimeList({
               <Add size={18} color="currentColor" />
               {t('rf.requestOvertime')}
             </button>
-            {phone && (
-              <PeriodStepper
-                label={String(year)}
-                onPrev={() => setYear((y) => y - 1)}
-                onNext={() => setYear((y) => y + 1)}
-                nextDisabled={year >= thisYear + 1}
-              />
-            )}
           </>
         }
       />
       {above}
+
+      {/* same filters as Approvals: search and period, then status */}
+      <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+        <SearchBox
+          value={query}
+          onChange={setQuery}
+          placeholder={t('my.search')}
+        />
+        <PeriodSelect value={period} onChange={setPeriod} pastYears={5} />
+      </div>
 
       <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <FilterChips
@@ -235,14 +248,6 @@ export default function MyOvertimeList({
           value={filter}
           onChange={setFilter}
         />
-        {!phone && (
-          <PeriodStepper
-            label={String(year)}
-            onPrev={() => setYear((y) => y - 1)}
-            onNext={() => setYear((y) => y + 1)}
-            nextDisabled={year >= thisYear + 1}
-          />
-        )}
       </div>
 
       <ResponsiveList
@@ -253,7 +258,9 @@ export default function MyOvertimeList({
         error={error}
         onRetry={load}
         empty={
-          filter === 'ALL' ? t('my.noOt', { year }) : t('list.noneWithStatus')
+          filter === 'ALL' && !query.trim()
+            ? t('my.noneInPeriod')
+            : t('list.noneWithStatus')
         }
         onOpen={(r) => setOpenId(r.id)}
         actions={[

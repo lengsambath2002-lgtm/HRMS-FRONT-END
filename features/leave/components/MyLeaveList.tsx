@@ -1,6 +1,6 @@
 'use client';
 /**
- * My leave: the employee's own leave requests for a year, as cards on phones and a table on larger
+ * My leave: the employee's own leave requests for a period, as cards on phones and a table on larger
  * screens. Request a new one, open one to see its approval line, cancel one before the final approval, or send a cancelled / rejected one again.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -8,13 +8,15 @@ import { DocumentText } from 'iconsax-react';
 import toast from 'react-hot-toast';
 import { Add } from 'iconsax-react';
 import PageHeader from '@/components/management/PageHeader';
-import { usePhone } from '@/lib/device';
 import ResponsiveList, { Column } from '@/components/lists/ResponsiveList';
+import { FilterChips, RequestStatus } from '@/components/lists/ListControls';
 import {
-  FilterChips,
-  PeriodStepper,
-  RequestStatus
-} from '@/components/lists/ListControls';
+  matches,
+  Period,
+  PeriodSelect,
+  periodRange,
+  SearchBox
+} from '@/components/lists/RequestFilters';
 import AddLeave, { LeavePrefill } from '@/features/leave/components/addLeave';
 import LeaveDetail from '@/features/leave/components/leaveDetail';
 import {
@@ -67,9 +69,8 @@ export default function MyLeaveList({
   above?: React.ReactNode;
 } = {}) {
   const { t, lang } = useI18n();
-  const phone = usePhone();
-  const thisYear = new Date().getFullYear();
-  const [year, setYear] = useState(thisYear);
+  const [period, setPeriod] = useState<Period>('thisYear');
+  const [query, setQuery] = useState('');
   const [rows, setRows] = useState<LeaveRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -94,9 +95,10 @@ export default function MyLeaveList({
     setLoading(true);
     setError(null);
     try {
+      const [startDate, endDate] = periodRange(period);
       const r: any = await myLeave({
-        startDate: `${year}-01-01`,
-        endDate: `${year}-12-31`,
+        startDate,
+        endDate,
         pageable: { page: 0, size: 500, sort: ['id'] }
       });
       if (r instanceof Error || !r?.data) throw r;
@@ -108,7 +110,7 @@ export default function MyLeaveList({
     } finally {
       setLoading(false);
     }
-  }, [year, t]);
+  }, [period, t]);
 
   useEffect(() => {
     load();
@@ -138,20 +140,30 @@ export default function MyLeaveList({
     setAdding(true);
   };
 
-  const shown = useMemo(
-    () =>
-      (filter === 'ALL' ? rows : rows.filter((r) => r.status === filter))
-        .slice()
-        .sort((a, b) => (b.startDate || '').localeCompare(a.startDate || '')),
-    [rows, filter]
-  );
-
   const typeName = (id: string) =>
     types[id] ??
     id
       ?.replace(/_/g, ' ')
       .toLowerCase()
       .replace(/^\w/, (c) => c.toUpperCase());
+
+  const shown = useMemo(
+    () =>
+      (filter === 'ALL' ? rows : rows.filter((r) => r.status === filter))
+        .filter((r) =>
+          matches(
+            query,
+            typeName(r.leaveTypeId),
+            r.reason,
+            fmtRange(r.startDate, r.endDate, lang),
+            t(`list.status.${r.status}`)
+          )
+        )
+        .slice()
+        .sort((a, b) => (b.startDate || '').localeCompare(a.startDate || '')),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rows, filter, query, types, lang]
+  );
 
   const cancel = async (r: LeaveRow) => {
     if (!(await confirmAction(t('leaveAct.cancelConfirm'), { danger: true })))
@@ -235,30 +247,30 @@ export default function MyLeaveList({
         title={title ?? t('nav.leave')}
         subtitle={t('my.leaveSubtitle')}
         actions={
-          <>
-            <button
-              type="button"
-              onClick={() => {
-                setPrefill(null);
-                setAdding(true);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
-            >
-              <Add size={18} color="currentColor" />
-              {t('rf.requestLeave')}
-            </button>
-            {phone && (
-              <PeriodStepper
-                label={String(year)}
-                onPrev={() => setYear((y) => y - 1)}
-                onNext={() => setYear((y) => y + 1)}
-                nextDisabled={year >= thisYear + 1}
-              />
-            )}
-          </>
+          <button
+            type="button"
+            onClick={() => {
+              setPrefill(null);
+              setAdding(true);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+          >
+            <Add size={18} color="currentColor" />
+            {t('rf.requestLeave')}
+          </button>
         }
       />
       {above}
+
+      {/* same filters as Approvals: search and period, then status */}
+      <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+        <SearchBox
+          value={query}
+          onChange={setQuery}
+          placeholder={t('my.search')}
+        />
+        <PeriodSelect value={period} onChange={setPeriod} pastYears={5} />
+      </div>
 
       <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <FilterChips
@@ -267,14 +279,6 @@ export default function MyLeaveList({
           value={filter}
           onChange={setFilter}
         />
-        {!phone && (
-          <PeriodStepper
-            label={String(year)}
-            onPrev={() => setYear((y) => y - 1)}
-            onNext={() => setYear((y) => y + 1)}
-            nextDisabled={year >= thisYear + 1}
-          />
-        )}
       </div>
 
       <ResponsiveList
@@ -285,8 +289,8 @@ export default function MyLeaveList({
         error={error}
         onRetry={load}
         empty={
-          filter === 'ALL'
-            ? t('my.noLeave', { year })
+          filter === 'ALL' && !query.trim()
+            ? t('my.noneInPeriod')
             : t('list.noneWithStatus')
         }
         onOpen={(r) => setOpenId(r.id)}

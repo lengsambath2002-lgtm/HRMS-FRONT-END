@@ -132,17 +132,20 @@ export const reorderForms = (ids: number[]) =>
 
 export const sendRequest = (formId: number, values: FormValues) =>
   ihttps.post<{ payload: FormRequest }>(
-    'v1/form-requests',
-    { formId, values },
+    'v1/requests',
+    { docId: `form:${formId}`, values },
     auth()
   );
 
 export const getMyFormRequests = () =>
-  ihttps.get<{ payload: FormRequest[] }>('v1/form-requests/mine', auth());
+  ihttps.get<{ payload: FormRequest[] }>('v1/requests/mine', {
+    ...auth(),
+    params: { docId: 'forms' }
+  });
 
 export const cancelFormRequest = (id: number) =>
   ihttps.post<{ payload: FormRequest }>(
-    `v1/form-requests/${id}/cancel`,
+    `v1/requests/${id}/cancel?docId=forms`,
     null,
     auth()
   );
@@ -151,13 +154,16 @@ export const getFormRequestsToReview = (
   status: ReviewStatus,
   formId?: number | null
 ) =>
-  ihttps.get<{ payload: FormRequest[] }>('v1/form-requests/review', {
+  ihttps.get<{ payload: FormRequest[] }>('v1/approvals', {
     ...auth(),
-    params: { status, ...(formId ? { formId } : {}) }
+    params: { docId: formId ? `form:${formId}` : 'forms', status }
   });
 
 export const getFormRequest = (id: number) =>
-  ihttps.get<{ payload: FormRequest }>(`v1/form-requests/${id}`, auth());
+  ihttps.get<{ payload: FormRequest }>(`v1/requests/${id}`, {
+    ...auth(),
+    params: { docId: 'forms' }
+  });
 
 export const decideFormRequest = (
   id: number,
@@ -165,8 +171,8 @@ export const decideFormRequest = (
   comment?: string
 ) =>
   ihttps.post<{ payload: FormRequest }>(
-    `v1/form-requests/${id}/decide`,
-    { decision, comment },
+    `v1/approvals/${id}/decide`,
+    { docId: 'forms', decision, comment },
     auth()
   );
 
@@ -177,4 +183,4 @@ export const decideFormRequests = (
 ) =>
   ihttps.post<{
     payload: { ok: number; failed: { id: number; error: string }[] };
-  }>('v1/form-requests/decide', { ids, decision, comment }, auth());
+  }>('v1/approvals/decide', { docId: 'forms', ids, decision, comment }, auth());

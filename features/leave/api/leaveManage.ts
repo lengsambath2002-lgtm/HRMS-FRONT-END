@@ -8,7 +8,7 @@ export const showToast = debounce((message) => {
 
 export const leaveManagementList = async (request: any) => {
   try {
-    let query = `team/leave-requests?startDate=${request.startDate}&endDate=${request.endDate}&page=${request.pageable.page}&size=${request.pageable.size}&sortDirection=${request.pageable.sort}`;
+    let query = `v1/approvals?docId=leave&startDate=${request.startDate}&endDate=${request.endDate}&page=${request.pageable.page}&size=${request.pageable.size}&sortDirection=${request.pageable.sort}`;
     if (request.dvsn_CD) {
       query += `&dvsn_CD=${request.dvsn_CD}`;
     }
@@ -30,17 +30,11 @@ export const upDateStatusLeave = async (
   leaveId: number[]
 ) => {
   try {
-    const token = localStorage.getItem('token');
-    const leaveIds = leaveId.join(',');
-    const response = await ihttps.put(
-      `team/leave-requests/${leaveIds}/status/${leaveStatus}`,
-      null,
-      {
-        headers: {
-          Authorization: `Bearer ${token}`
-        }
-      }
-    );
+    const response = await ihttps.post(`v1/approvals/decide`, {
+      docId: 'leave',
+      ids: leaveId,
+      decision: leaveStatus
+    });
     return response.data;
   } catch (error) {
     console.log('error', error);
@@ -54,16 +48,11 @@ export const upDateNewStatusLeave = async (
   leaveId: number | number[]
 ) => {
   try {
-    const idPath = Array.isArray(leaveId) ? leaveId.join(',') : String(leaveId);
-    const response = await ihttps.put(
-      `team/leave-requests/${idPath}/status/${status}`,
-      null,
-      {
-        headers: {
-          'Content-Type': 'application/json'
-        }
-      }
-    );
+    const response = await ihttps.post(`v1/approvals/decide`, {
+      docId: 'leave',
+      ids: (Array.isArray(leaveId) ? leaveId : [leaveId]).map(Number),
+      decision: status
+    });
     return response.data;
   } catch (error) {
     throw error;
