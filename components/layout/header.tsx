@@ -24,7 +24,6 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
 import debounce from 'lodash.debounce';
-import { HStack, PinInput, PinInputField } from '@chakra-ui/react';
 import {
   authorized,
   isAccountSync,
@@ -33,7 +32,7 @@ import {
 } from '@/features/auth/api/signin';
 import { usePathname, useRouter } from 'next/navigation';
 import { useSidebar } from '@/hooks/useSidebar';
-import AppLogo, { ProductWordmark } from '@/components/brand/AppLogo';
+import { ProductWordmark } from '@/components/brand/AppLogo';
 import { useBranding } from '@/hooks/useBranding';
 import { useDispatch, useSelector } from 'react-redux';
 import { RootState } from '@/app/service/Redux/store/store';
@@ -48,7 +47,6 @@ import {
   Bell,
   Eye,
   EyeOff,
-  Loader2,
   LogOut,
   RotateCcw,
   MapPin,
@@ -76,6 +74,10 @@ import { getLoggedInUserSummary } from '@/features/auth/api/login';
 import { getRules } from '@/features/policies/api/rules';
 import { removeAccount } from '@/features/employees/api/userManage';
 import NotificationPanel from '@/features/notifications/components/NotificationPanel';
+import AccountOtpDialog from '@/components/layout/account/AccountOtpDialog';
+import { Spinner } from '@/components/ui/skeletons';
+import { usePageBack } from '@/components/layout/pageBack';
+import { ArrowLeft } from 'iconsax-react';
 import { MOCK_MODE } from '@/lib/mock/core';
 import { resetMockData } from '@/lib/mock/db';
 import { getApprover } from '@/features/requests/api/managerapproved';
@@ -127,7 +129,7 @@ export default function Header() {
     ''
   ]);
   const previousPinValuesRef = useRef(['', '', '', '', '', '']);
-  const [pinInputKey, setPinInputKey] = useState(0);
+  const [, setPinInputKey] = useState(0);
   const currentInputRef = useRef(['', '', '', '', '', '']);
   const [isOtpVerifying, setIsOtpVerifying] = useState(false);
   const [isRemoveAccountVerifying, setIsRemoveAccountVerifying] =
@@ -407,7 +409,7 @@ export default function Header() {
   // Update sendOtp to log more details
   const sendOtp = async () => {
     if (!userSessionCustom?.userId || userSessionCustom.userId.trim() === '') {
-      toast.error('ID (userId) is required.');
+      toast.error(t('ui.acct.idRequired'));
       return;
     }
 
@@ -418,7 +420,7 @@ export default function Header() {
       const isSync = await isAccountSync(otpId, myOrgId);
       if (!isSync.data) {
         setLoadingBtn(false);
-        showToast('Account is not synchronized');
+        showToast(t('ui.acct.notSynced'));
         return;
       }
 
@@ -435,14 +437,16 @@ export default function Header() {
         setOtpPopUp(true);
         setLoadingBtn(false);
       } else {
-        toast.error('Internal Server Error.');
+        toast.error(t('ui.acct.serverError'));
         setOtpPopUp(false);
         setLoadingBtn(false);
       }
     } catch (error) {
       setLoadingBtn(false);
-      toast.error('This user is not registered yet.');
-      toast.error(`OTP request error: ${apiErrorMessage(error)}`);
+      toast.error(t('ui.acct.notRegistered'));
+      toast.error(
+        t('ui.acct.otpRequestError', { msg: apiErrorMessage(error) })
+      );
     }
   };
 
@@ -482,13 +486,13 @@ export default function Header() {
       return;
     }
     if (!userSessionCustom?.userId || userSessionCustom.userId.trim() === '') {
-      toast.error('ID (userId) is required.');
+      toast.error(t('ui.acct.idRequired'));
       return;
     }
 
     const otpId = userSessionCustom.userId; // Get userId from session or context
     if (!userSessionCustom?.token) {
-      toast.error('Session expired. Please log in again.');
+      toast.error(t('ui.acct.sessionExpired'));
       return;
     }
 
@@ -520,7 +524,7 @@ export default function Header() {
             setIsButtonSendCodeDisable(true);
             setIsOtpVerifying(false);
             router.push('/');
-            toast.success('Password updated successfully', updateResponse);
+            toast.success(t('ui.acct.passwordUpdated'));
           })
           .catch((error) => {
             setIsOtpVerifying(false);
@@ -547,186 +551,39 @@ export default function Header() {
     }
   };
 
-  // Handle Remove Account OTP Input Change
-  const handleRemoveAccountPinChange = (index: number, value: string) => {
-    // Don't allow input changes while OTP verification is in progress
-    if (isRemoveAccountVerifying) {
-      return;
-    }
-
-    // Only allow single digits or empty string
-    if (value && !/^\d$/.test(value)) {
-      return;
-    }
-
-    const newPinValues = [...removeAccountPinValues];
-    newPinValues[index] = value;
-    setRemoveAccountPinValues(newPinValues);
-
-    // Check if all 6 digits are filled and valid
-    const allFilled = newPinValues.every((pin) => pin !== '');
-    const allDigits = newPinValues.every((pin) => /^\d$/.test(pin));
-
-    if (allFilled && allDigits && newPinValues.length === 6) {
-      const otp = newPinValues.join('');
-      if (/^\d{6}$/.test(otp)) {
-        // Clear any existing timeout
-        if (debounceTimeoutRef.current) {
-          clearTimeout(debounceTimeoutRef.current);
-        }
-        // Set a new timeout to debounce rapid changes
-        debounceTimeoutRef.current = setTimeout(() => {
-          handleRemoveAccountOtpVerify(otp);
-        }, 300);
-      }
-    }
-  };
-
-  // Handle Remove Account paste event for PIN input
-  const handleRemoveAccountPinPaste = (e: React.ClipboardEvent) => {
-    e.preventDefault();
-    // Don't allow paste while OTP verification is in progress
-    if (isRemoveAccountVerifying) {
-      return;
-    }
-    const pastedData = e.clipboardData.getData('text').replace(/\D/g, ''); // Remove non-digits
-
-    if (pastedData.length === 6) {
-      const newPinValues = pastedData.split('');
-      setRemoveAccountPinValues(newPinValues);
-
-      // Clear any existing timeout
-      if (debounceTimeoutRef.current) {
-        clearTimeout(debounceTimeoutRef.current);
-      }
-      // Set a new timeout to debounce rapid changes
-      debounceTimeoutRef.current = setTimeout(() => {
-        handleRemoveAccountOtpVerify(pastedData);
-      }, 300);
-    } else if (pastedData.length > 0) {
-      // Handle partial paste
-      const newPinValues = [...removeAccountPinValues];
-      for (let i = 0; i < Math.min(pastedData.length, 6); i++) {
-        newPinValues[i] = pastedData[i];
-      }
-      setRemoveAccountPinValues(newPinValues);
-
-      // Auto-submit if all fields are filled
-      if (newPinValues.every((pin) => pin !== '')) {
-        setTimeout(() => {
-          handleRemoveAccountOtpVerify(newPinValues.join(''));
-        }, 100);
-      }
-    }
-  };
-
-  // Handle OTP Input Change
-  const handlePinChange = (index: number, value: string) => {
-    // If user is clearing a field, reset the verification state to allow new input
-    if (value === '') {
+  // One OTP field (AccountOtpDialog): the code as a string, kept in the same 6-slot state, and
+  // verified the same way as before once all 6 digits are there.
+  const handleOtpCode = (code: string) => {
+    const deleting = code.length < pinValues.join('').length;
+    if (deleting) {
       setIsOtpVerifying(false);
       isVerificationBlocked.current = false;
-    }
-
-    // Don't allow input changes while OTP verification is in progress
-    if (isOtpVerifying || isVerificationBlocked.current) {
+    } else if (isOtpVerifying || isVerificationBlocked.current) {
       return;
     }
-
-    // Only allow single digits or empty string
-    if (value && !/^\d$/.test(value)) {
-      return;
-    }
-
-    // If user is clearing a field, reset the verification state to allow new input
-    if (value === '') {
-      setIsOtpVerifying(false);
-      isVerificationBlocked.current = false;
-    }
-
-    // Store current values before any changes
-    const currentValues = [...pinValues];
-    if (value === '' && currentValues.every((pin) => pin === '')) {
-      const restoredValues = [...previousPinValuesRef.current];
-      restoredValues[index] = ''; // Only clear the specific field
-      setPinValues(restoredValues);
-      previousPinValuesRef.current = restoredValues;
-      currentInputRef.current = [...restoredValues];
-      return;
-    }
-
-    // Update ref with current values before making changes
-    previousPinValuesRef.current = [...pinValues];
-    const newPinValues = [...pinValues];
-    newPinValues[index] = value;
-    setPinValues(newPinValues);
-    // Update the current input ref with the actual input value
-    currentInputRef.current[index] = value;
-    // Mark that this OTP came from typing (not paste)
+    const next = Array.from({ length: 6 }, (_, i) => code[i] ?? '');
+    setPinValues(next);
+    previousPinValuesRef.current = next;
+    currentInputRef.current = [...next];
     isFromPaste.current = false;
-    // Check if all 6 digits are filled and valid
-    const allFilled = newPinValues.every((pin) => pin !== '');
-    const allDigits = newPinValues.every((pin) => /^\d$/.test(pin));
-
-    if (allFilled && allDigits && newPinValues.length === 6) {
-      const otp = newPinValues.join('');
-      if (/^\d{6}$/.test(otp)) {
-        // Clear any existing timeout
-        if (debounceTimeoutRef.current) {
-          clearTimeout(debounceTimeoutRef.current);
-        }
-        // Set a new timeout to debounce rapid changes
-        debounceTimeoutRef.current = setTimeout(() => {
-          handleOtpVerify(otp);
-        }, 300);
-      }
+    if (/^\d{6}$/.test(code)) {
+      if (debounceTimeoutRef.current) clearTimeout(debounceTimeoutRef.current);
+      debounceTimeoutRef.current = setTimeout(() => handleOtpVerify(code), 300);
     }
   };
-  // Handle paste event for PIN input
-  const handlePinPaste = (e: React.ClipboardEvent) => {
-    e.preventDefault();
-    // Don't allow paste while OTP verification is in progress
-    if (isOtpVerifying || isVerificationBlocked.current) {
-      return;
-    }
-    const pastedData = e.clipboardData.getData('text').replace(/\D/g, ''); // Remove non-digits
-
-    if (pastedData.length === 6) {
-      const newPinValues = pastedData.split('');
-      setPinValues(newPinValues);
-      // Update ref to prevent clearing issues
-      previousPinValuesRef.current = newPinValues;
-      setPinInputKey((prev) => prev + 1);
-
-      // Mark that this OTP came from paste
-      isFromPaste.current = true;
-      // Clear any existing timeout
-      if (debounceTimeoutRef.current) {
-        clearTimeout(debounceTimeoutRef.current);
-      }
-      // Set a new timeout to debounce rapid changes
-      debounceTimeoutRef.current = setTimeout(() => {
-        handleOtpVerify(pastedData);
-      }, 300);
-    } else if (pastedData.length > 0) {
-      // Handle partial paste
-      const newPinValues = [...pinValues];
-      for (let i = 0; i < Math.min(pastedData.length, 6); i++) {
-        newPinValues[i] = pastedData[i];
-      }
-      setPinValues(newPinValues);
-      // Update ref to prevent clearing issues
-      previousPinValuesRef.current = newPinValues;
-      setPinInputKey((prev) => prev + 1);
-
-      // Auto-submit if all fields are filled
-      if (newPinValues.every((pin) => pin !== '')) {
-        setTimeout(() => {
-          handleOtpVerify(newPinValues.join(''));
-        }, 100);
-      }
+  const handleRemoveAccountOtpCode = (code: string) => {
+    if (isRemoveAccountVerifying) return;
+    const next = Array.from({ length: 6 }, (_, i) => code[i] ?? '');
+    setRemoveAccountPinValues(next);
+    if (/^\d{6}$/.test(code)) {
+      if (debounceTimeoutRef.current) clearTimeout(debounceTimeoutRef.current);
+      debounceTimeoutRef.current = setTimeout(
+        () => handleRemoveAccountOtpVerify(code),
+        300
+      );
     }
   };
+
   // Send OTP for remove account
   const sendRemoveAccountOtp = async (e?: React.MouseEvent) => {
     if (e) {
@@ -735,7 +592,7 @@ export default function Header() {
     }
 
     if (!userSessionCustom?.userId || userSessionCustom.userId.trim() === '') {
-      toast.error('ID (userId) is required.');
+      toast.error(t('ui.acct.idRequired'));
       return;
     }
 
@@ -747,7 +604,7 @@ export default function Header() {
       if (!isSync.data) {
         setIsRemoveAccountLoading(false);
         setIsDropdownOpen(false);
-        showToast('Account is not synchronized');
+        showToast(t('ui.acct.notSynced'));
         return;
       }
 
@@ -765,7 +622,7 @@ export default function Header() {
         setIsRemoveAccountLoading(false);
         setIsDropdownOpen(false); // Close dropdown when OTP modal opens
       } else {
-        toast.error('Internal Server Error.');
+        toast.error(t('ui.acct.serverError'));
         setRemoveAccountOtpPopUp(false);
         setIsRemoveAccountLoading(false);
         setIsDropdownOpen(false); // Close dropdown on error
@@ -773,8 +630,10 @@ export default function Header() {
     } catch (error) {
       setIsRemoveAccountLoading(false);
       setIsDropdownOpen(false); // Close dropdown on error
-      toast.error('This user is not registered yet.');
-      toast.error(`OTP request error: ${apiErrorMessage(error)}`);
+      toast.error(t('ui.acct.notRegistered'));
+      toast.error(
+        t('ui.acct.otpRequestError', { msg: apiErrorMessage(error) })
+      );
     }
   };
 
@@ -788,7 +647,7 @@ export default function Header() {
     const otpId = userSessionCustom?.userId;
 
     if (!otpId) {
-      toast.error('ID (userId) is required.');
+      toast.error(t('ui.acct.idRequired'));
       return;
     }
 
@@ -810,11 +669,11 @@ export default function Header() {
       login({ userId: otpId, useInttId: myOrgId })
         .then((res) => {
           if (res.status === 200) {
-            toast.success('Your OTP code is on its way. Check your messages!');
+            toast.success(t('ui.acct.otpResent'));
             setRemoveAccountOtpPopUp(true);
             setMLoading(false);
           } else {
-            toast.error('Internal Server Error.');
+            toast.error(t('ui.acct.serverError'));
             setRemoveAccountOtpPopUp(false);
             setMLoading(false);
           }
@@ -822,7 +681,7 @@ export default function Header() {
         .catch((error) => {
           setRemoveAccountOtpPopUp(false);
           setMLoading(false);
-          toast.error('This user is not registered yet.');
+          toast.error(t('ui.acct.notRegistered'));
         });
     }
   };
@@ -831,7 +690,7 @@ export default function Header() {
     const otpId = userSessionCustom?.userId; // Get otpId from session or context
 
     if (!otpId) {
-      toast.error('ID (userId) is required.');
+      toast.error(t('ui.acct.idRequired'));
       return;
     }
     // Clear any pending timeouts
@@ -854,11 +713,11 @@ export default function Header() {
       login({ userId: otpId, useInttId: myOrgId })
         .then((res) => {
           if (res.status === 200) {
-            toast.success('Your OTP code is on its way. Check your messages!');
+            toast.success(t('ui.acct.otpResent'));
             setOtpPopUp(true);
             setMLoading(false);
           } else {
-            toast.error('Internal Server Error.');
+            toast.error(t('ui.acct.serverError'));
             setOtpPopUp(false);
             setMLoading(false);
           }
@@ -866,7 +725,7 @@ export default function Header() {
         .catch((error) => {
           setOtpPopUp(false);
           setMLoading(false);
-          toast.error('This user is not registered yet.');
+          toast.error(t('ui.acct.notRegistered'));
         });
     }
   };
@@ -882,19 +741,19 @@ export default function Header() {
       return '';
     }
     if (password.length < 6) {
-      return 'Password must be at least 6 characters.';
+      return t('ui.acct.pwMin');
     }
     if (!/[a-z]/.test(password)) {
-      return 'Must include at least one lowercase letter.';
+      return t('ui.acct.pwLower');
     }
     if (!/[A-Z]/.test(password)) {
-      return 'Must include at least one uppercase letter.';
+      return t('ui.acct.pwUpper');
     }
     if (!/\d/.test(password)) {
-      return 'Must include at least one number.';
+      return t('ui.acct.pwNumber');
     }
     if (!/[!@#$%^&*]/.test(password)) {
-      return 'Must include at least one special character (!@#$%^&*).';
+      return t('ui.acct.pwSpecial');
     }
     return ''; // No error
   };
@@ -1051,6 +910,7 @@ export default function Header() {
   // Inside the mobile app: no "download the app", no browser web push
   const inApp = useInApp();
   const pageTitle = usePageTitle((s) => s.title);
+  const pageBack = usePageBack((s) => s.back);
   const navMatch = (navItems as { href: string; label: string }[])
     .filter((i) =>
       i.href === '/'
@@ -1149,10 +1009,10 @@ export default function Header() {
 
   if (sessionLoading) {
     return (
-      <div className="supports-backdrop-blur:bg-background/60 fixed left-0 right-0 top-0 z-20 border-b bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur">
+      <div className="supports-backdrop-blur:bg-background/60 fixed left-0 right-0 top-0 z-header border-b border-border bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur">
         <nav className="flex h-16 items-center justify-between px-4">
           <div className="hidden lg:block">
-            <span className="flex items-center gap-2 text-[16px] font-semibold text-black dark:text-white">
+            <span className="flex items-center gap-2 text-base font-semibold text-foreground">
               <div className="h-8 w-8 animate-pulse rounded-full bg-gray-300"></div>
               <div className="h-4 w-64 animate-pulse rounded bg-gray-300"></div>
             </span>
@@ -1167,36 +1027,33 @@ export default function Header() {
   }
 
   return (
-    <div className="supports-backdrop-blur:bg-background/60 fixed left-0 right-0 top-0 z-20 border-b bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur">
+    <div className="supports-backdrop-blur:bg-background/60 fixed left-0 right-0 top-0 z-header border-b border-border bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur">
       <nav className="flex h-16 items-center justify-between px-4">
         <div className="hidden lg:block">
-          <span className="flex items-center gap-3 text-[15px] font-semibold text-gray-500 dark:text-gray-300">
+          <span className="flex items-center gap-3 text-sm font-semibold text-muted-foreground">
             <ProductWordmark size={32} />
-            {right && (
-              <span className="h-5 w-px bg-gray-200 dark:bg-gray-700" />
-            )}
+            {right && <span aria-hidden className="h-5 w-px bg-border" />}
             {right}
             {pathname === '/' && (
               <Popover open={isPoliciesOpen} onOpenChange={setIsPoliciesOpen}>
                 <PopoverTrigger asChild>
-                  <h2
-                    className="cursor-pointer text-center text-2xl font-bold sm:text-3xl"
+                  {/* opens on click / tap / Enter; hover is an extra */}
+                  <button
+                    type="button"
+                    aria-label={t('leaveTip.title')}
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-gray-100 hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/5"
                     onMouseEnter={() => setIsPoliciesOpen(true)}
                     onMouseLeave={() => setIsPoliciesOpen(false)}
                   >
-                    <span className="gradient-text mr-2">
-                      <span className="flex items-center gap-2 text-[#596AF4] dark:text-white">
-                        <InfoCircle
-                          variant="Outline"
-                          size="20"
-                          className="text-gray-400 transition-colors hover:text-[#596AF4]"
-                        />
-                      </span>
-                    </span>
-                  </h2>
+                    <InfoCircle
+                      variant="Outline"
+                      size="20"
+                      color="currentColor"
+                    />
+                  </button>
                 </PopoverTrigger>
                 <PopoverContent
-                  className="w-100 rounded-lg p-0 dark:bg-background"
+                  className="w-auto max-w-sm p-0"
                   side="bottom"
                   align="start"
                   sideOffset={8}
@@ -1204,7 +1061,7 @@ export default function Header() {
                   onMouseLeave={() => setIsPoliciesOpen(false)}
                 >
                   <div className="max-w-sm p-4">
-                    <h3 className="mb-3 text-base font-semibold text-black dark:text-white">
+                    <h3 className="mb-3 text-base font-semibold text-foreground">
                       {t('leaveTip.title')}
                     </h3>
                     <ul className="list-disc space-y-2 pl-5 text-sm">
@@ -1233,9 +1090,20 @@ export default function Header() {
         </div>
         {/* Phones: the page name in place of the menu button and logo */}
         {isAuthenticated && phone ? (
-          <h1 className="min-w-0 flex-1 truncate pr-3 text-lg font-bold text-gray-900 dark:text-white">
-            {phoneTitle}
-          </h1>
+          <div className="flex min-w-0 flex-1 items-center gap-1 pr-3">
+            {pageBack && (
+              <Link
+                href={pageBack.href}
+                aria-label={pageBack.label}
+                className="-ml-2 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-secondary-fg hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/5"
+              >
+                <ArrowLeft size={22} color="currentColor" aria-hidden />
+              </Link>
+            )}
+            <h1 className="line-clamp-1 min-w-0 flex-1 break-all text-lg font-bold text-foreground">
+              {phoneTitle}
+            </h1>
+          </div>
         ) : (
           /* Small screens: the sidebar is hidden, so the menu opens from here */
           <div className="flex items-center gap-2 lg:!hidden">
@@ -1244,7 +1112,7 @@ export default function Header() {
                 type="button"
                 aria-label={t('nav.openMenu')}
                 onClick={() => setMobileOpen(true)}
-                className="flex h-10 w-10 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800 md:!hidden"
+                className="flex h-10 w-10 items-center justify-center rounded-lg text-secondary-fg hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/5 md:!hidden"
               >
                 <Menu size={22} />
               </button>
@@ -1258,7 +1126,10 @@ export default function Header() {
             <>
               {!phone && <LanguageSwitcher />}
               {!phone && (
-                <div className="hidden h-6 w-px bg-gray-200 dark:bg-gray-700 sm:block" />
+                <div
+                  aria-hidden
+                  className="hidden h-6 w-px bg-border sm:block"
+                />
               )}
               {/* Notification Panel */}
               <NotificationPanel />
@@ -1268,7 +1139,7 @@ export default function Header() {
                 <Link
                   href="/account"
                   aria-label={t('profile.settingsTitle')}
-                  className="flex-shrink-0 rounded-full"
+                  className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <Avatar
                     className="flex-shrink-0"
@@ -1327,11 +1198,11 @@ export default function Header() {
                         }
                       />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-gray-900 dark:text-white">
+                        <p className="truncate text-sm font-semibold text-foreground">
                           {currentUserData?.flnm || 'User'}
                         </p>
                         {currentUserData?.eml && (
-                          <p className="truncate text-xs text-gray-500 dark:text-gray-400">
+                          <p className="truncate text-xs text-muted-foreground">
                             {currentUserData.eml}
                           </p>
                         )}
@@ -1426,10 +1297,10 @@ export default function Header() {
         <Modal
           isOpen={isOpen}
           onOpenChange={onOpenChange}
-          backdrop="blur"
+          placement="auto"
+          scrollBehavior="inside"
           classNames={{
-            backdrop:
-              'z-50 bg-overlay/50 backdrop-opacity-disabled w-screen h-screen fixed inset-0 !backdrop-blur-0',
+            base: 'rounded-2xl',
             wrapper: '!overflow-x-visible'
           }}
         >
@@ -1440,12 +1311,12 @@ export default function Header() {
                   <Avatar
                     src={currentUserData?.prfl_PHTG}
                     className="h-24 w-24"
-                    alt="User Image"
+                    alt={t('ui.acct.photo')}
                   />
-                  <h3 className="mt-4 text-[16px] font-normal text-[#000000] dark:text-white">
+                  <h3 className="mt-4 text-base font-semibold text-foreground">
                     {currentUserData?.flnm}
                   </h3>
-                  <p className="text-[14px] font-normal text-[#666666]">
+                  <p className="text-sm font-normal text-muted-foreground">
                     {currentUserData?.jbcl_NM}
                   </p>
                 </ModalHeader>
@@ -1453,77 +1324,73 @@ export default function Header() {
                   <Divider className="my-2" />
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
-                      <span className="text-[14px] font-normal text-[#666666]">
-                        Department
+                      <span className="text-sm text-muted-foreground">
+                        {t('ui.acct.department')}
                       </span>
-                      <span className="text-[14px] font-normal text-[#000000] dark:text-white">
+                      <span className="break-words text-right text-sm font-medium text-foreground">
                         {currentUserData?.dvsn_NM}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-[14px] font-normal text-[#666666]">
-                        Email Address
+                      <span className="text-sm text-muted-foreground">
+                        {t('ui.acct.email')}
                       </span>
-                      <span className="text-[14px] font-normal text-[#000000] dark:text-white">
+                      <span className="break-words text-right text-sm font-medium text-foreground">
                         {currentUserData?.eml}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-[14px] font-normal text-[#666666]">
-                        Phone Number
+                      <span className="text-sm text-muted-foreground">
+                        {t('ui.acct.phone')}
                       </span>
-                      <span className="text-[14px] font-normal text-[#000000] dark:text-white">
+                      <span className="break-words text-right text-sm font-medium text-foreground">
                         {currentUserData?.clph_NO}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-[14px] font-normal text-[#666666]">
-                        Manager 1
+                      <span className="text-sm text-muted-foreground">
+                        {t('ui.acct.manager1')}
                       </span>
-                      <span className="text-[14px] font-normal text-[#000000] dark:text-white">
+                      <span className="break-words text-right text-sm font-medium text-foreground">
                         {managers[0]?.managerName || '-'}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-[14px] font-normal text-[#666666]">
-                        Manager 2
+                      <span className="text-sm text-muted-foreground">
+                        {t('ui.acct.manager2')}
                       </span>
-                      <span className="text-[14px] font-normal text-[#000000] dark:text-white">
+                      <span className="break-words text-right text-sm font-medium text-foreground">
                         {managers[1]?.managerName || '-'}
                       </span>
                     </div>
                     {/* Browser web push; the mobile app cannot receive it, so the row is hidden there */}
                     {!inApp && (
                       <div className="flex items-center justify-between">
-                        <span className="text-[14px] font-normal text-[#666666]">
-                          Push Notifications
+                        <span className="text-sm text-muted-foreground">
+                          {t('ui.acct.push')}
                         </span>
                         <div className="flex items-center gap-2">
                           {!isSupported ? (
-                            <span className="text-[12px] text-[#999999] dark:text-gray-400">
-                              Not supported
+                            <span className="text-xs text-muted-foreground">
+                              {t('ui.acct.pushUnsupported')}
                             </span>
                           ) : (
                             <Switch
                               color="success"
+                              aria-label={t('ui.acct.push')}
                               checked={isSubscribed}
                               onCheckedChange={async (checked) => {
                                 try {
                                   if (checked) {
                                     await subscribe();
-                                    toast.success(
-                                      'Web push subscription registered successfully.'
-                                    );
+                                    toast.success(t('ui.acct.pushOn'));
                                   } else {
                                     await unsubscribe();
-                                    toast.success(
-                                      'Web push subscription unregistered successfully.'
-                                    );
+                                    toast.success(t('ui.acct.pushOff'));
                                   }
                                 } catch (error: any) {
                                   toast.error(
-                                    error?.message ||
-                                      'Failed to update push notifications'
+                                    error?.message || t('ui.acct.pushFailed')
                                   );
                                 }
                               }}
@@ -1536,25 +1403,28 @@ export default function Header() {
 
                     <div className="space-y-2">
                       <Divider className="my-2" />
-                      <span className="text-[14px] font-normal text-[#000000] dark:text-white">
-                        Set New Password
-                      </span>
+                      <label
+                        htmlFor="acct-new-password"
+                        className="text-sm font-semibold text-foreground"
+                      >
+                        {t('ui.acct.setNewPassword')}
+                      </label>
                       <div className="flex gap-2">
                         <div className="relative mt-2 w-full">
                           <div className="relative">
                             <Input
+                              id="acct-new-password"
                               size="md"
+                              variant="bordered"
                               type={isPasswordVisible ? 'password' : 'text'}
                               fullWidth
                               required
-                              classNames={{
-                                inputWrapper: `!bg-danger-0 data-[hover=true]:!bg-danger-0 group-data-[focus=true]:!bg-danger-0 rounded-lg border dark:bg-background dark:border
-                                  `,
-                                input: '!text-black dark:!text-white'
-                              }}
+                              classNames={{ input: 'pr-8' }}
                               value={password}
                               placeholder={
-                                password || isPasswordFocused ? '' : 'Password'
+                                password || isPasswordFocused
+                                  ? ''
+                                  : t('ui.acct.newPassword')
                               }
                               onFocus={() => setIsPasswordFocused(true)}
                               onBlur={() => {
@@ -1565,40 +1435,55 @@ export default function Header() {
                               }}
                               onChange={handlePasswordChange}
                               isInvalid={!!passwordError}
+                              aria-describedby={
+                                passwordError
+                                  ? 'acct-password-error'
+                                  : undefined
+                              }
                             />
-                            <div
-                              className="absolute inset-y-0 right-0 flex cursor-pointer items-center pr-3"
+                            {/* the field is masked while isPasswordVisible is true (old naming) */}
+                            <button
+                              type="button"
+                              aria-label={
+                                isPasswordVisible
+                                  ? t('common.showPassword')
+                                  : t('common.hidePassword')
+                              }
+                              className="absolute inset-y-0 right-0 z-10 flex w-10 items-center justify-center rounded-r-lg text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                               onClick={togglePasswordVisibility}
                             >
                               {!isPasswordVisible ? (
-                                <EyeOff className="h-5 w-5 text-gray-500" />
+                                <EyeOff className="h-5 w-5" aria-hidden />
                               ) : (
-                                <Eye className="h-5 w-5 text-gray-500" />
+                                <Eye className="h-5 w-5" aria-hidden />
                               )}
-                            </div>
+                            </button>
                           </div>
                         </div>
                         <Button
                           size="md"
                           color="primary"
-                          className={`mt-2 h-10 rounded-lg transition-colors duration-300 
-                          ${
-                            isButtonSendCodeDisable
-                              ? 'cursor-not-allowed bg-gray-300 text-gray-500 dark:border dark:bg-background'
-                              : 'bg-blue-500 text-white hover:bg-blue-600'
-                          }`}
+                          className={cn(
+                            'mt-2 h-10 shrink-0 rounded-lg',
+                            isButtonSendCodeDisable &&
+                              'cursor-not-allowed bg-gray-200 text-gray-600 dark:bg-white/10 dark:text-gray-300'
+                          )}
                           disabled={isButtonSendCodeDisable}
                           onClick={sendOtp}
                         >
                           {loadingBtn ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
+                            <Spinner size="sm" className="text-current" />
                           ) : (
-                            'Verify'
+                            t('ui.acct.verify')
                           )}
                         </Button>
                       </div>
                       {
-                        <p className="text-[12px] text-[#f31260]" role="alert">
+                        <p
+                          id="acct-password-error"
+                          className="text-xs font-medium text-danger-text"
+                          role="alert"
+                        >
                           {passwordError}
                         </p>
                       }
@@ -1615,20 +1500,20 @@ export default function Header() {
                             onChange={(e) =>
                               handleRemoveAccountConfirmation(e.target.checked)
                             }
-                            className="h-4 w-4 rounded border-gray-300 text-red-500 focus:ring-2 focus:ring-red-500"
+                            className="h-5 w-5 shrink-0 cursor-pointer rounded border-input accent-red-600"
                           />
                           <label
                             htmlFor="removeAccountConfirm"
-                            className="cursor-pointer text-sm font-medium text-[#000000] dark:text-white"
+                            className="cursor-pointer py-1 text-sm font-medium text-foreground"
                           >
-                            I confirm to delete my account
+                            {t('ui.acct.confirmDelete')}
                           </label>
                         </div>
                         <div className="flex justify-center">
                           <Button
                             size="md"
                             color="danger"
-                            className="h-[40px] w-full rounded-lg bg-black text-white hover:bg-gray-800 disabled:bg-gray-300 disabled:text-gray-500 dark:border dark:bg-background"
+                            className="h-10 w-full rounded-lg disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-600 dark:disabled:bg-white/10 dark:disabled:text-gray-300"
                             onClick={sendRemoveAccountOtp}
                             disabled={
                               isRemoveAccountLoading ||
@@ -1636,9 +1521,9 @@ export default function Header() {
                             }
                           >
                             {isRemoveAccountLoading ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
+                              <Spinner size="sm" className="text-current" />
                             ) : (
-                              'Delete Account'
+                              t('ui.acct.deleteAccount')
                             )}
                           </Button>
                         </div>
@@ -1650,149 +1535,26 @@ export default function Header() {
             )}
           </ModalContent>
         </Modal>
-        <Modal
-          backdrop="blur"
-          size="2xl"
+        <AccountOtpDialog
           isOpen={otpPopUp}
           onOpenChange={setOtpPopUp}
-          hideCloseButton
-          className="w-[450px]"
-        >
-          <ModalContent>
-            {(onClose) => (
-              <>
-                <ModalBody>
-                  <div className="flex flex-col items-center justify-center gap-4 p-4">
-                    <AppLogo size={56} />
-                    <p className="text-black dark:text-white">{`One-Time Password`}</p>
-                    <HStack>
-                      <PinInput key={pinInputKey}>
-                        {pinValues.map((value, index) => (
-                          <PinInputField
-                            key={index}
-                            value={value}
-                            onChange={(e: any) =>
-                              handlePinChange(index, e.target.value)
-                            }
-                            onPaste={handlePinPaste}
-                            style={{
-                              width: '40px',
-                              height: '40px',
-                              textAlign: 'center',
-                              fontSize: '20px',
-                              margin: '5px',
-                              borderRadius: '5px',
-                              border: '1px solid #ccc'
-                            }}
-                          />
-                        ))}
-                      </PinInput>
-                    </HStack>
-                    <p className="flex items-center justify-center text-[14px] text-black dark:text-white">
-                      Have not received it yet?
-                      {attempt <= 0 ? (
-                        <div
-                          className="ml-2 cursor-pointer text-primary underline"
-                          onClick={resendOtp}
-                        >
-                          Resend Code
-                        </div>
-                      ) : (
-                        <span
-                          onClick={resendOtp}
-                          className="ml-2 cursor-pointer text-primary underline"
-                        >
-                          {mloading ? (
-                            <div className="flex items-center gap-2">
-                              <div className="custom-loader"></div>
-                              <div>Loading...</div>
-                            </div>
-                          ) : (
-                            'Resend Code'
-                          )}
-                        </span>
-                      )}
-                    </p>
-                  </div>
-                </ModalBody>
-              </>
-            )}
-          </ModalContent>
-        </Modal>
+          title={t('ui.acct.otpTitle')}
+          code={pinValues.join('')}
+          onCodeChange={handleOtpCode}
+          onResend={resendOtp}
+          resending={mloading && attempt > 0}
+        />
 
         {/* Remove Account OTP Modal */}
-        <Modal
-          backdrop="blur"
-          size="2xl"
+        <AccountOtpDialog
           isOpen={removeAccountOtpPopUp}
           onOpenChange={setRemoveAccountOtpPopUp}
-          hideCloseButton
-          className="w-[450px]"
-        >
-          <ModalContent>
-            {(onClose) => (
-              <>
-                <ModalBody>
-                  <div className="flex flex-col items-center justify-center gap-4 p-4">
-                    <AppLogo size={56} />
-                    <p className="text-black dark:text-white">{`Remove Account - One-Time Password`}</p>
-                    <HStack>
-                      <PinInput key={pinInputKey}>
-                        {removeAccountPinValues.map((value, index) => (
-                          <PinInputField
-                            key={index}
-                            value={value}
-                            onChange={(e: any) =>
-                              handleRemoveAccountPinChange(
-                                index,
-                                e.target.value
-                              )
-                            }
-                            onPaste={handleRemoveAccountPinPaste}
-                            style={{
-                              width: '40px',
-                              height: '40px',
-                              textAlign: 'center',
-                              fontSize: '20px',
-                              margin: '5px',
-                              borderRadius: '5px',
-                              border: '1px solid #ccc'
-                            }}
-                          />
-                        ))}
-                      </PinInput>
-                    </HStack>
-                    <p className="flex items-center justify-center text-[14px] text-black dark:text-white">
-                      Have not received it yet?
-                      {attempt <= 0 ? (
-                        <div
-                          className="ml-2 cursor-pointer text-primary underline"
-                          onClick={resendRemoveAccountOtp}
-                        >
-                          Resend Code
-                        </div>
-                      ) : (
-                        <span
-                          onClick={resendRemoveAccountOtp}
-                          className="ml-2 cursor-pointer text-primary underline"
-                        >
-                          {mloading ? (
-                            <div className="flex items-center gap-2">
-                              <div className="custom-loader"></div>
-                              <div>Loading...</div>
-                            </div>
-                          ) : (
-                            'Resend Code'
-                          )}
-                        </span>
-                      )}
-                    </p>
-                  </div>
-                </ModalBody>
-              </>
-            )}
-          </ModalContent>
-        </Modal>
+          title={t('ui.acct.removeOtpTitle')}
+          code={removeAccountPinValues.join('')}
+          onCodeChange={handleRemoveAccountOtpCode}
+          onResend={resendRemoveAccountOtp}
+          resending={mloading && attempt > 0}
+        />
 
         <MobileAppDialog open={mobileAppOpen} onOpenChange={setMobileAppOpen} />
       </>

@@ -12,13 +12,11 @@ import { useSidebar } from '@/hooks/useSidebar';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import {
   APPROVAL_EVENT,
-  setUmsPendingRefreshCallback,
-  setLeavePendingRefreshCallback,
-  setOvertimePendingRefreshCallback
+  setUmsPendingRefreshCallback
 } from '@/lib/deviceRefresh';
 import {
-  BadgeRanges,
   getMyBadgeCounts,
+  getMyRequestCounts,
   invalidateBadgeCounts
 } from '@/lib/api/badges';
 import {
@@ -27,6 +25,7 @@ import {
   TooltipProvider,
   TooltipTrigger
 } from './ui/tooltip';
+import { CountBadge, UnreadDot } from './ui/badge';
 import {
   Element3,
   CalendarTick,
@@ -46,10 +45,6 @@ import {
   Book1,
   UserEdit
 } from 'iconsax-react';
-import {
-  formatDateValueToYYYYMMDD,
-  isValidDateRangeForApiCall
-} from '@/lib/dateRangeUtils';
 
 interface DashboardNavProps {
   items: any[];
@@ -68,9 +63,8 @@ export function DashboardNav({
   const [pendingUmsCount, setPendingUmsCount] = useState(0);
   const [pendingProfileCount, setPendingProfileCount] = useState(0);
   const [pendingSignupCount, setPendingSignupCount] = useState(0);
-  const [pendingLeaveCount, setPendingLeaveCount] = useState(0);
-  const [pendingOvertimeCount, setPendingOvertimeCount] = useState(0);
-  const [pendingFormsCount, setPendingFormsCount] = useState(0);
+  // leave, overtime, attendance corrections and HR forms waiting for my decision
+  const [pendingRequestCount, setPendingRequestCount] = useState(0);
   const [boardUnread, setBoardUnread] = useState(0);
   const [boardToConfirm, setBoardToConfirm] = useState(0);
   const { t } = useI18n();
@@ -81,69 +75,40 @@ export function DashboardNav({
     return text === key ? item.title : text;
   };
 
-  // Every badge from one GET /v1/me/badge-counts (the first one of a page load comes with
-  // /v1/me/bootstrap). The server leaves out (null) the numbers this user may not see: sign-ups,
-  // locked accounts and profile changes for HR admins, leave / overtime for approvers.
+  // Requests waiting for my decision from GET /v1/approvals/counts; the rest from one GET /v1/me/badge-counts
+  // (the first one of a page load comes with /v1/me/bootstrap). The server leaves out (null) the numbers this
+  // user may not see: sign-ups, locked accounts and profile changes for HR admins.
   useEffect(() => {
     let alive = true;
-    const load = async (ranges: Partial<BadgeRanges> = {}) => {
-      try {
-        const c = await getMyBadgeCounts(ranges);
-        if (!alive) return;
-        setPendingProfileCount(Number(c?.pendingProfileChanges) || 0);
-        setPendingSignupCount(Number(c?.pendingSignups) || 0);
-        // Employee Management: locked accounts (sign-ups are counted on Approvals)
-        setPendingUmsCount(Number(c?.lockedAccounts) || 0);
-        setPendingLeaveCount(Number(c?.pendingLeave) || 0);
-        setPendingOvertimeCount(Number(c?.pendingOvertime) || 0);
-        setPendingFormsCount(Number(c?.pendingForms) || 0);
-        setBoardUnread(Number(c?.boardUnread) || 0);
-        setBoardToConfirm(Number(c?.boardToConfirm) || 0);
-      } catch {
-        if (!alive) return;
-        setPendingProfileCount(0);
-        setPendingSignupCount(0);
-        setPendingUmsCount(0);
-        setPendingLeaveCount(0);
-        setPendingOvertimeCount(0);
-        setPendingFormsCount(0);
-        setBoardUnread(0);
-        setBoardToConfirm(0);
-      }
+    const load = async () => {
+      const [c, r] = await Promise.all([
+        getMyBadgeCounts().catch(() => null),
+        getMyRequestCounts().catch(() => null)
+      ]);
+      if (!alive) return;
+      setPendingProfileCount(Number(c?.pendingProfileChanges) || 0);
+      setPendingSignupCount(Number(c?.pendingSignups) || 0);
+      // Employee Management: locked accounts (sign-ups are counted on Approvals)
+      setPendingUmsCount(Number(c?.lockedAccounts) || 0);
+      setBoardUnread(Number(c?.boardUnread) || 0);
+      setBoardToConfirm(Number(c?.boardToConfirm) || 0);
+      setPendingRequestCount(Number(r?.open) || 0);
     };
-    // a list page may ask for its own date range (refreshLeavePendingCount(range))
-    const rangeOf = (
-      dateRange: { start: any; end: any } | undefined,
-      kind: 'leave' | 'overtime'
-    ): Partial<BadgeRanges> =>
-      dateRange && isValidDateRangeForApiCall(dateRange)
-        ? {
-            [`${kind}StartDate`]: formatDateValueToYYYYMMDD(dateRange.start),
-            [`${kind}EndDate`]: formatDateValueToYYYYMMDD(dateRange.end)
-          }
-        : {};
-    const refresh = (ranges: Partial<BadgeRanges> = {}) => {
+    const refresh = () => {
       invalidateBadgeCounts();
-      return load(ranges);
+      return load();
     };
     load();
-    const onHrChange = () => refresh();
     // pages that change HR work (e.g. profile changes) ask for fresh numbers
-    window.addEventListener('cohr:hr-badges', onHrChange);
-    // a leave or overtime request was handled (also fired by refreshLeave/OvertimePendingCount)
-    window.addEventListener(APPROVAL_EVENT, onHrChange);
-    setUmsPendingRefreshCallback(onHrChange);
-    setLeavePendingRefreshCallback((range) => refresh(rangeOf(range, 'leave')));
-    setOvertimePendingRefreshCallback((range) =>
-      refresh(rangeOf(range, 'overtime'))
-    );
+    window.addEventListener('cohr:hr-badges', refresh);
+    // a request was decided, cancelled or deleted
+    window.addEventListener(APPROVAL_EVENT, refresh);
+    setUmsPendingRefreshCallback(refresh);
     return () => {
       alive = false;
-      window.removeEventListener('cohr:hr-badges', onHrChange);
-      window.removeEventListener(APPROVAL_EVENT, onHrChange);
+      window.removeEventListener('cohr:hr-badges', refresh);
+      window.removeEventListener(APPROVAL_EVENT, refresh);
       setUmsPendingRefreshCallback(() => {});
-      setLeavePendingRefreshCallback(() => {});
-      setOvertimePendingRefreshCallback(() => {});
     };
   }, []);
 
@@ -161,18 +126,9 @@ export function DashboardNav({
 
   // Waiting work shown next to a menu: a number, or a dot when only "something waits" is known.
   const badgeOf = (label: string): { count?: number; dot?: boolean } | null => {
-    if (label === 'leavems' && pendingLeaveCount > 0)
-      return { count: pendingLeaveCount };
-    if (label === 'otms' && pendingOvertimeCount > 0)
-      return { count: pendingOvertimeCount };
     if (label === 'approvals') {
       // everything waiting for a decision, sign-ups included (HR)
-      const n =
-        pendingLeaveCount +
-        pendingOvertimeCount +
-        pendingFormsCount +
-        pendingProfileCount +
-        pendingSignupCount;
+      const n = pendingRequestCount + pendingProfileCount + pendingSignupCount;
       return n > 0 ? { count: n } : null;
     }
     // sign-up requests and locked accounts are handled on Employee Management → Accounts
@@ -188,25 +144,29 @@ export function DashboardNav({
   };
 
   // Every kind of request to decide is one Approvals page (a tab per kind): one menu item
-  const reviewMenus = APPROVAL_KINDS.filter((k) =>
+  // (requests: whoever has the leave or the overtime approval menu)
+  const reviewMenus = APPROVAL_KINDS.flatMap((k) =>
     k.menu === 'employees'
-      ? false // sign-ups are a tab there, but Employee Management keeps its own menu item
-      : items.some((i) => i.label === k.menu && i.href)
-  ).map((k) => k.menu);
+      ? [] // sign-ups are a tab there, but Employee Management keeps its own menu item
+      : [k.menu, ...(k.alsoMenus ?? [])]
+  ).filter((m) => items.some((i) => i.label === m && i.href));
   const approvalsItem = reviewMenus.length
     ? {
         label: 'approvals',
         title: 'Approvals',
-        href: APPROVAL_KINDS.find((k) => k.menu === reviewMenus[0])!.path
+        href: APPROVAL_KINDS.find(
+          (k) =>
+            k.menu === reviewMenus[0] || k.alsoMenus?.includes(reviewMenus[0])
+        )!.path
       }
     : null;
-  // My leave, my overtime and my request forms are one page with a tab each: one menu item
+  // Everything I send (leave, overtime, HR forms) is one Request page: one menu item
   const myRequestsItem = {
     label: 'myRequests',
     title: 'My requests',
     href: '/requests'
   };
-  const MY_REQUEST_PATHS = ['/requests', '/summary/leave', '/summary/overtime'];
+  const MY_REQUEST_PATHS = ['/requests'];
   const mergedIntoApprovals = (label: string) =>
     !!approvalsItem && reviewMenus.includes(label);
   const sections = NAV_SECTIONS.map((section) => ({
@@ -223,23 +183,20 @@ export function DashboardNav({
       )
       .filter(Boolean) as any[]
   }))
-    .filter((section) => section.items.length > 0)
-    // A platform admin's main job is the companies: their Platform section comes first
-    .sort(
-      (a, b) => Number(b.key === 'platform') - Number(a.key === 'platform')
-    );
+    // Platform comes first (NAV_SECTIONS order): a platform admin's main job is the companies
+    .filter((section) => section.items.length > 0);
 
   return (
-    <nav className="grid items-start" aria-label="Main">
+    <nav className="grid items-start" aria-label={t('nav.main')}>
       <TooltipProvider delayDuration={0}>
         {sections.map((section, sIndex) => (
           <div key={section.key} className={sIndex === 0 ? '' : 'mt-5'}>
             {showText ? (
-              <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+              <p className="mb-1.5 px-3 text-xs font-semibold text-muted-foreground [&:lang(en)]:uppercase [&:lang(en)]:tracking-wide">
                 {t(`nav.sec_${section.key}`)}
               </p>
             ) : (
-              sIndex > 0 && <hr className="mx-3 mb-3 border-gray-200" />
+              sIndex > 0 && <hr className="mx-3 mb-3 border-border" />
             )}
             <div className="space-y-0.5">
               {section.items.map((item) => {
@@ -251,17 +208,25 @@ export function DashboardNav({
                     : isPathActive(item.href);
                 const Icon = NAV_ICONS[item.label] || Note;
                 const badge = badgeOf(item.label);
+                const title = navTitle(item);
+                // One accessible name that says the count once: "Approvals, 1 waiting"
+                const a11yName = badge?.count
+                  ? t('nav.itemWaiting', { title, n: badge.count })
+                  : badge?.dot
+                  ? t('nav.itemUnread', { title })
+                  : undefined;
                 return (
                   <Tooltip key={item.label}>
                     <TooltipTrigger asChild>
                       <Link
                         href={item.disabled ? '/' : item.href}
                         aria-current={active ? 'page' : undefined}
+                        aria-label={a11yName}
                         className={cn(
-                          'group relative flex h-10 items-center gap-3 rounded-lg px-3 text-[13px] transition-colors',
+                          'group relative flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
                           active
-                            ? 'bg-indigo-50 font-semibold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300'
-                            : 'font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-white/5',
+                            ? 'bg-primary-soft font-semibold text-primary-text'
+                            : 'font-medium text-secondary-fg hover:bg-gray-100 hover:text-foreground dark:hover:bg-white/5',
                           !showText && 'justify-center px-0',
                           item.disabled && 'cursor-not-allowed opacity-60'
                         )}
@@ -270,32 +235,38 @@ export function DashboardNav({
                         }}
                       >
                         {active && (
-                          <span className="absolute left-0 top-2 h-6 w-[3px] rounded-r-full bg-indigo-600" />
+                          <span
+                            aria-hidden
+                            className="absolute left-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-r-full bg-primary"
+                          />
                         )}
                         <span className="relative flex shrink-0">
                           <Icon
                             size={20}
                             variant={active ? 'Bold' : 'Linear'}
-                            color={active ? '#4F46E5' : 'currentColor'}
+                            color="currentColor"
                           />
                           {!showText && badge && (
-                            <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-red-500 ring-2 ring-background" />
+                            <span
+                              aria-hidden
+                              className={cn(
+                                'absolute -right-1 -top-1 h-2 w-2 rounded-full ring-2 ring-background',
+                                badge.count ? 'bg-destructive' : 'bg-primary'
+                              )}
+                            />
                           )}
                         </span>
                         {showText && (
                           <>
-                            <span className="truncate">{navTitle(item)}</span>
+                            <span className="line-clamp-2 min-w-0 flex-1 leading-snug">
+                              {title}
+                            </span>
                             {badge && !badge.count && badge.dot && (
-                              <span
-                                className="ml-auto h-2 w-2 shrink-0 rounded-full bg-indigo-500"
-                                aria-hidden
-                              />
+                              <UnreadDot className="ml-auto" />
                             )}
                             {badge && !!badge.count && (
-                              <span className="ml-auto inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-red-500 px-1.5 text-[11px] font-semibold text-white">
-                                {badge.count && badge.count > 99
-                                  ? '99+'
-                                  : badge.count}
+                              <span aria-hidden className="ml-auto flex">
+                                <CountBadge count={badge.count} />
                               </span>
                             )}
                           </>
@@ -308,7 +279,7 @@ export function DashboardNav({
                       sideOffset={8}
                       className={showText ? 'hidden' : 'inline-block'}
                     >
-                      {navTitle(item)}
+                      {title}
                       {badge?.count ? ` (${badge.count})` : ''}
                     </TooltipContent>
                   </Tooltip>
@@ -323,11 +294,14 @@ export function DashboardNav({
 }
 
 /**
- * Sidebar sections, in the order a user meets them: their own work, what they approve, the
- * people they manage, the company's setup, and the platform. A section shows only when the
- * user's role gives them at least one of its menus.
+ * Sidebar sections, in this order: Platform (platform admins only), My workspace (my own work),
+ * Requests & review (what I decide and my team's attendance), People (employee records) and
+ * Administration (one Settings page). A section shows only when the user's role gives them at
+ * least one of its menus. Labels and order only: which menus a user gets is decided elsewhere
+ * (sidebar.tsx, useNavAccess) and is unchanged.
  */
 const NAV_SECTIONS: { key: string; labels: string[] }[] = [
+  { key: 'platform', labels: ['companies'] },
   {
     key: 'workspace',
     labels: [
@@ -336,17 +310,16 @@ const NAV_SECTIONS: { key: string; labels: string[] }[] = [
       'board',
       'attendance',
       'checkin',
-      // leave, overtime and request forms (Leave | Overtime | Forms tabs)
+      // My requests: leave, overtime and HR forms in one list
       'myRequests',
       'organization'
     ]
   },
-  // requests waiting for a decision
-  { key: 'approvals', labels: ['leavems', 'otms', 'profilechanges', 'attms'] },
+  // requests waiting for a decision (merged into one Approvals item) and team attendance
+  { key: 'review', labels: ['leavems', 'otms', 'profilechanges', 'attms'] },
   { key: 'people', labels: ['employees'] },
   // one Settings page: company profile, sign-in, roles, and leave / overtime / attendance operations
-  { key: 'company', labels: ['snp'] },
-  { key: 'platform', labels: ['companies'] }
+  { key: 'admin', labels: ['snp'] }
 ];
 
 const NAV_ICONS: Record<string, any> = {

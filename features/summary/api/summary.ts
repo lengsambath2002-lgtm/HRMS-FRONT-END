@@ -35,7 +35,7 @@ export type HomeData = {
   checkinToday: any;
   /** active announcements (HR admins who are not managers: all of them) */
   announcements: any[] | null;
-  /** payload of GET /leave/get/all/leave/team/calendar */
+  /** today's team leave (the old team-calendar shape: user, startDate, endDate, leaveTypeName, shifts) */
   teamLeave: any[] | null;
 };
 

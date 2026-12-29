@@ -1,0 +1,35 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "attendance-init": {
+      "schedule": "5 0 * * *",
+      "timezone": "Asia/Phnom_Penh",
+      "path": "/api/cron/attendance-init",
+      "requestMethod": "GET"
+    },
+    "attendance-reminders": {
+      "schedule": "*/15 * * * *",
+      "timezone": "Asia/Phnom_Penh",
+      "path": "/api/cron/attendance-reminders",
+      "requestMethod": "GET"
+    },
+    "apply-assignments": {
+      "schedule": "5 0 * * *",
+      "timezone": "Asia/Phnom_Penh",
+      "path": "/api/cron/apply-assignments",
+      "requestMethod": "GET"
+    },
+    "purge-otps": {
+      "schedule": "30 3 * * *",
+      "timezone": "Asia/Phnom_Penh",
+      "path": "/api/cron/purge-otps",
+      "requestMethod": "GET"
+    },
+    "company-retention": {
+      "schedule": "15 4 * * *",
+      "timezone": "Asia/Phnom_Penh",
+      "path": "/api/cron/company-retention",
+      "requestMethod": "GET"
+    }
+  }
+}

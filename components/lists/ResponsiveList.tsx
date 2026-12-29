@@ -8,6 +8,11 @@
  *
  * A list that failed to load passes `error` (and `onRetry`): it shows the error with a Retry button
  * instead of the empty-state text, so a failure never looks like "nothing here".
+ *
+ * Look (docs/UI_REVIEW.md §3.5): desktop table with a gray-50 header (uppercase only in English),
+ * 52px rows, selected rows bg-primary-soft, sticky header; phone cards are Cards with the title,
+ * the status on the right, a label/value list and 40px action buttons.
+ * Optional `emptyHint`, `emptyIcon`, `emptyAction` turn the empty text into a full EmptyState.
  */
 import React, { useState } from 'react';
 import {
@@ -19,6 +24,10 @@ import {
 import { More } from 'iconsax-react';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { ListSkeleton } from '@/components/ui/skeletons';
+import { ErrorState } from '@/components/ui/error-state';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
 export type Column<T> = {
   key: string;
@@ -29,6 +38,8 @@ export type Column<T> = {
   className?: string;
   /** desktop table: only from this width up (still on phone cards and in the detail) */
   wideOnly?: boolean;
+  /** only on phone cards (e.g. a richer card body); never a table column */
+  phoneOnly?: boolean;
 };
 
 export type RowAction<T> = {
@@ -43,6 +54,8 @@ export type RowAction<T> = {
    * other action (View included) goes under the row's "⋯" menu, so the column lines up.
    */
   inline?: 'solid' | 'outline';
+  /** shown but not pressable for this row (e.g. while a decision on it is running) */
+  disabled?: (row: T) => boolean;
 };
 
 export default function ResponsiveList<T>({
@@ -57,7 +70,11 @@ export default function ResponsiveList<T>({
   openLabel,
   actions = [],
   pageSize = 20,
-  selection
+  selection,
+  emptyHint,
+  emptyIcon,
+  emptyAction,
+  onRowKey
 }: {
   rows: T[];
   columns: Column<T>[];
@@ -65,6 +82,12 @@ export default function ResponsiveList<T>({
   loading?: boolean;
   /** text shown when there are no rows */
   empty: string;
+  /** second line under the empty text */
+  emptyHint?: React.ReactNode;
+  /** decorative icon above the empty text */
+  emptyIcon?: React.ReactNode;
+  /** call to action in the empty state (e.g. "New request") */
+  emptyAction?: React.ReactNode;
   /** the list could not be loaded: this message is shown instead of `empty` */
   error?: string | null;
   /** shows a Retry button with the error */
@@ -82,6 +105,11 @@ export default function ResponsiveList<T>({
     /** accessible name of a row's checkbox */
     label: (row: T) => string;
   };
+  /**
+   * Keyboard work on the desktop table: rows become focusable, ↑/↓ (or k/j) move between them,
+   * Enter opens one, and any other key is handed to this function (e.g. A approves).
+   */
+  onRowKey?: (key: string, row: T) => void;
 }) {
   const { t } = useI18n();
   const [shown, setShown] = useState(pageSize);
@@ -111,9 +139,32 @@ export default function ResponsiveList<T>({
     const inline = own.slice(0, INLINE_ACTIONS - 1);
     return { inline, more: [...view, ...own.slice(INLINE_ACTIONS - 1)] };
   };
+  const tableColumns = columns.filter((c) => !c.phoneOnly);
   const title = columns.find((c) => c.phone === 'title');
   const aside = columns.find((c) => c.phone === 'aside');
   const lines = columns.filter((c) => (c.phone ?? 'line') === 'line');
+  const rowKeyDown = (e: React.KeyboardEvent<HTMLTableRowElement>, r: T) => {
+    if (!onRowKey || e.target !== e.currentTarget) return; // keys typed in a control of the row
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const move = (dir: 1 | -1) => {
+      e.preventDefault();
+      const rows = Array.from(
+        e.currentTarget.parentElement?.querySelectorAll<HTMLElement>(
+          'tr[data-row]'
+        ) ?? []
+      );
+      const i = rows.indexOf(e.currentTarget);
+      rows[Math.min(rows.length - 1, Math.max(0, i + dir))]?.focus();
+    };
+    if (e.key === 'ArrowDown' || e.key === 'j') return move(1);
+    if (e.key === 'ArrowUp' || e.key === 'k') return move(-1);
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      onOpen?.(r);
+      return;
+    }
+    if (e.key.length === 1) onRowKey(e.key.toLowerCase(), r);
+  };
   const canSelect = (r: T) =>
     !!selection && (!selection.can || selection.can(r));
   const toggle = (r: T) => {
@@ -139,7 +190,7 @@ export default function ResponsiveList<T>({
       >
         <input
           type="checkbox"
-          className="h-5 w-5 cursor-pointer accent-indigo-600 md:h-4 md:w-4"
+          className="h-5 w-5 cursor-pointer accent-primary md:h-4 md:w-4"
           checked={!!selection?.selected.has(rowKey(r))}
           onChange={() => toggle(r)}
           aria-label={selection!.label(r)}
@@ -161,9 +212,12 @@ export default function ResponsiveList<T>({
 
   if (rows.length === 0) {
     return (
-      <div className="rounded-2xl border border-dashed border-gray-200 px-6 py-12 text-center text-sm text-gray-500 dark:border-gray-800">
-        {empty}
-      </div>
+      <EmptyState
+        title={empty}
+        hint={emptyHint}
+        icon={emptyIcon}
+        action={emptyAction}
+      />
     );
   }
 
@@ -176,11 +230,12 @@ export default function ResponsiveList<T>({
           return (
             <li
               key={rowKey(r)}
-              className={`rounded-xl border bg-white p-3 shadow-sm dark:bg-gray-900 ${
+              className={cn(
+                'rounded-2xl border bg-background p-4',
                 selection?.selected.has(rowKey(r))
-                  ? 'border-indigo-300 ring-1 ring-indigo-200 dark:border-indigo-500/50'
-                  : 'border-gray-100 dark:border-gray-800'
-              }`}
+                  ? 'border-primary/40 bg-primary-soft'
+                  : 'border-border'
+              )}
             >
               <div className="flex items-start gap-3">
                 {canSelect(r) && (
@@ -188,31 +243,46 @@ export default function ResponsiveList<T>({
                     <Check r={r} />
                   </span>
                 )}
-                <button
-                  type="button"
-                  disabled={!onOpen}
-                  onClick={() => onOpen?.(r)}
-                  className="block w-full text-left disabled:cursor-default"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 text-sm font-semibold text-gray-900 dark:text-white">
-                      {title?.cell(r)}
-                    </div>
-                    {aside && <div className="shrink-0">{aside.cell(r)}</div>}
-                  </div>
-                  {lines.length > 0 && (
-                    <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
-                      {lines.map((c) => (
-                        <React.Fragment key={c.key}>
-                          <dt className="text-gray-400">{c.header}</dt>
-                          <dd className="min-w-0 break-words text-gray-700 dark:text-gray-300">
-                            {c.cell(r)}
-                          </dd>
-                        </React.Fragment>
-                      ))}
-                    </dl>
-                  )}
-                </button>
+                {(() => {
+                  const body = (
+                    <>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 break-words text-sm font-semibold text-foreground">
+                          {title?.cell(r)}
+                        </div>
+                        {aside && (
+                          <div className="shrink-0">{aside.cell(r)}</div>
+                        )}
+                      </div>
+                      {lines.length > 0 && (
+                        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                          {lines.map((c) => (
+                            <React.Fragment key={c.key}>
+                              <dt className="text-xs text-muted-foreground">
+                                {c.header}
+                              </dt>
+                              <dd className="min-w-0 break-words text-sm text-secondary-fg">
+                                {c.cell(r)}
+                              </dd>
+                            </React.Fragment>
+                          ))}
+                        </dl>
+                      )}
+                    </>
+                  );
+                  // a card that opens nothing is a plain block, so controls in its cells are not nested in a button
+                  return onOpen ? (
+                    <button
+                      type="button"
+                      onClick={() => onOpen(r)}
+                      className="block w-full min-w-0 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {body}
+                    </button>
+                  ) : (
+                    <div className="block w-full min-w-0">{body}</div>
+                  );
+                })()}
               </div>
               {(() => {
                 const own = acts.filter((a) => a.onPress !== onOpen);
@@ -221,7 +291,15 @@ export default function ResponsiveList<T>({
                 const tucked = own.filter((a) => a.danger && !a.inline);
                 const shownActs = own.filter((a) => !tucked.includes(a));
                 return own.length > 0 ? (
-                  <div className="mt-2 flex flex-wrap items-center justify-end gap-2 border-t border-gray-50 pt-2 dark:border-gray-800">
+                  <div
+                    className={cn(
+                      'mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3',
+                      // one or two buttons share the full width
+                      shownActs.length <= 2 &&
+                        tucked.length === 0 &&
+                        '[&>*]:flex-1'
+                    )}
+                  >
                     {shownActs.map((a) => (
                       <ActionButton key={a.label} action={a} row={r} />
                     ))}
@@ -241,10 +319,10 @@ export default function ResponsiveList<T>({
       </ul>
 
       {/* larger screens: a table */}
-      <div className="hidden overflow-x-auto rounded-2xl border border-gray-100 bg-white dark:border-gray-800 dark:bg-gray-900 md:block">
+      <div className="hidden overflow-x-auto rounded-2xl border border-border bg-background md:block">
         <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="border-b border-gray-100 bg-gray-50/80 text-[11px] uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:bg-gray-800/40">
+          <thead className="sticky top-0 z-[1]">
+            <tr className="border-b border-border bg-gray-50 text-xs text-secondary-fg dark:bg-white/5 [&:lang(en)]:uppercase">
               {selection && (
                 <th
                   scope="col"
@@ -252,7 +330,7 @@ export default function ResponsiveList<T>({
                 >
                   <input
                     type="checkbox"
-                    className="h-4 w-4 cursor-pointer accent-indigo-600"
+                    className="h-4 w-4 cursor-pointer accent-primary"
                     checked={allOn}
                     disabled={selectable.length === 0}
                     onChange={toggleAll}
@@ -260,11 +338,11 @@ export default function ResponsiveList<T>({
                   />
                 </th>
               )}
-              {columns.map((c) => (
+              {tableColumns.map((c) => (
                 <th
                   key={c.key}
                   scope="col"
-                  className={`whitespace-nowrap px-2.5 py-3 font-semibold min-[1400px]:px-3 2xl:px-4 ${
+                  className={`px-3 py-3 font-medium min-[1400px]:px-4 ${
                     c.wideOnly ? 'hidden min-[1400px]:table-cell' : ''
                   }`}
                 >
@@ -272,10 +350,7 @@ export default function ResponsiveList<T>({
                 </th>
               ))}
               {allActions.length > 0 && (
-                <th
-                  scope="col"
-                  className="px-2.5 py-3 min-[1400px]:px-3 2xl:px-4"
-                >
+                <th scope="col" className="px-3 py-3 min-[1400px]:px-4">
                   <span className="sr-only">{t('list.actions')}</span>
                 </th>
               )}
@@ -286,21 +361,27 @@ export default function ResponsiveList<T>({
               <tr
                 key={rowKey(r)}
                 onClick={() => onOpen?.(r)}
-                className={`border-b border-gray-50 last:border-0 dark:border-gray-800 ${
-                  onOpen
-                    ? 'cursor-pointer hover:bg-indigo-50/40 dark:hover:bg-gray-800/50'
-                    : ''
-                }`}
+                data-row={onRowKey ? '' : undefined}
+                tabIndex={onRowKey ? 0 : undefined}
+                onKeyDown={onRowKey ? (e) => rowKeyDown(e, r) : undefined}
+                className={cn(
+                  'h-[52px] border-b border-border last:border-0',
+                  onRowKey &&
+                    'focus-visible:bg-primary-soft/60 outline-none focus-visible:shadow-[inset_3px_0_0_hsl(var(--primary))]',
+                  selection?.selected.has(rowKey(r)) && 'bg-primary-soft',
+                  onOpen &&
+                    'cursor-pointer hover:bg-gray-50 dark:hover:bg-white/5'
+                )}
               >
                 {selection && (
-                  <td className="w-10 px-2.5 py-3 align-top min-[1400px]:px-3 2xl:px-4">
+                  <td className="w-10 px-3 py-3 align-top min-[1400px]:px-4">
                     <Check r={r} />
                   </td>
                 )}
-                {columns.map((c) => (
+                {tableColumns.map((c) => (
                   <td
                     key={c.key}
-                    className={`px-2.5 py-3 align-top min-[1400px]:px-3 2xl:px-4 ${
+                    className={`px-3 py-3 align-top min-[1400px]:px-4 ${
                       c.className ?? ''
                     } ${c.wideOnly ? 'hidden min-[1400px]:table-cell' : ''}`}
                   >
@@ -308,7 +389,7 @@ export default function ResponsiveList<T>({
                   </td>
                 ))}
                 {allActions.length > 0 && (
-                  <td className="whitespace-nowrap px-3 py-3 text-right align-top 2xl:px-4">
+                  <td className="whitespace-nowrap px-3 py-2 text-right align-top min-[1400px]:px-4">
                     <div
                       className="inline-flex items-center gap-1.5"
                       onClick={(e) => e.stopPropagation()}
@@ -335,20 +416,22 @@ export default function ResponsiveList<T>({
 
       {rows.length > shown && (
         <div className="mt-3 text-center">
-          <button
-            type="button"
+          <Button
+            variant="secondary"
             onClick={() => setShown((s) => s + pageSize)}
-            className="rounded-full bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-200"
           >
             {t('list.showMore', { n: rows.length - shown })}
-          </button>
+          </Button>
         </div>
       )}
     </div>
   );
 }
 
-/** A list that could not be loaded: what went wrong and a Retry button. */
+/**
+ * A list that could not be loaded: what went wrong and a Retry button.
+ * Kept for existing imports; it is ErrorState (components/ui/error-state).
+ */
 export function ListError({
   message,
   onRetry
@@ -356,24 +439,7 @@ export function ListError({
   message: string;
   onRetry?: () => void;
 }) {
-  const { t } = useI18n();
-  return (
-    <div
-      role="alert"
-      className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-red-200 bg-red-50/40 px-6 py-10 text-center dark:border-red-500/30 dark:bg-red-500/5"
-    >
-      <p className="text-sm text-red-700 dark:text-red-300">{message}</p>
-      {onRetry && (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="rounded-xl border border-red-200 bg-white px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400 dark:border-red-500/40 dark:bg-gray-900 dark:text-red-300"
-        >
-          {t('list.retry')}
-        </button>
-      )}
-    </div>
-  );
+  return <ErrorState message={message} onRetry={onRetry} />;
 }
 
 /** Row actions shown as buttons on a desktop row; any more go in a "More" menu. */
@@ -394,14 +460,17 @@ function MoreActions<T>({
         <button
           type="button"
           aria-label={label}
-          className="rounded-lg px-1.5 py-1.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
+          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-secondary-fg hover:bg-gray-100 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/5 md:h-9 md:w-9"
         >
-          <More size="16" color="currentColor" />
+          <More size="18" color="currentColor" />
         </button>
       </DropdownTrigger>
       <DropdownMenu
         aria-label={label}
         onAction={(k) => actions[Number(k)]?.onPress(row)}
+        disabledKeys={actions
+          .map((a, i) => (a.disabled?.(row) ? String(i) : null))
+          .filter((k): k is string => k !== null)}
       >
         {actions.map((a, i) => (
           <DropdownItem
@@ -419,24 +488,25 @@ function MoreActions<T>({
 }
 
 function ActionButton<T>({ action, row }: { action: RowAction<T>; row: T }) {
+  // 44px on phones (main Approve / Reject controls), 36px on desktop rows
   return (
     <button
       type="button"
       onClick={() => action.onPress(row)}
+      disabled={action.disabled?.(row)}
       aria-label={action.ariaLabel?.(row)}
-      className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+      className={cn(
+        'inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 md:min-h-9 md:px-3',
         action.inline === 'solid'
-          ? 'bg-indigo-600 px-3 text-white hover:bg-indigo-700'
+          ? 'bg-primary text-primary-foreground hover:bg-primary-hover'
           : action.inline === 'outline'
-          ? `border px-3 ${
-              action.danger
-                ? 'border-red-200 text-red-600 hover:bg-red-50 dark:border-red-500/30 dark:hover:bg-red-500/10'
-                : 'border-gray-200 text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200'
-            }`
+          ? action.danger
+            ? 'border border-red-200 bg-background text-red-700 hover:bg-red-50 dark:border-red-500/40 dark:text-red-300 dark:hover:bg-red-500/10'
+            : 'border border-input bg-background text-foreground hover:bg-gray-50 dark:hover:bg-white/5'
           : action.danger
-          ? 'text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10'
-          : 'text-indigo-600 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-500/10'
-      }`}
+          ? 'text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-500/10'
+          : 'text-primary-text hover:bg-primary-soft'
+      )}
     >
       {action.label}
     </button>

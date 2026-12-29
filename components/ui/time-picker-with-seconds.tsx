@@ -1,5 +1,6 @@
 'use client';
 import React, { useState, useEffect } from 'react';
+import { useI18n } from '@/lib/i18n/LanguageProvider';
 
 interface TimePickerWithSecondsProps {
   value: string;
@@ -108,6 +109,7 @@ const TimePickerWithSeconds: React.FC<TimePickerWithSecondsProps> = ({
   onClose,
   placeholder = 'Select'
 }) => {
+  const { t } = useI18n();
   const [tempHour, setTempHour] = useState('00');
   const [tempMinute, setTempMinute] = useState('00');
   const [tempSecond, setTempSecond] = useState('00');
@@ -151,7 +153,7 @@ const TimePickerWithSeconds: React.FC<TimePickerWithSecondsProps> = ({
         {/* Hours Column */}
         <div className="flex-1 border-r border-gray-200 dark:bg-background">
           <div className="h-8 border-b border-gray-200 bg-gray-50 px-2 py-1 text-center text-xs font-medium text-gray-600 dark:bg-background dark:text-white">
-            Hour
+            {t('ui.hour')}
           </div>
           <div className="custom-scroll h-32 overflow-y-auto">
             {hourOptions.map((hour) => (
@@ -173,7 +175,7 @@ const TimePickerWithSeconds: React.FC<TimePickerWithSecondsProps> = ({
         {/* Minutes Column */}
         <div className="flex-1 border-r border-gray-200 dark:bg-background">
           <div className="h-8 border-b border-gray-200 bg-gray-50 px-2 py-1 text-center text-xs font-medium text-gray-600 dark:bg-background dark:text-white">
-            Min
+            {t('ui.minute')}
           </div>
           <div className="custom-scroll h-32 overflow-y-auto">
             {minuteSecondOptions.map((minute) => (
@@ -195,7 +197,7 @@ const TimePickerWithSeconds: React.FC<TimePickerWithSecondsProps> = ({
         {/* Seconds Column */}
         <div className="flex-1 dark:bg-background">
           <div className="h-8 border-b border-gray-200 bg-gray-50 px-2 py-1 text-center text-xs font-medium text-gray-600 dark:bg-background dark:text-white">
-            Sec
+            {t('ui.second')}
           </div>
           <div className="custom-scroll h-32 overflow-y-auto">
             {minuteSecondOptions.map((second) => (

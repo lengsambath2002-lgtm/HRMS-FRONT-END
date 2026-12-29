@@ -2,33 +2,20 @@
 
 import React, { useEffect, useState } from 'react';
 import {
-  Button,
-  Card,
-  CardBody,
   Input,
   Select,
   SelectItem,
-  Table,
-  TableHeader,
-  TableColumn,
-  TableBody,
-  TableRow,
-  TableCell,
-  Chip,
   Modal,
   ModalContent,
   ModalHeader,
   ModalBody,
-  ModalFooter,
-  Dropdown,
-  DropdownTrigger,
-  DropdownMenu,
-  DropdownItem
+  ModalFooter
 } from '@nextui-org/react';
+import { CalendarTick } from 'iconsax-react';
 import { Pagination } from '@/components/pagination/Pagination';
-import { Lightbulb, Save, Trash2 } from 'lucide-react';
-import { ListSkeleton } from '@/components/ui/skeletons';
-import Image from 'next/image';
+import ResponsiveList, { Column } from '@/components/lists/ResponsiveList';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import toast from 'react-hot-toast';
 import {
   getMonthWorkingDaysByYear,
@@ -38,25 +25,9 @@ import {
   setMonthWorkingDaysBatch
 } from '@/features/schedule/api/monthWorkingDays';
 import { showToast } from '@/features/leave/api/leaveManage';
-import { VerticalDotsIcon } from '@/components/tables/table/VerticalDotsIcon';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 
-const MONTH_NAMES = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December'
-];
-
-const no_data = require('@/public/no_data.svg').default;
+const MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
 const WORKING_DAYS_YEARS = ((): number[] => {
   const currentYear = new Date().getFullYear();
@@ -76,6 +47,10 @@ export interface MonthWorkingDaysViewProps {
   onAddModalOpenChange?: (open: boolean) => void;
 }
 
+/**
+ * Working days per month (payroll divisor). A list (table on desktop, cards on phones) with
+ * Edit / Delete per month, an Add/Edit dialog and a delete confirmation. All text is in setxMwd.*.
+ */
 export default function MonthWorkingDaysView({
   selectedYear: selectedYearProp,
   onYearChange,
@@ -130,7 +105,7 @@ export default function MonthWorkingDaysView({
       const data = Array.isArray(raw) ? raw : raw?.payload ?? raw?.data ?? [];
       setList(Array.isArray(data) ? data : []);
     } catch (e: any) {
-      showToast(e?.message || 'Failed to load working days');
+      showToast(e?.message || t('setxMwd.loadFailed'));
       setList([]);
     } finally {
       setLoading(false);
@@ -139,6 +114,7 @@ export default function MonthWorkingDaysView({
 
   useEffect(() => {
     fetchByYear(selectedYear);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedYear]);
 
   useEffect(() => {
@@ -185,11 +161,11 @@ export default function MonthWorkingDaysView({
 
   const handleSaveAddEdit = async () => {
     if (modalWorkingDays < 1 || modalWorkingDays > 31) {
-      showToast('Working days must be between 1 and 31');
+      showToast(t('setxMwd.rangeError'));
       return;
     }
     if (!editingRecord && !modalMonths.length) {
-      toast.error('Please select at least one month');
+      toast.error(t('setxMwd.pickMonth'));
       return;
     }
     setSaving(true);
@@ -201,7 +177,7 @@ export default function MonthWorkingDaysView({
           editingRecord.month,
           modalWorkingDays
         );
-        toast.success('Configuration updated');
+        toast.success(t('setxMwd.updated'));
       }
 
       // CREATE (multiple months)
@@ -211,12 +187,12 @@ export default function MonthWorkingDaysView({
           workingDays: modalWorkingDays
         }));
         await setMonthWorkingDaysBatch(modalYear, monthsPayload);
-        toast.success('Entries added');
+        toast.success(t('setxMwd.added'));
       }
       closeAddEditModal();
       fetchByYear(selectedYear);
     } catch (e: any) {
-      toast.error(e?.message || 'Failed to save');
+      toast.error(e?.message || t('setxMwd.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -224,11 +200,11 @@ export default function MonthWorkingDaysView({
   const handleDelete = async (record: MonthWorkingDaysRecord) => {
     try {
       await deleteMonthWorkingDays(record.year, record.month);
-      toast.success('Removed (default 22 will apply)');
+      toast.success(t('setxMwd.removed'));
       fetchByYear(selectedYear);
       setRecordToDelete(null);
     } catch (e: any) {
-      toast.error(e?.message || 'Failed to delete');
+      toast.error(e?.message || t('setxMwd.deleteFailed'));
     } finally {
       setDeleting(false);
     }
@@ -241,104 +217,65 @@ export default function MonthWorkingDaysView({
   };
 
   const monthName = (monthNum: number) =>
-    MONTH_NAMES[monthNum - 1] || `Month ${monthNum}`;
+    MONTHS.includes(monthNum)
+      ? t(`setxMwd.m${monthNum}`)
+      : t('setxMwd.monthN', { n: monthNum });
+  const monthYear = (r: MonthWorkingDaysRecord) =>
+    `${monthName(r.month)} ${r.year}`;
+
+  const columns: Column<MonthWorkingDaysRecord>[] = [
+    {
+      key: 'month',
+      header: t('setxMwd.month'),
+      cell: (r) => <span className="font-medium">{monthName(r.month)}</span>,
+      phone: 'title'
+    },
+    {
+      key: 'year',
+      header: t('setxMwd.year'),
+      cell: (r) => <span className="tabular-nums">{r.year}</span>
+    },
+    {
+      key: 'days',
+      header: t('setxMwd.workingDays'),
+      cell: (r) => (
+        <Badge tone="brand" nowrap>
+          <span className="tabular-nums">
+            {t('setxMwd.days', { n: r.workingDays })}
+          </span>
+        </Badge>
+      ),
+      phone: 'aside'
+    }
+  ];
 
   return (
-    <div className="w-full space-y-6 pt-2">
-      <div className="custom-scroll sticky-header-table rounded-lg border shadow-sm">
-        {loading ? (
-          <ListSkeleton rows={6} columns={4} bare />
-        ) : (
-          <Table
-            aria-label="Month working days"
-            removeWrapper
-            isHeaderSticky
-            classNames={{
-              th: 'first:px-3 first:rounded-none last:rounded-none px-0 text-start py-0.5 h-8 text-[12px] text-start bg-table-header',
-              thead: '[&>tr]:first:rounded-none [&>tr]:first:shadow-none',
-              td: 'first:px-3 px-0 text-start'
-            }}
-          >
-            <TableHeader>
-              <TableColumn>YEAR</TableColumn>
-              <TableColumn>MONTH</TableColumn>
-              <TableColumn>WORKING DAYS</TableColumn>
-              <TableColumn align="end">ACTIONS</TableColumn>
-            </TableHeader>
-            <TableBody
-              emptyContent={
-                <div className="my-24 flex flex-col items-center justify-center">
-                  <Image
-                    width={150}
-                    height={150}
-                    alt="No Record"
-                    src={no_data}
-                  />
-                  <p className="mt-2">
-                    No entries for this year. Add an entry to set working days
-                    per month.
-                  </p>
-                </div>
-              }
-              items={paginatedList}
-            >
-              {(row) => (
-                <TableRow key={`${row.year}-${row.month}`}>
-                  <TableCell>{row.year}</TableCell>
-                  <TableCell>
-                    <span className="inline-flex items-center gap-2">
-                      {monthName(row.month)}
-                    </span>
-                  </TableCell>
-                  <TableCell>
-                    <Chip
-                      size="sm"
-                      variant="flat"
-                      color="primary"
-                      className="h-6 rounded-lg bg-blue-100 text-blue-600"
-                    >
-                      {row.workingDays} Days
-                    </Chip>
-                  </TableCell>
-                  <TableCell align="right">
-                    <Dropdown className="w-[120px] min-w-[120px] rounded-lg">
-                      <DropdownTrigger>
-                        <Button
-                          isIconOnly
-                          radius="full"
-                          size="sm"
-                          variant="light"
-                          aria-label={`${t('list.moreActions')}: ${monthName(
-                            row.month
-                          )} ${row.year}`}
-                        >
-                          <VerticalDotsIcon className="size-4" />
-                        </Button>
-                      </DropdownTrigger>
-                      <DropdownMenu
-                        aria-label="Row actions"
-                        onAction={(key) => {
-                          if (key === 'edit') openAddEditModal('edit', row);
-                          if (key === 'delete') setRecordToDelete(row);
-                        }}
-                      >
-                        <DropdownItem key="edit">Edit</DropdownItem>
-                        <DropdownItem
-                          key="delete"
-                          className="text-danger"
-                          color="danger"
-                        >
-                          Delete
-                        </DropdownItem>
-                      </DropdownMenu>
-                    </Dropdown>
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        )}
-      </div>
+    <div className="w-full space-y-4">
+      <ResponsiveList
+        rows={paginatedList}
+        columns={columns}
+        rowKey={(r) => `${r.year}-${r.month}`}
+        loading={loading}
+        pageSize={rowsPerPage}
+        empty={t('setxMwd.empty')}
+        emptyHint={t('setxMwd.emptyHint')}
+        emptyIcon={
+          <CalendarTick size={40} color="currentColor" variant="Linear" />
+        }
+        actions={[
+          {
+            label: t('common.edit'),
+            ariaLabel: (r) => `${t('common.edit')}: ${monthYear(r)}`,
+            onPress: (r) => openAddEditModal('edit', r)
+          },
+          {
+            label: t('common.delete'),
+            ariaLabel: (r) => `${t('common.delete')}: ${monthYear(r)}`,
+            danger: true,
+            onPress: (r) => setRecordToDelete(r)
+          }
+        ]}
+      />
       {list.length > 0 && (
         <Pagination
           page={page}
@@ -356,97 +293,76 @@ export default function MonthWorkingDaysView({
         onOpenChange={(open) => {
           if (!open) closeAddEditModal();
         }}
-        placement="center"
-        classNames={{
-          base: 'rounded-lg',
-          header: 'border-b border-default-200',
-          body: 'py-6',
-          footer: 'border-t border-default-200'
-        }}
+        placement="auto"
+        scrollBehavior="inside"
       >
         <ModalContent>
-          <ModalHeader className="flex flex-col gap-1">
-            <span className="text-xl font-semibold">Working Days</span>
+          <ModalHeader className="text-lg font-semibold">
+            {t('setxMwd.title')}
           </ModalHeader>
-          <ModalBody>
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <Select
-                  label="Year"
-                  placeholder="Select Year"
-                  classNames={{ value: 'text-foreground' }}
-                  selectedKeys={
-                    modalYear != null ? new Set([String(modalYear)]) : new Set()
-                  }
-                  onSelectionChange={(keys) => {
-                    const k = Array.from(keys)[0];
-                    if (k) setModalYear(Number(k));
-                  }}
-                  variant="bordered"
-                  isDisabled={!!editingRecord}
-                >
-                  {WORKING_DAYS_YEARS.map((y) => (
-                    <SelectItem key={String(y)} textValue={String(y)}>
-                      {y}
-                    </SelectItem>
-                  ))}
-                </Select>
-                <Select
-                  label="Month"
-                  placeholder="Select Months"
-                  selectionMode={editingRecord ? 'single' : 'multiple'}
-                  classNames={{ value: 'text-foreground' }}
-                  selectedKeys={new Set(modalMonths.map((m) => String(m)))}
-                  onSelectionChange={(keys) => {
-                    const nums = Array.from(keys)
-                      .map((k) => Number(k))
-                      .filter((n) => !Number.isNaN(n))
-                      .sort((a, b) => a - b);
-                    setModalMonths(nums);
-                  }}
-                  variant="bordered"
-                  isDisabled={!!editingRecord}
-                >
-                  {MONTH_NAMES.map((name, i) => (
-                    <SelectItem key={String(i + 1)} textValue={name}>
-                      {name}
-                    </SelectItem>
-                  ))}
-                </Select>
-              </div>
-              <Input
-                type="number"
-                label="Working Days"
-                min={1}
-                max={31}
-                value={String(modalWorkingDays)}
-                onValueChange={(v) => setModalWorkingDays(Number(v) || 22)}
+          <ModalBody className="gap-4 py-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Select
+                label={t('setxMwd.year')}
+                labelPlacement="outside"
+                placeholder={t('setxMwd.selectYear')}
+                selectedKeys={
+                  modalYear != null ? new Set([String(modalYear)]) : new Set()
+                }
+                onSelectionChange={(keys) => {
+                  const k = Array.from(keys)[0];
+                  if (k) setModalYear(Number(k));
+                }}
                 variant="bordered"
-              />
+                isDisabled={!!editingRecord}
+              >
+                {WORKING_DAYS_YEARS.map((y) => (
+                  <SelectItem key={String(y)} textValue={String(y)}>
+                    {y}
+                  </SelectItem>
+                ))}
+              </Select>
+              <Select
+                label={t('setxMwd.month')}
+                labelPlacement="outside"
+                placeholder={t('setxMwd.selectMonths')}
+                selectionMode={editingRecord ? 'single' : 'multiple'}
+                selectedKeys={new Set(modalMonths.map((m) => String(m)))}
+                onSelectionChange={(keys) => {
+                  const nums = Array.from(keys)
+                    .map((k) => Number(k))
+                    .filter((n) => !Number.isNaN(n))
+                    .sort((a, b) => a - b);
+                  setModalMonths(nums);
+                }}
+                variant="bordered"
+                isDisabled={!!editingRecord}
+              >
+                {MONTHS.map((m) => (
+                  <SelectItem key={String(m)} textValue={monthName(m)}>
+                    {monthName(m)}
+                  </SelectItem>
+                ))}
+              </Select>
             </div>
-          </ModalBody>
-          <ModalFooter className="gap-2">
-            <Button
+            <Input
+              type="number"
+              label={t('setxMwd.workingDays')}
+              labelPlacement="outside"
+              description={t('setxMwd.workingDaysHelp')}
+              min={1}
+              max={31}
+              value={String(modalWorkingDays)}
+              onValueChange={(v) => setModalWorkingDays(Number(v) || 22)}
               variant="bordered"
-              onPress={closeAddEditModal}
-              className="h-8 rounded-lg border"
-            >
-              Cancel
+            />
+          </ModalBody>
+          <ModalFooter>
+            <Button variant="secondary" onClick={closeAddEditModal}>
+              {t('common.cancel')}
             </Button>
-            <Button
-              color="primary"
-              onPress={handleSaveAddEdit}
-              className="h-8 rounded-lg bg-[#596AF4] text-white"
-              startContent={!saving}
-            >
-              {saving ? (
-                <div
-                  className="h-4 w-4 animate-spin rounded-full border-b-2 border-blue-600"
-                  aria-hidden
-                />
-              ) : (
-                'Save'
-              )}
+            <Button loading={saving} onClick={handleSaveAddEdit}>
+              {t('common.save')}
             </Button>
           </ModalFooter>
         </ModalContent>
@@ -458,51 +374,26 @@ export default function MonthWorkingDaysView({
         onOpenChange={(open) => {
           if (!open) setRecordToDelete(null);
         }}
-        placement="center"
-        classNames={{
-          base: 'rounded-lg',
-          header: 'border-b border-default-200',
-          body: 'py-6',
-          footer: 'border-t border-default-200'
-        }}
+        size="sm"
+        placement="auto"
       >
         <ModalContent>
-          <ModalHeader className="flex flex-col gap-1 border-0">
-            <span className="text-xl font-semibold">Delete Working Days</span>
+          <ModalHeader className="text-lg font-semibold">
+            {t('setxMwd.deleteTitle')}
           </ModalHeader>
           <ModalBody className="py-2">
             {recordToDelete && (
-              <p className="">
-                Are you sure you want to remove working days for{' '}
-                <strong>
-                  {monthName(recordToDelete.month)} {recordToDelete.year}
-                </strong>
-                ? The default (22 days) will apply for payroll if not set
-                elsewhere.
+              <p className="text-sm text-secondary-fg">
+                {t('setxMwd.deleteBody', { month: monthYear(recordToDelete) })}
               </p>
             )}
           </ModalBody>
-          <ModalFooter className="gap-2 border-0">
-            <Button
-              variant="bordered"
-              onPress={() => setRecordToDelete(null)}
-              className="h-8 rounded-lg border"
-            >
-              Cancel
+          <ModalFooter>
+            <Button variant="secondary" onClick={() => setRecordToDelete(null)}>
+              {t('common.cancel')}
             </Button>
-            <Button
-              onPress={confirmDelete}
-              className="h-8 rounded-lg bg-red-600 text-white"
-              startContent={!deleting}
-            >
-              {deleting ? (
-                <div
-                  className="h-4 w-4 animate-spin rounded-full border-b-2 border-blue-600"
-                  aria-hidden
-                />
-              ) : (
-                'Delete'
-              )}
+            <Button variant="danger" loading={deleting} onClick={confirmDelete}>
+              {t('common.delete')}
             </Button>
           </ModalFooter>
         </ModalContent>

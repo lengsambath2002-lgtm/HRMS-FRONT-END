@@ -8,8 +8,9 @@ import {
   ModalHeader
 } from '@nextui-org/react';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import TermsContent from '@/features/auth/components/TermsContent';
 
-/** Terms & privacy policy shown from the sign-up forms. */
+/** Terms & privacy policy shown from the sign-up forms (same text as /term_and_conditions). */
 export default function TermsModal({
   isOpen,
   onOpenChange
@@ -24,63 +25,32 @@ export default function TermsModal({
       onOpenChange={onOpenChange}
       size="2xl"
       scrollBehavior="inside"
-      placement="center"
+      placement="auto"
+      classNames={{
+        closeButton:
+          'top-3 right-3 h-10 w-10 flex items-center justify-center rounded-lg text-secondary-fg hover:bg-gray-100 dark:hover:bg-white/5 data-[focus-visible=true]:ring-2 data-[focus-visible=true]:ring-ring',
+        header: 'px-4 pt-5 pb-2 pr-14 sm:px-6',
+        body: 'px-4 py-4 sm:px-6',
+        footer: 'px-4 pb-5 pt-2 sm:px-6'
+      }}
     >
       <ModalContent>
         {(onClose) => (
           <>
-            <ModalHeader className="flex flex-col gap-1 dark:bg-gray-800 dark:text-white">
-              <h3 className="text-xl font-bold text-gray-800">
+            <ModalHeader>
+              <h2 className="text-lg font-semibold text-foreground">
                 {t('termsModal.title')}
-              </h3>
+              </h2>
             </ModalHeader>
             <ModalBody>
-              <div className="space-y-4 text-sm text-gray-700">
-                <div>
-                  <h4 className="mb-2 font-semibold text-gray-800">
-                    {t('termsModal.s1')}
-                  </h4>
-                  <p>{t('termsModal.p1')}</p>
-                </div>
-
-                <div>
-                  <h4 className="mb-2 font-semibold text-gray-800">
-                    {t('termsModal.s2')}
-                  </h4>
-                  <p>{t('termsModal.p2')}</p>
-                </div>
-
-                <div>
-                  <h4 className="mb-2 font-semibold text-gray-800">
-                    {t('termsModal.s3')}
-                  </h4>
-                  <p>{t('termsModal.p3')}</p>
-                </div>
-
-                <div>
-                  <h4 className="mb-2 font-semibold text-gray-800">
-                    {t('termsModal.s4')}
-                  </h4>
-                  <p>{t('termsModal.p4')}</p>
-                </div>
-
-                <div>
-                  <h4 className="mb-2 font-semibold text-gray-800">
-                    {t('termsModal.s5')}
-                  </h4>
-                  <p>{t('termsModal.p5')}</p>
-                </div>
-
-                <div>
-                  <h4 className="mb-2 font-semibold text-gray-800">
-                    {t('termsModal.s6')}
-                  </h4>
-                  <p>{t('termsModal.p6')}</p>
-                </div>
-              </div>
+              <TermsContent />
             </ModalBody>
             <ModalFooter>
-              <Button color="primary" onPress={onClose}>
+              <Button
+                color="primary"
+                onPress={onClose}
+                className="h-10 w-full rounded-lg font-medium sm:w-auto"
+              >
                 {t('common.close')}
               </Button>
             </ModalFooter>

@@ -56,17 +56,17 @@ export const navItems: any[] = [
   },
   {
     title: 'Overtime',
-    href: '/requests?type=overtime',
+    href: '/requests?doc=overtime',
     label: 'overtime'
   },
   {
     title: 'Manage Leave',
-    href: '/admin/leavems',
+    href: '/admin/requests?doc=leave',
     label: 'leavems'
   },
   {
     title: 'Manage Overtime',
-    href: '/admin/otms',
+    href: '/admin/requests?doc=overtime',
     label: 'otms'
   },
   {

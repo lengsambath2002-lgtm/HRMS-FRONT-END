@@ -15,14 +15,15 @@ import {
   DragOverEvent,
   DragOverlay,
   DragStartEvent,
+  KeyboardSensor,
   PointerSensor,
   useDraggable,
   useDroppable,
   useSensor,
   useSensors
 } from '@dnd-kit/core';
-import { Button, Switch } from '@nextui-org/react';
-import { Add, Buildings2, Minus, Refresh2 } from 'iconsax-react';
+import { Switch } from '@nextui-org/react';
+import { Add, Buildings2, HambergerMenu, Minus, Refresh2 } from 'iconsax-react';
 import toast from 'react-hot-toast';
 import { errorMessage } from '@/features/employees/api/management';
 import {
@@ -39,11 +40,13 @@ import {
   EmptyState,
   PersonAvatar,
   UnitTypeBadge,
-  UnitTypeIcon
+  UnitTypeIcon,
+  useOrgDndA11y
 } from '@/features/org/components/common';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Loading } from '@/components/ui/skeletons';
+import { IconButton } from '@/components/ui/icon-button';
 
 const CHART_CSS = `
         .org-chart ul.oc-children {
@@ -58,7 +61,7 @@ const CHART_CSS = `
           top: 0;
           left: 50%;
           height: 24px;
-          border-left: 2px solid #d1d5db;
+          border-left: 2px solid hsl(var(--border));
         }
         .org-chart ul.oc-children.oc-top {
           padding-top: 0;
@@ -82,12 +85,12 @@ const CHART_CSS = `
           right: 50%;
           width: 50%;
           height: 24px;
-          border-top: 2px solid #d1d5db;
+          border-top: 2px solid hsl(var(--border));
         }
         .org-chart li.oc-node::after {
           right: auto;
           left: 50%;
-          border-left: 2px solid #d1d5db;
+          border-left: 2px solid hsl(var(--border));
         }
         .org-chart li.oc-node:only-child::before,
         .org-chart li.oc-node:only-child::after {
@@ -101,7 +104,7 @@ const CHART_CSS = `
           border: 0 none;
         }
         .org-chart li.oc-node:last-child::before {
-          border-right: 2px solid #d1d5db;
+          border-right: 2px solid hsl(var(--border));
           border-radius: 0 6px 0 0;
         }
         .org-chart li.oc-node:first-child::after {
@@ -198,8 +201,9 @@ export default function OrgChart({
           setCollapsed((prev) => (prev.size ? prev : deep));
         })
         .catch((e) =>
-          toast.error(errorMessage(e, 'Could not load the chart.'))
+          toast.error(errorMessage(e, t('empxOrg.loadChartFailed')))
         ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [withMembers]
   );
 
@@ -279,8 +283,21 @@ export default function OrgChart({
 
   // ------------------------------------------------------------ drag and drop
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    // keyboard: focus a unit's grip (or a person), Space/Enter, arrows, Space/Enter to drop
+    useSensor(KeyboardSensor)
   );
+  const nameOf = useCallback(
+    (id: string) => {
+      if (id === 'root') return chart?.company.name || t('empxOrg.topLevel');
+      const [kind, raw] = id.split(':');
+      const n = Number(raw);
+      if (kind === 'unit') return index.unit.get(n)?.name || '';
+      return index.person.get(n)?.p.name || '';
+    },
+    [t, chart, index]
+  );
+  const accessibility = useOrgDndA11y(nameOf);
   const onDragStart = (e: DragStartEvent) => setDragging(String(e.active.id));
   const onDragOver = (e: DragOverEvent) =>
     setOverId(e.over ? String(e.over.id) : null);
@@ -329,7 +346,7 @@ export default function OrgChart({
         });
       load(false);
     } catch (err) {
-      toast.error(errorMessage(err, 'Could not move.'));
+      toast.error(errorMessage(err, t('empxOrg.moveFailed')));
     }
   };
 
@@ -346,11 +363,11 @@ export default function OrgChart({
     : null;
 
   return (
-    <div className="rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-4 py-3 dark:border-gray-800">
-        <div className="flex flex-wrap items-center gap-4">
+    <div className="min-w-0 rounded-2xl border border-border bg-background">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
           <Switch
-            color="success"
+            color="primary"
             size="sm"
             isSelected={withMembers}
             onValueChange={setWithMembers}
@@ -358,7 +375,7 @@ export default function OrgChart({
             <span className="text-sm">{t('org.showPeople')}</span>
           </Switch>
           {(canEdit || canMovePeople) && (
-            <span className="text-xs text-gray-400">
+            <span className="text-sm text-muted-foreground">
               {[
                 canEdit && t('org.chartDragUnits'),
                 canMovePeople &&
@@ -370,43 +387,39 @@ export default function OrgChart({
           )}
         </div>
         <div className="flex items-center gap-1">
-          <Button
-            isIconOnly
-            size="sm"
-            variant="flat"
-            aria-label="Zoom out"
-            onPress={() => setZoom((z) => Math.max(0.4, z - 0.1))}
+          <IconButton
+            label={t('empxOrg.zoomOut')}
+            variant="secondary"
+            onClick={() => setZoom((z) => Math.max(0.4, z - 0.1))}
+            icon={<Minus size="18" color="currentColor" />}
+          />
+          <span
+            className="w-12 text-center text-sm tabular-nums text-muted-foreground"
+            aria-live="polite"
+            aria-label={t('empxOrg.zoomLevel', { n: Math.round(zoom * 100) })}
           >
-            <Minus size="16" color="#374151" />
-          </Button>
-          <span className="w-12 text-center text-xs text-gray-500">
             {Math.round(zoom * 100)}%
           </span>
-          <Button
-            isIconOnly
-            size="sm"
-            variant="flat"
-            aria-label="Zoom in"
-            onPress={() => setZoom((z) => Math.min(1.6, z + 0.1))}
-          >
-            <Add size="16" color="#374151" />
-          </Button>
-          <Button
-            isIconOnly
-            size="sm"
-            variant="flat"
-            aria-label="Reset"
-            onPress={() => {
+          <IconButton
+            label={t('empxOrg.zoomIn')}
+            variant="secondary"
+            onClick={() => setZoom((z) => Math.min(1.6, z + 0.1))}
+            icon={<Add size="18" color="currentColor" />}
+          />
+          <IconButton
+            label={t('empxOrg.resetView')}
+            variant="secondary"
+            onClick={() => {
               setCollapsed(new Set());
               requestAnimationFrame(fitToView);
             }}
-          >
-            <Refresh2 size="16" color="#374151" />
-          </Button>
+            icon={<Refresh2 size="18" color="currentColor" />}
+          />
         </div>
       </div>
       <DndContext
         sensors={sensors}
+        accessibility={accessibility}
         onDragStart={onDragStart}
         onDragOver={onDragOver}
         onDragEnd={onDragEnd}
@@ -426,7 +439,7 @@ export default function OrgChart({
         >
           <div
             ref={viewRef}
-            className="overflow-auto p-6"
+            className="overflow-auto p-4 sm:p-6"
             style={{ maxHeight: 'calc(100vh - 260px)' }}
           >
             {!chart ? (
@@ -467,18 +480,22 @@ export default function OrgChart({
         </DnDCtx.Provider>
         <DragOverlay dropAnimation={null}>
           {draggedUnit ? (
-            <div className="flex items-center gap-2 rounded-xl border border-indigo-300 bg-white px-3 py-2 shadow-xl">
+            <div className="flex items-center gap-2 rounded-2xl border border-primary bg-background px-3 py-2 shadow-xl">
               <UnitTypeIcon type={draggedUnit.type} size={14} boxed />
-              <span className="text-sm font-semibold">{draggedUnit.name}</span>
+              <span className="text-sm font-semibold text-foreground">
+                {draggedUnit.name}
+              </span>
             </div>
           ) : draggedPerson ? (
-            <div className="flex items-center gap-2 rounded-full border border-indigo-300 bg-white py-1 pl-1 pr-3 shadow-xl">
+            <div className="flex items-center gap-2 rounded-full border border-primary bg-background py-1 pl-1 pr-3 shadow-xl">
               <PersonAvatar
                 name={draggedPerson.name}
                 photo={draggedPerson.photo}
                 size={24}
               />
-              <span className="text-sm font-medium">{draggedPerson.name}</span>
+              <span className="text-sm font-medium text-foreground">
+                {draggedPerson.name}
+              </span>
             </div>
           ) : null}
         </DragOverlay>
@@ -499,7 +516,7 @@ function useDropLook(id: string) {
     return {
       ring: 'ring-2 ring-green-500 ring-offset-2',
       label: (
-        <span className="rounded-full bg-green-600 px-2 py-0.5 text-[11px] font-semibold text-white">
+        <span className="rounded-full bg-success-text px-2 py-0.5 text-xs font-semibold text-white">
           {t('org.chartDropHere')}
         </span>
       )
@@ -510,7 +527,7 @@ function useDropLook(id: string) {
   return {
     ring: 'ring-2 ring-red-500 ring-offset-2',
     label: v.reason ? (
-      <span className="block max-w-[200px] rounded-lg bg-red-600 px-2 py-1 text-center text-[11px] font-semibold leading-tight text-white">
+      <span className="block max-w-[200px] rounded-lg bg-destructive px-2 py-1 text-center text-xs font-semibold text-white">
         {v.reason}
       </span>
     ) : null
@@ -535,9 +552,9 @@ function CompanyRoot({ name }: { name: string }) {
   return (
     <div ref={setNodeRef} className="flex flex-col items-center gap-1">
       <div
-        className={`flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-white shadow transition ${look.ring}`}
+        className={`flex items-center gap-2 rounded-2xl bg-primary px-5 py-3 text-primary-foreground transition-colors ${look.ring}`}
       >
-        <Buildings2 size="20" color="#fff" variant="Bold" />
+        <Buildings2 size="20" color="currentColor" variant="Bold" aria-hidden />
         <span className="font-semibold">{name}</span>
       </div>
       {dragging?.startsWith('unit:') && look.label}
@@ -547,23 +564,27 @@ function CompanyRoot({ name }: { name: string }) {
 
 function MemberRow({ m }: { m: Person }) {
   const { canMovePeople } = useContext(DnDCtx);
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
-    id: `person:${m.id}`,
-    disabled: !canMovePeople
-  });
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } =
+    useDraggable({
+      id: `person:${m.id}`,
+      disabled: !canMovePeople
+    });
   return (
     <div
-      ref={setNodeRef}
-      {...attributes}
+      ref={(el) => {
+        setNodeRef(el);
+        setActivatorNodeRef(el);
+      }}
+      {...(canMovePeople ? attributes : {})}
       {...listeners}
-      className={`flex items-center gap-1.5 rounded px-1 py-0.5 ${
+      className={`flex items-center gap-1.5 rounded px-1 py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
         canMovePeople
-          ? 'cursor-grab hover:bg-gray-50 active:cursor-grabbing dark:hover:bg-gray-800'
+          ? 'cursor-grab hover:bg-gray-50 active:cursor-grabbing dark:hover:bg-white/5'
           : ''
       } ${isDragging ? 'opacity-30' : ''}`}
     >
-      <PersonAvatar name={m.name} photo={m.photo} size={18} />
-      <span className="truncate text-[11px] text-gray-600 dark:text-gray-300">
+      <PersonAvatar name={m.name} photo={m.photo} size={20} />
+      <span className="min-w-0 break-words text-xs text-secondary-fg">
         {m.name}
       </span>
     </div>
@@ -595,9 +616,8 @@ function Branch({
           drag.setNodeRef(el);
           drop.setNodeRef(el);
         }}
-        {...drag.attributes}
         {...drag.listeners}
-        className={`w-56 rounded-xl border border-gray-100 bg-white text-left shadow-sm transition dark:border-gray-700 dark:bg-gray-900 ${
+        className={`w-56 rounded-2xl border border-border bg-background text-left transition-colors ${
           canEdit ? 'cursor-grab active:cursor-grabbing' : ''
         } ${drag.isDragging ? 'opacity-30' : ''} ${look.ring}`}
         style={{ borderTop: `4px solid ${UNIT_ACCENT[node.type]}` }}
@@ -605,13 +625,26 @@ function Branch({
         <div className="px-3 pb-2 pt-2.5">
           <div className="flex items-center justify-between gap-2">
             <UnitTypeBadge type={node.type} label={node.typeLabel} />
-            <span className="text-[11px] text-gray-400">
-              {/* everyone in the unit and its sub-units */}
-              {t('org.ppl', { n: totalPeople(node) })}
+            <span className="flex items-center gap-1">
+              <span className="text-xs tabular-nums text-muted-foreground">
+                {/* everyone in the unit and its sub-units */}
+                {t('org.ppl', { n: totalPeople(node) })}
+              </span>
+              {canEdit && (
+                <button
+                  type="button"
+                  ref={drag.setActivatorNodeRef}
+                  {...drag.attributes}
+                  aria-label={t('empxOrg.dragUnit', { name: node.name })}
+                  className="-my-1 -mr-1 flex h-8 w-8 cursor-grab items-center justify-center rounded-lg text-muted-foreground hover:bg-gray-100 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing dark:hover:bg-white/10"
+                >
+                  <HambergerMenu size="16" color="currentColor" aria-hidden />
+                </button>
+              )}
             </span>
           </div>
           <p
-            className="mt-1 truncate font-semibold text-gray-800 dark:text-white"
+            className="mt-1 line-clamp-2 break-words font-semibold text-foreground"
             title={node.name}
           >
             {node.name}
@@ -625,25 +658,25 @@ function Branch({
                   size={28}
                 />
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-medium text-gray-700 dark:text-gray-200">
+                  <p className="break-words text-xs font-medium text-secondary-fg">
                     {node.head.name}
                   </p>
-                  <p className="truncate text-xs text-gray-400">
+                  <p className="break-words text-xs text-muted-foreground">
                     {node.head.position || t('org.head')}
                   </p>
                 </div>
               </>
             ) : (
-              <p className="text-xs text-amber-600">{t('org.noHead')}</p>
+              <p className="text-xs text-warning-text">{t('org.noHead')}</p>
             )}
           </div>
           {withMembers && node.members && node.members.length > 0 && (
-            <div className="mt-2 border-t border-gray-50 pt-2 dark:border-gray-800">
+            <div className="mt-2 border-t border-border pt-2">
               {node.members.slice(0, 6).map((m) => (
                 <MemberRow key={m.id} m={m} />
               ))}
               {node.members.length > 6 && (
-                <p className="text-xs text-gray-400">
+                <p className="text-xs text-muted-foreground">
                   {t('org.moreN', { n: node.members.length - 6 })}
                 </p>
               )}
@@ -658,7 +691,8 @@ function Branch({
             type="button"
             onPointerDown={(e) => e.stopPropagation()}
             onClick={() => toggle(node.id)}
-            className="w-full rounded-b-xl border-t border-gray-50 py-1 text-[11px] text-indigo-600 hover:bg-indigo-50/60 dark:border-gray-800"
+            aria-expanded={!closed}
+            className="min-h-10 w-full rounded-b-2xl border-t border-border py-1 text-xs font-medium text-primary-text hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           >
             {closed
               ? t('org.showSub', { n: node.children.length })

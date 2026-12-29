@@ -1,14 +1,30 @@
 import Providers from '@/components/layout/providers';
 import { UserSessionProvider } from '@/features/auth/api/UserSession';
-import { Toaster } from 'react-hot-toast';
 import type { Metadata, Viewport } from 'next';
+import { Inter, Kantumruy_Pro } from 'next/font/google';
 import './globals.css';
-import Header from '@/components/layout/header';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/authOptions';
 import ConditionalHeader from '../components/layout/ConditionalHeader';
 import NextTopLoader from 'nextjs-toploader';
 import { ConfirmHost } from '@/components/ui/confirm';
+import { AppToaster } from '@/components/ui/toast';
+
+// Self-hosted at build time (no request to Google at run time, works offline in the app).
+// tailwind.config.js puts both variables in font-sans; Inter has no Khmer glyphs, so Khmer
+// text falls back to Kantumruy Pro glyph by glyph.
+const inter = Inter({
+  subsets: ['latin'],
+  variable: '--font-inter',
+  display: 'swap'
+});
+const khmer = Kantumruy_Pro({
+  subsets: ['khmer', 'latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-khmer',
+  display: 'swap',
+  fallback: ['Noto Sans Khmer', 'system-ui', 'sans-serif']
+});
 
 export const metadata: Metadata = {
   title: { default: 'E-HRMS', template: '%s · E-HRMS' },
@@ -35,14 +51,18 @@ export default async function RootLayout({
   const session = await getServerSession(authOptions);
 
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${inter.variable} ${khmer.variable}`}
+    >
+      <body className="font-sans antialiased">
         <Providers session={session}>
           <UserSessionProvider>
             <ConditionalHeader />
-            {/* thin progress bar while a page loads */}
+            {/* thin progress bar while a page loads (brand colour: decoration only) */}
             <NextTopLoader color="#596AF4" height={3} showSpinner={false} />
-            <Toaster position="top-right" />
+            <AppToaster />
             <ConfirmHost />
             <main className="flex-grow">{children}</main>
           </UserSessionProvider>

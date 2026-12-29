@@ -1,8 +1,9 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight2, Notepad2 } from 'iconsax-react';
+import { ArrowRight2, Bookmark, Notepad2 } from 'iconsax-react';
 import { Skeleton } from '@/components/ui/skeleton';
+import { EmptyState } from '@/components/ui/empty-state';
 import { getAllAnnouncementsForUser } from '@/features/notifications/api/announcements';
 import BoardChip from '@/features/board/components/BoardChip';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
@@ -44,18 +45,23 @@ export default function BoardPreview({
   }, [preload, posts]);
 
   return (
-    <section className="flex h-full min-h-0 flex-col rounded-2xl border border-gray-100 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
-      <div className="flex items-center justify-between gap-2 border-b border-gray-100 pb-3 dark:border-gray-800">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-gray-800 dark:text-gray-100">
-          <Notepad2 size={18} color="#596AF4" variant="Bold" />
+    <section className="flex h-full min-h-0 flex-col rounded-2xl border border-border bg-background p-4 text-foreground sm:p-5">
+      <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
+        <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
+          <span
+            aria-hidden
+            className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-soft text-primary"
+          >
+            <Notepad2 size={18} color="currentColor" variant="Bold" />
+          </span>
           {t('board.pageTitle')}
         </h2>
         <Link
           href="/board"
-          className="flex items-center gap-0.5 text-xs font-medium text-indigo-600 hover:underline"
+          className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 text-sm font-medium text-primary-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {t('board.viewBoard')}
-          <ArrowRight2 size={14} color="currentColor" />
+          <ArrowRight2 size={14} color="currentColor" aria-hidden />
         </Link>
       </div>
 
@@ -70,23 +76,34 @@ export default function BoardPreview({
             ))}
           </div>
         ) : posts.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
-            <Notepad2 size={32} color="#9CA3AF" />
-            <p className="text-sm text-gray-500">{t('board.empty')}</p>
-          </div>
+          <EmptyState
+            compact
+            icon={<Notepad2 size={32} color="currentColor" />}
+            title={t('board.empty')}
+          />
         ) : (
-          <ul className="divide-y divide-gray-100 dark:divide-gray-800">
+          <ul className="divide-y divide-border">
             {posts.slice(0, SHOWN).map((p) => (
               <li key={p.id}>
                 <Link
                   href={`/board?post=${p.id}`}
-                  className="block rounded-lg px-1 py-3 hover:bg-gray-50 dark:hover:bg-gray-800/60"
+                  className="block rounded-lg px-2 py-3 transition-colors hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/5"
                 >
-                  <div className="flex items-center gap-2 text-[11px] text-gray-500">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                     <BoardChip name={p.boardName} color={p.boardColor} />
-                    {p.isPinned && <span title={t('board.pinned')}>📌</span>}
+                    {p.isPinned && (
+                      <span className="inline-flex items-center gap-1 font-medium text-warning-text">
+                        <Bookmark
+                          size={12}
+                          color="currentColor"
+                          variant="Bold"
+                          aria-hidden
+                        />
+                        {t('board.pinned')}
+                      </span>
+                    )}
                     {p.createdAt && (
-                      <span className="ml-auto">
+                      <span className="ml-auto tabular-nums">
                         {formatDate(new Date(p.createdAt), lang, {
                           day: 'numeric',
                           month: 'short'
@@ -94,11 +111,11 @@ export default function BoardPreview({
                       </span>
                     )}
                   </div>
-                  <p className="mt-1 line-clamp-2 text-sm font-medium text-gray-900 dark:text-gray-100">
+                  <p className="mt-1 line-clamp-2 text-sm font-medium text-foreground">
                     {p.title}
                   </p>
                   {p.createdBy && (
-                    <p className="mt-0.5 text-xs text-gray-400">
+                    <p className="mt-0.5 text-xs text-muted-foreground">
                       {p.createdBy}
                     </p>
                   )}
@@ -112,7 +129,7 @@ export default function BoardPreview({
       {posts && posts.length > SHOWN && (
         <Link
           href="/board"
-          className="mt-2 rounded-lg py-2 text-center text-xs font-medium text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800"
+          className="mt-2 flex min-h-10 items-center justify-center rounded-lg text-sm font-medium text-secondary-fg hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/5"
         >
           {t('board.morePosts', { n: posts.length - SHOWN })}
         </Link>

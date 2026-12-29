@@ -1,7 +1,11 @@
-/** Demo handlers: overtime requests, approvals, monthly balances and job types. */
+/**
+ * Demo handlers: overtime monthly balances and job types. Overtime requests go through the one
+ * Request / Approve API (requests.ts), which calls the overtime-kind helpers exported here.
+ */
 import { fail, ok, route } from '../core';
 import { nowIso, save, ymd } from '../db';
 import { notify } from '../notify';
+import { OT_BASE } from '../requestIds';
 import {
   Person,
   departmentById,
@@ -26,27 +30,16 @@ import {
   jobTypeOverrides,
   jobTypes,
   otDto,
-  otList,
   overtimes,
   saveBalances,
   saveOvertimes
 } from '../overtime-data';
 
-const inDates = (o: Ot, q: Record<string, string>) =>
-  (!q.startDate || o.overtimeDate >= q.startDate.slice(0, 10)) &&
-  (!q.endDate || o.overtimeDate <= q.endDate.slice(0, 10));
-const sortRows = (rows: Ot[], dir?: string) => {
-  const asc = String(dir || 'DESC').toUpperCase() === 'ASC';
-  return rows.sort((a, b) => {
-    const c = a.overtimeDate.localeCompare(b.overtimeDate) || a.id - b.id;
-    return asc ? c : -c;
-  });
-};
 const isHr = (p: Person) => p.baseRole === 'HR_ADMIN';
 const isApproverRole = (p: Person) => p.baseRole !== 'USER';
 
 /** Requests the signed-in person may review. */
-function reviewable(p: Person): Ot[] {
+export function reviewableOt(p: Person): Ot[] {
   if (p.baseRole === 'HR_ADMIN' || p.baseRole === 'CEO')
     return overtimes().slice();
   if (p.baseRole !== 'MANAGER_ADMIN') return [];
@@ -55,15 +48,6 @@ function reviewable(p: Person): Ot[] {
     (o) => team.has(o.userId) || o.approverIds.includes(p.id)
   );
 }
-const inDept = (o: Ot, code?: string) => {
-  if (!code) return true;
-  const d = departmentById(personById(o.userId)?.departmentId);
-  if (!d) return false;
-  if (d.departmentCode === code) return true;
-  const parent = departmentById(d.parentId);
-  return parent?.departmentCode === code;
-};
-
 const timeOf = (t: any): string | null => {
   if (!t) return null;
   if (typeof t === 'string') return t.length === 5 ? t + ':00' : t.slice(0, 8);
@@ -75,59 +59,16 @@ const timeOf = (t: any): string | null => {
 
 const base = (o: Ot) => ({
   type: o.overTimeType,
-  requestId: o.id,
+  requestId: OT_BASE + o.id,
   startDate: o.overtimeDate,
   endDate: o.overtimeDate,
   duration: durationText(o.startTime, o.endTime)
 });
 
-// ---------------------------------------------------------------- employee
+// ---------------------------------------------------------------- overtime kind of the Request / Approve API
 
-route('GET', '/overtime/overtime_types', () =>
-  ok(['WEEK_DAY', 'WEEKEND', 'HOLIDAY'], 'Get listOvertimeTypes successfully')
-);
-
-route('GET', '/overtime/my_overtime_request', ({ userId, query }) => {
-  const p = me(userId);
-  const rows = sortRows(
-    overtimes().filter((o) => o.userId === p.id && inDates(o, query)),
-    query.sortDirection
-  );
-  return otList(
-    rows,
-    Number(query.page),
-    Number(query.size) || 20,
-    'Get Request OverTime by user login successfully'
-  );
-});
-
-route(
-  'GET',
-  '/overtime/get/all/overtime/user_login/:year',
-  ({ userId, params }) => {
-    const p = me(userId);
-    return ok(
-      sortRows(
-        overtimes().filter(
-          (o) => o.userId === p.id && o.overtimeDate.startsWith(params.year)
-        )
-      ).map(otDto),
-      'Get Overtime by Year successfully'
-    );
-  }
-);
-
-route('GET', '/overtime/overtime_request_id/:id', ({ userId, params }) => {
-  const p = me(userId);
-  const o = overtimes().find((x) => x.id === Number(params.id));
-  if (!o) return fail(404, 'Overtime request not found');
-  if (o.userId !== p.id && !reviewable(p).includes(o))
-    return fail(403, 'You cannot see this request.');
-  return ok(otDto(o), 'Get OverTime  by user login successfully');
-});
-
-route('POST', '/overtime/request', ({ userId, body }) => {
-  const p = me(userId);
+/** POST /v1/requests docId=overtime: validate, save, tell the first approver. */
+export function submitOvertime(p: Person, body: any) {
   const b = body || {};
   const type = (b.overTimeType || 'WEEK_DAY') as OtType;
   const date = String(b.overtimeDate || '').slice(0, 10);
@@ -213,11 +154,11 @@ route('POST', '/overtime/request', ({ userId, body }) => {
     category: 'department'
   });
   return ok(otDto(o), 'Request OverTime  by user login successfully');
-});
+}
 
-route('POST', '/overtime/:id/cancel', ({ userId, params }) => {
-  const p = me(userId);
-  const o = overtimes().find((x) => x.id === Number(params.id));
+/** The sender cancels an overtime request still waiting for approval. */
+export function cancelOvertime(p: Person, id: number) {
+  const o = overtimes().find((x) => x.id === id);
   if (!o) return fail(404, 'Overtime request not found');
   if (o.userId !== p.id)
     return fail(403, 'You can only cancel your own request.');
@@ -238,44 +179,25 @@ route('POST', '/overtime/:id/cancel', ({ userId, params }) => {
     })
   );
   return ok(null, 'Overtime request cancelled.');
-});
+}
 
-// ---------------------------------------------------------------- managers and HR
-
-route('GET', '/team/overtime-requests', ({ userId, query }) => {
-  const p = me(userId);
-  const rows = sortRows(
-    reviewable(p).filter((o) => inDates(o, query) && inDept(o, query.dvsn_CD)),
-    query.sortDirection
-  );
-  return otList(
-    rows,
-    Number(query.page),
-    Number(query.size) || 20,
-    'Find all overtime Request successfully'
-  );
-});
-
-const decide = ({ userId, params }: any) => {
-  const p = me(userId);
+/** An approver (or HR) approves or rejects overtime requests. */
+export function decideOvertime(p: Person, ids: number[], decision: string) {
   if (!isApproverRole(p))
     return fail(
       403,
       'User is not authorized to update overtime request status. Only MANAGER_ADMIN or HR_ADMIN can update it.'
     );
-  const status = String(params.status || '').toUpperCase() as OtStatus;
+  const raw = decision.toUpperCase();
+  const status = (raw === 'APPROVED' ? 'ACCEPTED' : raw) as OtStatus;
   if (status !== 'ACCEPTED' && status !== 'REJECTED')
     return fail(
       400,
       'Managers cannot set status to REQUEST. Use ACCEPTED or REJECTED.'
     );
-  const ids = String(params.ids || '')
-    .split(',')
-    .map(Number)
-    .filter(Boolean);
   const list = overtimes().filter((o) => ids.includes(o.id));
   if (!list.length) return fail(404, 'Overtime request id(s) not found');
-  const allowed = new Set(reviewable(p).map((o) => o.id));
+  const allowed = new Set(reviewableOt(p).map((o) => o.id));
   for (const o of list) {
     if (o.status === 'CANCELLED')
       return fail(409, 'The employee cancelled this request.');
@@ -343,37 +265,48 @@ const decide = ({ userId, params }: any) => {
     'Update successfully',
     status === 'ACCEPTED' ? 'Overtime approved.' : 'Overtime rejected.'
   );
-};
-route('PUT', '/team/overtime-requests/:ids/status/:status', decide);
+}
 
-route('DELETE', '/admin/overtime-requests/:id', ({ userId, params }) => {
-  const p = me(userId);
-  if (!isHr(p)) return fail(403, 'Only HR can delete overtime requests.');
+/** HR deletes an overtime request. */
+export function deleteOvertime(id: number) {
   const rows = overtimes();
-  const i = rows.findIndex((o) => o.id === Number(params.id));
+  const i = rows.findIndex((o) => o.id === id);
   if (i < 0) return fail(404, 'Overtime request not found');
   rows.splice(i, 1);
   saveOvertimes();
   return ok(null, 'Overtime request deleted.');
-});
+}
 
-route('PUT', '/admin/overtime/:id', ({ userId, params, body }) => {
-  const p = me(userId);
-  if (!isApproverRole(p))
-    return fail(403, 'Only HR or a manager can change overtime.');
-  const o = overtimes().find((x) => x.id === Number(params.id));
+/** HR changes an overtime request (date, times, type, reason) whatever its status. */
+export function editOvertime(id: number, body: any) {
+  const o = overtimes().find((x) => x.id === id);
   if (!o) return fail(404, 'Overtime request not found');
-  const start = timeOf(body?.start_time) ?? o.startTime;
-  const end = timeOf(body?.end_time) ?? o.endTime;
+  const start = timeOf(body?.startTime ?? body?.start_time) ?? o.startTime;
+  const end = timeOf(body?.endTime ?? body?.end_time) ?? o.endTime;
   if (toSec(start) >= toSec(end))
     return fail(400, 'Start time must be before end time.');
   o.startTime = start;
   o.endTime = end;
   if (body?.overTimeType) o.overTimeType = body.overTimeType;
+  if (body?.overtimeDate)
+    o.overtimeDate = String(body.overtimeDate).slice(0, 10);
+  if (body?.reason !== undefined) o.reason = String(body.reason ?? '');
   o.lastUpdatedDate = nowIso();
   saveOvertimes();
   return ok(otDto(o), 'Overtime updated successfully');
-});
+}
+
+/** HR sends a decided overtime request back to its approvers. */
+export function reopenOvertime(id: number) {
+  const o = overtimes().find((x) => x.id === id);
+  if (!o) return fail(404, 'Overtime request not found');
+  o.status = 'REQUEST';
+  o.approved = [];
+  o.rejected = [];
+  o.lastUpdatedDate = nowIso();
+  saveOvertimes();
+  return ok(otDto(o), 'Overtime request reopened.');
+}
 
 // ---------------------------------------------------------------- monthly balances
 

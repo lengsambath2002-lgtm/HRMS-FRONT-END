@@ -1,50 +1,8 @@
-// import ihttp, { api, api_test } from '@/lib/api/ihttp';
 import ihttps, { API_URL } from '@/lib/api/ihttp';
 import { MOCK_MODE, mockFetch } from '@/lib/mock';
 
-/* ----- My leaves -----*/
-export const myLeave = async (request: any) => {
-  try {
-    const response = await ihttps.get(
-      `v1/requests/mine?docId=leave&startDate=${request.startDate}&endDate=${request.endDate}&page=${request.pageable.page}&size=${request.pageable.size}`
-    );
-    return response;
-  } catch (error) {
-    return error;
-  }
-};
-
-/* -----  Request leaves ----- */
-export const addleave = async (requestBody: any) => {
-  try {
-    const response = await ihttps.post(`v1/requests`, {
-      docId: 'leave',
-      values: requestBody
-    });
-    return response.data;
-  } catch (error) {
-    throw error;
-  }
-};
-
-/** The employee cancels their own request while nobody has approved it yet. Throws on failure. */
-/** The employee withdraws their own request before the final approval (kept as CANCELLED). */
-export const cancelMyLeave = (leaveId: number | string) =>
-  ihttps.post(`v1/requests/${leaveId}/cancel?docId=leave`);
-
-export const getLeaveById = (id: any) => {
-  return ihttps.get(`v1/requests/${id}?docId=leave`);
-};
-
-/* -----  List leave type ----- */
-export const leavesTypes = async (): Promise<any> => {
-  try {
-    const response = await ihttps.get(`leave/leave_types`);
-    return response;
-  } catch (error) {
-    throw error;
-  }
-};
+// Leave requests are sent and read through the one Request / Approve API (features/requests/api/requests.ts).
+// What is left here: attachments and public holidays used by the leave and overtime dialogs.
 
 /* -----  Upload file ----- */
 export const uploadFile = async (file: File) => {
@@ -136,20 +94,6 @@ export const deleteFile = async (filename: string) => {
     throw error;
   }
 };
-/* -----  Get all leave by department in timeframe (Calendar)  ----- */
-export const calendarOfDepartment = async (request: any) => {
-  try {
-    let query = `leave/get/all/leave/team/calendar?start_date=${request.startDate}&end_date=${request.endDate}`;
-    if (request.dvsn_CD) {
-      query += `&dvsn_CD=${request.dvsn_CD}`;
-    }
-    const response = await ihttps.get(query);
-    return response;
-  } catch (error) {
-    throw error;
-  }
-};
-
 export const getHolidays = async (startDate: string, endDate: string) => {
   try {
     const response = await ihttps.get(`holidays/get/all/holidays`, {

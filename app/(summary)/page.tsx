@@ -10,16 +10,12 @@ import { useUserSession } from '@/features/auth/api/UserSession';
 import { format } from 'date-fns';
 
 import AttendanceCard from '@/features/attendance/components/AttendanceCard';
-import {
-  Carousel,
-  CarouselContent,
-  CarouselItem,
-  CarouselNext,
-  CarouselPrevious
-} from '@/components/ui/carousel';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Tabs, TabsContent } from '@/components/ui/tabs';
-import { useEffect, useRef, useState } from 'react';
+import PageShell from '@/components/layout/PageShell';
+import { ErrorState } from '@/components/ui/error-state';
+import { IconButton } from '@/components/ui/icon-button';
+import { ArrowLeft2, ArrowRight2 } from 'iconsax-react';
+import { cn } from '@/lib/utils';
+import { Children, useEffect, useRef, useState, type ReactNode } from 'react';
 import CalendarListComponent from '@/features/calendar/components/CalendarListComponent';
 import BoardPreview from '@/features/board/components/BoardPreview';
 import TodayCheckIn from '@/features/attendance/components/TodayCheckIn';
@@ -75,6 +71,9 @@ const Page = () => {
   // the cards show placeholders instead of 0 until their numbers arrive
   const [summaryLoading, setSummaryLoading] = useState(true);
   const [otLoading, setOtLoading] = useState(true);
+  // a failed load shows an error with Retry instead of zeros
+  const [summaryFailed, setSummaryFailed] = useState(false);
+  const [otFailed, setOtFailed] = useState(false);
   useEffect(() => {
     getRules()
       .then((r) =>
@@ -103,17 +102,20 @@ const Page = () => {
   // Single reads, used after the user picks another year / month (and if /v1/me/home fails)
   const loadSummary = async (year: number) => {
     setSummaryLoading(true);
+    setSummaryFailed(false);
     try {
       const response = await getSummary(year);
       applySummary(response?.data?.payload);
     } catch (error) {
       console.error('API is error', error);
+      setSummaryFailed(true);
     } finally {
       setSummaryLoading(false);
     }
   };
   const loadOvertimeBalance = async (month: Date) => {
     setOtLoading(true);
+    setOtFailed(false);
     try {
       const response = await getOvertimeBalance({
         month: month.getMonth() + 1,
@@ -122,6 +124,7 @@ const Page = () => {
       setOvertimeBalance(response?.data?.payload);
     } catch (error) {
       console.error('Error fetching overtime balance:', error);
+      setOtFailed(true);
     } finally {
       setOtLoading(false);
     }
@@ -223,124 +226,211 @@ const Page = () => {
     value: home ? value ?? null : null
   });
 
+  const leaveCard = (
+    titleKey: 'sumc.annual' | 'sumc.special' | 'sumc.sick',
+    type: string,
+    available: any,
+    taken: any,
+    extra = 0
+  ) => (
+    <AttendanceCard
+      key={type}
+      title={t(titleKey)}
+      type={type}
+      entitlement={(available ?? 0) + (taken ?? 0) + extra}
+      remaining={available ?? 0}
+      takenValue={taken}
+      year={currentYear}
+      onYearChange={setCurrentYear}
+      attendancePenalty={attendancePenalty}
+      penaltyMode={penaltyMode}
+      loading={summaryLoading}
+    />
+  );
+
   return (
-    <ScrollArea className="h-full w-full bg-gray-50 dark:bg-background">
-      <div className="min-h-full">
-        <div className="mx-auto max-w-7xl gap-6 p-4 sm:p-6 lg:p-8">
-          {/* the page's main heading for screen readers (the title shows in the top bar) */}
-          <h1 className="sr-only">{t('nav.summary')}</h1>
-          <Tabs defaultValue="overview">
-            <TabsContent value="overview" className="mt-0">
-              <TodayCheckIn preload={preload(home?.checkinToday)} />
-              {/* 2x2 grid: same width for all four cards */}
-              <div className="grid min-w-0 grid-cols-1 gap-2 lg:grid-cols-2">
-                {/* Row 1 left: Leave balance */}
-                <div className="flex min-w-0 flex-col rounded-2xl bg-white shadow-md dark:border dark:bg-transparent">
-                  <div className="">
-                    <Carousel
-                      opts={{ align: 'center', loop: true }}
-                      className="w-full"
-                    >
-                      <CarouselContent className="-ml-1 sm:-ml-2">
-                        <CarouselItem className="pl-1 sm:pl-2">
-                          <AttendanceCard
-                            title={t('sumc.annual')}
-                            type="annual_leave"
-                            entitlement={
-                              (totalAnnualLeave ?? 0) +
-                              (totalAnnualLeaveTaken ?? 0) +
-                              annualLeaveDeducted
-                            }
-                            remaining={totalAnnualLeave ?? 0}
-                            takenValue={totalAnnualLeaveTaken}
-                            icon={undefined}
-                            since={undefined}
-                            year={currentYear}
-                            onYearChange={setCurrentYear}
-                            attendancePenalty={attendancePenalty}
-                            penaltyMode={penaltyMode}
-                            loading={summaryLoading}
-                          />
-                        </CarouselItem>
-                        <CarouselItem className="pl-1 sm:pl-2">
-                          <AttendanceCard
-                            title={t('sumc.special')}
-                            type="special_leave"
-                            entitlement={
-                              (totalSpecial ?? 0) + (totalSpecialTaken ?? 0)
-                            }
-                            remaining={totalSpecial ?? 0}
-                            takenValue={totalSpecialTaken}
-                            icon={undefined}
-                            since={undefined}
-                            year={currentYear}
-                            onYearChange={setCurrentYear}
-                            attendancePenalty={attendancePenalty}
-                            penaltyMode={penaltyMode}
-                            loading={summaryLoading}
-                          />
-                        </CarouselItem>
-                        <CarouselItem className="pl-1 sm:pl-2">
-                          <AttendanceCard
-                            title={t('sumc.sick')}
-                            type="sick_leave"
-                            entitlement={
-                              (totalSickLeave ?? 0) + (totalSickLeaveTaken ?? 0)
-                            }
-                            remaining={totalSickLeave ?? 0}
-                            takenValue={totalSickLeaveTaken}
-                            icon={undefined}
-                            since={undefined}
-                            year={currentYear}
-                            onYearChange={setCurrentYear}
-                            attendancePenalty={attendancePenalty}
-                            penaltyMode={penaltyMode}
-                            loading={summaryLoading}
-                          />
-                        </CarouselItem>
-                      </CarouselContent>
-                      <CarouselPrevious className="-left-1 h-8 w-8 rounded-full hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600 sm:-left-2" />
-                      <CarouselNext className="-right-1 h-8 w-8 rounded-full  hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600 sm:-right-2" />
-                    </Carousel>
-                  </div>
-                </div>
+    <PageShell width="full" className="max-w-7xl">
+      {/* the page's main heading for screen readers (the title shows in the top bar) */}
+      <h1 className="sr-only">{t('nav.summary')}</h1>
 
-                {/* Total Overtimes */}
-                <div className="flex min-w-0 cursor-pointer flex-col rounded-2xl bg-white shadow-md dark:border dark:bg-transparent">
-                  <AttendanceCard
-                    title={t('sumc.overtime')}
-                    type="total_overtime"
-                    entitlement={overtimeBalance?.monthlyLimitHours ?? 0}
-                    remaining={fmtHours(
-                      overtimeBalance?.remainingHours,
-                      overtimeBalance?.remainingHoursFormatted
-                    )}
-                    icon={undefined}
-                    takenValue={fmtHours(
-                      overtimeBalance?.hoursUsed,
-                      overtimeBalance?.hoursUsedFormatted
-                    )}
-                    since={undefined}
-                    currentMonth={currentMonth}
-                    onMonthChange={setCurrentMonth}
-                    loading={otLoading}
-                  />
-                </div>
-
-                <div className="flex h-[32rem] min-h-0 min-w-0 flex-col lg:h-[36rem]">
-                  <CalendarListComponent preload={preload(home?.teamLeave)} />
-                </div>
-
-                <div className="flex h-[32rem] min-h-0 min-w-0 flex-col lg:h-[36rem]">
-                  <BoardPreview preload={preload(home?.announcements)} />
-                </div>
-              </div>
-            </TabsContent>
-          </Tabs>
+      {/* Row 1: today + this month's overtime */}
+      <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-6">
+        <div className="min-w-0 lg:col-span-2">
+          <TodayCheckIn preload={preload(home?.checkinToday)} />
+        </div>
+        <div className="min-w-0">
+          {otFailed ? (
+            <ErrorState
+              compact
+              title={t('sumc.overtime')}
+              message={t('home.otFailed')}
+              onRetry={() => loadOvertimeBalance(currentMonth)}
+            />
+          ) : (
+            <AttendanceCard
+              title={t('sumc.overtime')}
+              type="total_overtime"
+              entitlement={overtimeBalance?.monthlyLimitHours ?? 0}
+              remaining={fmtHours(
+                overtimeBalance?.remainingHours,
+                overtimeBalance?.remainingHoursFormatted
+              )}
+              takenValue={fmtHours(
+                overtimeBalance?.hoursUsed,
+                overtimeBalance?.hoursUsedFormatted
+              )}
+              currentMonth={currentMonth}
+              onMonthChange={setCurrentMonth}
+              loading={otLoading}
+            />
+          )}
         </div>
       </div>
-    </ScrollArea>
+
+      {/* Row 2: leave balances (phone: swipe row with dots; lg: all three side by side) */}
+      <section aria-labelledby="home-leave-title" className="min-w-0">
+        <h2
+          id="home-leave-title"
+          className="mb-3 text-sm font-semibold text-foreground"
+        >
+          {t('home.leaveBalances')}
+        </h2>
+        {summaryFailed ? (
+          <ErrorState
+            compact
+            message={t('home.leaveFailed')}
+            onRetry={() => {
+              loadSummary(currentYear);
+              loadPenalty(currentYear);
+            }}
+          />
+        ) : (
+          <LeaveRow>
+            {leaveCard(
+              'sumc.annual',
+              'annual_leave',
+              totalAnnualLeave,
+              totalAnnualLeaveTaken,
+              annualLeaveDeducted
+            )}
+            {leaveCard(
+              'sumc.special',
+              'special_leave',
+              totalSpecial,
+              totalSpecialTaken
+            )}
+            {leaveCard(
+              'sumc.sick',
+              'sick_leave',
+              totalSickLeave,
+              totalSickLeaveTaken
+            )}
+          </LeaveRow>
+        )}
+      </section>
+
+      {/* Row 3: team leave + latest posts */}
+      <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
+        <div className="flex h-[32rem] min-h-0 min-w-0 flex-col lg:h-[36rem]">
+          <CalendarListComponent preload={preload(home?.teamLeave)} />
+        </div>
+        <div className="flex h-[32rem] min-h-0 min-w-0 flex-col lg:h-[36rem]">
+          <BoardPreview preload={preload(home?.announcements)} />
+        </div>
+      </div>
+    </PageShell>
   );
 };
+
+/**
+ * The leave cards: a swipe row with 40px arrows and dots below lg, a 3-column grid from lg
+ * (all three visible at once). One set of cards in the DOM; the dots follow the scroll position.
+ */
+function LeaveRow({ children }: { children: ReactNode }) {
+  const { t } = useI18n();
+  const items = Children.toArray(children);
+  const ref = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState(0);
+
+  const onScroll = () => {
+    const el = ref.current;
+    if (!el || !el.firstElementChild) return;
+    const w = (el.firstElementChild as HTMLElement).offsetWidth || 1;
+    // at the end of the row (two cards visible on a tablet) the last dot is the current one
+    if (el.scrollLeft + el.clientWidth >= el.scrollWidth - 4)
+      return setActive(items.length - 1);
+    setActive(
+      Math.max(0, Math.min(items.length - 1, Math.round(el.scrollLeft / w)))
+    );
+  };
+  const go = (i: number) => {
+    const el = ref.current;
+    const target = el?.children[i] as HTMLElement | undefined;
+    if (!el || !target) return;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+      .matches;
+    el.scrollTo({
+      left: target.offsetLeft - el.offsetLeft,
+      behavior: reduce ? 'auto' : 'smooth'
+    });
+  };
+
+  return (
+    <div>
+      <div
+        ref={ref}
+        onScroll={onScroll}
+        className="no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-6 lg:overflow-visible lg:px-0"
+      >
+        {items.map((child, i) => (
+          <div
+            key={i}
+            className="w-[85%] shrink-0 snap-start sm:w-[calc(50%-0.375rem)] lg:w-auto"
+          >
+            {child}
+          </div>
+        ))}
+      </div>
+      {/* phone and tablet controls */}
+      <div className="mt-2 flex items-center justify-center gap-1 lg:hidden">
+        <IconButton
+          label={t('home.prevCard')}
+          tooltip={false}
+          disabled={active === 0}
+          onClick={() => go(active - 1)}
+          icon={<ArrowLeft2 size={18} color="currentColor" />}
+        />
+        <div className="flex items-center">
+          {items.map((_, i) => (
+            <button
+              key={i}
+              type="button"
+              onClick={() => go(i)}
+              aria-label={t('home.cardN', { n: i + 1, total: items.length })}
+              aria-current={active === i ? 'true' : undefined}
+              className="flex h-10 w-6 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <span
+                className={cn(
+                  'h-2 rounded-full transition-all duration-150 motion-reduce:transition-none',
+                  active === i
+                    ? 'w-5 bg-primary'
+                    : 'w-2 bg-gray-300 dark:bg-gray-600'
+                )}
+              />
+            </button>
+          ))}
+        </div>
+        <IconButton
+          label={t('home.nextCard')}
+          tooltip={false}
+          disabled={active === items.length - 1}
+          onClick={() => go(active + 1)}
+          icon={<ArrowRight2 size={18} color="currentColor" />}
+        />
+      </div>
+    </div>
+  );
+}
 
 export default Page;

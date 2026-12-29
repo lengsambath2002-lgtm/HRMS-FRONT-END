@@ -11,11 +11,12 @@ import {
   punchMobile
 } from '@/features/checkin/api/checkin';
 import { errorMessage } from '@/features/employees/api/management';
+import { appNow } from '@/features/attendance/dayStatus';
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 const hhmm = (t: string) => t.slice(0, 5);
-/** Today as YYYY-MM-DD in the phone's own time zone. */
-export const localDay = (d = new Date()) =>
+/** Today as YYYY-MM-DD in the company's time zone (UTC+7, whatever zone the phone is set to). */
+export const localDay = (d = appNow()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
     d.getDate()
   ).padStart(2, '0')}`;

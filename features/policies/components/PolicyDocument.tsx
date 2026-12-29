@@ -50,45 +50,49 @@ export default function PolicyDocument({
   const { t } = useI18n();
   const toc = headingsOf(policy.content).filter((h) => h.level <= 2);
   return (
-    <article className="mx-auto w-full max-w-3xl rounded-2xl bg-white px-8 py-10 shadow-sm ring-1 ring-gray-100 dark:bg-gray-900 dark:ring-gray-800 sm:px-12 print:shadow-none print:ring-0">
-      <header className="border-b border-gray-100 pb-6 dark:border-gray-800">
-        <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider text-indigo-600">
+    <article className="mx-auto w-full max-w-3xl rounded-2xl border border-border bg-background px-5 py-8 sm:px-12 print:border-0">
+      <header className="border-b border-border pb-6">
+        <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase text-primary-text">
           {policy.category || t('pol.policy')}
           {policy.status === 'DRAFT' && (
-            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] text-amber-800">
+            <span className="rounded-full bg-warning-soft px-2.5 py-0.5 text-xs font-medium text-warning-text">
               {t('pol.draft')}
             </span>
           )}
         </div>
-        <h1 className="mt-2 text-3xl font-bold leading-tight text-gray-900 dark:text-white">
+        <h1 className="mt-2 text-2xl font-bold text-foreground sm:text-3xl">
           {policy.title || t('pol.untitled')}
         </h1>
         {policy.summary && (
-          <p className="mt-3 text-base leading-7 text-gray-600 dark:text-gray-300">
+          <p className="mt-3 text-base leading-7 text-secondary-fg">
             {policy.summary}
           </p>
         )}
         <dl className="mt-5 flex flex-wrap gap-x-8 gap-y-2 text-sm">
           {policy.effectiveDate && (
             <div>
-              <dt className="text-xs text-gray-400">{t('pol.effective')}</dt>
-              <dd className="font-medium text-gray-800 dark:text-gray-100">
+              <dt className="text-xs text-muted-foreground">
+                {t('pol.effective')}
+              </dt>
+              <dd className="font-medium text-foreground">
                 {day(policy.effectiveDate)}
               </dd>
             </div>
           )}
           {policy.version > 0 && (
             <div>
-              <dt className="text-xs text-gray-400">{t('pol.version')}</dt>
-              <dd className="font-medium text-gray-800 dark:text-gray-100">
-                {policy.version}
-              </dd>
+              <dt className="text-xs text-muted-foreground">
+                {t('pol.version')}
+              </dt>
+              <dd className="font-medium text-foreground">{policy.version}</dd>
             </div>
           )}
           {policy.updatedAt && (
             <div>
-              <dt className="text-xs text-gray-400">{t('pol.updated')}</dt>
-              <dd className="font-medium text-gray-800 dark:text-gray-100">
+              <dt className="text-xs text-muted-foreground">
+                {t('pol.updated')}
+              </dt>
+              <dd className="font-medium text-foreground">
                 {day(policy.updatedAt)}
                 {policy.updatedBy ? ` · ${policy.updatedBy}` : ''}
               </dd>
@@ -97,8 +101,8 @@ export default function PolicyDocument({
         </dl>
       </header>
       {showContents && toc.length >= 3 && (
-        <nav className="mt-6 rounded-xl bg-gray-50 px-5 py-4 dark:bg-gray-800/60 print:hidden">
-          <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+        <nav className="mt-6 rounded-2xl bg-gray-50 px-5 py-4 dark:bg-white/5 print:hidden">
+          <p className="text-xs font-semibold uppercase text-muted-foreground">
             {t('pol.contents')}
           </p>
           <ol className="mt-2 space-y-1 text-sm">
@@ -106,7 +110,7 @@ export default function PolicyDocument({
               <li key={h.id} className={h.level === 2 ? 'pl-4' : ''}>
                 <a
                   href={`#${h.id}`}
-                  className="text-gray-700 hover:text-indigo-600 dark:text-gray-200"
+                  className="inline-block rounded py-1 text-secondary-fg hover:text-primary-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {h.text}
                 </a>
@@ -119,7 +123,7 @@ export default function PolicyDocument({
         {policy.content?.trim() ? (
           <PolicyMarkdown source={policy.content} />
         ) : (
-          <p className="py-10 text-center text-sm text-gray-400">
+          <p className="py-10 text-center text-sm text-muted-foreground">
             {t('pol.empty')}
           </p>
         )}

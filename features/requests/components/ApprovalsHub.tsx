@@ -1,18 +1,16 @@
 'use client';
 /**
- * The one approvals inbox: everything waiting for a decision, one tab per kind, each with its count.
- *   Leave            /admin/leavems         (menu 'leavems')
- *   Overtime         /admin/otms            (menu 'otms')
- *   Requests         /admin/requests        (request forms; menu 'leavems' or 'otms')
+ * Approve: everything waiting for a decision, one tab per kind, each with its count.
+ *   Requests         /admin/requests        (leave, overtime and HR forms, filtered by kind inside;
+ *                                            menu 'leavems' or 'otms')
  *   Profile changes  /admin/profile-changes (menu 'profilechanges')
  *   Sign-ups         /admin/signups         (menu 'employees')
  * Only the tabs the person may use are shown. The side menu's "Approvals" item and the phone's
  * Approvals tab open it; /approvals forwards to the first tab.
  */
 import { useRouter } from 'next/navigation';
-import RequestReview from '@/features/requests/components/RequestReview';
 import SignupRequests from '@/features/requests/components/SignupRequests';
-import FormRequestsReview from '@/features/requests/components/forms/FormRequestsReview';
+import ApprovalsInbox from '@/features/requests/components/ApprovalsInbox';
 import ProfileChangesReview from '@/features/profile/components/ProfileChangesReview';
 import { useSidebar } from '@/hooks/useSidebar';
 import { useApprovalCounts } from '@/features/requests/hooks/useApprovalCounts';
@@ -23,6 +21,9 @@ import {
 } from '@/features/requests/approvalKinds';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { RequestTabs } from '@/components/lists/RequestFilters';
+import { TaskSquare } from 'iconsax-react';
+import PageShell from '@/components/layout/PageShell';
+import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ListSkeleton } from '@/components/ui/skeletons';
 
@@ -34,21 +35,22 @@ export default function ApprovalsHub({ kind: wanted }: { kind: ApprovalKind }) {
 
   if (allowed === null) {
     return (
-      <div className="space-y-3 p-4">
-        <Skeleton className="h-11 rounded-xl" />
+      <PageShell width="full">
+        <Skeleton className="h-11 rounded-lg" />
         <ListSkeleton rows={4} />
-      </div>
+      </PageShell>
     );
   }
 
   const options = APPROVAL_KINDS.filter((k) => kindAllowed(k, allowed));
   if (!options.length) {
     return (
-      <div className="p-4">
-        <div className="rounded-2xl border border-dashed border-gray-300 p-10 text-center text-sm text-gray-500 dark:border-gray-700">
-          {t('appr.none')}
-        </div>
-      </div>
+      <PageShell width="full">
+        <EmptyState
+          icon={<TaskSquare size={40} color="currentColor" />}
+          title={t('appr.none')}
+        />
+      </PageShell>
     );
   }
   // a kind this person may not use: show their first one instead
@@ -77,12 +79,7 @@ export default function ApprovalsHub({ kind: wanted }: { kind: ApprovalKind }) {
 
   if (kind === 'profile')
     return <ProfileChangesReview title={title} above={switcher} />;
-  if (kind === 'forms')
-    return <FormRequestsReview title={title} above={switcher} />;
   if (kind === 'signup')
     return <SignupRequests title={title} above={switcher} />;
-  // key: a fresh list (and filters) when switching between leave and overtime
-  return (
-    <RequestReview key={kind} kind={kind} title={title} above={switcher} />
-  );
+  return <ApprovalsInbox title={title} above={switcher} counts={counts} />;
 }

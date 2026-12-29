@@ -193,7 +193,7 @@ export default function ScanButton() {
       </button>
       <span
         className={cn(
-          'max-w-[88px] truncate text-[11px] font-medium',
+          'line-clamp-1 max-w-[88px] break-words text-xs font-medium',
           tone.text
         )}
       >

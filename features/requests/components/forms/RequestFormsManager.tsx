@@ -1,13 +1,13 @@
 'use client';
 /**
- * Settings → Request forms (HR): the forms employees can send (allowance, sport, business trip,
- * attendance correction, ...). Make one from a template or from scratch, edit, switch off, reorder,
- * delete. Requests already sent keep their own copy of the form.
+ * Settings → Request forms (HR): every document employees can send. Leave, overtime and attendance correction
+ * are built in (rename, recolour, reorder, switch off, relabel their fields and add more; not delete); HR's own
+ * forms (allowance, sport, business trip, ...) are made from a template or from scratch. Requests already sent
+ * keep their own copy of the form.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { Add, ArrowDown2, ArrowUp2, Edit2, Trash } from 'iconsax-react';
 import {
-  Button,
   Modal,
   ModalBody,
   ModalContent,
@@ -15,7 +15,13 @@ import {
   Switch
 } from '@nextui-org/react';
 import toast from 'react-hot-toast';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { confirmAction } from '@/components/ui/confirm';
+import { EmptyState } from '@/components/ui/empty-state';
+import { ErrorState } from '@/components/ui/error-state';
+import { IconButton } from '@/components/ui/icon-button';
+import { REQUEST_MODAL_CLASSES } from '../modalLook';
 import { PanelSkeleton } from '@/components/ui/skeletons';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { errorMessage } from '@/features/employees/api/management';
@@ -28,7 +34,7 @@ import {
 } from '@/features/requests/api/forms';
 import FormEditor, { Draft } from './FormEditor';
 import { formTemplates } from './formTemplates';
-import { FormIcon } from './formLook';
+import { FORM_COLORS, FormIcon } from './formLook';
 
 export default function RequestFormsManager() {
   const { t } = useI18n();
@@ -45,10 +51,6 @@ export default function RequestFormsManager() {
   }, []);
   useEffect(load, [load]);
 
-  const hasCorrection = !!forms?.some(
-    (f) => f.kind === 'ATTENDANCE_CORRECTION'
-  );
-
   const edit = (f: RequestForm) =>
     setDraft({
       id: f.id,
@@ -56,7 +58,7 @@ export default function RequestFormsManager() {
       name: f.name,
       description: f.description ?? '',
       icon: f.icon ?? 'document',
-      color: f.color ?? '#4F46E5',
+      color: f.color ?? FORM_COLORS[0],
       active: f.active,
       fields: f.fields
     });
@@ -102,46 +104,33 @@ export default function RequestFormsManager() {
   };
 
   if (failed)
-    return (
-      <div className="rounded-2xl border border-dashed border-gray-300 p-8 text-center text-sm text-gray-500">
-        {t('forms.loadFailed')}{' '}
-        <button
-          type="button"
-          onClick={load}
-          className="font-medium text-indigo-600 underline"
-        >
-          {t('forms.retry')}
-        </button>
-      </div>
-    );
+    return <ErrorState message={t('forms.loadFailed')} onRetry={load} />;
   if (!forms) return <PanelSkeleton />;
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-2xl text-sm text-gray-500">
+        <p className="max-w-2xl text-sm text-muted-foreground">
           {t('forms.manage.intro')}
         </p>
-        <button
-          type="button"
-          onClick={() => setPicking(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
-        >
-          <Add size={18} color="currentColor" />
+        <Button onClick={() => setPicking(true)}>
+          <Add size={18} color="currentColor" aria-hidden />
           {t('forms.manage.new')}
-        </button>
+        </Button>
       </div>
 
       {forms.length === 0 ? (
-        <button
-          type="button"
-          onClick={() => setPicking(true)}
-          className="w-full rounded-2xl border border-dashed border-gray-300 p-10 text-center text-sm text-gray-500 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
-        >
-          {t('forms.manage.empty')}
-        </button>
+        <EmptyState
+          title={t('forms.manage.empty')}
+          action={
+            <Button variant="secondary" onClick={() => setPicking(true)}>
+              <Add size={18} color="currentColor" aria-hidden />
+              {t('forms.manage.new')}
+            </Button>
+          }
+        />
       ) : (
-        <ul className="divide-y divide-gray-100 rounded-2xl border border-gray-100 dark:divide-gray-800 dark:border-gray-800">
+        <ul className="divide-y divide-border rounded-2xl border border-border bg-background">
           {forms.map((f, i) => (
             <li
               key={f.id}
@@ -149,19 +138,28 @@ export default function RequestFormsManager() {
             >
               <FormIcon icon={f.icon} color={f.color} />
               <div className="min-w-0 flex-1">
-                <p
-                  className={`font-medium ${
-                    f.active ? 'text-gray-900 dark:text-white' : 'text-gray-400'
-                  }`}
-                >
-                  {f.name}
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span
+                    className={`font-medium ${
+                      f.active ? 'text-foreground' : 'text-muted-foreground'
+                    }`}
+                  >
+                    {f.name}
+                  </span>
+                  {/* off is said in words too, not only by the lighter text */}
+                  {!f.active && (
+                    <Badge tone="neutral">{t('forms.manage.off')}</Badge>
+                  )}
                   {f.kind === 'ATTENDANCE_CORRECTION' && (
-                    <span className="ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-700 dark:bg-sky-500/10 dark:text-sky-300">
+                    <Badge tone="info">
                       {t('forms.manage.fixesAttendance')}
-                    </span>
+                    </Badge>
+                  )}
+                  {(f.isSystem || f.kind !== 'CUSTOM') && (
+                    <Badge tone="neutral">{t('req.builtIn')}</Badge>
                   )}
                 </p>
-                <p className="truncate text-xs text-gray-500">
+                <p className="line-clamp-1 text-xs text-muted-foreground">
                   {t('forms.manage.fieldCount', { n: f.fields.length })}
                   {f.description ? ` · ${f.description}` : ''}
                 </p>
@@ -172,38 +170,36 @@ export default function RequestFormsManager() {
                 onValueChange={(v) => toggle(f, v)}
                 aria-label={t('forms.manage.activeOne', { name: f.name })}
               >
-                <span className="text-sm text-gray-500">
+                <span className="text-sm text-secondary-fg">
                   {f.active ? t('forms.manage.on') : t('forms.manage.off')}
                 </span>
               </Switch>
               <div className="flex items-center">
-                <Btn
+                <IconButton
                   label={t('forms.edit.up')}
                   disabled={i === 0}
-                  onPress={() => move(i, -1)}
-                >
-                  <ArrowUp2 size={16} color="currentColor" />
-                </Btn>
-                <Btn
+                  onClick={() => move(i, -1)}
+                  icon={<ArrowUp2 size={16} color="currentColor" />}
+                />
+                <IconButton
                   label={t('forms.edit.down')}
                   disabled={i === forms.length - 1}
-                  onPress={() => move(i, 1)}
-                >
-                  <ArrowDown2 size={16} color="currentColor" />
-                </Btn>
-                <Btn
+                  onClick={() => move(i, 1)}
+                  icon={<ArrowDown2 size={16} color="currentColor" />}
+                />
+                <IconButton
                   label={t('forms.manage.editOne', { name: f.name })}
-                  onPress={() => edit(f)}
-                >
-                  <Edit2 size={16} color="currentColor" />
-                </Btn>
-                <Btn
-                  label={t('forms.manage.deleteOne', { name: f.name })}
-                  danger
-                  onPress={() => remove(f)}
-                >
-                  <Trash size={16} color="currentColor" />
-                </Btn>
+                  onClick={() => edit(f)}
+                  icon={<Edit2 size={16} color="currentColor" />}
+                />
+                {!(f.isSystem || f.kind !== 'CUSTOM') && (
+                  <IconButton
+                    label={t('forms.manage.deleteOne', { name: f.name })}
+                    variant="danger"
+                    onClick={() => remove(f)}
+                    icon={<Trash size={16} color="currentColor" />}
+                  />
+                )}
               </div>
             </li>
           ))}
@@ -214,21 +210,21 @@ export default function RequestFormsManager() {
         isOpen={picking}
         onOpenChange={setPicking}
         size="2xl"
-        placement="center"
+        placement="auto"
         scrollBehavior="inside"
+        classNames={REQUEST_MODAL_CLASSES}
       >
         <ModalContent>
-          <ModalHeader>{t('forms.manage.pickTitle')}</ModalHeader>
+          <ModalHeader className="pr-12 text-lg font-semibold">
+            {t('forms.manage.pickTitle')}
+          </ModalHeader>
           <ModalBody className="pb-6">
             <div className="grid gap-3 sm:grid-cols-2">
               {formTemplates(t).map((tpl) => {
-                const taken =
-                  tpl.kind === 'ATTENDANCE_CORRECTION' && hasCorrection;
                 return (
                   <button
                     key={tpl.key}
                     type="button"
-                    disabled={taken}
                     onClick={() => {
                       setPicking(false);
                       setDraft({
@@ -242,17 +238,15 @@ export default function RequestFormsManager() {
                         fields: tpl.fields
                       });
                     }}
-                    className="flex items-start gap-3 rounded-2xl border border-gray-200 p-4 text-left transition hover:border-indigo-300 hover:bg-indigo-50/40 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-800"
+                    className="flex items-start gap-3 rounded-2xl border border-border bg-background p-4 text-left transition-colors duration-150 hover:border-indigo-300 hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 dark:hover:border-indigo-500/50"
                   >
                     <FormIcon icon={tpl.icon} color={tpl.color} />
                     <span className="min-w-0">
-                      <span className="block font-medium">
+                      <span className="block font-medium text-foreground">
                         {tpl.name || t('forms.tpl.blank')}
                       </span>
-                      <span className="mt-0.5 block text-sm text-gray-500">
-                        {taken
-                          ? t('forms.manage.correctionTaken')
-                          : tpl.description || t('forms.tpl.blankDesc')}
+                      <span className="mt-0.5 block text-sm text-muted-foreground">
+                        {tpl.description || t('forms.tpl.blankDesc')}
                       </span>
                     </span>
                   </button>
@@ -275,34 +269,5 @@ export default function RequestFormsManager() {
         }
       />
     </div>
-  );
-}
-
-function Btn({
-  label,
-  onPress,
-  disabled,
-  danger,
-  children
-}: {
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  danger?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <Button
-      isIconOnly
-      size="sm"
-      variant="light"
-      aria-label={label}
-      title={label}
-      isDisabled={disabled}
-      onPress={onPress}
-      className={danger ? 'text-red-600' : 'text-gray-500'}
-    >
-      {children}
-    </Button>
   );
 }

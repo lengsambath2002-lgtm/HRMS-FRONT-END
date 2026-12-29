@@ -1,24 +1,15 @@
 'use client';
 import { confirmAction } from '@/components/ui/confirm';
 import React, { useCallback, useEffect, useState } from 'react';
-import {
-  Button,
-  Input,
-  Select,
-  SelectItem,
-  Table,
-  TableBody,
-  TableCell,
-  TableColumn,
-  TableHeader,
-  TableRow,
-  Tooltip
-} from '@nextui-org/react';
-import { ListSkeleton } from '@/components/ui/skeletons';
 import toast from 'react-hot-toast';
+import { Add, InfoCircle } from 'iconsax-react';
+import ResponsiveList, { Column } from '@/components/lists/ResponsiveList';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { NativeSelect } from '@/components/ui/select';
+import { FormField } from '@/components/ui/form-field';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { formatDateTime } from '@/lib/i18n/tableKm';
-import { usePhone } from '@/lib/device';
 import {
   Company,
   PlatformAdmin,
@@ -26,22 +17,50 @@ import {
   errorMessage,
   listPlatformAdmins,
   lookupPlatformAdmin,
-  removePlatformAdmin
+  removePlatformAdmin,
+  searchCompanies
 } from '@/features/employees/api/management';
+
+/** The server returns at most 100 companies per page. */
+const PICKER_PAGE = 100;
+/** Safety stop for the picker: 20 pages = 2000 active companies. */
+const PICKER_MAX_PAGES = 20;
+
+/**
+ * Every ACTIVE company, for the "add a platform admin" picker. Loaded on its own, so the picker
+ * works on first open whatever status tab or page the company list shows.
+ */
+async function loadActiveCompanies(): Promise<Company[]> {
+  const all: Company[] = [];
+  for (let page = 0; page < PICKER_MAX_PAGES; page++) {
+    const r = await searchCompanies({
+      status: 'ACTIVE',
+      page,
+      size: PICKER_PAGE
+    });
+    const body = r.data?.payload || {};
+    all.push(...((body.content as Company[]) || []));
+    const pages = body.pagination?.total_pages || 1;
+    if (page + 1 >= pages) break;
+  }
+  return all.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+}
 
 /** Who can manage every company on E-HRMS. Stored in the app, not in configuration. */
 export default function PlatformAdmins({
   companies,
   onChange
 }: {
-  companies: Company[];
+  /** optional: shown in the picker until the full list of active companies has loaded */
+  companies?: Company[];
   /** Called after someone is added or removed (e.g. to reload the activity list) */
   onChange?: () => void;
 }) {
   const { t, lang } = useI18n();
-  const phone = usePhone();
   const [admins, setAdmins] = useState<PlatformAdmin[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [options, setOptions] = useState<Company[] | null>(null);
   const [orgId, setOrgId] = useState('');
   const [userId, setUserId] = useState('');
   const [busy, setBusy] = useState(false);
@@ -54,8 +73,9 @@ export default function PlatformAdmins({
     try {
       const res = await listPlatformAdmins();
       setAdmins(res.data?.payload || []);
+      setLoadError(null);
     } catch (e) {
-      toast.error(errorMessage(e, t('plat.admins.loadFailed')));
+      setLoadError(errorMessage(e, t('plat.admins.loadFailed')));
     } finally {
       setLoading(false);
     }
@@ -65,8 +85,28 @@ export default function PlatformAdmins({
     load();
   }, [load]);
 
+  // the company picker's options: every active company, on first open
+  useEffect(() => {
+    let live = true;
+    loadActiveCompanies()
+      .then((list) => live && setOptions(list))
+      .catch((e) => {
+        if (!live) return;
+        setOptions([]);
+        toast.error(errorMessage(e, t('plat.loadFailed')));
+      });
+    return () => {
+      live = false;
+    };
+  }, [t]);
+
+  const active =
+    options ?? (companies || []).filter((c) => c.status === 'ACTIVE');
+
   /** Look the person up first, then ask: this is the most powerful role on the platform. */
-  const add = async () => {
+  const add = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (busy) return;
     const id = userId.trim();
     if (!orgId || !id) return toast.error(t('plat.admins.fill'));
     setBusy(true);
@@ -94,14 +134,15 @@ export default function PlatformAdmins({
       setUserId('');
       load();
       onChange?.();
-    } catch (e) {
-      toast.error(errorMessage(e));
+    } catch (err) {
+      toast.error(errorMessage(err));
     } finally {
       setBusy(false);
     }
   };
 
   const remove = async (a: PlatformAdmin) => {
+    if (busy) return;
     if (
       !(await confirmAction(
         t('plat.admins.removeConfirm', { name: a.fullName || a.userId })
@@ -121,129 +162,110 @@ export default function PlatformAdmins({
     }
   };
 
-  const active = companies.filter((c) => c.status === 'ACTIVE');
   const lastOne = admins.length <= 1;
 
-  const removeButton = (a: PlatformAdmin) => {
-    const button = (
-      <Button
-        size="sm"
-        color="danger"
-        variant="light"
-        isDisabled={busy || lastOne}
-        onPress={() => remove(a)}
-      >
-        {t('plat.admins.remove')}
-      </Button>
-    );
-    // a disabled button gets no hover events: the wrapper carries the tooltip
-    return lastOne ? (
-      <Tooltip content={t('plat.admins.lastOne')}>
-        <span tabIndex={0} aria-label={t('plat.admins.lastOne')}>
-          {button}
-        </span>
-      </Tooltip>
-    ) : (
-      button
-    );
-  };
-
-  const nameOf = (a: PlatformAdmin) => (
-    <>
-      <div className="font-medium">
-        {a.fullName || a.userId}{' '}
-        {a.me && (
-          <span className="text-xs text-gray-500">{t('plat.admins.you')}</span>
-        )}
-      </div>
-      <div className="text-xs text-gray-500">{a.email}</div>
-    </>
-  );
+  const columns: Column<PlatformAdmin>[] = [
+    {
+      key: 'name',
+      header: t('plat.admins.colName'),
+      phone: 'title',
+      cell: (a) => (
+        <>
+          <div className="font-medium text-foreground">
+            {a.fullName || a.userId}{' '}
+            {a.me && (
+              <span className="text-xs font-normal text-muted-foreground">
+                {t('plat.admins.you')}
+              </span>
+            )}
+          </div>
+          {a.email && (
+            <div className="break-all text-xs font-normal text-muted-foreground">
+              {a.email}
+            </div>
+          )}
+        </>
+      )
+    },
+    {
+      key: 'login',
+      header: t('plat.admins.colLogin'),
+      cell: (a) => <span className="font-mono text-xs">{a.userId}</span>
+    },
+    {
+      key: 'company',
+      header: t('plat.admins.colCompany'),
+      cell: (a) => a.companyName || a.orgId
+    },
+    {
+      key: 'last',
+      header: t('plat.admins.colLast'),
+      cell: (a) => <span className="tabular-nums">{fmt(a.lastLoginAt)}</span>
+    }
+  ];
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-2 rounded-xl border border-gray-200 p-4 dark:border-white/10 sm:flex-row sm:flex-wrap sm:items-end">
-        <Select
-          className="sm:max-w-xs"
-          size="sm"
-          label={t('plat.admins.company')}
-          selectedKeys={orgId ? [orgId] : []}
-          onChange={(e) => setOrgId(e.target.value)}
-        >
-          {active.map((c) => (
-            <SelectItem key={c.id} value={c.id}>
-              {c.name}
-            </SelectItem>
-          ))}
-        </Select>
-        <Input
-          className="sm:max-w-xs"
-          size="sm"
-          label={t('plat.admins.loginId')}
-          value={userId}
-          onValueChange={setUserId}
-          onKeyDown={(e) => e.key === 'Enter' && add()}
-        />
-        <Button
-          color="primary"
-          className="bg-[#596AF4] text-white"
-          isLoading={busy}
-          onPress={add}
-        >
+      <form
+        onSubmit={add}
+        className="grid gap-4 rounded-2xl border border-border bg-background p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end sm:p-5"
+      >
+        <FormField label={t('plat.admins.company')}>
+          <NativeSelect
+            value={orgId}
+            onChange={(e) => setOrgId(e.target.value)}
+            disabled={options === null && active.length === 0}
+          >
+            <option value="" disabled>
+              {options === null ? t('list.loading') : '—'}
+            </option>
+            {active.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </NativeSelect>
+        </FormField>
+        <FormField label={t('plat.admins.loginId')}>
+          <Input
+            value={userId}
+            autoComplete="off"
+            onChange={(e) => setUserId(e.target.value)}
+          />
+        </FormField>
+        <Button type="submit" loading={busy}>
+          {!busy && <Add size={18} color="currentColor" aria-hidden />}
           {t('plat.admins.add')}
         </Button>
-      </div>
+      </form>
 
-      {loading && admins.length === 0 ? (
-        <ListSkeleton rows={3} columns={phone ? 1 : 5} />
-      ) : phone ? (
-        <ul className="divide-y rounded-xl border border-gray-200 dark:divide-white/10 dark:border-white/10">
-          {admins.map((a) => (
-            <li
-              key={`${a.orgId}:${a.userId}`}
-              className="flex items-start justify-between gap-2 p-3 text-sm"
-            >
-              <div className="min-w-0">
-                {nameOf(a)}
-                <div className="mt-1 text-xs text-gray-500">
-                  <span className="font-mono">{a.userId}</span> ·{' '}
-                  {a.companyName || a.orgId}
-                </div>
-                <div className="text-xs text-gray-500">
-                  {t('plat.admins.colLast')}: {fmt(a.lastLoginAt)}
-                </div>
-              </div>
-              {removeButton(a)}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <Table aria-label={t('plat.admins.title')} removeWrapper isStriped>
-          <TableHeader>
-            <TableColumn>{t('plat.admins.colName')}</TableColumn>
-            <TableColumn>{t('plat.admins.colLogin')}</TableColumn>
-            <TableColumn>{t('plat.admins.colCompany')}</TableColumn>
-            <TableColumn>{t('plat.admins.colLast')}</TableColumn>
-            <TableColumn align="end"> </TableColumn>
-          </TableHeader>
-          <TableBody
-            isLoading={loading}
-            emptyContent={loading ? ' ' : t('plat.admins.empty')}
-          >
-            {admins.map((a) => (
-              <TableRow key={`${a.orgId}:${a.userId}`}>
-                <TableCell>{nameOf(a)}</TableCell>
-                <TableCell className="font-mono text-xs">{a.userId}</TableCell>
-                <TableCell>{a.companyName || a.orgId}</TableCell>
-                <TableCell>{fmt(a.lastLoginAt)}</TableCell>
-                <TableCell>
-                  <div className="flex justify-end">{removeButton(a)}</div>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+      {lastOne && admins.length > 0 && (
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <InfoCircle size={16} color="currentColor" aria-hidden />
+          {t('plat.admins.lastOne')}
+        </p>
       )}
+
+      <ResponsiveList
+        rows={admins}
+        columns={columns}
+        rowKey={(a) => `${a.orgId}:${a.userId}`}
+        loading={loading && admins.length === 0}
+        error={loadError}
+        onRetry={load}
+        empty={t('plat.admins.empty')}
+        actions={[
+          {
+            label: t('plat.admins.remove'),
+            danger: true,
+            inline: 'outline',
+            show: () => !lastOne,
+            ariaLabel: (a) =>
+              `${t('plat.admins.remove')}: ${a.fullName || a.userId}`,
+            onPress: remove
+          }
+        ]}
+      />
     </div>
   );
 }

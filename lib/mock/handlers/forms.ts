@@ -1,45 +1,48 @@
 /**
- * Demo handlers: request forms HR builds (allowance, sport, trip, attendance correction) and the
- * requests sent with them. Same rules as the server (RequestFormService / FormRequestService):
- * approvers are the line manager, then HR; HR may decide any open request but their own; an approved
- * attendance correction fixes that day's punches.
+ * Demo handlers: the forms HR builds (/v1/request-forms) — leave, overtime and attendance correction built
+ * in, plus HR's own (allowance, sport, trip) — and the store of HR-form requests. Requests are sent, listed
+ * and decided through the one Request / Approve API (requests.ts), which uses the helpers exported here.
+ * Rules as on the server: approvers are the line manager, then their manager; HR may decide any open request
+ * but their own; an approved attendance correction fixes that day's punches.
  */
 import { fail, ok, route } from '../core';
 import { nextId, nowIso, save, table, ymd } from '../db';
 import { notify } from '../notify';
-import { departmentById, me, people, Person, personById } from '../people';
+import { me, people, Person, personById } from '../people';
 import { scans } from '../attendance-data';
+import { leaveTypes } from './leave';
 
 type Field = {
   key: string;
   label: string;
   type: string;
   required?: boolean;
-  options?: string[];
+  options?: any[];
   currency?: string;
   help?: string;
   fixed?: boolean;
+  system?: boolean;
 };
-type Form = {
+export type Form = {
   id: number;
   name: string;
   description: string | null;
   icon: string | null;
   color: string | null;
-  kind: 'CUSTOM' | 'ATTENDANCE_CORRECTION';
+  kind: 'CUSTOM' | 'ATTENDANCE_CORRECTION' | 'LEAVE' | 'OVERTIME';
   active: boolean;
   sortOrder: number;
   fields: Field[];
   updatedAt: string;
 };
-type Step = {
+export type Step = {
   level: number;
   approverId: number;
   decision: 'APPROVED' | 'REJECTED' | null;
   comment: string | null;
   decidedAt: string | null;
 };
-type Req = {
+export type Req = {
   id: number;
   formId: number | null;
   formName: string;
@@ -76,7 +79,7 @@ const CORRECTION_FIELDS = [
   F('checkOut', 'Check-out time', 'TIME', false, { fixed: true })
 ];
 
-const forms = () =>
+const storedForms = () =>
   table<Form[]>('request_forms', () => {
     const at = nowIso();
     return [
@@ -158,11 +161,133 @@ const forms = () =>
     ];
   });
 
-const isHr = (p?: Person) => p?.baseRole === 'HR_ADMIN';
-const hrs = () => people().filter((p) => isHr(p) && p.activeStatus === 'Y');
+/** The company's forms; leave and overtime are added once when missing (they are built in). */
+export const forms = () => {
+  const list = storedForms();
+  let changed = false;
+  (
+    [
+      [
+        'LEAVE',
+        'Leave',
+        'Annual, sick, special and other leave.',
+        'calendar',
+        '#2563EB'
+      ],
+      [
+        'OVERTIME',
+        'Overtime',
+        'Work after hours, on weekends or holidays.',
+        'clock',
+        '#7C3AED'
+      ]
+    ] as const
+  ).forEach(([kind, name, description, icon, color]) => {
+    if (list.some((f) => f.kind === kind)) return;
+    list.forEach((f) => (f.sortOrder += 1));
+    list.unshift({
+      id: nextId(list),
+      name,
+      description,
+      icon,
+      color,
+      kind,
+      active: true,
+      sortOrder: kind === 'LEAVE' ? 0 : 1,
+      fields: [],
+      updatedAt: nowIso()
+    });
+    changed = true;
+  });
+  if (changed) {
+    list
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .forEach((f, i) => (f.sortOrder = i + 1));
+    save('request_forms');
+  }
+  return list;
+};
+
+const SHIFT_OPTIONS = [
+  { value: '0', label: 'Morning' },
+  { value: '1', label: 'Afternoon' }
+];
+const OT_TYPES = [
+  { value: 'WEEK_DAY', label: 'Weekday' },
+  { value: 'WEEKEND', label: 'Weekend' },
+  { value: 'HOLIDAY', label: 'Public holiday' }
+];
+const sys = (
+  key: string,
+  label: string,
+  type: string,
+  required: boolean,
+  extra: Partial<Field> = {}
+): Field => ({
+  key,
+  label,
+  type,
+  required,
+  system: true,
+  fixed: true,
+  ...extra
+});
+
+/** A built-in form's own fields (as the server's kinds give them). */
+export function systemFields(kind: Form['kind']): Field[] {
+  if (kind === 'LEAVE')
+    return [
+      sys('leaveTypeId', 'Leave type', 'SELECT', true, {
+        options: leaveTypes()
+          .filter((t) => t.enabled)
+          .map((t) => ({ value: t.id, label: t.name }))
+      }),
+      sys('startDate', 'Start date', 'DATE', true),
+      sys('startShift', 'Start shift', 'SELECT', true, {
+        options: SHIFT_OPTIONS
+      }),
+      sys('endDate', 'End date', 'DATE', true),
+      sys('endShift', 'End shift', 'SELECT', true, { options: SHIFT_OPTIONS }),
+      sys('reason', 'Reason', 'TEXTAREA', true),
+      sys('file', 'Attachment', 'FILE', false)
+    ];
+  if (kind === 'OVERTIME')
+    return [
+      sys('overtimeDate', 'Overtime date', 'DATE', true),
+      sys('startTime', 'Start time', 'TIME', true),
+      sys('endTime', 'End time', 'TIME', true),
+      sys('overTimeType', 'Overtime type', 'SELECT', false, {
+        options: OT_TYPES
+      }),
+      sys('reason', 'Reason', 'TEXTAREA', true)
+    ];
+  if (kind === 'ATTENDANCE_CORRECTION')
+    return CORRECTION_FIELDS.map((f) => ({ ...f, system: true }));
+  return [];
+}
+
+/** Stored fields with a built-in form's own fields first (labels and hints HR gave them kept). */
+export function fieldsOf(f: Pick<Form, 'kind' | 'fields'>): Field[] {
+  const own = systemFields(f.kind);
+  if (!own.length) return f.fields;
+  const keys = new Set(own.map((x) => x.key));
+  return [
+    ...own.map((x) => {
+      const given = f.fields.find((y) => y.key === x.key);
+      return given
+        ? { ...x, label: given.label || x.label, help: given.help ?? x.help }
+        : x;
+    }),
+    ...f.fields.filter((y) => !keys.has(y.key))
+  ];
+}
+
+export const isHr = (p?: Person) => p?.baseRole === 'HR_ADMIN';
+export const hrs = () =>
+  people().filter((p) => isHr(p) && p.activeStatus === 'Y');
 
 /** Approvers: line manager, then their manager (as the company workflow would), never the person. */
-function approversOf(p: Person): Person[] {
+export function approversOf(p: Person): Person[] {
   const out: Person[] = [];
   let m = personById(p.managerId);
   while (m && out.length < 2 && m.id !== p.id) {
@@ -172,7 +297,7 @@ function approversOf(p: Person): Person[] {
   return out.length ? out : [];
 }
 
-const requests = () =>
+export const requests = () =>
   table<Req[]>('form_requests', () => {
     // a few open requests from the team, so Approvals → Requests is not empty
     const staff = people()
@@ -183,7 +308,9 @@ const requests = () =>
       d.setDate(d.getDate() - n);
       return ymd(d);
     };
-    const f = forms();
+    const f = storedForms().filter(
+      (x) => x.kind === 'CUSTOM' || x.kind === 'ATTENDANCE_CORRECTION'
+    );
     const mk = (
       id: number,
       p: Person,
@@ -258,53 +385,11 @@ const requests = () =>
     return rows;
   });
 
-const turn = (r: Req) =>
+export const turn = (r: Req) =>
   r.steps.filter((s) => !s.decision).sort((a, b) => a.level - b.level)[0] ??
   null;
-const isOpen = (r: Req) => r.status === 'PENDING' || r.status === 'IN_APPROVAL';
-
-function view(r: Req, viewer?: Person) {
-  const u = personById(r.userId);
-  const t = turn(r);
-  const mine = !!viewer && viewer.id === r.userId;
-  const myTurn = !!viewer && !!t && t.approverId === viewer.id;
-  return {
-    id: r.id,
-    formId: r.formId,
-    formName: r.formName,
-    formKind: r.formKind,
-    formColor: r.formColor,
-    fields: r.fields,
-    values: r.values,
-    user: {
-      id: u?.id,
-      fullName: u?.fullName ?? '',
-      loginId: u?.loginId ?? '',
-      department: departmentById(u?.departmentId)?.name ?? null,
-      position: u?.position ?? null
-    },
-    status: r.status,
-    submittedAt: r.submittedAt,
-    decidedAt: r.decidedAt,
-    decidedBy: personById(r.decidedById)?.fullName ?? null,
-    decisionNote: r.decisionNote,
-    appliedNote: r.appliedNote,
-    steps: r.steps.map((s) => {
-      const a = personById(s.approverId);
-      return {
-        level: s.level,
-        name: a?.fullName ?? '',
-        loginId: a?.loginId ?? '',
-        decision: s.decision,
-        comment: s.comment,
-        decidedAt: s.decidedAt
-      };
-    }),
-    mine,
-    canDecide: isOpen(r) && !!viewer && (myTurn || (isHr(viewer) && !mine)),
-    canCancel: isOpen(r) && mine
-  };
-}
+export const isOpen = (r: Req) =>
+  r.status === 'PENDING' || r.status === 'IN_APPROVAL';
 
 function tell(
   type: string,
@@ -331,7 +416,7 @@ function tell(
   );
 }
 
-function notifyTurn(r: Req) {
+export function notifyTurn(r: Req) {
   const t = turn(r);
   const u = personById(r.userId);
   const to = t
@@ -401,7 +486,7 @@ function applyCorrection(r: Req): string {
   return `Attendance on ${date}: ${span}`;
 }
 
-function decideOne(
+export function decideOne(
   r: Req,
   viewer: Person,
   decision: string,
@@ -444,20 +529,26 @@ function decideOne(
   return null;
 }
 
-/** Requests waiting for this person (HR also: those with no approver). */
-export function pendingFormsFor(viewer?: Person): number {
-  if (!viewer) return 0;
-  return requests().filter((r) => {
-    if (!isOpen(r)) return false;
-    const t = turn(r);
-    if (r.userId === viewer.id) return false;
-    return t ? t.approverId === viewer.id : isHr(viewer);
-  }).length;
-}
-
 // ---------------------------------------------------------------- forms
 
-const formView = (f: Form) => ({ ...f });
+const ALIAS: Partial<Record<Form['kind'], string>> = {
+  LEAVE: 'leave',
+  OVERTIME: 'overtime'
+};
+export const formView = (f: Form) => ({
+  ...f,
+  fields: fieldsOf(f),
+  docId: ALIAS[f.kind] ?? `form:${f.id}`,
+  isSystem: f.kind !== 'CUSTOM',
+  workflowType:
+    f.kind === 'LEAVE'
+      ? 'LEAVE'
+      : f.kind === 'OVERTIME'
+      ? 'OVERTIME'
+      : f.kind === 'ATTENDANCE_CORRECTION'
+      ? 'ATTENDANCE'
+      : 'HR_REQUEST'
+});
 
 route('GET', '/v1/request-forms', () =>
   forms()
@@ -478,15 +569,12 @@ function saveForm(id: number | null, body: any, userId: string | null) {
   let f = id ? list.find((x) => x.id === id) : undefined;
   if (id && !f) return fail(404, 'Form not found.');
   if (!f) {
-    const kind =
-      body.kind === 'ATTENDANCE_CORRECTION'
-        ? 'ATTENDANCE_CORRECTION'
-        : 'CUSTOM';
-    if (kind === 'ATTENDANCE_CORRECTION' && list.some((x) => x.kind === kind))
+    if (body.kind && body.kind !== 'CUSTOM')
       return fail(
         409,
-        'Your company already has an attendance correction form.'
+        'Leave, overtime and attendance correction are built in: edit the existing form.'
       );
+    const kind = 'CUSTOM' as const;
     f = {
       id: nextId(list),
       name: '',
@@ -513,26 +601,26 @@ function saveForm(id: number | null, body: any, userId: string | null) {
   if (Array.isArray(body.fields)) {
     let n = 0;
     const fields: Field[] = body.fields
-      .filter(
-        (x: Field) =>
-          !(
-            f!.kind === 'ATTENDANCE_CORRECTION' &&
-            CORRECTION_FIELDS.some((c) => c.key === x.key)
-          )
-      )
+      .filter((x: Field) => !systemFields(f!.kind).some((c) => c.key === x.key))
       .map((x: Field) => ({
         ...x,
         key: x.key || `f${++n}`,
         label: String(x.label || '').trim()
       }));
-    if (f.kind === 'ATTENDANCE_CORRECTION') {
-      const fixed = CORRECTION_FIELDS.map((c) => {
+    if (f.kind !== 'CUSTOM') {
+      // a built-in field keeps its type and choices: only its label and hint are stored
+      const own = systemFields(f.kind).map((c) => {
         const given = (body.fields as Field[]).find((x) => x.key === c.key);
-        return { ...c, label: given?.label?.trim() || c.label };
+        return {
+          key: c.key,
+          label: given?.label?.trim() || c.label,
+          type: c.type,
+          ...(given?.help ? { help: given.help } : {})
+        } as Field;
       });
-      f.fields = [...fixed, ...fields];
+      f.fields = [...own, ...fields];
     } else f.fields = fields;
-    if (!f.fields.length) return fail(400, 'Add at least one field.');
+    if (!fieldsOf(f).length) return fail(400, 'Add at least one field.');
   }
   f.updatedAt = nowIso();
   save('request_forms');
@@ -559,6 +647,8 @@ route('DELETE', '/v1/request-forms/:id', ({ params, userId }) => {
   const list = forms();
   const i = list.findIndex((x) => x.id === Number(params.id));
   if (i < 0) return fail(404, 'Form not found.');
+  if (list[i].kind !== 'CUSTOM')
+    return fail(400, 'A built-in form cannot be deleted. Turn it off instead.');
   list.splice(i, 1);
   requests().forEach(
     (r) => r.formId === Number(params.id) && (r.formId = null)
@@ -570,13 +660,13 @@ route('DELETE', '/v1/request-forms/:id', ({ params, userId }) => {
 
 // ---------------------------------------------------------------- requests
 
-route('POST', '/v1/form-requests', ({ body, userId }) => {
-  const u = me(userId);
-  if (!u) return fail(401, 'Sign in first.');
-  const f = forms().find((x) => x.id === Number(body?.formId));
+/** POST /v1/requests docId=form:<id> (HR forms and attendance correction). */
+export function submitForm(u: Person, formId: number, given: any) {
+  const body = { values: given };
+  const f = forms().find((x) => x.id === formId);
   if (!f || !f.active) return fail(404, 'This form is no longer used.');
   const values: Record<string, any> = {};
-  for (const fl of f.fields) {
+  for (const fl of fieldsOf(f)) {
     const v = body?.values?.[fl.key];
     const empty =
       v === undefined ||
@@ -604,7 +694,7 @@ route('POST', '/v1/form-requests', ({ body, userId }) => {
     formName: f.name,
     formKind: f.kind,
     formColor: f.color,
-    fields: f.fields,
+    fields: fieldsOf(f),
     values,
     userId: u.id,
     status: 'PENDING',
@@ -624,88 +714,5 @@ route('POST', '/v1/form-requests', ({ body, userId }) => {
   list.unshift(r);
   save('form_requests');
   notifyTurn(r);
-  return view(r, u);
-});
-
-route('GET', '/v1/form-requests/mine', ({ userId }) => {
-  const u = me(userId);
-  return requests()
-    .filter((r) => r.userId === u?.id)
-    .map((r) => view(r, u));
-});
-
-route('GET', '/v1/form-requests/review', ({ query, userId }) => {
-  const u = me(userId);
-  if (!u) return fail(401, 'Sign in first.');
-  const status = String(query.status || 'OPEN');
-  const want = (r: Req) =>
-    status === 'ALL'
-      ? true
-      : status === 'OPEN'
-      ? isOpen(r)
-      : status === 'DONE'
-      ? r.status === 'APPROVED' || r.status === 'REJECTED'
-      : r.status === status;
-  return requests()
-    .filter(
-      (r) => want(r) && (isHr(u) || r.steps.some((s) => s.approverId === u.id))
-    )
-    .filter((r) => !query.formId || r.formId === Number(query.formId))
-    .map((r) => view(r, u));
-});
-
-route('POST', '/v1/form-requests/decide', ({ body, userId }) => {
-  const u = me(userId);
-  if (!u) return fail(401, 'Sign in first.');
-  let okN = 0;
-  const failed: { id: number; error: string }[] = [];
-  for (const id of body?.ids ?? []) {
-    const r = requests().find((x) => x.id === Number(id));
-    const err = r
-      ? decideOne(r, u, body?.decision, body?.comment)
-      : 'Request not found.';
-    if (err) failed.push({ id, error: err });
-    else okN++;
-  }
-  save('form_requests');
-  return { ok: okN, failed };
-});
-
-route('GET', '/v1/form-requests/:id', ({ params, userId }) => {
-  const u = me(userId);
-  const r = requests().find((x) => x.id === Number(params.id));
-  if (
-    !r ||
-    !u ||
-    !(
-      r.userId === u.id ||
-      isHr(u) ||
-      r.steps.some((s) => s.approverId === u.id)
-    )
-  )
-    return fail(404, 'Request not found.');
-  return view(r, u);
-});
-
-route('POST', '/v1/form-requests/:id/decide', ({ params, body, userId }) => {
-  const u = me(userId);
-  const r = requests().find((x) => x.id === Number(params.id));
-  if (!r || !u) return fail(404, 'Request not found.');
-  const err = decideOne(r, u, body?.decision, body?.comment);
-  if (err) return fail(err.includes('already') ? 409 : 403, err);
-  save('form_requests');
-  return view(r, u);
-});
-
-route('POST', '/v1/form-requests/:id/cancel', ({ params, userId }) => {
-  const u = me(userId);
-  const r = requests().find((x) => x.id === Number(params.id));
-  if (!r || !u) return fail(404, 'Request not found.');
-  if (r.userId !== u.id)
-    return fail(403, 'Only the person who sent it can cancel it.');
-  if (!isOpen(r)) return fail(409, 'This request has already been decided.');
-  r.status = 'CANCELLED';
-  r.decidedAt = nowIso();
-  save('form_requests');
-  return view(r, u);
-});
+  return r;
+}

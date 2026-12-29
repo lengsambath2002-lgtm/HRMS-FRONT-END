@@ -1,7 +1,12 @@
 'use client';
+/**
+ * The bell in the top bar and the notifications panel (a Radix Sheet: right side on computers,
+ * full screen on phones). The Sheet traps focus, closes on Escape or a click outside, and gives
+ * focus back to the bell. Status chips use statusTone('request', …), the same colours as the
+ * request lists and the request dialog.
+ */
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   getNotifications,
   markNotificationRead,
@@ -10,25 +15,42 @@ import {
   getDepartmentNotifications,
   getNotificationById
 } from '@/features/notifications/api/notification';
-import { Bell, BellOff, CheckCheck, X, Search } from 'lucide-react';
-import { useI18n } from '@/lib/i18n/LanguageProvider';
 import {
-  differenceInSeconds,
-  format,
-  formatDistanceToNowStrict,
-  isToday,
-  isValid
-} from 'date-fns';
-import toast from 'react-hot-toast';
+  Clock,
+  DocumentText,
+  Notification as BellIcon,
+  NotificationBing,
+  SearchNormal1,
+  Speaker,
+  TickCircle,
+  Bookmark
+} from 'iconsax-react';
+import { useI18n } from '@/lib/i18n/LanguageProvider';
+import type { Lang } from '@/lib/i18n/messages';
+import { differenceInSeconds, isToday, isValid } from 'date-fns';
+import { toast } from '@/components/ui/toast';
 import Image from 'next/image';
-import { getAssetPath } from '@/lib/utils';
+import { cn, getAssetPath } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Loading } from '@/components/ui/skeletons';
-import LeaveDetail from '@/features/leave/components/leaveDetail';
+import { Loading, Spinner } from '@/components/ui/skeletons';
+import RequestDialog from '@/features/requests/components/RequestDialog';
 import { useRouter } from 'next/navigation';
-import OverTimeDetail from '@/features/overtime/components/overTimeDetail';
-import { useSelector } from 'react-redux';
-import { RootState } from '@/app/service/Redux/store/store';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle
+} from '@/components/ui/sheet';
+import { IconButton } from '@/components/ui/icon-button';
+import { Badge, CountBadge, UnreadDot } from '@/components/ui/badge';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { EmptyState } from '@/components/ui/empty-state';
+import { ErrorState } from '@/components/ui/error-state';
+import { FilterChips } from '@/components/lists/ListControls';
+import { SearchBox } from '@/components/lists/RequestFilters';
+import { statusTone, TONE_CLASSES, type Tone } from '@/lib/ui/status';
+import { fmtRange } from '@/lib/listFormat';
+import { formatDateTime } from '@/lib/i18n/tableKm';
 
 interface Notification {
   notificationId: number;
@@ -53,110 +75,128 @@ interface Notification {
   };
 }
 
-/** Avoid date-fns "fuzzy" rounding (e.g. ~2.5 min → "3 minutes") and small server/client skew → "in X minutes". */
-function formatNotificationRelativeTime(createdDate: string): string {
+type T = (key: string, vars?: Record<string, string | number>) => string;
+
+/**
+ * Relative time in the app language. Avoids "fuzzy" rounding (2.5 min → "3 minutes") and small
+ * server/client clock skew ("in 2 minutes"): both read "Just now".
+ */
+function formatNotificationRelativeTime(
+  createdDate: string,
+  t: T,
+  lang: Lang
+): string {
   const date = new Date(createdDate);
-  if (!isValid(date)) return 'No date';
+  if (!isValid(date)) return t('notif.noDate');
 
   const now = new Date();
   const secondsAhead = differenceInSeconds(date, now);
-  if (secondsAhead >= 0 && secondsAhead <= 300) {
-    return 'Just now';
-  }
+  if (secondsAhead >= 0 && secondsAhead <= 300) return t('notif.justNow');
 
   const secondsAgo = differenceInSeconds(now, date);
-  if (secondsAgo >= 0 && secondsAgo < 60) {
-    return 'Just now';
-  }
+  if (secondsAgo >= 0 && secondsAgo < 60) return t('notif.justNow');
 
-  if (!isToday(date)) {
-    return format(date, 'dd/MM/yyyy HH:mm');
-  }
+  if (!isToday(date)) return formatDateTime(date, lang);
+  if (secondsAgo < 0) return t('notif.justNow');
 
-  return formatDistanceToNowStrict(date, {
-    addSuffix: true,
-    roundingMethod: 'floor'
-  });
+  const minutes = Math.floor(secondsAgo / 60);
+  if (minutes < 60) return t('notif.minutesAgo', { n: minutes });
+  return t('notif.hoursAgo', { n: Math.floor(minutes / 60) });
 }
 
-/** Colour of the status pill on a notification (approved, rejected, reminder, ...). */
-function statusPill(status: string) {
-  switch (status) {
-    case 'APPROVED':
-      return 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300';
-    case 'REJECTED':
-      return 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300';
-    case 'CANCELLED':
-      return 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300';
-    case 'REQUEST':
-    case 'PENDING':
-      return 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300';
-    default:
-      return 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300';
-  }
+/** "Annual Leave" / "ANNUAL_LEAVE" / "Week Day" → ANNUAL_LEAVE / WEEK_DAY. */
+function kindKey(type?: string) {
+  return (type || '')
+    .trim()
+    .toUpperCase()
+    .replace(/[\s-]+/g, '_');
+}
+
+/** Soft tile colour per notification kind (one map, tokens only). */
+const KIND_TONE: Record<string, Tone> = {
+  ANNUAL_LEAVE: 'info',
+  SICK_LEAVE: 'warning',
+  SPECIAL_LEAVE: 'must',
+  MATERNITY_LEAVE: 'brand',
+  WORK_RELATED_LEAVE: 'success',
+  WEEK_DAY: 'brand',
+  WEEKEND: 'brand',
+  HOLIDAY: 'brand',
+  REMINDER_CHECK_IN: 'warning',
+  REMINDER_CHECK_OUT: 'warning',
+  FORM_REQUEST: 'brand',
+  FORM_DECIDED: 'brand',
+  BOARD_POST: 'info',
+  BOARD_MUST_READ: 'must',
+  BOARD_REMINDER: 'must'
+};
+
+const KIND_IMAGE: Record<string, string> = {
+  ANNUAL_LEAVE: '/svg/annual.svg',
+  SICK_LEAVE: '/svg/sick.svg',
+  SPECIAL_LEAVE: '/svg/spacial.svg',
+  MATERNITY_LEAVE: '/svg/materity.png',
+  WORK_RELATED_LEAVE: '/svg/work_related_leave.png',
+  WEEK_DAY: '/svg/overtime.svg',
+  WEEKEND: '/svg/overtime.svg',
+  HOLIDAY: '/svg/overtime.svg'
+};
+
+function KindIcon({ type }: { type?: string }) {
+  const k = kindKey(type);
+  const img = KIND_IMAGE[k];
+  if (img)
+    return (
+      <Image
+        src={getAssetPath(img)}
+        alt=""
+        width={20}
+        height={20}
+        aria-hidden
+      />
+    );
+  const props = {
+    size: 20,
+    color: 'currentColor',
+    variant: 'Bulk' as const,
+    'aria-hidden': true
+  };
+  if (k.startsWith('REMINDER_')) return <Clock {...props} />;
+  if (k.startsWith('FORM_')) return <DocumentText {...props} />;
+  if (k === 'BOARD_POST') return <Speaker {...props} />;
+  if (k === 'BOARD_MUST_READ' || k === 'BOARD_REMINDER')
+    return <Bookmark {...props} />;
+  return <BellIcon {...props} />;
 }
 
 export default function NotificationPanel() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [activeTab, setActiveTab] = useState<'all' | 'unread'>('unread');
   const [activeFilter, setActiveFilter] = useState<
     'all' | 'my-request' | 'department'
   >('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [hasUserSelectedTab, setHasUserSelectedTab] = useState(false);
   const [isInitialLoad, setIsInitialLoad] = useState(true);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const bellButtonRef = useRef<HTMLButtonElement>(null);
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  // the list's scroll box (a state, not a ref: the Sheet mounts it after it opens)
+  const [scrollContainer, setScrollContainer] = useState<HTMLDivElement | null>(
+    null
+  );
   //pagination state
   const [currentPage, setCurrentPage] = useState(0);
   const [hasMore, setHasMore] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
 
-  // State for LeaveDetail popup
-  // Escape closes the panel (clicking outside already does)
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setIsOpen(false);
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen]);
-  const [isOpenViewModel, setIsOpenViewModel] = useState(false);
-  const [isOpenleaveModel, setIsOpenleaveViewModel] = useState(false);
-
-  const [paramid, setUid] = useState(null);
-  const [leaveData, setLeaveData] = useState<any>(null); // store leave detail
-  const [isViewMode, setIsViewMode] = useState(true);
   const router = useRouter();
-  const userRoles = useSelector((state: RootState) => state.usersLMS.userRole);
-  // Detail modal states
-  const [isLeaveDetailOpen, setIsLeaveDetailOpen] = useState(false);
-  const [isOvertimeDetailOpen, setIsOvertimeDetailOpen] = useState(false);
+  // A request (leave, overtime, any form) opened from its notification: request_id is the request's id
   const [selectedRequestId, setSelectedRequestId] = useState<number | null>(
     null
   );
-  const [selectedRequestType, setSelectedRequestType] = useState<string>('');
-
-  const setLeaveDetailOpen = useCallback((open: boolean) => {
-    setIsLeaveDetailOpen(open);
-    if (!open) {
-      setSelectedRequestId(null);
-      setSelectedRequestType('');
-    }
-  }, []);
-
-  const setOvertimeDetailOpen = useCallback((open: boolean) => {
-    setIsOvertimeDetailOpen(open);
-    if (!open) {
-      setSelectedRequestId(null);
-      setSelectedRequestType('');
-    }
-  }, []);
 
   const handleNotificationClick = async (notification: Notification) => {
     try {
@@ -176,7 +216,7 @@ export default function NotificationPanel() {
         return;
       }
 
-      // Request forms: waiting for my decision → Approvals; decided → My requests
+      // HR forms: waiting for my decision → Approve; decided → Request
       if (
         notification.type === 'FORM_REQUEST' ||
         notification.type === 'FORM_DECIDED'
@@ -188,7 +228,7 @@ export default function NotificationPanel() {
         router.push(
           notification.type === 'FORM_REQUEST'
             ? `/admin/requests${open ? `?${open}` : ''}`
-            : `/requests?type=forms${open ? `&${open}` : ''}`
+            : `/requests${open ? `?${open}` : ''}`
         );
         return;
       }
@@ -200,280 +240,45 @@ export default function NotificationPanel() {
         return;
       }
 
-      // Fetch full notification details
-      const response = await getNotificationById(
-        notification.notificationId.toString()
-      );
-
-      // Handle different response structures
-      let notificationData: any = null;
-      if (response.data) {
-        if (response.data.payload) {
-          notificationData = response.data.payload;
-        } else if (response.data.notification) {
-          notificationData = response.data.notification;
-        } else if (response.data) {
-          notificationData = response.data;
-        }
-      }
-
-      // Extract request ID from notification
-      const requestId =
-        notificationData?.leaveId ||
-        notificationData?.overtimeId ||
-        notificationData?.id ||
-        notificationData?.requestId ||
-        notificationData?.referenceId ||
-        notificationData?.reference?.leaveId ||
-        notificationData?.reference?.overtimeId ||
-        notificationData?.reference?.id ||
-        (() => {
-          const content = notification.content || '';
-          const idMatch = content.match(/(?:id|request|#)\s*:?\s*(\d+)/i);
-          return idMatch ? parseInt(idMatch[1]) : null;
-        })() ||
-        null;
-
+      // Leave and overtime: the notification's request_id is the request; open it here
+      let requestId: number | null = Number(notification.requestId) || null;
       if (!requestId) {
-        toast.error('Unable to find request ID in notification');
+        const response = await getNotificationById(
+          notification.notificationId.toString()
+        );
+        const data: any =
+          response?.data?.payload ?? response?.data?.notification ?? null;
+        requestId = Number(data?.requestId ?? data?.request_id) || null;
+      }
+      if (!requestId) {
+        toast.error(t('req.notFoundFromNotification'));
         return;
       }
-
-      // Determine if it's a leave or overtime request based on type
-      const notificationType = notification.type || '';
-      const isOvertimeType =
-        notificationType === 'WEEK_DAY' ||
-        notificationType === 'Week Day' ||
-        notificationType === 'WEEKEND' ||
-        notificationType === 'Weekend' ||
-        notificationType === 'HOLIDAY' ||
-        notificationType === 'Holiday';
-
-      const isLeaveType =
-        notificationType === 'ANNUAL_LEAVE' ||
-        notificationType === 'Annual Leave' ||
-        notificationType === 'SICK_LEAVE' ||
-        notificationType === 'Sick Leave' ||
-        notificationType === 'SPECIAL_LEAVE' ||
-        notificationType === 'Special Leave' ||
-        notificationType === 'MATERNITY_LEAVE' ||
-        notificationType === 'Maternity Leave' ||
-        notificationType === 'WORK_RELATED_LEAVE' ||
-        notificationType === 'Work Related Leave';
-      // If we can't determine from type, check the notification content or title
-      if (!isOvertimeType && !isLeaveType) {
-        const content = (notification.content || '').toLowerCase();
-        const title = (notification.title || '').toLowerCase();
-
-        if (content.includes('overtime') || title.includes('overtime')) {
-          setSelectedRequestId(requestId);
-          setSelectedRequestType('overtime');
-          setIsOvertimeDetailOpen(true);
-          return;
-        } else if (
-          content.includes('leave') ||
-          title.includes('leave') ||
-          notification.status === 'REQUEST'
-        ) {
-          setSelectedRequestId(requestId);
-          setSelectedRequestType('leave');
-          setIsLeaveDetailOpen(true);
-          return;
-        } else {
-          toast.error('Unable to determine request type');
-          return;
-        }
-      }
-
-      // Navigate first, then open popup
-      if (isOvertimeType) {
-        setSelectedRequestId(requestId);
-        setSelectedRequestType('overtime');
-        setIsOvertimeDetailOpen(true);
-      } else if (isLeaveType) {
-        setSelectedRequestId(requestId);
-        setSelectedRequestType('leave');
-        setIsLeaveDetailOpen(true);
-      } else {
-        toast.error('Unknown notification type');
-      }
+      // close the sheet first: its focus trap would otherwise keep the request dialog out of reach
+      setIsOpen(false);
+      setSelectedRequestId(requestId);
     } catch (error) {
       console.error('Error fetching notification details:', error);
-      toast.error('Failed to load notification details');
+      toast.error(t('notif.openFailed'));
     }
   };
 
-  const getTypeIcon = (type?: string) => {
-    switch (type) {
-      case 'ANNUAL_LEAVE':
-      case 'Annual Leave':
-        return (
-          <Image
-            src={getAssetPath('/svg/annual.svg')}
-            alt="leave"
-            width={20}
-            height={20}
-          />
-        );
-      case 'SICK_LEAVE':
-      case 'Sick Leave':
-        return (
-          <Image
-            src={getAssetPath('/svg/sick.svg')}
-            alt="leave"
-            width={20}
-            height={20}
-          />
-        );
-      case 'SPECIAL_LEAVE':
-      case 'Special Leave':
-        return (
-          <Image
-            src={getAssetPath('/svg/spacial.svg')}
-            alt="leave"
-            width={20}
-            height={20}
-          />
-        );
-      case 'MATERNITY_LEAVE':
-      case 'Maternity Leave':
-        return (
-          <Image
-            src={getAssetPath('/svg/materity.png')}
-            alt="leave"
-            width={20}
-            height={20}
-          />
-        );
-      case 'WORK_RELATED_LEAVE':
-      case 'Work Related Leave':
-        return (
-          <Image
-            src={getAssetPath('/svg/work_related_leave.png')}
-            alt="leave"
-            width={20}
-            height={20}
-          />
-        );
-      case 'WEEK_DAY':
-      case 'Week Day':
-      case 'WEEKEND':
-      case 'Weekend':
-      case 'HOLIDAY':
-      case 'Holiday':
-        return (
-          <Image
-            src={getAssetPath('/svg/overtime.svg')}
-            alt="leave"
-            width={20}
-            height={20}
-          />
-        );
-      case 'REMINDER_CHECK_IN':
-      case 'REMINDER_CHECK_OUT':
-        return (
-          <span className="text-base leading-none" aria-hidden>
-            ⏰
-          </span>
-        );
-      case 'FORM_REQUEST':
-      case 'FORM_DECIDED':
-        return (
-          <span className="text-base leading-none" aria-hidden>
-            📝
-          </span>
-        );
-      case 'BOARD_POST':
-        return (
-          <span className="text-base leading-none" aria-hidden>
-            📢
-          </span>
-        );
-      case 'BOARD_MUST_READ':
-      case 'BOARD_REMINDER':
-        return (
-          <span className="text-base leading-none" aria-hidden>
-            📌
-          </span>
-        );
-    }
-  };
-  const getBgColor = (type?: string) => {
-    switch (type) {
-      case 'ANNUAL_LEAVE':
-      case 'Annual Leave':
-        return 'bg-[#DFF7FC]';
-      case 'SICK_LEAVE':
-      case 'Sick Leave':
-        return 'bg-[#FDF4E6]';
-      case 'SPECIAL_LEAVE':
-      case 'Special Leave':
-        return 'bg-[#FBE9F1]';
-      case 'MATERNITY_LEAVE':
-      case 'Maternity Leave':
-        return 'bg-purple-100';
-      case 'WORK_RELATED_LEAVE':
-      case 'Work Related Leave':
-        return 'bg-[#F8B6FFFF]';
-      case 'WEEK_DAY':
-      case 'Week Day':
-      case 'WEEKEND':
-      case 'Weekend':
-      case 'HOLIDAY':
-      case 'Holiday':
-        return 'bg-[#CCFBF1]';
-      case 'REMINDER_CHECK_IN':
-      case 'REMINDER_CHECK_OUT':
-        return 'bg-amber-50';
-      default:
-        return 'bg-gray-100';
-    }
-  };
-  // for format type status
-  const formatTypeStatus = (type?: string) => {
-    switch (type) {
-      case 'ANNUAL_LEAVE':
-        return 'Annual Leave';
-      case 'SICK_LEAVE':
-        return 'Sick Leave';
-      case 'SPECIAL_LEAVE':
-        return 'Special Leave';
-      case 'MATERNITY_LEAVE':
-        return 'Maternity Leave';
-      case 'WORK_RELATED_LEAVE':
-        return 'Work Related Leave';
-      case 'WEEK_DAY':
-        return 'Week Day';
-      case 'WEEKEND':
-        return 'Weekend';
-      case 'HOLIDAY':
-        return 'Holiday';
-      case 'REMINDER_CHECK_IN':
-        return 'Check-in reminder';
-      case 'REMINDER_CHECK_OUT':
-        return 'Check-out reminder';
-      default:
-        return type;
-    }
+  /** Translated kind name, or the raw type in words when there is no key for it. */
+  const kindLabel = (type?: string) => {
+    if (!type) return '';
+    const key = `notif.kind.${kindKey(type)}`;
+    const label = t(key);
+    return label === key ? type.toLowerCase().replace(/_/g, ' ') : label;
   };
 
-  const getTextColor = (type?: string) => {
-    switch (type) {
-      case 'ANNUAL_LEAVE':
-        return 'text-blue-600';
-      case 'SICK_LEAVE':
-        return 'text-yellow-600';
-      case 'SPECIAL_LEAVE':
-        return 'text-pink-600';
-      case 'MATERNITY_LEAVE':
-        return 'text-purple-600';
-      case 'WORK_RELATED_LEAVE':
-        return 'text-yellow-600';
-      case 'WEEK_DAY':
-        return 'text-blue-600';
-    }
-    return 'text-gray-600';
+  const statusLabel = (status: string) => {
+    const key = `notif.status.${status}`;
+    const label = t(key);
+    return label === key
+      ? status.charAt(0) + status.slice(1).toLowerCase()
+      : label;
   };
+
   const fetchAllNotificationsForCount = async () => {
     try {
       const response = await getNotifications(0, 50, 'DESC');
@@ -496,6 +301,7 @@ export default function NotificationPanel() {
         setIsLoadingMore(true);
       } else {
         setLoading(true);
+        setLoadFailed(false);
       }
       let response;
 
@@ -606,6 +412,7 @@ export default function NotificationPanel() {
       // console.error('Error fetching notifications:', error);
       if (!append) {
         setNotifications([]);
+        setLoadFailed(true);
         if (filterType === 'all') {
           setUnreadCount(0);
         }
@@ -641,15 +448,10 @@ export default function NotificationPanel() {
       // Refresh unread count from all notifications to ensure accuracy
       fetchAllNotificationsForCount();
 
-      toast.success('You have read all notifications');
+      toast.success(t('notif.allRead'));
     } catch (error) {
       console.error('Error marking all as read:', error);
     }
-  };
-
-  const clearSearch = () => {
-    setSearchQuery('');
-    setIsSearchOpen(false);
   };
 
   const loadMoreNotifications = useCallback(async () => {
@@ -662,7 +464,6 @@ export default function NotificationPanel() {
 
   // Handle scroll to load more (works during search too)
   useEffect(() => {
-    const scrollContainer = scrollContainerRef.current;
     if (!scrollContainer || !isOpen) return;
 
     const handleScroll = () => {
@@ -677,7 +478,7 @@ export default function NotificationPanel() {
     return () => {
       scrollContainer.removeEventListener('scroll', handleScroll);
     };
-  }, [isOpen, loadMoreNotifications]);
+  }, [isOpen, loadMoreNotifications, scrollContainer]);
 
   // Auto-load more pages when searching if filtered results don't fill the container
   useEffect(() => {
@@ -690,7 +491,6 @@ export default function NotificationPanel() {
     )
       return;
 
-    const scrollContainer = scrollContainerRef.current;
     if (!scrollContainer) return;
 
     // Check if we need to load more (if filtered results are less than container height)
@@ -714,7 +514,8 @@ export default function NotificationPanel() {
     loading,
     isLoadingMore,
     hasMore,
-    loadMoreNotifications
+    loadMoreNotifications,
+    scrollContainer
   ]);
 
   useEffect(() => {
@@ -776,29 +577,6 @@ export default function NotificationPanel() {
     activeFilter
   ]);
 
-  // Handle click outside to close panel
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        isOpen &&
-        panelRef.current &&
-        bellButtonRef.current &&
-        !panelRef.current.contains(event.target as Node) &&
-        !bellButtonRef.current.contains(event.target as Node)
-      ) {
-        setIsOpen(false);
-      }
-    };
-
-    if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [isOpen]);
-
   // Filter notifications based on search query and active tab
   // This filters all loaded notifications (from all pages), so search works across paginated data
   // unread in the category shown (the bell's total covers everything)
@@ -823,280 +601,231 @@ export default function NotificationPanel() {
     return matchesTab && matchesSearch;
   });
 
-  return (
-    <div className="relative">
-      {/* Bell Icon */}
-      <button
-        ref={bellButtonRef}
-        onClick={() => setIsOpen(!isOpen)}
-        aria-label="Notifications"
-        aria-expanded={isOpen}
-        className="relative z-10 p-2 text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
-      >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="16"
-          height="16"
-          fill="currentColor"
-          className="h-5 w-5"
-          viewBox="0 0 16 16"
-        >
-          <path d="M8 16a2 2 0 0 0 2-2H6a2 2 0 0 0 2 2M8 1.918l-.797.161A4 4 0 0 0 4 6c0 .628-.134 2.197-.459 3.742-.16.767-.376 1.566-.663 2.258h10.244c-.287-.692-.502-1.49-.663-2.258C12.134 8.197 12 6.628 12 6a4 4 0 0 0-3.203-3.92zM14.22 12c.223.447.481.801.78 1H1c.299-.199.557-.553.78-1C2.68 10.2 3 6.88 3 6c0-2.42 1.72-4.44 4.005-4.901a1 1 0 1 1 1.99 0A5 5 0 0 1 13 6c0 .88.32 4.2 1.22 6" />
-        </svg>
+  const retry = () => {
+    setCurrentPage(0);
+    setHasMore(true);
+    fetchNotifications(activeFilter, 0, false);
+  };
 
+  return (
+    <>
+      {/* Bell: 40px, with the unread count */}
+      <span className="relative inline-flex">
+        <IconButton
+          label={
+            unreadCount > 0
+              ? t('notif.bellUnread', {
+                  n: unreadCount > 99 ? '99+' : unreadCount
+                })
+              : t('notif.title')
+          }
+          tooltip={false}
+          aria-haspopup="dialog"
+          aria-expanded={isOpen}
+          onClick={() => setIsOpen(!isOpen)}
+          icon={<BellIcon size={22} color="currentColor" aria-hidden />}
+          className="text-secondary-fg"
+        />
         {unreadCount > 0 && (
-          <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-xs text-white">
-            {unreadCount > 99 ? <span className="w-7">99+</span> : unreadCount}
+          <span
+            aria-hidden
+            className="pointer-events-none absolute -right-0.5 -top-0.5"
+          >
+            <CountBadge
+              count={unreadCount}
+              className="ring-2 ring-background"
+            />
           </span>
         )}
-      </button>
+      </span>
 
-      {/* Notification Panel. Rendered in <body>: inside the header it was trapped in the header's
-          stacking context, so the phone tab bar (z-20) covered it. z-40 = above the tab bar, below
-          the leave / overtime detail dialogs (z-50) that open from a notification. */}
-      {isOpen &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <>
-            <div
-              className="fixed inset-0 z-40"
-              onClick={() => setIsOpen(false)}
-            ></div>
-            <div
-              ref={panelRef}
-              role="dialog"
-              aria-label="Notifications"
-              // phones: full screen over the top bar and tab bar; larger screens: a panel under the header
-              className="fixed inset-0 z-40 flex h-[100dvh] w-full flex-col bg-white pt-[env(safe-area-inset-top)] transition-transform duration-300 dark:bg-background dark:text-white sm:inset-auto sm:right-0 sm:top-10 sm:mt-6 sm:h-[calc(100vh-4rem)] sm:w-[450px] sm:border-1 sm:border-gray-200 sm:pt-0 sm:shadow-lg sm:dark:border-gray-700"
-              onClick={(e) => e.stopPropagation()}
+      <Sheet open={isOpen} onOpenChange={setIsOpen}>
+        <SheetContent
+          side="right"
+          // phones: full screen (over the top bar and tab bar); larger screens: a 448px side panel
+          className="gap-0 p-0 pt-[env(safe-area-inset-top)] sm:pt-0"
+        >
+          {/* Header: title + mark all read (the Sheet adds the close button top-right) */}
+          <div className="flex min-h-14 items-center gap-2 py-2 pl-4 pr-14">
+            <SheetTitle className="min-w-0 flex-1 text-xl font-bold">
+              {t('notif.title')}
+            </SheetTitle>
+            <SheetDescription className="sr-only">
+              {t('notif.caughtUpHint')}
+            </SheetDescription>
+            <IconButton
+              label={t('notif.markAllRead')}
+              onClick={markAllAsRead}
+              disabled={unreadCount === 0}
+              icon={<TickCircle size={20} color="currentColor" aria-hidden />}
+              tooltipSide="bottom"
+            />
+          </div>
+
+          {/* Search, read state, category */}
+          <div className="space-y-2 border-b border-border px-4 pb-2">
+            <SearchBox
+              value={searchQuery}
+              onChange={setSearchQuery}
+              placeholder={t('notif.searchPlaceholder')}
+              label={t('notif.search')}
+            />
+            <Tabs
+              value={activeTab}
+              onValueChange={(v) => {
+                setActiveTab(v as 'all' | 'unread');
+                setHasUserSelectedTab(true);
+              }}
             >
-              {/* Header: title, then search / mark all read / close */}
-              <div className="flex items-center gap-1 px-4 pb-2 pt-3">
-                <h3 className="flex-1 text-xl font-semibold tracking-tight">
-                  {t('notif.title')}
-                </h3>
-                <button
-                  type="button"
-                  onClick={() =>
-                    isSearchOpen ? clearSearch() : setIsSearchOpen(true)
-                  }
-                  aria-label={t('notif.search')}
-                  className={`rounded-full p-2 text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800 ${
-                    isSearchOpen ? 'bg-gray-100 dark:bg-gray-800' : ''
-                  }`}
-                >
-                  <Search className="h-5 w-5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={markAllAsRead}
-                  disabled={unreadCount === 0}
-                  aria-label={t('notif.markAllRead')}
-                  title={t('notif.markAllRead')}
-                  className="rounded-full p-2 text-gray-600 hover:bg-gray-100 disabled:pointer-events-none disabled:opacity-40 dark:text-gray-300 dark:hover:bg-gray-800"
-                >
-                  <CheckCheck className="h-5 w-5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsOpen(false)}
-                  aria-label={t('notif.close')}
-                  className="rounded-full p-2 text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-
-              {/* Search, or one row of filter pills */}
-              <div className="border-b border-gray-100 px-4 pb-3 dark:border-gray-800">
-                {isSearchOpen ? (
-                  <div className="relative">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-                    <input
-                      type="search"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder={t('notif.searchPlaceholder')}
-                      autoFocus
-                      className="w-full rounded-full bg-gray-100 py-2 pl-9 pr-4 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-800 dark:text-white"
-                    />
-                  </div>
-                ) : (
-                  <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                    {/* read state: works with every category */}
-                    <div
-                      role="tablist"
-                      className="flex shrink-0 rounded-full bg-gray-100 p-0.5 dark:bg-gray-800"
-                    >
-                      {(['unread', 'all'] as const).map((tab) => {
-                        const on = activeTab === tab;
-                        return (
-                          <button
-                            key={tab}
-                            type="button"
-                            role="tab"
-                            aria-selected={on}
-                            onClick={() => {
-                              setActiveTab(tab);
-                              setHasUserSelectedTab(true);
-                            }}
-                            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium transition ${
-                              on
-                                ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-950 dark:text-white'
-                                : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'
-                            }`}
-                          >
-                            {tab === 'unread'
-                              ? t('notif.unread')
-                              : t('notif.all')}
-                            {tab === 'unread' && !!unreadHere && (
-                              <span className="rounded-full bg-red-500 px-1.5 text-[11px] font-semibold leading-[18px] text-white">
-                                {unreadHere > 99 ? '99+' : unreadHere}
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <span
-                      className="h-5 w-px shrink-0 bg-gray-200 dark:bg-gray-700"
-                      aria-hidden
-                    />
-                    {/* category: tap again to show everything */}
-                    {(
-                      [
-                        { key: 'my-request', label: t('notif.myRequests') },
-                        { key: 'department', label: t('notif.department') }
-                      ] as const
-                    ).map((c) => {
-                      const on = activeFilter === c.key;
-                      return (
-                        <button
-                          key={c.key}
-                          type="button"
-                          aria-pressed={on}
-                          onClick={() => setActiveFilter(on ? 'all' : c.key)}
-                          className={`shrink-0 rounded-full border px-3 py-1 text-sm font-medium transition ${
-                            on
-                              ? 'border-gray-900 bg-gray-900 text-white dark:border-white dark:bg-white dark:text-gray-900'
-                              : 'border-gray-200 text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800'
-                          }`}
-                        >
-                          {c.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {/* List, grouped into Today and Earlier */}
-              <div
-                ref={scrollContainerRef}
-                className="custom-scroll flex-1 overflow-y-auto pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-0"
+              <TabsList
+                variant="underline"
+                aria-label={t('notif.readState')}
+                className="border-b-0"
               >
-                {loading ? (
-                  // same shape as a notification row: icon, title + time, two text lines, status pill
-                  <Loading className="pt-3">
-                    {Array.from({ length: 5 }).map((_, i) => (
-                      <div key={i} className="flex items-start gap-3 px-4 py-3">
-                        <Skeleton className="h-11 w-11 shrink-0 rounded-full" />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-start gap-2">
-                            <Skeleton
-                              className={`h-4 ${i % 2 ? 'w-1/2' : 'w-2/3'}`}
-                            />
-                            <Skeleton className="ml-auto h-3 w-10 shrink-0" />
-                          </div>
-                          <Skeleton className="mt-2 h-3 w-full" />
-                          <Skeleton className="mt-1.5 h-3 w-4/5" />
-                          <Skeleton className="mt-2 h-5 w-16 rounded-full" />
-                        </div>
+                <TabsTrigger
+                  value="unread"
+                  count={unreadHere || undefined}
+                  countLabel={
+                    unreadHere
+                      ? t('notif.bellUnread', { n: unreadHere })
+                      : undefined
+                  }
+                >
+                  {t('notif.unread')}
+                </TabsTrigger>
+                <TabsTrigger value="all">{t('notif.all')}</TabsTrigger>
+              </TabsList>
+            </Tabs>
+            <FilterChips
+              label={t('notif.category')}
+              value={activeFilter}
+              onChange={setActiveFilter}
+              options={[
+                { key: 'all', label: t('notif.all') },
+                { key: 'my-request', label: t('notif.myRequests') },
+                { key: 'department', label: t('notif.department') }
+              ]}
+            />
+          </div>
+
+          {/* List, grouped into Today and Earlier */}
+          <div
+            ref={setScrollContainer}
+            className="custom-scroll min-h-0 flex-1 overflow-y-auto pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-2"
+          >
+            {loading ? (
+              // same shape as a notification row: icon, title + time, two text lines, status chip
+              <Loading className="pt-3">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <div key={i} className="flex items-start gap-3 px-4 py-3">
+                    <Skeleton className="h-11 w-11 shrink-0 rounded-full" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start gap-2">
+                        <Skeleton
+                          className={`h-4 ${i % 2 ? 'w-1/2' : 'w-2/3'}`}
+                        />
+                        <Skeleton className="ml-auto h-3 w-10 shrink-0" />
                       </div>
-                    ))}
-                  </Loading>
-                ) : filteredNotifications.length === 0 ? (
-                  <div className="flex min-h-[260px] flex-col items-center justify-center px-8 text-center">
-                    <span className="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-gray-100 text-gray-400 dark:bg-gray-800">
-                      {searchQuery ? (
-                        <Search className="h-6 w-6" />
-                      ) : (
-                        <BellOff className="h-6 w-6" />
-                      )}
-                    </span>
-                    <p className="font-medium text-gray-900 dark:text-white">
-                      {searchQuery
-                        ? t('notif.noResults')
-                        : activeTab === 'unread'
-                        ? t('notif.caughtUp')
-                        : t('notif.empty')}
-                    </p>
-                    {!searchQuery && activeTab === 'unread' && (
-                      <p className="mt-1 text-sm text-gray-500">
-                        {t('notif.caughtUpHint')}
-                      </p>
-                    )}
+                      <Skeleton className="mt-2 h-3 w-full" />
+                      <Skeleton className="mt-1.5 h-3 w-4/5" />
+                      <Skeleton className="mt-2 h-5 w-16 rounded-full" />
+                    </div>
                   </div>
-                ) : (
-                  <>
-                    {(['today', 'earlier'] as const).map((group) => {
-                      const items = filteredNotifications.filter((n) => {
-                        const d = n.createdDate
-                          ? new Date(n.createdDate)
-                          : null;
-                        const today = !!d && isValid(d) && isToday(d);
-                        return group === 'today' ? today : !today;
-                      });
-                      if (!items.length) return null;
-                      return (
-                        <section key={group}>
-                          <h4 className="px-4 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                            {group === 'today'
-                              ? t('notif.today')
-                              : t('notif.earlier')}
-                          </h4>
-                          {items.map((n) => {
-                            const when = n.createdDate
-                              ? formatNotificationRelativeTime(n.createdDate)
-                              : '';
-                            const dept = activeFilter === 'department';
-                            const heading = dept
-                              ? n.sender?.fullName || '—'
-                              : n.status === 'REQUEST'
-                              ? formatTypeStatus(n.type) ||
-                                n.type?.toLowerCase().replace(/_/g, ' ')
-                              : n.title;
-                            const body = dept
-                              ? [
-                                  formatTypeStatus(n.type),
-                                  n.startDate && n.endDate
-                                    ? `${format(
-                                        new Date(n.startDate),
-                                        'dd MMM'
-                                      )} – ${format(
-                                        new Date(n.endDate),
-                                        'dd MMM yyyy'
-                                      )}`
-                                    : ''
-                                ]
-                                  .filter(Boolean)
-                                  .join(' · ')
-                              : n.content;
-                            const showPhoto = dept || n.status === 'REQUEST';
-                            return (
+                ))}
+              </Loading>
+            ) : loadFailed ? (
+              <div className="p-4">
+                <ErrorState
+                  compact
+                  message={t('notif.loadFailed')}
+                  onRetry={retry}
+                />
+              </div>
+            ) : filteredNotifications.length === 0 ? (
+              <EmptyState
+                compact
+                className="min-h-[260px]"
+                icon={
+                  searchQuery ? (
+                    <SearchNormal1 size={40} color="currentColor" />
+                  ) : (
+                    <NotificationBing size={40} color="currentColor" />
+                  )
+                }
+                title={
+                  searchQuery
+                    ? t('notif.noResults')
+                    : activeTab === 'unread'
+                    ? t('notif.caughtUp')
+                    : t('notif.empty')
+                }
+                hint={
+                  !searchQuery && activeTab === 'unread'
+                    ? t('notif.caughtUpHint')
+                    : undefined
+                }
+              />
+            ) : (
+              <>
+                {(['today', 'earlier'] as const).map((group) => {
+                  const items = filteredNotifications.filter((n) => {
+                    const d = n.createdDate ? new Date(n.createdDate) : null;
+                    const today = !!d && isValid(d) && isToday(d);
+                    return group === 'today' ? today : !today;
+                  });
+                  if (!items.length) return null;
+                  return (
+                    <section key={group} aria-labelledby={`notif-${group}`}>
+                      <h3
+                        id={`notif-${group}`}
+                        className="px-4 pb-1 pt-3 text-xs font-semibold text-muted-foreground"
+                      >
+                        {group === 'today'
+                          ? t('notif.today')
+                          : t('notif.earlier')}
+                      </h3>
+                      <ul>
+                        {items.map((n) => {
+                          const when = n.createdDate
+                            ? formatNotificationRelativeTime(
+                                n.createdDate,
+                                t,
+                                lang
+                              )
+                            : '';
+                          const dept = activeFilter === 'department';
+                          const heading = dept
+                            ? n.sender?.fullName || '—'
+                            : n.status === 'REQUEST'
+                            ? kindLabel(n.type)
+                            : n.title;
+                          const body = dept
+                            ? [
+                                kindLabel(n.type),
+                                n.startDate && n.endDate
+                                  ? fmtRange(n.startDate, n.endDate, lang)
+                                  : ''
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')
+                            : n.content;
+                          const showPhoto = dept || n.status === 'REQUEST';
+                          return (
+                            <li key={n.notificationId}>
                               <button
-                                key={n.notificationId}
                                 type="button"
                                 // also marks it as read
                                 onClick={() => handleNotificationClick(n)}
-                                className={`relative flex w-full items-start gap-3 px-4 py-3 text-left transition hover:bg-gray-50 dark:hover:bg-gray-800/60 ${
-                                  !n.isRead
-                                    ? 'bg-indigo-50/60 dark:bg-indigo-500/10'
-                                    : ''
-                                }`}
+                                className={cn(
+                                  'flex w-full items-start gap-3 px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                                  n.isRead
+                                    ? 'hover:bg-gray-50 dark:hover:bg-white/5'
+                                    : 'bg-primary-soft hover:bg-indigo-100 dark:hover:bg-indigo-500/20'
+                                )}
                               >
                                 <span className="relative shrink-0">
                                   {showPhoto ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
                                     <img
                                       src={
                                         n.sender?.profilePhoto &&
@@ -1109,97 +838,84 @@ export default function NotificationPanel() {
                                     />
                                   ) : (
                                     <span
-                                      className={`flex h-11 w-11 items-center justify-center rounded-full ${getBgColor(
-                                        n.type
-                                      )} dark:bg-gray-800`}
-                                    >
-                                      {getTypeIcon(n.type) || (
-                                        <Bell className="h-5 w-5 text-gray-500" />
+                                      className={cn(
+                                        'flex h-11 w-11 items-center justify-center rounded-full',
+                                        TONE_CLASSES[
+                                          KIND_TONE[kindKey(n.type)] ??
+                                            'neutral'
+                                        ]
                                       )}
+                                    >
+                                      <KindIcon type={n.type} />
                                     </span>
                                   )}
                                 </span>
                                 <span className="min-w-0 flex-1">
                                   <span className="flex items-start gap-2">
                                     <span
-                                      className={`min-w-0 flex-1 text-sm leading-snug ${
+                                      className={cn(
+                                        'min-w-0 flex-1 text-sm',
                                         n.isRead
-                                          ? 'text-gray-700 dark:text-gray-300'
-                                          : 'font-semibold text-gray-900 dark:text-white'
-                                      }`}
+                                          ? 'text-secondary-fg'
+                                          : 'font-semibold text-foreground'
+                                      )}
                                     >
                                       {heading}
                                     </span>
-                                    <span className="shrink-0 pt-0.5 text-xs text-gray-400">
-                                      {when}
-                                    </span>
+                                    {when && (
+                                      <time
+                                        dateTime={n.createdDate}
+                                        className="shrink-0 pt-0.5 text-xs tabular-nums text-muted-foreground"
+                                      >
+                                        {when}
+                                      </time>
+                                    )}
                                   </span>
                                   {body && (
-                                    <span className="mt-0.5 line-clamp-2 block text-sm text-gray-500 dark:text-gray-400">
+                                    <span className="mt-0.5 line-clamp-2 block text-sm text-muted-foreground">
                                       {body}
                                     </span>
                                   )}
                                   {n.status && !dept && (
-                                    <span
-                                      className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${statusPill(
-                                        n.status
-                                      )}`}
+                                    <Badge
+                                      tone={statusTone('request', n.status)}
+                                      className="mt-1.5"
                                     >
-                                      {t(`notif.status.${n.status}`) ===
-                                      `notif.status.${n.status}`
-                                        ? n.status.charAt(0) +
-                                          n.status.slice(1).toLowerCase()
-                                        : t(`notif.status.${n.status}`)}
-                                    </span>
+                                      {statusLabel(n.status)}
+                                    </Badge>
                                   )}
                                 </span>
-                                {/* unread shows as the tinted row; no dot (screen readers still hear it) */}
+                                {/* unread: tinted row + indigo dot (and its name for screen readers) */}
                                 {!n.isRead && (
-                                  <span className="sr-only">
-                                    {t('notif.unread')}
-                                  </span>
+                                  <UnreadDot
+                                    label={t('notif.unread')}
+                                    className="mt-2"
+                                  />
                                 )}
                               </button>
-                            );
-                          })}
-                        </section>
-                      );
-                    })}
-                    {isLoadingMore && (
-                      <div className="flex items-center justify-center py-4">
-                        <div className="h-6 w-6 animate-spin rounded-full border-b-2 border-indigo-600"></div>
-                      </div>
-                    )}
-                  </>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </section>
+                  );
+                })}
+                {isLoadingMore && (
+                  <div className="flex items-center justify-center py-4">
+                    <Spinner label={t('notif.loadingMore')} />
+                  </div>
                 )}
-              </div>
-            </div>
-          </>,
-          document.body
-        )}
-      {/* Leave Detail Modal - type="leavems" so Approve/Reject buttons show for managers */}
-      {selectedRequestId && selectedRequestType === 'leave' && (
-        <LeaveDetail
-          isOpen={isLeaveDetailOpen}
-          setIsOpen={setLeaveDetailOpen}
-          param={selectedRequestId}
-          mode="view"
-          setIsReload={() => {}}
-          refreshData={() => {}}
-          type="leavems"
-        />
-      )}
+              </>
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
 
-      {/* Overtime Detail Modal - type="otms" so Approve/Reject buttons show for managers */}
-      {selectedRequestId && selectedRequestType === 'overtime' && (
-        <OverTimeDetail
-          isOpen={isOvertimeDetailOpen}
-          setIsOpen={setOvertimeDetailOpen}
-          param={selectedRequestId}
-          refreshData={() => {}}
-          type="otms"
-        />
-      )}
-    </div>
+      {/* The request a notification is about: approvers decide, senders follow it */}
+      <RequestDialog
+        id={selectedRequestId}
+        onClose={() => setSelectedRequestId(null)}
+      />
+    </>
   );
 }

@@ -233,12 +233,12 @@ export default function Sidebar({ className }: SidebarProps) {
             src={brand.icon}
             alt={brand.name || 'Company'}
             title={brand.name}
-            className="h-10 w-10 rounded-lg border border-gray-200 bg-white object-contain p-0.5 dark:border-gray-700"
+            className="h-10 w-10 rounded-lg border border-border bg-white object-contain p-0.5"
           />
         ) : (
           <span
             title={brand.name}
-            className="line-clamp-3 w-full break-words px-1.5 text-center text-[11px] font-bold leading-tight text-gray-900 dark:text-gray-100"
+            className="line-clamp-3 w-full break-words px-1.5 text-center text-xs font-bold text-foreground"
           >
             {brand.name}
           </span>
@@ -249,10 +249,10 @@ export default function Sidebar({ className }: SidebarProps) {
           src={brand.logo}
           alt={brand.name || 'Company logo'}
           title={brand.name}
-          className="max-h-12 max-w-full rounded-lg border border-gray-200 bg-white object-contain object-center px-2 py-1 dark:border-gray-700"
+          className="max-h-12 max-w-full rounded-lg border border-border bg-white object-contain object-center px-2 py-1"
         />
       ) : (
-        <span className="line-clamp-2 text-center text-base font-bold leading-snug text-gray-900 dark:text-gray-100">
+        <span className="line-clamp-2 text-center text-base font-bold leading-snug text-foreground">
           {brand.name}
         </span>
       )}
@@ -282,7 +282,7 @@ export default function Sidebar({ className }: SidebarProps) {
     <>
       <nav
         className={cn(
-          'relative z-10 hidden h-screen flex-none flex-col border-r bg-white pt-16 dark:bg-background md:flex',
+          'relative z-sidebar hidden h-screen flex-none flex-col border-r border-border bg-background pt-16 md:flex',
           status && 'duration-500',
           !isMinimized ? 'w-[248px]' : 'w-[76px]',
           className
@@ -290,9 +290,10 @@ export default function Sidebar({ className }: SidebarProps) {
       >
         <button
           type="button"
-          aria-label={isMinimized ? 'Expand menu' : 'Collapse menu'}
+          aria-label={isMinimized ? t('nav.expand') : t('nav.collapse')}
+          aria-expanded={!isMinimized}
           onClick={handleToggle}
-          className="absolute -right-3 top-[88px] z-20 flex h-6 w-6 items-center justify-center rounded-full border bg-background text-gray-500 shadow-sm hover:text-indigo-600"
+          className="absolute -right-3 top-[88px] z-20 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-background text-secondary-fg shadow-sm after:absolute after:-inset-2 after:content-[''] hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ChevronLeft
             size={14}

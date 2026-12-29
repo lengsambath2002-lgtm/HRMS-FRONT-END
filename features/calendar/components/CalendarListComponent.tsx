@@ -1,10 +1,14 @@
 'use client';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { fmtDay } from '@/lib/listFormat';
-import { calendarOfDepartment } from '@/features/leave/api/leave';
-import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
+import { getLeaveCalendar } from '@/features/requests/api/requests';
+
+/** WorkShift 0 / 1 of GET /v1/requests/calendar as the list's MORNING / EVENING. */
+const shiftName = (s: number | null | undefined) =>
+  s === 0 ? 'MORNING' : s === 1 ? 'EVENING' : undefined;
+import { useEffect, useState, useCallback, useRef } from 'react';
 import type { Preload } from '@/lib/preload';
-import { DateRangePicker, Select, SelectItem } from '@nextui-org/react';
+import { RangeCalendar } from '@nextui-org/react';
 import {
   format,
   startOfWeek,
@@ -18,10 +22,19 @@ import { Pagination } from '@/components/pagination/Pagination';
 import { useUserSession } from '@/features/auth/api/UserSession';
 import { DateValue, parseDate } from '@internationalized/date';
 import { RangeValue } from '@react-types/shared';
-import Image from 'next/image';
-import no_data from '@/public/no_data.svg';
+import { Calendar as CalendarIcon, CalendarRemove } from 'iconsax-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Loading } from '@/components/ui/skeletons';
+import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { NativeSelect } from '@/components/ui/select';
+import { EmptyState } from '@/components/ui/empty-state';
+import { ErrorState } from '@/components/ui/error-state';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger
+} from '@/components/ui/popover';
 interface LeaveItem {
   user: {
     fullName: string;
@@ -51,6 +64,9 @@ export default function CalendarListComponent({
   const [leaveList, setLeaveList] = useState<LeaveItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /** bumped by Retry to load the same period again */
+  const [retry, setRetry] = useState(0);
+  const [rangeOpen, setRangeOpen] = useState(false);
   /* pagination */
   const [rowsPerPage, setRowsPerPage] = React.useState(10);
   const [page, setPage] = useState(1);
@@ -113,6 +129,7 @@ export default function CalendarListComponent({
         });
         setDateFilter('manual');
         setPage(1); // Reset to first page when date changes
+        setRangeOpen(false);
       }
     },
     []
@@ -245,14 +262,28 @@ export default function CalendarListComponent({
 
         const dateRange = getDateRange();
 
-        const request = {
-          startDate: format(dateRange.startDate, 'yyyy-MM-dd'),
-          endDate: format(dateRange.endDate, 'yyyy-MM-dd'),
-          dvsn_CD: dvsn_CD
-        };
-
-        const response = await calendarOfDepartment(request);
-        const leaveData = response?.data?.payload || [];
+        // my team's approved and open leave (my department and my part of the organization)
+        const response = await getLeaveCalendar({
+          from: format(dateRange.startDate, 'yyyy-MM-dd'),
+          to: format(dateRange.endDate, 'yyyy-MM-dd'),
+          scope: 'team'
+        });
+        const leaveData: LeaveItem[] = (response?.data?.payload || []).map(
+          (r) => ({
+            user: {
+              fullName: r.employee?.fullName || r.employee?.loginId || '',
+              department: { name: r.employee?.department || '' }
+            },
+            startDate: r.startDate,
+            endDate: r.endDate,
+            status: r.status,
+            leaveTypeId: r.leaveTypeId ?? undefined,
+            leaveTypeName: r.leaveTypeName ?? undefined,
+            startShift: shiftName(r.startShift),
+            endShift: shiftName(r.endShift),
+            workDayFraction: r.days ?? undefined
+          })
+        );
         setLeaveList(leaveData);
 
         // Update ref with current params after successful fetch
@@ -262,7 +293,7 @@ export default function CalendarListComponent({
           dvsn_CD
         };
       } catch (err: any) {
-        setError(err?.message || 'Failed to fetch calendar list');
+        setError(err?.message || t('cal.teamLeaveFailed'));
         console.error('Error fetching calendar:', err);
       } finally {
         setIsLoading(false);
@@ -271,7 +302,12 @@ export default function CalendarListComponent({
 
     fetchTeamCalendar();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dateFilter, manualDateRange, dvsn_CD, preload?.ready]);
+  }, [dateFilter, manualDateRange, dvsn_CD, preload?.ready, retry]);
+
+  const reload = () => {
+    previousParamsRef.current = null;
+    setRetry((n) => n + 1);
+  };
   /* pagination */
   const paginatedLeaves = leaveList.slice(
     (currentPage - 1) * rowsPerPage,
@@ -284,106 +320,120 @@ export default function CalendarListComponent({
     setPage(1);
   };
 
-  // Handle select change for date filter
-  const handleSelectChange = useCallback(
-    (keys: any) => {
-      const selectedKey = Array.from(keys)[0] as DateFilterType;
-      if (selectedKey) {
-        handleFilterChange(selectedKey);
-      }
-    },
-    [handleFilterChange]
-  );
+  const rangeText =
+    dateFilter === 'manual' && manualDateRange
+      ? `${fmtDay(format(manualDateRange.from, 'yyyy-MM-dd'), lang)} – ${fmtDay(
+          format(manualDateRange.to, 'yyyy-MM-dd'),
+          lang
+        )}`
+      : null;
 
   // Filter Controls
-  const filter = useMemo(
-    () => (
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-3 dark:border-gray-800">
-        <h2 className="text-sm font-semibold text-gray-800 dark:text-gray-100">
-          {dvsn_CD ? `${dvsn_CD} · ${t('sump.leave')}` : t('sump.leave')}
-        </h2>
-        <div className="flex items-center gap-3">
-          <Select
-            selectedKeys={dateFilter !== 'manual' ? [dateFilter] : []}
-            onSelectionChange={handleSelectChange}
-            placeholder="Select period"
-            size="sm"
-            className="w-[130px] min-w-0"
-            classNames={{
-              trigger:
-                'h-8 rounded-lg border text-gray-700 shadow-sm dark:border dark:bg-gray-800/50 dark:text-gray-200',
-              value: 'text-sm',
-              selectorIcon: 'text-gray-500'
-            }}
-            variant="bordered"
-          >
-            <SelectItem key="today">{t('sump.today')}</SelectItem>
-            <SelectItem key="thisWeek">{t('sump.thisWeek')}</SelectItem>
-            <SelectItem key="lastWeek">{t('sump.lastWeek')}</SelectItem>
-          </Select>
-          <DateRangePicker
-            className="relative w-[20px] bg-transparent text-center text-sm dark:text-white"
-            fullWidth
-            visibleMonths={2}
-            granularity="day"
-            variant="bordered"
-            value={dateValue as any}
-            onChange={handleDateRangeChange}
-            classNames={{
-              input: 'hidden',
-              segment: 'hidden',
-              separator: 'hidden',
-              inputWrapper: 'w-0 border-none px-0'
-            }}
-          />
-        </div>
+  const filter = (
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+      <h2 className="text-lg font-semibold text-foreground">
+        {dvsn_CD ? `${dvsn_CD} · ${t('sump.leave')}` : t('sump.leave')}
+      </h2>
+      <div className="flex flex-wrap items-center gap-2">
+        <label htmlFor="team-leave-period" className="sr-only">
+          {t('cal.periodLabel')}
+        </label>
+        <NativeSelect
+          id="team-leave-period"
+          value={dateFilter !== 'manual' ? dateFilter : ''}
+          onChange={(e) => {
+            const v = e.target.value as DateFilterType;
+            if (v) handleFilterChange(v);
+          }}
+          wrapperClassName="w-auto min-w-[8.5rem]"
+          className="h-10 text-sm"
+        >
+          {dateFilter === 'manual' && (
+            <option value="" disabled>
+              {t('cal.selectPeriod')}
+            </option>
+          )}
+          <option value="today">{t('sump.today')}</option>
+          <option value="thisWeek">{t('sump.thisWeek')}</option>
+          <option value="lastWeek">{t('sump.lastWeek')}</option>
+        </NativeSelect>
+        <Popover open={rangeOpen} onOpenChange={setRangeOpen}>
+          <PopoverTrigger asChild>
+            <Button
+              variant="secondary"
+              size="sm"
+              className="h-10"
+              aria-pressed={dateFilter === 'manual'}
+            >
+              <CalendarIcon size={16} color="currentColor" />
+              <span className="tabular-nums">
+                {rangeText || t('cal.customRange')}
+              </span>
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-auto p-2">
+            <RangeCalendar
+              aria-label={t('cal.customRange')}
+              visibleMonths={1}
+              value={dateValue as any}
+              onChange={handleDateRangeChange as any}
+            />
+          </PopoverContent>
+        </Popover>
       </div>
-    ),
-    [dateFilter, handleSelectChange, handleDateRangeChange, dvsn_CD, dateValue]
+    </div>
   );
 
   /* Min height for content area so card height is consistent with/without data */
   const contentMinHeight = 'min-h-[26rem]';
+  const shell = 'flex h-full min-h-0 w-full flex-col p-4 sm:p-5';
 
   if (isLoading) {
     return (
-      <div className="flex h-full min-h-0 w-full flex-col rounded-2xl bg-white p-4 shadow-md dark:border dark:bg-transparent lg:p-5">
+      <Card className={shell}>
         {filter}
         {/* rows like the loaded list: name, then dates */}
         <Loading className={`mt-3 flex-1 space-y-1 ${contentMinHeight}`}>
           {Array.from({ length: 6 }).map((_, i) => (
             <div
               key={i}
-              className="space-y-2 border-l-4 border-gray-100 py-2.5 pl-3 dark:border-gray-800"
+              className="space-y-2 border-l-4 border-border py-2.5 pl-3"
             >
               <Skeleton className={i % 2 ? 'h-4 w-1/2' : 'h-4 w-2/3'} />
               <Skeleton className="h-3 w-40" />
             </div>
           ))}
         </Loading>
-      </div>
+      </Card>
+    );
+  }
+
+  if (error) {
+    return (
+      <Card className={shell}>
+        {filter}
+        <div
+          className={`mt-3 flex flex-1 flex-col justify-center ${contentMinHeight}`}
+        >
+          <ErrorState message={error} onRetry={reload} />
+        </div>
+      </Card>
     );
   }
 
   if (leaveList.length === 0) {
     return (
-      <div className="flex h-full min-h-0 w-full flex-col rounded-2xl bg-white p-4 shadow-md dark:border dark:bg-transparent lg:p-5">
+      <Card className={shell}>
         {filter}
         <div
-          className={`flex flex-1 flex-col items-center justify-center py-12 ${contentMinHeight}`}
+          className={`mt-3 flex flex-1 flex-col justify-center ${contentMinHeight}`}
         >
-          <Image
-            width={120}
-            height={120}
-            alt="No Record"
-            src={no_data}
-            className="opacity-70"
+          <EmptyState
+            icon={<CalendarRemove size={40} color="currentColor" />}
+            title={t('sump.noLeave')}
           />
-          <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">
-            {t('sump.noLeave')}
-          </p>
         </div>
-      </div>
+      </Card>
     );
   }
 
@@ -420,28 +470,28 @@ export default function CalendarListComponent({
   };
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-col rounded-2xl bg-white p-4 shadow-md dark:border dark:bg-transparent lg:p-5">
+    <Card className={shell}>
       {filter}
 
       <ul
-        className="custom-scroll mt-3 max-h-[32rem] min-h-0 flex-1 space-y-1 overflow-y-auto pr-1 dark:divide-gray-800"
+        className="custom-scroll mt-3 max-h-[32rem] min-h-0 flex-1 space-y-1 overflow-y-auto pr-1"
         style={{ minHeight: '14rem' }}
       >
         {paginatedLeaves.map((leave, index) => (
           <li
             key={`${leave.user?.fullName}-${leave.startDate}-${index}`}
-            className="flex border-l-4 border-teal-400 py-2.5 pl-3 transition-colors hover:bg-gray-50/80 dark:border-teal-500 dark:hover:bg-gray-800/40"
+            className="flex border-l-4 border-teal-500 py-2.5 pl-3"
           >
             <div className="flex min-w-0 flex-1 flex-col gap-0.5 overflow-hidden">
-              <span className="truncate text-sm font-semibold text-gray-900 dark:text-gray-100">
+              <span className="line-clamp-2 text-sm font-semibold text-foreground">
                 {getLeaveTitle(leave)}
               </span>
               <div className="flex min-w-0 items-center justify-between gap-2 overflow-hidden">
-                <span className="min-w-0 shrink-0 overflow-hidden text-ellipsis whitespace-nowrap text-xs text-teal-600 dark:text-teal-400">
+                <span className="min-w-0 shrink-0 text-xs tabular-nums text-teal-700 dark:text-teal-300">
                   {getLeaveDateRange(leave)}
                 </span>
                 {leave.reason && (
-                  <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-right text-xs text-gray-500 dark:text-gray-400">
+                  <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-right text-xs text-muted-foreground">
                     {leave.reason}
                   </span>
                 )}
@@ -452,7 +502,7 @@ export default function CalendarListComponent({
       </ul>
 
       {/* Pagination */}
-      <div className="mt-3 flex shrink-0 justify-center border-t border-gray-100 pt-4 dark:border-gray-800">
+      <div className="mt-3 flex shrink-0 justify-center border-t border-border pt-4">
         <Pagination
           page={currentPage}
           pages={totalPages}
@@ -465,6 +515,6 @@ export default function CalendarListComponent({
           }}
         />
       </div>
-    </div>
+    </Card>
   );
 }

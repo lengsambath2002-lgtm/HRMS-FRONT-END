@@ -1,28 +1,19 @@
-import { tx } from '@/lib/i18n/tableKm';
+'use client';
 import { listAllUsers } from '@/features/employees/api/listsAllUsers';
 import {
   Modal,
   ModalContent,
   ModalHeader,
   ModalBody,
-  ModalFooter,
-  Button,
-  Table,
-  TableHeader,
-  TableColumn,
-  TableBody,
-  TableRow,
-  TableCell,
-  Pagination
+  ModalFooter
 } from '@nextui-org/react';
 import React, { useEffect, useState } from 'react';
-import type { Key } from '@react-types/shared';
-import Image from 'next/image';
 import { showToast } from '@/features/leave/api/leaveManage';
-import { SearchIcon } from 'lucide-react';
-import { Input } from '@nextui-org/react';
 import { errorMessage } from '@/features/employees/api/management';
-import { ListSkeleton } from '@/components/ui/skeletons';
+import { Button } from '@/components/ui/button';
+import { useI18n } from '@/lib/i18n/LanguageProvider';
+import PersonPicker from '@/features/org/components/PersonPicker';
+
 export interface User {
   id: number;
   name: string;
@@ -32,6 +23,7 @@ export interface User {
   loginId: string;
 }
 
+/** Changes a person's manager: picks one MANAGER_ADMIN (pre-selects the current first manager). */
 export const UpdateEmplModal = ({
   isOpen,
   setIsOpen,
@@ -45,6 +37,7 @@ export const UpdateEmplModal = ({
   onConfirm: (managers: User[]) => void;
   selectedUser?: any;
 }) => {
+  const { t } = useI18n();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
@@ -99,128 +92,54 @@ export const UpdateEmplModal = ({
         setLoading(false);
       })
       .catch((err) => {
-        showToast(`Error fetching users: ${errorMessage(err)}`);
+        showToast(t('empxPeople.pick.loadFailed', { msg: errorMessage(err) }));
         setLoading(false);
       });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, selectedUser]);
 
   const filteredUsers = users.filter((user) =>
     user.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
-  const indexOfLastUser = currentPage * rowsPerPage;
-  const indexOfFirstUser = indexOfLastUser - rowsPerPage;
-  const currentUsers = filteredUsers.slice(indexOfFirstUser, indexOfLastUser);
 
   return (
-    <Modal isOpen={isOpen} onClose={closeModal} size="5xl">
+    <Modal
+      isOpen={isOpen}
+      onClose={closeModal}
+      size="3xl"
+      placement="auto"
+      scrollBehavior="inside"
+      classNames={{
+        base: 'max-sm:m-0 max-sm:max-h-[92dvh] max-sm:rounded-b-none'
+      }}
+    >
       <ModalContent>
-        <>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <ModalHeader>{tx('Modify Manager list')}</ModalHeader>
-              {/* Search */}
-              <Input
-                aria-label={tx('Search')}
-                variant="bordered"
-                isClearable
-                size="md"
-                classNames={{
-                  base: 'w-full',
-                  inputWrapper: 'border-1 rounded-lg'
-                }}
-                className={`w-[300px]`}
-                placeholder={tx('Search...')}
-                startContent={<SearchIcon />}
-                value={searchQuery}
-                onValueChange={setSearchQuery}
-              />
-            </div>
-          </div>
-          <ModalBody>
-            {loading ? (
-              <ListSkeleton rows={5} columns={5} />
-            ) : (
-              <>
-                <Table aria-label={tx('User list')}>
-                  <TableHeader>
-                    <TableColumn>{tx('SELECT')}</TableColumn>
-                    <TableColumn>{tx('PROFILE')}</TableColumn>
-                    <TableColumn>NAME</TableColumn>
-                    <TableColumn>DEPARTMENT</TableColumn>
-                    <TableColumn>{tx('EMAIL')}</TableColumn>
-                  </TableHeader>
-
-                  <TableBody>
-                    {currentUsers.map((user) => {
-                      const isSelected =
-                        latestSelection?.loginId === user.loginId;
-                      return (
-                        <TableRow
-                          key={user.loginId}
-                          className={`cursor-pointer transition-colors ${
-                            isSelected ? 'bg-blue-100' : ''
-                          }`}
-                          onClick={() => setLatestSelection(user)} // select on row click
-                        >
-                          <TableCell>
-                            <input
-                              type="radio"
-                              name="manager"
-                              checked={
-                                latestSelection?.loginId === user.loginId
-                              }
-                              onChange={() => setLatestSelection(user)}
-                              onClick={(e) => e.stopPropagation()}
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <div className="h-10 w-10 flex-shrink-0 overflow-hidden rounded-full">
-                              <Image
-                                src={
-                                  user.profilePhoto || '/default_profile.png'
-                                }
-                                alt={user.name || 'Default Profile'}
-                                width={40}
-                                height={40}
-                                className="h-full w-full object-cover"
-                              />
-                            </div>
-                          </TableCell>
-                          <TableCell>{user.name}</TableCell>
-                          <TableCell>
-                            {typeof user.department === 'string'
-                              ? user.department
-                              : user.department?.name || '-'}
-                          </TableCell>
-                          <TableCell>{user.email}</TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-                <div className="flex justify-center px-2">
-                  <Pagination
-                    isCompact
-                    showControls
-                    showShadow
-                    total={Math.ceil(filteredUsers.length / rowsPerPage)}
-                    page={currentPage}
-                    onChange={setCurrentPage}
-                  />
-                </div>
-              </>
-            )}
-          </ModalBody>
-
-          <ModalFooter>
-            <Button variant="light" onPress={closeModal}>
-              {tx('Cancel')}
-            </Button>
-            <Button color="primary" onPress={handleConfirm}>
-              {tx('Confirm')}
-            </Button>
-          </ModalFooter>
-        </>
+        <ModalHeader className="text-lg font-semibold">
+          {t('empxPeople.pick.modifyTitle')}
+        </ModalHeader>
+        <ModalBody className="px-4 py-4 sm:px-6">
+          <PersonPicker
+            people={filteredUsers}
+            loading={loading}
+            query={searchQuery}
+            onQueryChange={setSearchQuery}
+            selectedKey={latestSelection?.loginId ?? null}
+            onSelect={setLatestSelection}
+            page={currentPage}
+            onPageChange={setCurrentPage}
+            rowsPerPage={rowsPerPage}
+            listLabel={t('empxPeople.pick.people')}
+            searchPlaceholder={t('empxPeople.pick.searchName')}
+          />
+        </ModalBody>
+        <ModalFooter className="flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button variant="secondary" onClick={closeModal}>
+            {t('common.cancel')}
+          </Button>
+          <Button onClick={handleConfirm}>
+            {t('empxPeople.pick.confirm')}
+          </Button>
+        </ModalFooter>
       </ModalContent>
     </Modal>
   );

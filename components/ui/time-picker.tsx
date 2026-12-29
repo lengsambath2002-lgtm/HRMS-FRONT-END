@@ -1,195 +1,22 @@
-// 'use client';
-// import React, { useState, useEffect } from 'react';
-
-// interface TimePickerProps {
-//   value: string;
-//   onChange: (time: string) => void;
-//   isOpen: boolean;
-//   onClose: () => void;
-//   placeholder?: string;
-// }
-
-// // Hour and minute options (24-hour format)
-// const hourOptions = [
-//   '00',
-//   '01',
-//   '02',
-//   '03',
-//   '04',
-//   '05',
-//   '06',
-//   '07',
-//   '08',
-//   '09',
-//   '10',
-//   '11',
-//   '12',
-//   '13',
-//   '14',
-//   '15',
-//   '16',
-//   '17',
-//   '18',
-//   '19',
-//   '20',
-//   '21',
-//   '22',
-//   '23'
-// ];
-// const minuteOptions = [
-//   '00',
-//   '01',
-//   '02',
-//   '03',
-//   '04',
-//   '05',
-//   '06',
-//   '07',
-//   '08',
-//   '09',
-//   '10',
-//   '11',
-//   '12',
-//   '13',
-//   '14',
-//   '15',
-//   '16',
-//   '17',
-//   '18',
-//   '19',
-//   '20',
-//   '21',
-//   '22',
-//   '23',
-//   '24',
-//   '25',
-//   '26',
-//   '27',
-//   '28',
-//   '29',
-//   '30',
-//   '31',
-//   '32',
-//   '33',
-//   '34',
-//   '35',
-//   '36',
-//   '37',
-//   '38',
-//   '39',
-//   '40',
-//   '41',
-//   '42',
-//   '43',
-//   '44',
-//   '45',
-//   '46',
-//   '47',
-//   '48',
-//   '49',
-//   '50',
-//   '51',
-//   '52',
-//   '53',
-//   '54',
-//   '55',
-//   '56',
-//   '57',
-//   '58',
-//   '59'
-// ];
-
-// const TimePicker: React.FC<TimePickerProps> = ({
-//   value,
-//   onChange,
-//   isOpen,
-//   onClose,
-//   placeholder = 'Select'
-// }) => {
-//   const [tempHour, setTempHour] = useState('00');
-//   const [tempMinute, setTempMinute] = useState('00');
-
-//   // Parse current value to set initial state
-//   useEffect(() => {
-//     if (value) {
-//       const [hour, minute] = value.split(':');
-//       setTempHour(hour || '00');
-//       setTempMinute(minute || '00');
-//     }
-//   }, [value]);
-
-//   if (!isOpen) return null;
-
-//   const handleTimeSelect = (type: 'hour' | 'minute', val: string) => {
-//     if (type === 'hour') {
-//       setTempHour(val);
-//       // Update the time immediately when hour is selected, keeping current minute
-//       const finalTime = `${val}:${tempMinute}`;
-//       onChange(finalTime);
-//     } else {
-//       setTempMinute(val);
-//       const finalTime = `${tempHour}:${val}`;
-//       onChange(finalTime);
-//       onClose();
-//     }
-//   };
-
-//   return (
-//     <div className="absolute bottom-full left-1/2 z-50 mb-1 w-36 -translate-x-1/2 transform rounded-lg border border-gray-200 bg-white shadow-lg dark:bg-background">
-//       {/* Two column layout: Hours, Minutes */}
-//       <div className="flex h-40">
-//         {/* Hours Column */}
-//         <div className="flex-1 border-r border-gray-200 dark:bg-background">
-//           <div className="h-8 border-b border-gray-200 bg-gray-50 px-2 py-1 text-center text-xs font-medium text-gray-600 dark:bg-background dark:text-white">
-//             Hour
-//           </div>
-//           <div className="custom-scroll h-32 overflow-y-auto">
-//             {hourOptions.map((hour) => (
-//               <div
-//                 key={hour}
-//                 className={`cursor-pointer px-2 py-2 text-center text-sm  ${
-//                   tempHour === hour
-//                     ? 'bg-blue-500 font-normal text-white'
-//                     : 'font-light hover:bg-gray-100 dark:bg-background'
-//                 }`}
-//                 onClick={() => handleTimeSelect('hour', hour)}
-//               >
-//                 {hour}
-//               </div>
-//             ))}
-//           </div>
-//         </div>
-
-//         {/* Minutes Column */}
-//         <div className="flex-1 dark:bg-background">
-//           <div className="h-8 border-b border-gray-200 bg-gray-50 px-2 py-1 text-center text-xs font-medium text-gray-600 dark:bg-background dark:text-white">
-//             Min
-//           </div>
-//           <div className="custom-scroll h-32 overflow-y-auto">
-//             {minuteOptions.map((minute) => (
-//               <div
-//                 key={minute}
-//                 className={`cursor-pointer px-2 py-2 text-center text-sm ${
-//                   tempMinute === minute
-//                     ? 'bg-blue-500 font-normal text-white'
-//                     : 'font-light hover:bg-gray-100 dark:bg-background'
-//                 }`}
-//                 onClick={() => handleTimeSelect('minute', minute)}
-//               >
-//                 {minute}
-//               </div>
-//             ))}
-//           </div>
-//         </div>
-//       </div>
-//     </div>
-//   );
-// };
-
-// export default TimePicker;
-
 'use client';
+/**
+ * TimePicker: a clock popup (value "HH:mm", 24 h) positioned under or over its trigger.
+ * TimePickerTrigger: the button that opens it, styled like an Input.
+ *
+ * How to use (the parent wrapper must be `relative`):
+ *   <div className="relative">
+ *     <TimePickerTrigger value={start} open={open} onClick={() => setOpen((o) => !o)}
+ *       placeholder={t('ui.selectTime')} />          // inside FormField for the label
+ *     <TimePicker value={start} onChange={setStart} isOpen={open} onClose={() => setOpen(false)}
+ *       placement="bottom" />
+ *   </div>
+ * Behaviour and value format are unchanged; only the labels are translated.
+ */
 import React, { useState, useEffect, useRef } from 'react';
+import { Clock } from 'iconsax-react';
+import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { cn } from '@/lib/utils';
+import { INPUT_CLASSES } from '@/components/ui/input';
 
 interface TimePickerProps {
   value: string;
@@ -213,6 +40,7 @@ const TimePicker: React.FC<TimePickerProps> = ({
   triggerRef,
   placement = 'top'
 }) => {
+  const { t } = useI18n();
   const [viewMode, setViewMode] = useState<ViewMode>('hours');
   const [hour24, setHour24] = useState(0);
   const [minute, setMinute] = useState(0);
@@ -341,9 +169,9 @@ const TimePicker: React.FC<TimePickerProps> = ({
 
   return (
     <div
-      className={`w-50 absolute left-1/2 z-[80] mt-1 -translate-x-1/2 rounded-xl border border-gray-200 bg-white shadow-2xl dark:border-gray-700 dark:bg-background ${positionClass}`}
+      className={`w-50 absolute left-1/2 z-popover mt-1 -translate-x-1/2 rounded-xl border border-border bg-background shadow-lg ${positionClass}`}
       role="dialog"
-      aria-label="Select time"
+      aria-label={t('ui.selectTime')}
       onClick={(e) => e.stopPropagation()}
     >
       {/* Digital time + AM/PM */}
@@ -355,19 +183,19 @@ const TimePicker: React.FC<TimePickerProps> = ({
             className={`text-lg transition-colors ${
               viewMode === 'hours'
                 ? 'font-semibold text-gray-900 dark:text-white'
-                : 'font-light text-gray-400 dark:text-gray-500'
+                : 'font-light text-muted-foreground'
             }`}
           >
             {String(hour12).padStart(2, '0')}
           </button>
-          <span className="text-lg text-gray-400 dark:text-gray-500">:</span>
+          <span className="text-lg text-muted-foreground">:</span>
           <button
             type="button"
             onClick={() => setViewMode('minutes')}
             className={`text-lg transition-colors ${
               viewMode === 'minutes'
                 ? 'font-semibold text-gray-900 dark:text-white'
-                : 'font-light text-gray-400 dark:text-gray-500'
+                : 'font-light text-muted-foreground'
             }`}
           >
             {String(minute).padStart(2, '0')}
@@ -410,14 +238,14 @@ const TimePicker: React.FC<TimePickerProps> = ({
                 ? 'bg-blue-100 text-blue-600 dark:border dark:bg-background '
                 : 'text-gray-400 hover:bg-gray-100 dark:border dark:bg-background dark:hover:bg-gray-800'
             }`}
-            aria-label="Hours"
+            aria-label={t('ui.hours')}
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
               <path d="M15.41 16.59L10.83 12l4.58-4.59L14 6l-6 6 6 6 1.41-1.41z" />
             </svg>
           </button>
           <span className="min-w-[4rem] text-center text-xs text-gray-500 dark:text-gray-400">
-            {viewMode === 'hours' ? 'Hours' : 'Minutes'}
+            {viewMode === 'hours' ? t('ui.hours') : t('ui.minutes')}
           </span>
           <button
             type="button"
@@ -427,7 +255,7 @@ const TimePicker: React.FC<TimePickerProps> = ({
                 ? 'bg-blue-100 text-blue-600 dark:border dark:bg-background'
                 : 'text-gray-400 hover:bg-gray-100 dark:border dark:bg-background dark:hover:bg-gray-800'
             }`}
-            aria-label="Minutes"
+            aria-label={t('ui.minutes')}
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
               <path d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6-1.41-1.41z" />
@@ -502,5 +330,47 @@ const TimePicker: React.FC<TimePickerProps> = ({
     </div>
   );
 };
+
+export interface TimePickerTriggerProps
+  extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'value'> {
+  /** "HH:mm" or empty */
+  value?: string;
+  open?: boolean;
+  placeholder?: string;
+}
+
+/** Button that opens a TimePicker; looks like an Input and announces the popup state. */
+export const TimePickerTrigger = React.forwardRef<
+  HTMLButtonElement,
+  TimePickerTriggerProps
+>(({ value, open, placeholder, className, type = 'button', ...props }, ref) => {
+  const { t } = useI18n();
+  return (
+    <button
+      ref={ref}
+      type={type}
+      aria-haspopup="dialog"
+      aria-expanded={!!open}
+      className={cn(
+        INPUT_CLASSES,
+        'items-center justify-between gap-2 text-left tabular-nums',
+        !value && 'text-muted-foreground',
+        className
+      )}
+      {...props}
+    >
+      <span className="truncate">
+        {value || placeholder || t('ui.selectTime')}
+      </span>
+      <Clock
+        size={16}
+        color="currentColor"
+        aria-hidden
+        className="shrink-0 text-muted-foreground"
+      />
+    </button>
+  );
+});
+TimePickerTrigger.displayName = 'TimePickerTrigger';
 
 export default TimePicker;

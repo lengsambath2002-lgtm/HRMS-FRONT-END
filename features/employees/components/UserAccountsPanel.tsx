@@ -3,40 +3,13 @@ import { setUsers } from '@/app/service/Redux/listUserManagementSlice';
 import { getUseManage } from '@/features/employees/api/userManage';
 import { getLockAccount } from '@/features/auth/api/signin';
 import { UserClient } from '@/features/summary/components/details/client';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Profile2User } from 'iconsax-react';
 import { useEffect, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { getListUsers } from '@/lib/api/ihttp';
 import { invalidateShared, sharedRequest } from '@/lib/sharedRequest';
-import toast from 'react-hot-toast';
-import debounce from 'lodash.debounce';
 import { useUserSession } from '@/features/auth/api/UserSession';
 /** Accounts: sign-up requests, account approvals and locked accounts (was the User Management page). */
 const UserAccountsPanel = () => {
-  const attendance = {
-    annual_leave_available: 19,
-    sick_leave_taken: null,
-    sick_leave_available: 7,
-    special_leave_available: 7,
-    annual_leave_taken: null,
-    special_leave_taken: null,
-    overtime_total: 40,
-    overtime_available: 25
-  };
-
-  function formatAnnualLeave(annualLeave: any) {
-    const leaveAvailable = annualLeave ?? 0;
-    const isNegative = leaveAvailable < 0;
-    const colorClass = isNegative ? 'text-red-500' : 'text-[#596AF4]';
-    const sign = isNegative ? '-' : '+';
-    const absoluteValue = Math.abs(leaveAvailable);
-
-    return { colorClass, sign, absoluteValue };
-  }
-  const showToast = debounce((message) => {
-    toast.error(message);
-  }, 100);
   // For users approval
   function mapDataUsersApproval(apiResponse: any) {
     const {
@@ -68,7 +41,7 @@ const UserAccountsPanel = () => {
       id: apiResponse || '',
       internalId: apiResponse?.internal_id || '-',
       department: department || '',
-      position: position || 'Staff',
+      position: position || '', // shown as "—" when missing
       role: role,
       manager: managerName || '-',
       // secondManager: secondManagerName || '-',
@@ -110,7 +83,7 @@ const UserAccountsPanel = () => {
       id: apiResponse || '',
       internalId: emp_NO || '-',
       department: dvsn_NM || '',
-      position: jbcl_NM || 'Staff',
+      position: jbcl_NM || '', // shown as "—"; approval still sends 'Staff'
       role: role,
       manager: manager || '',
       // secondManager: secondManager || '',
@@ -130,8 +103,10 @@ const UserAccountsPanel = () => {
   const [dataLockedUsers, setDataLockedUsers] = useState<any>([]);
   const { userSessionCustom, setUserSession } = useUserSession();
   const useInttId = userSessionCustom?.use_intt_id;
-  // console.log('useInttId', useInttId);
-  dispatch(setUsers(totalElements));
+  // Keep the store's user list in step with the fetched list (was dispatched during render).
+  useEffect(() => {
+    dispatch(setUsers(totalElements));
+  }, [dispatch, totalElements]);
 
   useEffect(() => {
     if (isReload) {

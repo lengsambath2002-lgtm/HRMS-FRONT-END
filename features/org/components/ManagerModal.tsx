@@ -1,27 +1,16 @@
 'use client';
-import { tx } from '@/lib/i18n/tableKm';
 import { listAllUsers } from '@/features/employees/api/listsAllUsers';
 import {
   Modal,
   ModalContent,
   ModalHeader,
   ModalBody,
-  ModalFooter,
-  Button,
-  Table,
-  TableHeader,
-  TableColumn,
-  TableBody,
-  TableRow,
-  TableCell,
-  Pagination,
-  Input
+  ModalFooter
 } from '@nextui-org/react';
 import React, { useEffect, useState } from 'react';
-import Image from 'next/image';
-import { SearchIcon } from 'lucide-react';
-import no_data from '@/public/no_data.svg';
-import { ListSkeleton } from '@/components/ui/skeletons';
+import { Button } from '@/components/ui/button';
+import { useI18n } from '@/lib/i18n/LanguageProvider';
+import PersonPicker from '@/features/org/components/PersonPicker';
 
 export interface User {
   id: number;
@@ -35,6 +24,7 @@ export interface User {
   eml?: string;
 }
 
+/** Picks one manager (MANAGER_ADMIN) and adds them to the selected list. */
 export const ListManagerModal = ({
   isOpen,
   setIsOpen,
@@ -46,6 +36,7 @@ export const ListManagerModal = ({
   selectedManagers: User[];
   onConfirm: (managers: User[]) => void;
 }) => {
+  const { t } = useI18n();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
@@ -92,7 +83,7 @@ export const ListManagerModal = ({
   const filteredUsers = users.filter((user) => {
     const q = searchQuery.toLowerCase().trim();
     if (!q) return true;
-    // Same search logic as client.tsx (user id object): name, department, email, flnm, eml + koreanName
+    // name, email, flnm, eml
     const name = (user.name || '').toLowerCase();
     const email = (user.email || user.eml || '').toLowerCase();
     const flnm = (user.flnm || '').toLowerCase();
@@ -104,143 +95,49 @@ export const ListManagerModal = ({
       eml.includes(q)
     );
   });
-  const indexOfLastUser = currentPage * rowsPerPage;
-  const indexOfFirstUser = indexOfLastUser - rowsPerPage;
-  const currentUsers = filteredUsers.slice(indexOfFirstUser, indexOfLastUser);
 
   useEffect(() => {
     setCurrentPage(1);
   }, [searchQuery]);
 
   return (
-    <Modal isOpen={isOpen} onClose={closeModal} size="5xl">
+    <Modal
+      isOpen={isOpen}
+      onClose={closeModal}
+      size="3xl"
+      placement="auto"
+      scrollBehavior="inside"
+      classNames={{
+        base: 'max-sm:m-0 max-sm:max-h-[92dvh] max-sm:rounded-b-none'
+      }}
+    >
       <ModalContent>
-        <>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <ModalHeader>{tx('Manager List')}</ModalHeader>
-              {/* Search */}
-              <Input
-                aria-label={tx('Search')}
-                variant="bordered"
-                isClearable
-                size="md"
-                classNames={{
-                  base: 'w-full',
-                  inputWrapper: 'border-1 rounded-lg'
-                }}
-                className={`w-[300px]`}
-                placeholder={tx('Search...')}
-                startContent={<SearchIcon />}
-                value={searchQuery}
-                onValueChange={setSearchQuery}
-              />
-            </div>
-          </div>
-          <ModalBody>
-            {loading ? (
-              <ListSkeleton rows={5} columns={5} />
-            ) : filteredUsers.length === 0 ? (
-              <div className="my-12 flex flex-col items-center justify-center gap-2">
-                <Image
-                  width={150}
-                  height={150}
-                  alt="No results"
-                  src={no_data}
-                />
-                <p className="text-sm text-default-500">
-                  {tx('No results found')}
-                </p>
-              </div>
-            ) : (
-              <>
-                <Table aria-label={tx('Manager list')}>
-                  <TableHeader>
-                    <TableColumn>{tx('SELECT')}</TableColumn>
-                    <TableColumn>{tx('PROFILE')}</TableColumn>
-                    <TableColumn>NAME</TableColumn>
-                    <TableColumn>DEPARTMENT</TableColumn>
-                    <TableColumn>{tx('EMAIL')}</TableColumn>
-                  </TableHeader>
-
-                  <TableBody>
-                    {currentUsers.map((user) => {
-                      const isSelected =
-                        latestSelection?.loginId === user.loginId;
-
-                      return (
-                        <TableRow
-                          key={user.loginId}
-                          className={`cursor-pointer ${
-                            isSelected ? 'bg-gray-200 dark:bg-gray-600' : ''
-                          }`}
-                          onClick={() => setLatestSelection(user)}
-                        >
-                          <TableCell>
-                            <input
-                              type="radio"
-                              checked={isSelected}
-                              onChange={() => setLatestSelection(user)}
-                            />
-                          </TableCell>
-
-                          <TableCell>
-                            <div className="h-10 w-10 overflow-hidden rounded-full">
-                              <Image
-                                src={
-                                  user.profilePhoto || '/default_profile.png'
-                                }
-                                alt={user.name}
-                                width={40}
-                                height={40}
-                                className="object-cover"
-                              />
-                            </div>
-                          </TableCell>
-                          <TableCell>{user.name}</TableCell>
-                          <TableCell>
-                            {typeof user.department === 'string'
-                              ? user.department
-                              : user.department?.name || '-'}
-                          </TableCell>
-                          <TableCell>{user.email}</TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-
-                <div className="mt-3 flex justify-center">
-                  <Pagination
-                    isCompact
-                    showControls
-                    total={Math.ceil(filteredUsers.length / rowsPerPage)}
-                    page={currentPage}
-                    onChange={setCurrentPage}
-                  />
-                </div>
-              </>
-            )}
-          </ModalBody>
-
-          <ModalFooter>
-            <Button
-              variant="bordered"
-              onPress={closeModal}
-              className="h-8 rounded-lg border"
-            >
-              {tx('Cancel')}
-            </Button>
-            <Button
-              color="primary"
-              onPress={handleConfirm}
-              className="h-8 rounded-lg bg-[#596AF4] text-white"
-              isDisabled={!latestSelection}
-            >
-              {tx('Confirm')}
-            </Button>
-          </ModalFooter>
-        </>
+        <ModalHeader className="text-lg font-semibold">
+          {t('empxPeople.pick.managerTitle')}
+        </ModalHeader>
+        <ModalBody className="px-4 py-4 sm:px-6">
+          <PersonPicker
+            people={filteredUsers}
+            loading={loading}
+            query={searchQuery}
+            onQueryChange={setSearchQuery}
+            selectedKey={latestSelection?.loginId ?? null}
+            onSelect={setLatestSelection}
+            page={currentPage}
+            onPageChange={setCurrentPage}
+            rowsPerPage={rowsPerPage}
+            listLabel={t('empxPeople.pick.managers')}
+            searchPlaceholder={t('empxPeople.pick.search')}
+          />
+        </ModalBody>
+        <ModalFooter className="flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button variant="secondary" onClick={closeModal}>
+            {t('common.cancel')}
+          </Button>
+          <Button onClick={handleConfirm} disabled={!latestSelection}>
+            {t('empxPeople.pick.confirm')}
+          </Button>
+        </ModalFooter>
       </ModalContent>
     </Modal>
   );

@@ -1,6 +1,7 @@
 'use client';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Button, Select, SelectItem } from '@nextui-org/react';
+import { Select, SelectItem } from '@nextui-org/react';
+import { Button } from '@/components/ui/button';
 import toast from 'react-hot-toast';
 import {
   Book1,
@@ -43,40 +44,34 @@ const TABS: OpsTab[] = [
   {
     key: 'balances',
     icon: TimerPause,
-    permission: 'overtime.policy',
-    color: '#D97706'
+    permission: 'overtime.policy'
   },
   {
     key: 'workingdays',
     icon: CalendarEdit,
-    permission: 'overtime.policy',
-    color: '#0891B2'
+    permission: 'overtime.policy'
   },
   {
     key: 'jobtypes',
     icon: Briefcase,
-    permission: 'overtime.policy',
-    color: '#7C3AED'
+    permission: 'overtime.policy'
   },
   {
     key: 'jobpeople',
     icon: Profile2User,
-    permission: 'overtime.policy',
-    color: '#059669'
+    permission: 'overtime.policy'
   },
   {
     key: 'policy',
     icon: Book1,
-    permission: 'overtime.policy',
-    color: '#DB2777'
+    permission: 'overtime.policy'
   },
   {
     key: 'payroll',
     icon: MoneyRecive,
     // /admin/salary-import is for HR admins only: no company role carries this key, so OpsShell
     // shows the tab to HR admins alone (it always opens every tab for them).
-    permission: 'hr.admin.only',
-    color: '#16A34A'
+    permission: 'hr.admin.only'
   }
 ];
 
@@ -114,7 +109,7 @@ export function OvertimeOperations({
     <>
       <OpsShell
         embedded={embedded}
-        icon={<Timer1 size="24" variant="Bold" color="#596AF4" />}
+        icon={<Timer1 size="24" variant="Bold" color="currentColor" />}
         title={t('otops.title')}
         subtitle={t('otops.subtitle')}
         tabs={TABS}
@@ -127,13 +122,8 @@ export function OvertimeOperations({
             : tab === 'jobtypes'
             ? {
                 toolbar: (
-                  <Button
-                    size="sm"
-                    color="primary"
-                    className="bg-indigo-600"
-                    startContent={<Add size={16} color="currentColor" />}
-                    onPress={() => setEditingType('new')}
-                  >
+                  <Button type="button" onClick={() => setEditingType('new')}>
+                    <Add size={18} color="currentColor" aria-hidden />
                     {t('jtypes.add')}
                   </Button>
                 ),
@@ -163,11 +153,10 @@ export function OvertimeOperations({
                       onChange={setUnitCode}
                     />
                     <Select
-                      size="sm"
                       variant="bordered"
                       aria-label={t('jtypes.jobType')}
                       placeholder={t('jtypes.allTypes')}
-                      className="w-52"
+                      className="w-full sm:w-52"
                       selectedKeys={
                         typeFilter ? new Set([typeFilter]) : new Set()
                       }
@@ -209,13 +198,8 @@ export function OvertimeOperations({
                     />
                     <MonthSelect value={month} onChange={setMonth} />
                     <YearSelect value={year} onChange={setYear} />
-                    <Button
-                      size="sm"
-                      color="primary"
-                      className="bg-indigo-600"
-                      startContent={<Add size={16} color="currentColor" />}
-                      onPress={() => setInitOpen(true)}
-                    >
+                    <Button type="button" onClick={() => setInitOpen(true)}>
+                      <Add size={18} color="currentColor" aria-hidden />
                       {t('ops.initMonth')}
                     </Button>
                   </>
@@ -239,13 +223,8 @@ export function OvertimeOperations({
                 toolbar: (
                   <>
                     <YearSelect value={wdYear} onChange={setWdYear} />
-                    <Button
-                      size="sm"
-                      color="primary"
-                      className="bg-indigo-600"
-                      startContent={<Add size={16} color="currentColor" />}
-                      onPress={() => setWdAdd(true)}
-                    >
+                    <Button type="button" onClick={() => setWdAdd(true)}>
+                      <Add size={18} color="currentColor" aria-hidden />
                       {t('ops.addMonth')}
                     </Button>
                   </>
@@ -260,13 +239,17 @@ export function OvertimeOperations({
                     />
                     {/* the payroll report moved to this page's own payroll tab (HR admins) */}
                     {access.can('hr.admin.only') && (
-                      <p className="mt-3 flex items-center gap-2 px-1 text-xs text-gray-500">
-                        <DocumentDownload size={14} color="currentColor" />
+                      <p className="mt-3 flex flex-wrap items-center gap-2 px-1 text-xs text-muted-foreground">
+                        <DocumentDownload
+                          size={16}
+                          color="currentColor"
+                          aria-hidden
+                        />
                         {t('otops.reportHint')}{' '}
                         <button
                           type="button"
                           onClick={() => access.go('payroll')}
-                          className="font-medium text-indigo-600 hover:underline"
+                          className="rounded py-1 font-medium text-primary-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           {t('otops.tab.payroll')}
                         </button>

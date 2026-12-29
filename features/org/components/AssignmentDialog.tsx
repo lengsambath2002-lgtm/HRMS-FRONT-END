@@ -47,14 +47,15 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { FormSkeleton } from '@/components/ui/skeletons';
 
 const CHANGE_COLORS: Record<string, string> = {
-  HIRE: 'bg-green-100 text-green-700',
-  TRANSFER: 'bg-sky-100 text-sky-700',
-  PROMOTION: 'bg-violet-100 text-violet-700',
-  DEMOTION: 'bg-rose-100 text-rose-700',
-  REASSIGNMENT: 'bg-amber-100 text-amber-700',
-  ADDITIONAL: 'bg-teal-100 text-teal-700',
-  UPDATE: 'bg-gray-100 text-gray-600',
-  END: 'bg-gray-100 text-gray-600'
+  HIRE: 'bg-success-soft text-success-text',
+  TRANSFER: 'bg-info-soft text-info-text',
+  PROMOTION:
+    'bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300',
+  DEMOTION: 'bg-danger-soft text-danger-text',
+  REASSIGNMENT: 'bg-warning-soft text-warning-text',
+  ADDITIONAL: 'bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300',
+  UPDATE: 'bg-neutral-soft text-neutral-text',
+  END: 'bg-neutral-soft text-neutral-text'
 };
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -122,7 +123,7 @@ export default function AssignmentDialog({
         });
       })
       .catch((e) =>
-        toast.error(errorMessage(e, 'Could not load the assignment.'))
+        toast.error(errorMessage(e, t('empxOrgset.loadAssignmentFailed')))
       );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
@@ -157,12 +158,14 @@ export default function AssignmentDialog({
       const res = await changeAssignment(userId, body);
       setHistory(data<AssignmentHistory>(res));
       toast.success(
-        form.primary ? 'Assignment changed' : 'Extra assignment added'
+        form.primary
+          ? t('empxOrgset.assignmentChanged')
+          : t('empxOrgset.extraAdded')
       );
       setTab('history');
       onSaved?.();
     } catch (e) {
-      toast.error(errorMessage(e, 'Could not save.'));
+      toast.error(errorMessage(e, t('empxOrgset.saveFailed')));
     } finally {
       setSaving(false);
     }
@@ -184,6 +187,7 @@ export default function AssignmentDialog({
       isOpen={!!userId}
       onOpenChange={(o) => !o && onClose()}
       size="3xl"
+      placement="auto"
       scrollBehavior="inside"
     >
       <ModalContent>
@@ -193,9 +197,11 @@ export default function AssignmentDialog({
             photo={person?.photo}
             size={40}
           />
-          <div>
-            <p className="text-base">{history?.user.name || person?.name}</p>
-            <p className="text-xs font-normal text-gray-500">
+          <div className="min-w-0">
+            <p className="break-words text-lg">
+              {history?.user.name || person?.name}
+            </p>
+            <p className="break-words text-xs font-normal text-muted-foreground">
               {current
                 ? [current.positionTitle, current.unitPath]
                     .filter(Boolean)
@@ -267,7 +273,7 @@ export default function AssignmentDialog({
                     {unitPositions.map((p) => (
                       <SelectItem key={String(p.id)} textValue={p.title}>
                         {p.title}
-                        <span className="ml-2 text-[11px] text-gray-400">
+                        <span className="ml-2 text-xs text-muted-foreground">
                           {p.vacancies > 0
                             ? t('org.openN', { n: p.vacancies })
                             : t('org.full')}
@@ -326,7 +332,7 @@ export default function AssignmentDialog({
                           textValue={`${g.name} (${g.code})`}
                         >
                           {g.name}{' '}
-                          <span className="text-[11px] text-gray-400">
+                          <span className="text-xs text-muted-foreground">
                             {g.code} ·{' '}
                             {g.track === 'MANAGEMENT'
                               ? t('org.management')
@@ -383,7 +389,7 @@ export default function AssignmentDialog({
                 key="history"
                 title={t('org.history', { n: history.history.length })}
               >
-                <ol className="relative ml-3 border-l border-gray-200">
+                <ol className="relative ml-3 border-l border-border">
                   {history.history.map((a) => {
                     const isCurrent = history.current.some(
                       (c) => c.id === a.id
@@ -391,24 +397,27 @@ export default function AssignmentDialog({
                     return (
                       <li key={a.id} className="mb-5 ml-5">
                         <span
-                          className={`absolute -left-[7px] mt-1.5 h-3.5 w-3.5 rounded-full border-2 border-white ${
-                            isCurrent ? 'bg-[#596AF4]' : 'bg-gray-300'
+                          aria-hidden
+                          className={`absolute -left-[7px] mt-1.5 h-3.5 w-3.5 rounded-full border-2 border-background ${
+                            isCurrent
+                              ? 'bg-primary'
+                              : 'bg-gray-300 dark:bg-gray-600'
                           }`}
                         />
                         <div className="flex flex-wrap items-center gap-2">
                           <span
-                            className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+                            className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
                               CHANGE_COLORS[a.changeType || 'UPDATE']
                             }`}
                           >
                             {t(`org.change.${a.changeType || 'UPDATE'}`)}
                           </span>
                           {!a.primary && (
-                            <span className="rounded-md bg-teal-50 px-2 py-0.5 text-[11px] text-teal-700">
+                            <span className="rounded-full bg-teal-50 px-2 py-0.5 text-xs text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">
                               {t('org.extra')}
                             </span>
                           )}
-                          <span className="text-xs text-gray-500">
+                          <span className="text-xs tabular-nums text-muted-foreground">
                             {a.startDate} → {a.endDate || t('org.now')}
                           </span>
                           {isCurrent && !a.primary && (
@@ -416,19 +425,19 @@ export default function AssignmentDialog({
                               size="sm"
                               variant="light"
                               color="danger"
-                              className="h-6 min-w-0 px-2"
+                              className="h-10 min-w-0 px-3 sm:h-8"
                               onPress={() => end(a)}
                             >
                               {t('org.end')}
                             </Button>
                           )}
                         </div>
-                        <p className="mt-1 text-sm font-medium text-gray-800 dark:text-gray-100">
+                        <p className="mt-1 break-words text-sm font-medium text-foreground">
                           {[a.positionTitle, a.unitName]
                             .filter(Boolean)
                             .join(' · ') || t('org.noUnit')}
                         </p>
-                        <p className="text-xs text-gray-500">
+                        <p className="break-words text-xs text-muted-foreground">
                           {[
                             a.unitPath,
                             a.jobLevelName &&
@@ -446,7 +455,7 @@ export default function AssignmentDialog({
                             .join(' · ')}
                         </p>
                         {a.reason && (
-                          <p className="mt-0.5 text-xs italic text-gray-400">
+                          <p className="mt-0.5 break-words text-xs italic text-muted-foreground">
                             “{a.reason}”
                           </p>
                         )}

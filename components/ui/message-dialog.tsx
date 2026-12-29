@@ -1,6 +1,11 @@
 'use client';
-
+/**
+ * @deprecated Result popups compete with toasts. Use `toast.success(...)` / `toast.error(...)`
+ * from '@/components/ui/toast' instead. Kept only until stage 3 moves the last callers
+ * (addLeave, addOverTime) to toast. Same props as before.
+ */
 import React from 'react';
+import { TickCircle, CloseCircle } from 'iconsax-react';
 import {
   Dialog,
   DialogClose,
@@ -10,6 +15,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { useI18n } from '@/lib/i18n/LanguageProvider';
 
 interface MessageDialogProps {
   isOpen: boolean;
@@ -26,60 +32,38 @@ export const MessageDialog: React.FC<MessageDialogProps> = ({
   message,
   title
 }) => {
-  const dialogTitle = title || (type === 'success' ? 'Success' : 'Error');
-
+  const { t } = useI18n();
+  const dialogTitle =
+    title || (type === 'success' ? t('ui.success') : t('ui.error'));
   return (
     <Dialog open={isOpen} onOpenChange={onClose} modal={true}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader className="px-6 pt-6">
-          <DialogTitle className="text-left text-lg font-semibold text-gray-900 dark:text-white">
-            {dialogTitle}!
-          </DialogTitle>
+      <DialogContent size="sm">
+        <DialogHeader>
+          <DialogTitle>{dialogTitle}</DialogTitle>
         </DialogHeader>
 
-        <div className="flex items-start gap-3 px-6">
-          {type === 'success' ? (
-            <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/20">
-              <svg
-                className="h-5 w-5 text-green-600 dark:text-green-400"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M5 13l4 4L19 7"
-                />
-              </svg>
-            </div>
-          ) : (
-            <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/20">
-              <svg
-                className="h-5 w-5 text-red-600 dark:text-red-400"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M6 18L18 6M6 6l12 12"
-                />
-              </svg>
-            </div>
-          )}
-          <p className="flex-1 text-sm text-gray-700 dark:text-gray-300">
-            {message}
-          </p>
+        <div className="flex items-start gap-3 px-4 pb-4 sm:px-6">
+          <span
+            aria-hidden
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
+              type === 'success'
+                ? 'bg-success-soft text-success-text'
+                : 'bg-danger-soft text-danger-text'
+            }`}
+          >
+            {type === 'success' ? (
+              <TickCircle size={20} color="currentColor" />
+            ) : (
+              <CloseCircle size={20} color="currentColor" />
+            )}
+          </span>
+          <p className="flex-1 text-sm text-secondary-fg">{message}</p>
         </div>
 
-        <DialogFooter className="flex justify-end px-6 pb-6">
+        <DialogFooter>
           <DialogClose asChild>
-            <Button type="button" variant="secondary" className="rounded-lg">
-              Close
+            <Button type="button" variant="secondary">
+              {t('common.close')}
             </Button>
           </DialogClose>
         </DialogFooter>

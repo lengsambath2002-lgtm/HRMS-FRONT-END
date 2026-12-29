@@ -30,9 +30,19 @@ export default function GoogleForAppPage() {
       subtitle={t('signin.googleAppText')}
     >
       {!APP_GOOGLE_RETURN_URL ? (
-        <p className="text-sm text-gray-500">{t('signin.googleAppOff')}</p>
+        <p
+          role="alert"
+          className="rounded-2xl bg-warning-soft p-4 text-sm text-warning-text"
+        >
+          {t('signin.googleAppOff')}
+        </p>
       ) : sent ? (
-        <p className="text-sm text-gray-600">{t('signin.googleAppSent')}</p>
+        <p
+          role="status"
+          className="rounded-2xl bg-success-soft p-4 text-sm text-success-text"
+        >
+          {t('signin.googleAppSent')}
+        </p>
       ) : (
         <GoogleSignInButton onCredential={backToApp} locale={lang} />
       )}

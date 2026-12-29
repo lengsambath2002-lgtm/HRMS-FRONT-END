@@ -7,6 +7,8 @@
  */
 import React from 'react';
 import { User } from '@nextui-org/react';
+import { Badge } from '@/components/ui/badge';
+import { useI18n } from '@/lib/i18n/LanguageProvider';
 
 export type UserData = {
   // UMS API structure
@@ -95,14 +97,22 @@ export const UserCellRenderer: React.FC<{
   type: 'ums';
   activeTab: string;
 }> = ({ userData, type, activeTab }) => {
+  const { t } = useI18n();
   const { name, email, avatarSrc } = normalizeUserData(
     userData,
     type,
     activeTab
   );
-  const roleDisplayList = getRoleDisplayList(userData);
+  // HR / Manager badges (the plain User role is not shown), in the app language
+  const roles: string[] = Array.isArray(userData.role)
+    ? userData.role.filter((r: string) => r && r !== 'USER')
+    : [];
+  const roleText = (r: string) =>
+    r === 'HR_ADMIN' || r === 'MANAGER_ADMIN'
+      ? t(`empxPeople.role.${r}`)
+      : roleLabels[r] || r;
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
       <User
         avatarProps={{
           radius: 'full',
@@ -110,22 +120,19 @@ export const UserCellRenderer: React.FC<{
           src: avatarSrc
         }}
         classNames={{
-          description: 'text-default-500',
-          name: 'text-black font-normal dark:text-white'
+          description: 'text-muted-foreground break-all',
+          name: 'text-foreground font-medium break-words'
         }}
-        name={name}
+        name={name === 'Unknown' ? t('empxPeople.unknown') : name}
       >
         {email}
       </User>
-      {roleDisplayList.length > 0 && (
+      {roles.length > 0 && (
         <span className="flex flex-wrap items-center gap-1">
-          {roleDisplayList.map((label) => (
-            <span
-              key={label}
-              className="inline-block rounded-md bg-green-100 px-2 py-1 text-xs font-medium text-green-700 dark:bg-green-900 dark:text-white"
-            >
-              {label}
-            </span>
+          {roles.map((r) => (
+            <Badge key={r} tone="success">
+              {roleText(r)}
+            </Badge>
           ))}
         </span>
       )}

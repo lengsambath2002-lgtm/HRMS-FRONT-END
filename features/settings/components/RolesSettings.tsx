@@ -3,9 +3,6 @@ import CompanyAdmins from '@/features/settings/components/CompanyAdmins';
 import { confirmAction } from '@/components/ui/confirm';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Button,
-  Card,
-  CardBody,
   Checkbox,
   CheckboxGroup,
   Input,
@@ -21,7 +18,13 @@ import {
 import toast from 'react-hot-toast';
 import { Add, Edit2, Lock1, ShieldTick, Trash } from 'iconsax-react';
 import PageHeader from '@/components/management/PageHeader';
+import PageShell from '@/components/layout/PageShell';
 import { StatCardsSkeleton } from '@/components/ui/skeletons';
+import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
+import { ErrorState } from '@/components/ui/error-state';
 import {
   BASE_ROLE_LABEL,
   CompanyRole,
@@ -61,6 +64,7 @@ export default function RolesSettings({
   const [editing, setEditing] = useState<CompanyRole | null>(null);
   const [isOpen, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [form, setForm] = useState({
     name: '',
     description: '',
@@ -71,12 +75,15 @@ export default function RolesSettings({
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const [r, p] = await Promise.all([listRoles(), listPermissions()]);
       setRoles(r.data.payload || []);
       setPermissions(p.data.payload || []);
     } catch (e) {
-      toast.error(errorMessage(e, t('roles.loadFailed')));
+      const msg = errorMessage(e, t('roles.loadFailed'));
+      setLoadError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -164,34 +171,35 @@ export default function RolesSettings({
 
   const locked = editing?.system && editing.baseRole === 'HR_ADMIN';
 
-  return (
-    <div className={embedded ? '' : 'h-full overflow-y-auto px-5 py-5'}>
+  const newRole = (
+    <Button type="button" onClick={() => open(null)} className="shrink-0">
+      <Add size="18" color="currentColor" aria-hidden />
+      {t('roles.newRole')}
+    </Button>
+  );
+
+  const content = (
+    <>
       <CompanyAdmins />
+      {/* the same heading row embedded or on its own page, so the New role action is always in one place */}
       {embedded ? (
-        <div className="mb-4 flex justify-end">
-          <Button
-            color="primary"
-            className="bg-indigo-600"
-            startContent={<Add size="18" color="currentColor" />}
-            onPress={() => open(null)}
-          >
-            {t('roles.newRole')}
-          </Button>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="text-base font-semibold text-foreground">
+              {t('nav.roles')}
+            </h3>
+            <p className="text-sm text-muted-foreground">
+              {t('roles.pageSubtitle')}
+            </p>
+          </div>
+          {newRole}
         </div>
       ) : (
         <PageHeader
-          icon={<ShieldTick size="24" variant="Bold" color="#596AF4" />}
+          icon={<ShieldTick size="24" variant="Bold" color="currentColor" />}
           title={t('nav.roles')}
           subtitle={t('roles.pageSubtitle')}
-          actions={
-            <Button
-              color="primary"
-              startContent={<Add size="18" color="currentColor" />}
-              onPress={() => open(null)}
-            >
-              {t('roles.newRole')}
-            </Button>
-          }
+          actions={newRole}
         />
       )}
 
@@ -202,28 +210,28 @@ export default function RolesSettings({
             embedded ? 'xl:grid-cols-2 2xl:grid-cols-3' : 'xl:grid-cols-3'
           }`}
         />
+      ) : loadError && roles.length === 0 ? (
+        <ErrorState message={loadError} onRetry={load} />
       ) : (
-        <div
+        <ul
           className={`grid grid-cols-1 gap-4 md:grid-cols-2 ${
             embedded ? '2xl:grid-cols-3' : 'xl:grid-cols-3'
           }`}
         >
           {roles.map((r) => (
-            <Card key={r.id} className="rounded-2xl shadow-sm">
-              <CardBody className="gap-3 p-5">
+            <li key={r.id}>
+              <Card className="flex h-full flex-col gap-3 p-4 sm:p-5">
                 <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <p className="font-semibold text-gray-800 dark:text-white">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h4 className="text-sm font-semibold text-foreground">
                         {roleName(r)}
-                      </p>
+                      </h4>
                       {r.system && (
-                        <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] text-gray-500">
-                          {t('roles.builtIn')}
-                        </span>
+                        <Badge tone="neutral">{t('roles.builtIn')}</Badge>
                       )}
                     </div>
-                    <p className="mt-0.5 text-xs text-gray-500">
+                    <p className="mt-0.5 text-xs text-muted-foreground">
                       {t('roles.accessLevelValue', {
                         level: baseLabel(r.baseRole)
                       })}{' '}
@@ -238,64 +246,58 @@ export default function RolesSettings({
                       )}
                     </p>
                   </div>
-                  <div className="flex gap-1">
+                  <div className="flex shrink-0 gap-1">
                     {r.system && r.baseRole === 'HR_ADMIN' ? (
-                      <span title={t('roles.alwaysAll')} className="p-2">
-                        <Lock1 size="16" color="#9CA3AF" />
+                      <span
+                        title={t('roles.alwaysAll')}
+                        className="flex h-10 w-10 items-center justify-center text-muted-foreground"
+                      >
+                        <Lock1 size="18" color="currentColor" aria-hidden />
+                        <span className="sr-only">{t('roles.alwaysAll')}</span>
                       </span>
                     ) : (
-                      <Button
-                        isIconOnly
-                        size="sm"
-                        variant="light"
-                        aria-label={t('common.edit')}
-                        onPress={() => open(r)}
-                      >
-                        <Edit2 size="16" color="#596AF4" />
-                      </Button>
+                      <IconButton
+                        label={`${t('common.edit')}: ${roleName(r)}`}
+                        icon={<Edit2 size="18" color="currentColor" />}
+                        onClick={() => open(r)}
+                      />
                     )}
                     {!r.system && (
-                      <Button
-                        isIconOnly
-                        size="sm"
-                        variant="light"
-                        aria-label={t('common.delete')}
-                        onPress={() => remove(r)}
-                      >
-                        <Trash size="16" color="#DC2626" />
-                      </Button>
+                      <IconButton
+                        label={`${t('common.delete')}: ${roleName(r)}`}
+                        variant="danger"
+                        icon={<Trash size="18" color="currentColor" />}
+                        onClick={() => remove(r)}
+                      />
                     )}
                   </div>
                 </div>
                 {r.description && (
-                  <p className="text-sm text-gray-600">{roleDesc(r)}</p>
+                  <p className="text-sm text-secondary-fg">{roleDesc(r)}</p>
                 )}
                 <div className="flex flex-wrap gap-1.5">
                   {r.permissions.length === 0 ? (
-                    <span className="text-xs text-gray-400">
+                    <span className="text-xs text-muted-foreground">
                       {t('roles.noManagement')}
                     </span>
                   ) : (
                     r.permissions.map((p) => (
-                      <span
-                        key={p}
-                        className="rounded-md bg-[#E5F2FF] px-2 py-0.5 text-xs text-[#3B4BD8]"
-                      >
+                      <Badge key={p} tone="brand">
                         {label(p)}
-                      </span>
+                      </Badge>
                     ))
                   )}
                 </div>
-              </CardBody>
-            </Card>
+              </Card>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
-
       <Modal
         isOpen={isOpen}
         onOpenChange={setOpen}
         size="2xl"
+        placement="auto"
         scrollBehavior="inside"
       >
         <ModalContent>
@@ -306,8 +308,10 @@ export default function RolesSettings({
                   ? t('roles.editTitle', { name: roleName(editing) })
                   : t('roles.newRole')}
               </ModalHeader>
-              <ModalBody>
+              <ModalBody className="gap-4">
                 <Input
+                  variant="bordered"
+                  labelPlacement="outside"
                   isRequired
                   label={t('roles.roleName')}
                   placeholder={t('roles.roleNamePlaceholder')}
@@ -318,6 +322,8 @@ export default function RolesSettings({
                   }
                 />
                 <Textarea
+                  variant="bordered"
+                  labelPlacement="outside"
                   label={t('roles.description')}
                   minRows={2}
                   value={form.description}
@@ -327,6 +333,8 @@ export default function RolesSettings({
                 />
                 <Select
                   isRequired
+                  variant="bordered"
+                  labelPlacement="outside"
                   label={t('roles.accessLevel')}
                   description={
                     BASE_ROLE_LABEL[form.baseRole]
@@ -345,6 +353,8 @@ export default function RolesSettings({
                   ))}
                 </Select>
                 <Select
+                  variant="bordered"
+                  labelPlacement="outside"
                   label={t('roles.canSee')}
                   description={
                     scopeHelp(form.dataScope) || t('roles.defaultScopeHelp')
@@ -375,7 +385,7 @@ export default function RolesSettings({
                   onValueChange={(v) =>
                     setForm((f) => ({ ...f, permissions: v }))
                   }
-                  className="mt-2"
+                  classNames={{ label: 'text-sm font-medium text-foreground' }}
                 >
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {permissions.map((p) => (
@@ -387,14 +397,14 @@ export default function RolesSettings({
                 </CheckboxGroup>
               </ModalBody>
               <ModalFooter>
-                <Button variant="light" onPress={onClose}>
+                <Button type="button" variant="ghost" onClick={onClose}>
                   {t('common.cancel')}
                 </Button>
                 <Button
-                  color="primary"
-                  isDisabled={!form.name.trim()}
-                  isLoading={saving}
-                  onPress={save}
+                  type="button"
+                  disabled={!form.name.trim()}
+                  loading={saving}
+                  onClick={save}
                 >
                   {t('common.save')}
                 </Button>
@@ -403,6 +413,12 @@ export default function RolesSettings({
           )}
         </ModalContent>
       </Modal>
-    </div>
+    </>
+  );
+
+  return embedded ? (
+    <div className="space-y-4">{content}</div>
+  ) : (
+    <PageShell width="wide">{content}</PageShell>
   );
 }

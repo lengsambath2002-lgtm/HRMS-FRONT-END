@@ -1,10 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import ErrorPage from '@/components/modal/ErrorModal';
 import { useSelector } from 'react-redux';
 import { RootState } from '@/app/service/Redux/store/store';
 import { useUserSession } from '@/features/auth/api/UserSession';
-import LoadingModal from '@/components/modal/LoadingModal';
 import { getSession } from '@/lib/api/ihttp';
 import { showToast } from '@/features/leave/api/leaveManage';
 import { useSessionManagement } from '@/features/auth/api/userSessionLMS';
@@ -13,7 +11,6 @@ import { RouteSkeleton } from '@/components/ui/skeletons';
 const ProtectedRoute = (WrappedComponent: any) => {
   const ComponentWithAuth = (props: any) => {
     const [authenticated, setAuthenticated] = useState(false);
-    const [errorModalOpen, setErrorModalOpen] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const router = useRouter();
     const session = useSelector((state: RootState) => state.usersLMS.session); // Redux session state
@@ -125,15 +122,8 @@ const ProtectedRoute = (WrappedComponent: any) => {
       checkAuthentication();
     }, [userSessionCustom, sessionLoading, router]);
 
-    const handleCloseErrorModal = () => {
-      setErrorModalOpen(false);
-    };
-
     return (
       <>
-        {/* <ErrorPage isOpen={errorModalOpen} onClose={handleCloseErrorModal} /> */}
-        <LoadingModal isOpen={errorModalOpen} onClose={handleCloseErrorModal} />
-
         {/* Show loading while checking authentication */}
         {isLoading || sessionLoading ? (
           // the page's skeleton below the top bar, instead of a spinner on a blank screen

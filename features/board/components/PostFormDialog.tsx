@@ -1,16 +1,37 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { ArrowRight, CloseCircle, Lock, Paperclip2 } from 'iconsax-react';
+import {
+  ArrowRight,
+  Bookmark,
+  CloseCircle,
+  Danger,
+  Lock,
+  Paperclip2
+} from 'iconsax-react';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { NativeSelect } from '@/components/ui/select';
+import { FormField, Fieldset } from '@/components/ui/form-field';
 import {
   Board,
   BoardPost,
@@ -85,8 +106,14 @@ export default function PostFormDialog({
   const [resetKey, setResetKey] = useState(0);
   /** something was typed or changed: closing asks first */
   const [touched, setTouched] = useState(false);
-  // "Discard this post?" inside the form (a separate pop-up would open under it)
+  // "Discard this post?": a nested AlertDialog on top of the form
   const [asking, setAsking] = useState(false);
+  // inline errors, shown after Save draft / Publish is pressed
+  const [errors, setErrors] = useState<{
+    board?: string;
+    title?: string;
+    content?: string;
+  }>({});
   /** pictures uploaded into the text while this form is open */
   const pictures = useRef<string[]>([]);
 
@@ -126,6 +153,7 @@ export default function PostFormDialog({
     setPreview(false);
     setTouched(false);
     setAsking(false);
+    setErrors({});
     pictures.current = [];
     setResetKey((k) => k + 1);
   }, [open, post, boards, defaultBoardId]);
@@ -165,10 +193,27 @@ export default function PostFormDialog({
   };
 
   const save = async (asDraft: boolean) => {
-    if (!boardId) return toast.error(t('board.form.chooseBoard'));
-    if (!title.trim()) return toast.error(t('board.form.titleRequired'));
+    const next: typeof errors = {};
+    if (!boardId) next.board = t('board.form.chooseBoard');
+    if (!title.trim()) next.title = t('board.form.titleRequired');
     if (!asDraft && isEmptyHtml(html))
-      return toast.error(t('board.form.contentRequired'));
+      next.content = t('board.form.contentRequired');
+    setErrors(next);
+    if (next.board || next.title || next.content) {
+      // back to the form (not the preview) and to the first field to fix
+      setPreview(false);
+      const first = next.board
+        ? 'pf-board'
+        : next.title
+        ? 'pf-title'
+        : 'pf-content';
+      setTimeout(() => {
+        const el = document.getElementById(first);
+        (el?.querySelector('[contenteditable]') as HTMLElement | null)?.focus();
+        if (first !== 'pf-content') el?.focus();
+      }, 0);
+      return;
+    }
     setSaving(asDraft ? 'draft' : 'publish');
     try {
       const uploaded = files.length
@@ -215,35 +260,43 @@ export default function PostFormDialog({
     label: React.ReactNode,
     hint?: string
   ) => (
-    <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+    <label className="flex min-h-10 cursor-pointer items-start gap-3 rounded-lg py-1.5 text-sm">
       <input
         type="checkbox"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
-        className="mt-0.5 h-4 w-4 accent-indigo-600"
+        className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-primary"
       />
-      <span>
-        <span className="font-medium text-gray-800 dark:text-gray-200">
-          {label}
-        </span>
-        {hint && <span className="block text-xs text-gray-500">{hint}</span>}
+      <span className="min-w-0">
+        <span className="font-medium text-foreground">{label}</span>
+        {hint && (
+          <span className="block text-xs text-muted-foreground">{hint}</span>
+        )}
       </span>
     </label>
   );
 
-  const row = (
-    label: React.ReactNode,
-    children: React.ReactNode,
-    required?: boolean
-  ) => (
-    <div className="grid gap-1.5 sm:grid-cols-[110px_minmax(0,1fr)] sm:gap-4">
-      <span className="pt-2.5 text-sm font-medium text-gray-700 dark:text-gray-300">
-        {label}
-        {required && <span className="ml-0.5 text-red-500">*</span>}
-      </span>
-      <div className="min-w-0">{children}</div>
-    </div>
-  );
+  const options = [
+    canManage && check(isPinned, setIsPinned, t('board.form.pinned')),
+    canManage &&
+      check(
+        mustRead,
+        setMustRead,
+        t('board.form.mustRead'),
+        t('board.form.mustReadHint')
+      ),
+    canManage &&
+      !isDraft &&
+      check(isActive, setIsActive, t('board.form.shown')),
+    isDraft &&
+      !isPrivate &&
+      check(
+        notify,
+        setNotify,
+        t('board.form.notify'),
+        t('board.form.notifyHint')
+      )
+  ].filter(Boolean);
 
   return (
     <Dialog
@@ -253,59 +306,14 @@ export default function PostFormDialog({
       }}
     >
       <DialogContent
-        className="flex max-h-[94vh] flex-col gap-0 p-0 sm:max-w-4xl"
+        size="xl"
         onEscapeKeyDown={(e) => {
-          // Escape in the link box closes only the link box; in the discard question, only the question
+          // Escape in the link box closes only the link box
           const el = document.activeElement as HTMLElement | null;
           if (el?.closest('[data-link-box]')) e.preventDefault();
-          else if (asking) {
-            e.preventDefault();
-            setAsking(false);
-          }
         }}
       >
-        {asking && (
-          <div
-            className="absolute inset-0 z-20 flex items-center justify-center rounded-lg bg-black/30 p-4"
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') {
-                e.preventDefault();
-                setAsking(false);
-              }
-            }}
-          >
-            <div
-              role="alertdialog"
-              aria-modal="true"
-              aria-labelledby="discard-title"
-              className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl dark:bg-gray-900"
-            >
-              <p
-                id="discard-title"
-                className="text-base font-semibold text-gray-900 dark:text-white"
-              >
-                {t('board.form.discardTitle')}
-              </p>
-              <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
-                {t('board.form.discardConfirm')}
-              </p>
-              <div className="mt-4 flex justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  autoFocus
-                  onClick={() => setAsking(false)}
-                >
-                  {t('board.form.keepWriting')}
-                </Button>
-                <Button type="button" variant="destructive" onClick={discard}>
-                  {t('board.form.discard')}
-                </Button>
-              </div>
-            </div>
-          </div>
-        )}
-        <DialogHeader className="border-b border-gray-100 px-6 py-4 dark:border-gray-800">
+        <DialogHeader className="border-b border-border pb-4">
           <DialogTitle className="text-xl font-bold">
             {preview
               ? t('board.form.previewTitle')
@@ -316,239 +324,261 @@ export default function PostFormDialog({
         </DialogHeader>
 
         {preview ? (
-          <div className="flex-1 overflow-y-auto px-6 py-5">
-            <div className="flex flex-wrap items-center gap-2 text-xs">
+          <DialogBody className="py-5">
+            <div className="flex flex-wrap items-center gap-2">
               <BoardChip name={board?.name} color={board?.color} />
               {isPrivate && (
-                <span className="flex items-center gap-1 font-medium text-gray-500">
-                  <Lock size={12} color="currentColor" />
+                <Badge
+                  tone="neutral"
+                  icon={<Lock size={12} color="currentColor" />}
+                >
                   {t('board.form.private')}
-                </span>
+                </Badge>
               )}
               {mustRead && canManage && (
-                <span className="rounded bg-rose-50 px-1.5 py-0.5 font-semibold text-rose-700">
-                  {t('board.must.chip')}
-                </span>
+                <Badge tone="must">{t('board.must.chip')}</Badge>
               )}
               {isPinned && canManage && (
-                <span className="font-medium text-amber-600">
-                  📌 {t('board.pinned')}
-                </span>
+                <Badge
+                  tone="warning"
+                  icon={
+                    <Bookmark size={12} color="currentColor" variant="Bold" />
+                  }
+                >
+                  {t('board.pinned')}
+                </Badge>
               )}
             </div>
-            <h2 className="mt-2 text-xl font-bold text-gray-900 dark:text-white">
+            <h2 className="mt-3 break-words text-xl font-bold text-foreground">
               {title || '—'}
             </h2>
             <BoardContent html={html} className="mt-3" />
             {(kept.length > 0 || files.length > 0) && (
-              <ul className="mt-4 flex flex-wrap gap-2 text-xs text-gray-600">
+              <ul className="mt-4 flex flex-wrap gap-2">
                 {[...kept, ...files.map((f) => f.name)].map((n, i) => (
-                  <li
-                    key={`${n}-${i}`}
-                    className="flex items-center gap-1 rounded-full bg-gray-100 px-2.5 py-1 dark:bg-gray-800"
-                  >
-                    <Paperclip2 size={12} color="currentColor" />
-                    {n}
+                  <li key={`${n}-${i}`}>
+                    <Badge
+                      tone="neutral"
+                      icon={<Paperclip2 size={12} color="currentColor" />}
+                    >
+                      {n}
+                    </Badge>
                   </li>
                 ))}
               </ul>
             )}
-          </div>
+          </DialogBody>
         ) : (
-          <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
-            {row(
-              t('board.form.board'),
-              <select
+          <DialogBody className="space-y-5 py-5">
+            <FormField
+              label={t('board.form.board')}
+              required
+              error={errors.board}
+              id="pf-board"
+            >
+              <NativeSelect
                 value={boardId}
                 onChange={(e) => {
                   setBoardId(Number(e.target.value));
                   setTouched(true);
+                  setErrors((x) => ({ ...x, board: undefined }));
                 }}
                 aria-label={t('board.form.board')}
-                className="h-11 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm dark:border-gray-700 dark:bg-gray-900"
               >
                 {choices.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.name}
                   </option>
                 ))}
-              </select>,
-              true
-            )}
-            {row(
-              t('board.form.title'),
-              <div className="space-y-3">
-                <Input
-                  value={title}
-                  maxLength={200}
-                  onChange={(e) => {
-                    setTitle(e.target.value);
+              </NativeSelect>
+            </FormField>
+            <FormField
+              label={t('board.form.title')}
+              required
+              error={errors.title}
+              id="pf-title"
+            >
+              <Input
+                value={title}
+                maxLength={200}
+                onChange={(e) => {
+                  setTitle(e.target.value);
+                  setTouched(true);
+                  if (e.target.value.trim())
+                    setErrors((x) => ({ ...x, title: undefined }));
+                }}
+                placeholder={t('board.form.titlePlaceholder')}
+              />
+            </FormField>
+            <label
+              className={`flex cursor-pointer items-start gap-3 rounded-lg border px-4 py-3 transition-colors focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background ${
+                isPrivate
+                  ? 'border-primary bg-primary-soft'
+                  : 'border-input hover:bg-gray-50 dark:hover:bg-white/5'
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={isPrivate}
+                onChange={(e) => {
+                  setIsPrivate(e.target.checked);
+                  setTouched(true);
+                }}
+                className="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-primary"
+              />
+              <span className="min-w-0">
+                <span className="flex items-center gap-1.5 font-semibold text-foreground">
+                  <Lock size={16} color="currentColor" aria-hidden />
+                  {t('board.form.private')}
+                </span>
+                <span className="block text-sm text-muted-foreground">
+                  {t('board.form.privateHint')}
+                </span>
+              </span>
+            </label>
+            <div className="space-y-1.5">
+              <p
+                id="pf-content-label"
+                className="text-sm font-medium text-secondary-fg"
+              >
+                {t('board.form.content')}
+                <span
+                  aria-hidden
+                  className="ml-0.5 text-red-600 dark:text-red-400"
+                >
+                  *
+                </span>
+              </p>
+              <div id="pf-content">
+                <RichEditor
+                  value={html}
+                  resetKey={resetKey}
+                  onChange={(h) => {
+                    // the browser writes HTML its own way: compare it that way
+                    if (sameHtml(h, html)) return;
+                    setHtml(h);
+                    setTouched(true);
+                    if (!isEmptyHtml(h))
+                      setErrors((x) => ({ ...x, content: undefined }));
+                  }}
+                  placeholder={t('board.form.contentPlaceholder')}
+                  onUploaded={(f) => {
+                    pictures.current.push(f);
                     setTouched(true);
                   }}
-                  placeholder={t('board.form.titlePlaceholder')}
-                  aria-label={t('board.form.title')}
-                  className="h-11 rounded-xl"
                 />
-                <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-gray-200 px-4 py-3 dark:border-gray-700">
-                  <input
-                    type="checkbox"
-                    checked={isPrivate}
-                    onChange={(e) => {
-                      setIsPrivate(e.target.checked);
-                      setTouched(true);
-                    }}
-                    className="mt-1 h-4 w-4 accent-indigo-600"
-                  />
-                  <span>
-                    <span className="flex items-center gap-1.5 font-semibold text-gray-900 dark:text-gray-100">
-                      <Lock size={15} color="currentColor" />
-                      {t('board.form.private')}
-                    </span>
-                    <span className="block text-sm text-gray-500">
-                      {t('board.form.privateHint')}
-                    </span>
-                  </span>
-                </label>
-              </div>,
-              true
-            )}
-            {row(
-              t('board.form.content'),
-              <RichEditor
-                value={html}
-                resetKey={resetKey}
-                onChange={(h) => {
-                  // the browser writes HTML its own way: compare it that way
-                  if (sameHtml(h, html)) return;
-                  setHtml(h);
-                  setTouched(true);
-                }}
-                placeholder={t('board.form.contentPlaceholder')}
-                onUploaded={(f) => {
-                  pictures.current.push(f);
-                  setTouched(true);
-                }}
-              />,
-              true
-            )}
-            {row(
-              '',
-              <div className="space-y-4">
-                <div
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => fileRef.current?.click()}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ')
-                      fileRef.current?.click();
-                  }}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setDrag(true);
-                  }}
-                  onDragLeave={() => setDrag(false)}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    setDrag(false);
-                    addFiles(e.dataTransfer.files);
-                  }}
-                  className={`flex cursor-pointer items-center gap-4 rounded-xl border border-dashed px-4 py-4 transition ${
-                    drag
-                      ? 'border-indigo-400 bg-indigo-50 dark:bg-indigo-500/10'
-                      : 'border-gray-300 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800/40'
-                  }`}
-                >
-                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gray-100 dark:bg-gray-800">
-                    <Paperclip2 size={20} color="#6B7280" />
-                  </span>
-                  <span>
-                    <span className="block font-semibold text-gray-900 dark:text-gray-100">
-                      {t('board.form.attach')}
-                    </span>
-                    <span className="block text-sm text-gray-500">
-                      {t('board.form.attachHint')}
-                    </span>
-                  </span>
-                  <input
-                    ref={fileRef}
-                    type="file"
-                    multiple
-                    className="hidden"
-                    onChange={(e) => {
-                      addFiles(e.target.files);
-                      e.target.value = '';
-                    }}
-                  />
-                </div>
-                {(kept.length > 0 || files.length > 0) && (
-                  <div className="flex flex-wrap gap-2">
-                    {kept.map((f) => (
-                      <FileChip
-                        key={f}
-                        name={f}
-                        onRemove={() => {
-                          setKept((k) => k.filter((x) => x !== f));
-                          setTouched(true);
-                        }}
-                        label={t('board.form.remove')}
-                      />
-                    ))}
-                    {files.map((f, i) => (
-                      <FileChip
-                        key={`${f.name}-${i}`}
-                        name={f.name}
-                        onRemove={() =>
-                          setFiles((x) => x.filter((_, j) => j !== i))
-                        }
-                        label={t('board.form.remove')}
-                      />
-                    ))}
-                  </div>
-                )}
-                <div className="flex flex-wrap gap-x-6 gap-y-3">
-                  {canManage &&
-                    check(isPinned, setIsPinned, t('board.form.pinned'))}
-                  {canManage &&
-                    check(
-                      mustRead,
-                      setMustRead,
-                      t('board.form.mustRead'),
-                      t('board.form.mustReadHint')
-                    )}
-                  {canManage &&
-                    !isDraft &&
-                    check(isActive, setIsActive, t('board.form.shown'))}
-                  {isDraft &&
-                    !isPrivate &&
-                    check(
-                      notify,
-                      setNotify,
-                      t('board.form.notify'),
-                      t('board.form.notifyHint')
-                    )}
-                </div>
               </div>
+              {errors.content && (
+                <p
+                  role="alert"
+                  className="flex items-center gap-1.5 text-xs font-medium text-danger-text"
+                >
+                  <Danger size={14} color="currentColor" aria-hidden />
+                  {errors.content}
+                </p>
+              )}
+            </div>
+            <div className="space-y-3">
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDrag(true);
+                }}
+                onDragLeave={() => setDrag(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDrag(false);
+                  addFiles(e.dataTransfer.files);
+                }}
+                className={`flex w-full items-center gap-4 rounded-2xl border border-dashed px-4 py-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
+                  drag
+                    ? 'border-primary bg-primary-soft'
+                    : 'border-input hover:bg-gray-50 dark:hover:bg-white/5'
+                }`}
+              >
+                <span
+                  aria-hidden
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-secondary-fg dark:bg-white/10"
+                >
+                  <Paperclip2 size={20} color="currentColor" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block font-semibold text-foreground">
+                    {t('board.form.attach')}
+                  </span>
+                  <span className="block text-sm text-muted-foreground">
+                    {t('board.form.attachHint')}
+                  </span>
+                </span>
+              </button>
+              <input
+                ref={fileRef}
+                type="file"
+                multiple
+                className="hidden"
+                tabIndex={-1}
+                aria-hidden
+                onChange={(e) => {
+                  addFiles(e.target.files);
+                  e.target.value = '';
+                }}
+              />
+              {(kept.length > 0 || files.length > 0) && (
+                <ul className="flex flex-wrap gap-2">
+                  {kept.map((f) => (
+                    <FileChip
+                      key={f}
+                      name={f}
+                      onRemove={() => {
+                        setKept((k) => k.filter((x) => x !== f));
+                        setTouched(true);
+                      }}
+                      label={t('boardx.removeName', { name: f })}
+                    />
+                  ))}
+                  {files.map((f, i) => (
+                    <FileChip
+                      key={`${f.name}-${i}`}
+                      name={f.name}
+                      onRemove={() =>
+                        setFiles((x) => x.filter((_, j) => j !== i))
+                      }
+                      label={t('boardx.removeName', { name: f.name })}
+                    />
+                  ))}
+                </ul>
+              )}
+            </div>
+            {options.length > 0 && (
+              <Fieldset legend={t('boardx.options')}>
+                <div className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+                  {options.map((o, i) => (
+                    <Fragment key={i}>{o}</Fragment>
+                  ))}
+                </div>
+              </Fieldset>
             )}
-          </div>
+          </DialogBody>
         )}
 
-        <DialogFooter className="flex-row flex-wrap justify-end gap-2 border-t border-gray-100 px-4 py-3 dark:border-gray-800 sm:px-6 sm:py-4">
+        <DialogFooter>
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             onClick={close}
             disabled={!!saving}
-            className="flex-1 sm:flex-none"
           >
             {t('board.form.cancel')}
           </Button>
           {isDraft && (
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={() => save(true)}
-              disabled={!!saving}
-              className="flex-1 sm:flex-none"
+              disabled={!!saving && saving !== 'draft'}
+              loading={saving === 'draft'}
             >
               {saving === 'draft'
                 ? t('board.form.saving')
@@ -557,20 +587,21 @@ export default function PostFormDialog({
           )}
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             onClick={() => setPreview((p) => !p)}
             disabled={!!saving}
-            className="flex-1 sm:flex-none"
           >
             {preview ? t('board.form.backToEdit') : t('board.form.preview')}
           </Button>
           <Button
             type="button"
             onClick={() => save(false)}
-            disabled={!!saving}
-            className="w-full gap-1.5 bg-indigo-600 hover:bg-indigo-700 sm:w-auto"
+            disabled={!!saving && saving !== 'publish'}
+            loading={saving === 'publish'}
           >
-            <ArrowRight size={16} color="currentColor" />
+            {saving !== 'publish' && (
+              <ArrowRight size={16} color="currentColor" aria-hidden />
+            )}
             {saving === 'publish'
               ? t('board.form.saving')
               : isDraft
@@ -579,6 +610,26 @@ export default function PostFormDialog({
           </Button>
         </DialogFooter>
       </DialogContent>
+
+      {/* "Discard this post?" on top of the form; Keep writing has focus, so Enter is safe */}
+      <AlertDialog open={asking} onOpenChange={setAsking}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('board.form.discardTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('board.form.discardConfirm')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel autoFocus>
+              {t('board.form.keepWriting')}
+            </AlertDialogCancel>
+            <AlertDialogAction onClick={discard}>
+              {t('board.form.discard')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Dialog>
   );
 }
@@ -593,12 +644,17 @@ function FileChip({
   label: string;
 }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3 py-1 text-xs font-medium text-gray-700 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
-      <Paperclip2 size={12} color="currentColor" />
+    <li className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-background py-0.5 pl-3 pr-0.5 text-xs font-medium text-secondary-fg">
+      <Paperclip2 size={12} color="currentColor" aria-hidden />
       <span className="max-w-[12rem] truncate">{name}</span>
-      <button type="button" aria-label={label} onClick={onRemove}>
-        <CloseCircle size={14} color="currentColor" />
+      <button
+        type="button"
+        aria-label={label}
+        onClick={onRemove}
+        className="relative inline-flex h-8 w-8 items-center justify-center rounded-full after:absolute after:-inset-1 after:content-[''] hover:bg-gray-100 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/10"
+      >
+        <CloseCircle size={16} color="currentColor" aria-hidden />
       </button>
-    </span>
+    </li>
   );
 }

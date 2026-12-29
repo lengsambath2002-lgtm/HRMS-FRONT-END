@@ -3,7 +3,6 @@ import { useState } from 'react';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
 import {
-  Button,
   Modal,
   ModalBody,
   ModalContent,
@@ -25,6 +24,8 @@ import {
 } from '@/features/checkin/api/checkin';
 import { errorMessage } from '@/features/employees/api/management';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { Button } from '@/components/ui/button';
+import { Banner } from '@/components/ui/banner';
 
 /**
  * "Sync machines": reads the punches of every active terminal now, for the last week, the last month or
@@ -60,11 +61,12 @@ export default function MachineSyncButton({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild disabled={busy}>
-          <button
+          <Button
             type="button"
+            variant="secondary"
             disabled={busy}
+            aria-busy={busy}
             title={t('sync.hint')}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"
           >
             <Refresh2
               size={18}
@@ -73,20 +75,20 @@ export default function MachineSyncButton({
             />
             {busy ? t('sync.running') : t('sync.button')}
             {!busy && <ArrowDown2 size={14} color="currentColor" />}
-          </button>
+          </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
-          <DropdownMenuLabel className="text-xs font-medium text-gray-500">
+          <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
             {t('sync.readFrom')}
           </DropdownMenuLabel>
           {(['WEEK', 'MONTH', 'YEAR'] as SyncPeriod[]).map((p) => (
             <DropdownMenuItem
               key={p}
               onSelect={() => sync(p)}
-              className="flex flex-col items-start gap-0"
+              className="flex min-h-10 flex-col items-start gap-0"
             >
               <span className="text-sm">{t(`sync.period.${p}`)}</span>
-              <span className="text-[11px] text-gray-400">
+              <span className="text-xs text-muted-foreground">
                 {t(`sync.periodHint.${p}`)}
               </span>
             </DropdownMenuItem>
@@ -98,12 +100,13 @@ export default function MachineSyncButton({
         isOpen={!!result}
         onOpenChange={(o) => !o && setResult(null)}
         size="2xl"
+        placement="auto"
         scrollBehavior="inside"
       >
         <ModalContent>
-          <ModalHeader className="flex flex-col gap-0.5">
+          <ModalHeader className="flex flex-col gap-0.5 text-lg font-semibold text-foreground">
             {t('sync.title')}
-            <span className="text-xs font-normal text-gray-500">
+            <span className="text-sm font-normal text-muted-foreground">
               {t('sync.summary', {
                 n: result?.added ?? 0,
                 from: result?.from ?? ''
@@ -111,9 +114,9 @@ export default function MachineSyncButton({
             </span>
           </ModalHeader>
           <ModalBody className="gap-4 pb-2">
-            <div className="overflow-x-auto rounded-xl border border-gray-100 dark:border-gray-800">
+            <div className="overflow-x-auto rounded-2xl border border-border">
               <table className="w-full text-sm">
-                <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500 dark:bg-gray-800/60">
+                <thead className="bg-canvas text-left text-xs uppercase text-muted-foreground">
                   <tr>
                     <th className="px-3 py-2 font-medium">
                       {t('sync.machine')}
@@ -131,23 +134,24 @@ export default function MachineSyncButton({
                 </thead>
                 <tbody>
                   {result?.machines.map((m) => (
-                    <tr
-                      key={m.id}
-                      className="border-t border-gray-100 dark:border-gray-800"
-                    >
+                    <tr key={m.id} className="border-t border-border">
                       <td className="px-3 py-2">
                         <div className="flex items-center gap-2">
                           {m.ok ? (
                             <TickCircle
                               size={16}
-                              color="#059669"
+                              color="currentColor"
                               variant="Bold"
+                              className="shrink-0 text-success-text"
+                              aria-hidden
                             />
                           ) : (
                             <CloseCircle
                               size={16}
-                              color="#DC2626"
+                              color="currentColor"
                               variant="Bold"
+                              className="shrink-0 text-danger-text"
+                              aria-hidden
                             />
                           )}
                           <span className="font-medium">
@@ -155,11 +159,11 @@ export default function MachineSyncButton({
                             {m.name}
                           </span>
                         </div>
-                        <p className="pl-6 font-mono text-[11px] text-gray-400">
+                        <p className="pl-6 font-mono text-xs text-muted-foreground">
                           {m.address}
                         </p>
                         {!m.ok && (
-                          <p className="pl-6 text-xs text-red-600">
+                          <p className="pl-6 text-xs text-danger-text">
                             {m.message}
                           </p>
                         )}
@@ -167,10 +171,10 @@ export default function MachineSyncButton({
                       <td className="px-3 py-2 text-right tabular-nums">
                         {m.ok ? m.read : '—'}
                       </td>
-                      <td className="px-3 py-2 text-right font-semibold tabular-nums text-emerald-600">
+                      <td className="px-3 py-2 text-right font-semibold tabular-nums text-success-text">
                         {m.ok ? m.added : '—'}
                       </td>
-                      <td className="px-3 py-2 text-right tabular-nums text-amber-600">
+                      <td className="px-3 py-2 text-right tabular-nums text-warning-text">
                         {m.ok ? m.unknown : '—'}
                       </td>
                     </tr>
@@ -180,16 +184,16 @@ export default function MachineSyncButton({
             </div>
 
             {!!result?.unknownCount && (
-              <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
-                <p className="font-medium">
-                  {t('sync.unknownTitle', { n: result.unknownCount })}
-                </p>
-                <p className="mt-0.5 text-xs">{t('sync.unknownHint')}</p>
+              <Banner
+                tone="warning"
+                title={t('sync.unknownTitle', { n: result.unknownCount })}
+              >
+                <p className="mt-0.5 text-sm">{t('sync.unknownHint')}</p>
                 <div className="mt-2 flex flex-wrap gap-1">
                   {result.unknownIds.map((id) => (
                     <code
                       key={id}
-                      className="rounded bg-white px-1.5 py-0.5 text-xs dark:bg-gray-900"
+                      className="rounded-full bg-background px-2 py-0.5 text-xs text-foreground"
                     >
                       {id}
                     </code>
@@ -198,23 +202,17 @@ export default function MachineSyncButton({
                     <span className="text-xs">…</span>
                   )}
                 </div>
-              </div>
+              </Banner>
             )}
           </ModalBody>
           <ModalFooter>
             <Link
               href="/admin/snp?tab=attendance&sub=methods"
-              className="mr-auto self-center text-xs font-medium text-indigo-600 hover:underline"
+              className="mr-auto self-center rounded py-1 text-sm font-medium text-primary-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {t('sync.manage')}
             </Link>
-            <Button
-              color="primary"
-              className="bg-indigo-600"
-              onPress={() => setResult(null)}
-            >
-              {t('sync.close')}
-            </Button>
+            <Button onClick={() => setResult(null)}>{t('sync.close')}</Button>
           </ModalFooter>
         </ModalContent>
       </Modal>

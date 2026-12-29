@@ -2,7 +2,6 @@
 import { confirmAction } from '@/components/ui/confirm';
 import React, { useEffect, useState } from 'react';
 import {
-  Button,
   Input,
   Modal,
   ModalBody,
@@ -22,6 +21,8 @@ import {
   scheduleKinds
 } from '@/features/schedule/api/schedules';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Loading } from '@/components/ui/skeletons';
 
@@ -102,10 +103,11 @@ export default function ScheduleKindsDialog({
   };
 
   const editor = (
-    <div className="flex flex-wrap items-end gap-2 rounded-xl border border-indigo-200 bg-indigo-50/40 p-3 dark:border-indigo-500/40">
+    <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-primary/30 bg-primary-soft p-3">
       <Input
-        size="sm"
         autoFocus
+        variant="bordered"
+        labelPlacement="outside"
         label={t('kinds.name')}
         placeholder={t('kinds.namePlaceholder')}
         className="min-w-[180px] flex-1"
@@ -114,9 +116,10 @@ export default function ScheduleKindsDialog({
         onKeyDown={(e) => e.key === 'Enter' && edit?.name.trim() && save()}
       />
       <Select
-        size="sm"
+        variant="bordered"
+        labelPlacement="outside"
         label={t('kinds.basis')}
-        className="w-40"
+        className="min-w-[160px] flex-1 sm:max-w-[200px]"
         selectedKeys={new Set([edit?.basis || 'FULL_TIME'])}
         onSelectionChange={(k) =>
           setEdit(
@@ -132,20 +135,15 @@ export default function ScheduleKindsDialog({
         <SelectItem key="PART_TIME">{t('attops.type.PART_TIME')}</SelectItem>
         <SelectItem key="FLEXIBLE">{t('attops.type.FLEXIBLE')}</SelectItem>
       </Select>
-      <Button
-        size="sm"
-        color="primary"
-        className="bg-indigo-600"
-        isLoading={saving}
-        isDisabled={!edit?.name.trim()}
-        onPress={save}
-        startContent={!saving && <TickCircle size={16} color="currentColor" />}
-      >
-        {t('kinds.save')}
-      </Button>
-      <Button size="sm" variant="light" onPress={() => setEdit(null)}>
-        {t('kinds.cancel')}
-      </Button>
+      <div className="flex gap-2">
+        <Button variant="ghost" onClick={() => setEdit(null)}>
+          {t('kinds.cancel')}
+        </Button>
+        <Button loading={saving} disabled={!edit?.name.trim()} onClick={save}>
+          {!saving && <TickCircle size={18} color="currentColor" />}
+          {t('kinds.save')}
+        </Button>
+      </div>
     </div>
   );
 
@@ -154,12 +152,13 @@ export default function ScheduleKindsDialog({
       isOpen={isOpen}
       onOpenChange={(o) => !o && onClose()}
       size="lg"
+      placement="auto"
       scrollBehavior="inside"
     >
       <ModalContent>
-        <ModalHeader className="flex flex-col">
-          {t('kinds.title')}
-          <span className="text-sm font-normal text-slate-500 dark:text-gray-400">
+        <ModalHeader className="flex flex-col gap-1">
+          <span className="text-lg font-semibold">{t('kinds.title')}</span>
+          <span className="text-sm font-normal text-muted-foreground">
             {t('kinds.hint')}
           </span>
         </ModalHeader>
@@ -168,76 +167,73 @@ export default function ScheduleKindsDialog({
             // one row per kind
             <Loading className="space-y-2">
               {[0, 1, 2].map((i) => (
-                <Skeleton key={i} className="h-[60px] w-full rounded-xl" />
+                <Skeleton key={i} className="h-[60px] w-full rounded-2xl" />
               ))}
             </Loading>
           ) : (
-            kinds.map((k) =>
-              edit?.id === k.id ? (
-                <div key={k.id}>{editor}</div>
-              ) : (
-                <div
-                  key={k.id}
-                  className="flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5 dark:border-gray-800"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium text-slate-900 dark:text-white">
-                      {kindLabel(k, t)}
-                    </p>
-                    <p className="text-xs text-slate-500 dark:text-gray-400">
-                      {t('kinds.basedOn', {
-                        basis: t(`attops.type.${k.basis}`)
-                      })}{' '}
-                      ·{' '}
-                      {k.schedules === 1
-                        ? t('kinds.scheduleOne')
-                        : t('kinds.schedules', { n: k.schedules })}
-                    </p>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="light"
-                    isIconOnly
-                    aria-label={t('kinds.edit')}
-                    onPress={() =>
-                      setEdit({
-                        id: k.id,
-                        name: kindLabel(k, t),
-                        basis: k.basis
-                      })
-                    }
-                  >
-                    <Edit2 size={16} color="currentColor" />
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="light"
-                    color="danger"
-                    isIconOnly
-                    aria-label={t('kinds.delete')}
-                    onPress={() => remove(k)}
-                  >
-                    <Trash size={16} color="currentColor" />
-                  </Button>
-                </div>
-              )
-            )
+            <>
+              {kinds.length > 0 && (
+                <ul className="space-y-2">
+                  {kinds.map((k) =>
+                    edit?.id === k.id ? (
+                      <li key={k.id}>{editor}</li>
+                    ) : (
+                      <li
+                        key={k.id}
+                        className="flex min-h-[60px] items-center gap-2 rounded-2xl border border-border px-4 py-2"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="break-words text-sm font-medium text-foreground">
+                            {kindLabel(k, t)}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {t('kinds.basedOn', {
+                              basis: t(`attops.type.${k.basis}`)
+                            })}{' '}
+                            ·{' '}
+                            {k.schedules === 1
+                              ? t('kinds.scheduleOne')
+                              : t('kinds.schedules', { n: k.schedules })}
+                          </p>
+                        </div>
+                        <IconButton
+                          label={`${t('kinds.edit')}: ${kindLabel(k, t)}`}
+                          icon={<Edit2 size={18} color="currentColor" />}
+                          onClick={() =>
+                            setEdit({
+                              id: k.id,
+                              name: kindLabel(k, t),
+                              basis: k.basis
+                            })
+                          }
+                        />
+                        <IconButton
+                          label={`${t('kinds.delete')}: ${kindLabel(k, t)}`}
+                          variant="danger"
+                          icon={<Trash size={18} color="currentColor" />}
+                          onClick={() => remove(k)}
+                        />
+                      </li>
+                    )
+                  )}
+                </ul>
+              )}
+            </>
           )}
           {edit && !edit.id && editor}
         </ModalBody>
-        <ModalFooter>
+        <ModalFooter className="flex-wrap">
           {!edit && (
             <Button
-              variant="flat"
-              color="primary"
+              variant="secondary"
               className="mr-auto"
-              startContent={<Add size={16} color="currentColor" />}
-              onPress={() => setEdit({ name: '', basis: 'FULL_TIME' })}
+              onClick={() => setEdit({ name: '', basis: 'FULL_TIME' })}
             >
+              <Add size={18} color="currentColor" />
               {t('kinds.add')}
             </Button>
           )}
-          <Button variant="light" onPress={onClose}>
+          <Button variant="ghost" onClick={onClose}>
             {t('kinds.close')}
           </Button>
         </ModalFooter>

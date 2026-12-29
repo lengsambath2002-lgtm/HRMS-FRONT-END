@@ -311,7 +311,15 @@ const SEED_DAYS = 75;
 export const seedStart = () => dayOffset(-SEED_DAYS);
 
 /** People with a demo sign-in keep an empty "today" for some, so Check in is the next action. */
-const NO_PUNCH_TODAY = new Set([2, 3]);
+const NO_PUNCH_TODAY = new Set([2, 3, 8, 15]);
+/** Today for a few others, so Team attendance shows late, absent and on-leave people. */
+const TODAY_PLAN: Record<number, Plan['kind']> = {
+  4: 'leave',
+  5: 'late',
+  7: 'late',
+  10: 'leave',
+  11: 'late'
+};
 
 type Plan = {
   kind:
@@ -395,7 +403,9 @@ function seedPunches(): { scans: Scan[]; leaves: DayLeave[] } {
         else if (plan.kind === 'leave' || plan.kind === 'leaveAm')
           plan = { kind: 'ok', r: plan.r };
       }
-      if (isToday && ['leave', 'leaveAm', 'missIn'].includes(plan.kind))
+      if (isToday && TODAY_PLAN[p.id])
+        plan = { kind: TODAY_PLAN[p.id], r: plan.r };
+      else if (isToday && ['leave', 'leaveAm', 'missIn'].includes(plan.kind))
         plan = { kind: 'ok', r: plan.r };
       const src =
         rnd(p.id, dayNum(d), 11) < 0.55

@@ -6,7 +6,6 @@
  */
 import { useEffect, useState } from 'react';
 import {
-  Button,
   Checkbox,
   Input,
   Modal,
@@ -19,6 +18,11 @@ import {
 } from '@nextui-org/react';
 import { Add, ArrowDown2, ArrowUp2, Lock1, Trash } from 'iconsax-react';
 import toast from 'react-hot-toast';
+import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
+import { INPUT_CLASSES } from '@/components/ui/input';
+import { NativeSelect } from '@/components/ui/select';
+import { cn } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { errorMessage } from '@/features/employees/api/management';
 import {
@@ -27,11 +31,18 @@ import {
   FormField,
   FormKind,
   FormValues,
+  optionValue,
   RequestForm,
   saveForm
 } from '@/features/requests/api/forms';
 import FormFiller from './FormFiller';
-import { FORM_COLORS, FORM_ICONS, FormIcon } from './formLook';
+import { REQUEST_MODAL_CLASSES } from '../modalLook';
+import {
+  FORM_COLORS,
+  FORM_COLOR_NAMES,
+  FORM_ICONS,
+  FormIcon
+} from './formLook';
 
 export type Draft = {
   id: number | null;
@@ -45,8 +56,10 @@ export type Draft = {
 };
 
 const MAX_FIELDS = 30;
-const selectCls =
-  'h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200';
+
+/** A built-in form's own field (leave type, dates, attendance day, ...): type, choices and place stay. */
+const locked = (f: FormField) => !!f.fixed || !!f.system;
+const selectCls = INPUT_CLASSES;
 
 /** A key no other field uses (f1, f2, ...), so answers stay attached to their field. */
 const newKey = (fields: FormField[]) => {
@@ -89,7 +102,9 @@ export default function FormEditor({
   const fieldError = (f: FormField) =>
     !f.label.trim()
       ? t('forms.edit.labelNeeded')
-      : f.type === 'SELECT' && !(f.options ?? []).some((o) => o.trim())
+      : f.type === 'SELECT' &&
+        !locked(f) &&
+        !(f.options ?? []).some((o) => optionValue(o).trim())
       ? t('forms.edit.optionsNeeded')
       : '';
   const nameError = !d.name.trim() ? t('forms.edit.nameNeeded') : '';
@@ -102,20 +117,28 @@ export default function FormEditor({
     setBusy(true);
     try {
       const res = await saveForm(d.id, {
-        kind: d.kind,
+        // a new form is always one of HR's own (CUSTOM); leave, overtime and attendance correction are built in
+        ...(d.id ? {} : { kind: 'CUSTOM' as const }),
         name: d.name.trim(),
         description: d.description.trim(),
         icon: d.icon,
         color: d.color,
         active: d.active,
-        fields: d.fields.map((f) => ({
-          ...f,
-          options:
-            f.type === 'SELECT'
-              ? (f.options ?? []).map((o) => o.trim()).filter(Boolean)
-              : undefined,
-          currency: f.type === 'AMOUNT' ? f.currency || 'USD' : undefined
-        }))
+        fields: d.fields.map((f) =>
+          // a built-in field: only its label, hint and place can change
+          locked(f)
+            ? ({ key: f.key, label: f.label.trim(), help: f.help } as FormField)
+            : {
+                ...f,
+                options:
+                  f.type === 'SELECT'
+                    ? (f.options ?? [])
+                        .map((o) => optionValue(o).trim())
+                        .filter(Boolean)
+                    : undefined,
+                currency: f.type === 'AMOUNT' ? f.currency || 'USD' : undefined
+              }
+        )
       });
       toast.success(t('forms.edit.saved', { name: d.name.trim() }));
       onSaved(res.data.payload);
@@ -133,11 +156,12 @@ export default function FormEditor({
       onOpenChange={(o) => !o && onClose()}
       size="5xl"
       scrollBehavior="inside"
-      placement="center"
+      placement="auto"
       isDismissable={false}
+      classNames={REQUEST_MODAL_CLASSES}
     >
       <ModalContent>
-        <ModalHeader>
+        <ModalHeader className="pr-12 text-lg font-semibold">
           {d.id ? t('forms.edit.editTitle') : t('forms.edit.newTitle')}
         </ModalHeader>
         <ModalBody>
@@ -147,6 +171,7 @@ export default function FormEditor({
               <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
                 <Input
                   label={t('forms.edit.name')}
+                  variant="bordered"
                   labelPlacement="outside"
                   placeholder={t('forms.edit.namePh')}
                   isRequired
@@ -167,6 +192,7 @@ export default function FormEditor({
               </div>
               <Textarea
                 label={t('forms.edit.description')}
+                variant="bordered"
                 labelPlacement="outside"
                 placeholder={t('forms.edit.descriptionPh')}
                 minRows={2}
@@ -176,57 +202,79 @@ export default function FormEditor({
               />
 
               <div>
-                <p className="mb-2 text-sm font-medium">
+                <p className="mb-2 text-sm font-semibold text-foreground">
                   {t('forms.edit.look')}
                 </p>
-                <div className="flex flex-wrap gap-1.5">
+                {/* names come from forms.icon.* / forms.color.*, never the internal key or hex */}
+                <div
+                  role="group"
+                  aria-label={t('forms.edit.iconGroup')}
+                  className="flex flex-wrap gap-1"
+                >
                   {Object.keys(FORM_ICONS).map((k) => (
                     <button
                       key={k}
                       type="button"
-                      aria-label={k}
+                      aria-label={t(`forms.icon.${k}`)}
+                      title={t(`forms.icon.${k}`)}
                       aria-pressed={d.icon === k}
                       onClick={() => set({ icon: k })}
-                      className={`rounded-xl p-0.5 ring-2 ${
-                        d.icon === k ? 'ring-indigo-500' : 'ring-transparent'
+                      className={`rounded-lg p-0.5 ring-2 transition-colors focus-visible:outline-none focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
+                        d.icon === k
+                          ? 'ring-primary'
+                          : 'ring-transparent focus-visible:ring-ring'
                       }`}
                     >
-                      <FormIcon icon={k} color={d.color} size={34} />
+                      <FormIcon icon={k} color={d.color} size={36} />
                     </button>
                   ))}
                 </div>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {FORM_COLORS.map((c) => (
+                <div
+                  role="group"
+                  aria-label={t('forms.edit.colorGroup')}
+                  className="mt-2 flex flex-wrap gap-1"
+                >
+                  {FORM_COLORS.map((c, ci) => (
                     <button
                       key={c}
                       type="button"
-                      aria-label={c}
+                      aria-label={t(`forms.color.${FORM_COLOR_NAMES[ci]}`)}
+                      title={t(`forms.color.${FORM_COLOR_NAMES[ci]}`)}
                       aria-pressed={d.color === c}
                       onClick={() => set({ color: c })}
-                      className={`h-7 w-7 rounded-full ring-2 ring-offset-2 dark:ring-offset-gray-900 ${
-                        d.color === c
-                          ? 'ring-gray-800 dark:ring-white'
-                          : 'ring-transparent'
-                      }`}
-                      style={{ background: c }}
-                    />
+                      className="flex h-10 w-10 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <span
+                        aria-hidden
+                        className={`h-7 w-7 rounded-full ring-2 ring-offset-2 ring-offset-background ${
+                          d.color === c ? 'ring-foreground' : 'ring-transparent'
+                        }`}
+                        style={{ background: c }}
+                      />
+                    </button>
                   ))}
                 </div>
               </div>
 
               <div>
                 <div className="mb-2 flex items-center justify-between">
-                  <p className="text-sm font-medium">
+                  <p className="text-sm font-semibold text-foreground">
                     {t('forms.edit.fields')}{' '}
-                    <span className="text-gray-400">
+                    <span className="font-normal tabular-nums text-muted-foreground">
                       ({d.fields.length}/{MAX_FIELDS})
                     </span>
                   </p>
                 </div>
-                {d.kind === 'ATTENDANCE_CORRECTION' && (
-                  <p className="mb-3 rounded-xl bg-sky-50 px-3 py-2 text-sm text-sky-800 dark:bg-sky-500/10 dark:text-sky-300">
+                {d.kind === 'ATTENDANCE_CORRECTION' ? (
+                  <p className="mb-3 rounded-lg bg-info-soft px-3 py-2 text-sm text-info-text">
                     {t('forms.edit.correctionNote')}
                   </p>
+                ) : (
+                  d.kind !== 'CUSTOM' && (
+                    <p className="mb-3 rounded-lg bg-info-soft px-3 py-2 text-sm text-info-text">
+                      {t('req.builtInNote')}
+                    </p>
+                  )
                 )}
                 <ol className="space-y-3">
                   {d.fields.map((f, i) => {
@@ -234,13 +282,11 @@ export default function FormEditor({
                     return (
                       <li
                         key={f.key}
-                        className={`rounded-2xl border p-3 ${
-                          err
-                            ? 'border-red-300'
-                            : 'border-gray-200 dark:border-gray-700'
+                        className={`rounded-2xl border bg-background p-3 ${
+                          err ? 'border-red-500' : 'border-border'
                         }`}
                       >
-                        <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_170px_auto]">
+                        <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(170px,auto)_auto]">
                           <input
                             aria-label={t('forms.edit.label')}
                             placeholder={t('forms.edit.label')}
@@ -249,15 +295,22 @@ export default function FormEditor({
                             onChange={(e) =>
                               setField(i, { label: e.target.value })
                             }
+                            aria-invalid={
+                              err && !f.label.trim() ? true : undefined
+                            }
                             className={selectCls}
                           />
-                          {f.fixed ? (
-                            <span className="flex h-10 items-center gap-1.5 rounded-xl bg-gray-50 px-3 text-sm text-gray-500 dark:bg-gray-800">
-                              <Lock1 size={14} color="currentColor" />
+                          {locked(f) ? (
+                            <span className="flex min-h-10 items-center gap-1.5 rounded-lg bg-neutral-soft px-3 text-sm text-neutral-text">
+                              <Lock1
+                                size={14}
+                                color="currentColor"
+                                aria-hidden
+                              />
                               {t(`forms.type.${f.type}`)}
                             </span>
                           ) : (
-                            <select
+                            <NativeSelect
                               aria-label={t('forms.edit.type')}
                               value={f.type}
                               onChange={(e) =>
@@ -265,69 +318,74 @@ export default function FormEditor({
                                   type: e.target.value as FieldType
                                 })
                               }
-                              className={selectCls}
                             >
                               {FIELD_TYPES.map((ty) => (
                                 <option key={ty} value={ty}>
                                   {t(`forms.type.${ty}`)}
                                 </option>
                               ))}
-                            </select>
+                            </NativeSelect>
                           )}
                           <div className="flex items-center justify-end gap-0.5">
-                            <IconBtn
+                            <IconButton
                               label={t('forms.edit.up')}
                               disabled={i === 0}
-                              onPress={() => move(i, -1)}
-                            >
-                              <ArrowUp2 size={16} color="currentColor" />
-                            </IconBtn>
-                            <IconBtn
+                              onClick={() => move(i, -1)}
+                              icon={<ArrowUp2 size={16} color="currentColor" />}
+                            />
+                            <IconButton
                               label={t('forms.edit.down')}
                               disabled={i === d.fields.length - 1}
-                              onPress={() => move(i, 1)}
-                            >
-                              <ArrowDown2 size={16} color="currentColor" />
-                            </IconBtn>
-                            <IconBtn
+                              onClick={() => move(i, 1)}
+                              icon={
+                                <ArrowDown2 size={16} color="currentColor" />
+                              }
+                            />
+                            <IconButton
                               label={t('forms.edit.remove')}
-                              danger
-                              disabled={!!f.fixed}
-                              onPress={() =>
+                              variant="danger"
+                              disabled={locked(f)}
+                              onClick={() =>
                                 set({
                                   fields: d.fields.filter((_, j) => j !== i)
                                 })
                               }
-                            >
-                              <Trash size={16} color="currentColor" />
-                            </IconBtn>
+                              icon={<Trash size={16} color="currentColor" />}
+                            />
                           </div>
                         </div>
-                        {f.type === 'SELECT' && (
+                        {f.type === 'SELECT' && !locked(f) && (
                           <textarea
                             aria-label={t('forms.edit.options')}
                             placeholder={t('forms.edit.optionsPh')}
                             rows={3}
-                            value={(f.options ?? []).join('\n')}
+                            value={(f.options ?? [])
+                              .map(optionValue)
+                              .join('\n')}
                             onChange={(e) =>
                               setField(i, {
                                 options: e.target.value.split('\n')
                               })
                             }
-                            className="mt-2 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900"
+                            aria-invalid={
+                              err && f.label.trim() ? true : undefined
+                            }
+                            className={cn(INPUT_CLASSES, 'mt-2 h-auto')}
                           />
                         )}
                         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
                           <Checkbox
                             size="sm"
                             isSelected={!!f.required}
-                            isDisabled={f.fixed && f.key === 'date'}
+                            isDisabled={
+                              (f.fixed && f.key === 'date') || !!f.system
+                            }
                             onValueChange={(v) => setField(i, { required: v })}
                           >
                             {t('forms.edit.required')}
                           </Checkbox>
                           {f.type === 'AMOUNT' && (
-                            <select
+                            <NativeSelect
                               aria-label={t('forms.edit.currency')}
                               value={f.currency || 'USD'}
                               onChange={(e) =>
@@ -335,11 +393,11 @@ export default function FormEditor({
                                   currency: e.target.value as 'USD' | 'KHR'
                                 })
                               }
-                              className="h-8 rounded-lg border border-gray-200 bg-white px-2 text-sm dark:border-gray-700 dark:bg-gray-900"
+                              wrapperClassName="w-auto"
                             >
                               <option value="USD">USD ($)</option>
                               <option value="KHR">KHR (៛)</option>
-                            </select>
+                            </NativeSelect>
                           )}
                           <input
                             aria-label={t('forms.edit.help')}
@@ -349,11 +407,19 @@ export default function FormEditor({
                             onChange={(e) =>
                               setField(i, { help: e.target.value })
                             }
-                            className="h-8 min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 text-sm text-gray-600 hover:border-gray-200 focus:border-gray-300 dark:text-gray-300"
+                            className={cn(
+                              INPUT_CLASSES,
+                              'min-w-0 flex-1 basis-48'
+                            )}
                           />
                         </div>
                         {err && (
-                          <p className="mt-1 text-xs text-danger">{err}</p>
+                          <p
+                            role="alert"
+                            className="mt-1.5 text-xs font-medium text-danger-text"
+                          >
+                            {err}
+                          </p>
                         )}
                       </li>
                     );
@@ -375,13 +441,16 @@ export default function FormEditor({
                       ]
                     })
                   }
-                  className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-gray-300 py-2.5 text-sm font-medium text-indigo-600 hover:bg-indigo-50/50 disabled:opacity-40 dark:border-gray-700 dark:hover:bg-gray-800"
+                  className="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-input py-2 text-sm font-medium text-primary-text transition-colors duration-150 hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-40"
                 >
-                  <Add size={18} color="currentColor" />
+                  <Add size={18} color="currentColor" aria-hidden />
                   {t('forms.edit.addField')}
                 </button>
                 {tried && !d.fields.length && (
-                  <p className="mt-1 text-xs text-danger">
+                  <p
+                    role="alert"
+                    className="mt-1 text-xs font-medium text-danger-text"
+                  >
                     {t('forms.edit.fieldNeeded')}
                   </p>
                 )}
@@ -390,18 +459,20 @@ export default function FormEditor({
 
             {/* ---------------------------------------------------------------- preview */}
             <aside className="lg:sticky lg:top-0 lg:self-start">
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+              <p className="mb-2 text-sm font-semibold text-foreground">
                 {t('forms.edit.preview')}
               </p>
-              <div className="rounded-2xl border border-gray-200 bg-gray-50/60 p-4 dark:border-gray-700 dark:bg-gray-800/40">
+              <div className="rounded-2xl border border-border bg-canvas p-4">
                 <div className="mb-4 flex items-center gap-3">
-                  <FormIcon icon={d.icon} color={d.color} size={36} />
+                  <FormIcon icon={d.icon} color={d.color} size={40} />
                   <div className="min-w-0">
-                    <p className="truncate font-semibold">
+                    <p className="line-clamp-2 font-semibold text-foreground">
                       {d.name || t('forms.edit.namePh')}
                     </p>
                     {d.description && (
-                      <p className="text-xs text-gray-500">{d.description}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {d.description}
+                      </p>
                     )}
                   </div>
                 </div>
@@ -415,51 +486,15 @@ export default function FormEditor({
             </aside>
           </div>
         </ModalBody>
-        <ModalFooter>
-          <Button variant="light" onPress={onClose}>
+        <ModalFooter className="gap-2">
+          <Button variant="secondary" onClick={onClose}>
             {t('common.cancel')}
           </Button>
-          <Button
-            color="primary"
-            className="bg-indigo-600"
-            isLoading={busy}
-            onPress={save}
-          >
+          <Button loading={busy} onClick={save}>
             {t('forms.edit.save')}
           </Button>
         </ModalFooter>
       </ModalContent>
     </Modal>
-  );
-}
-
-function IconBtn({
-  label,
-  onPress,
-  disabled,
-  danger,
-  children
-}: {
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  danger?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-      onClick={onPress}
-      className={`rounded-lg p-2 disabled:opacity-30 ${
-        danger
-          ? 'text-red-600 hover:bg-red-50'
-          : 'text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800'
-      }`}
-    >
-      {children}
-    </button>
   );
 }

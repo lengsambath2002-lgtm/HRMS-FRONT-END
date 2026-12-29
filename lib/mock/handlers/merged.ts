@@ -5,7 +5,8 @@
  */
 import { dispatch, fail, ok, route, Ctx } from '../core';
 import { me } from '../people';
-import { pendingFormsFor } from './forms';
+import { teamLeave as teamLeaveOf } from './leave';
+import { openApprovalsByKind } from './requests';
 
 /** Payload of another demo route for the same user, or null when it fails (403, 404 ...). */
 async function part(
@@ -20,49 +21,28 @@ async function part(
 }
 
 const day = (d: Date) => d.toISOString().split('T')[0];
-const shift = (months: number) => {
-  const d = new Date();
-  d.setMonth(d.getMonth() + months);
-  return d;
-};
 
-async function badgeCounts(ctx: Ctx, q: Record<string, string>) {
+async function badgeCounts(ctx: Ctx) {
   const access = await part(ctx, '/v1/me/access');
   const hr = access?.baseRole === 'HR_ADMIN';
   const manager = hr || access?.baseRole === 'MANAGER_ADMIN';
   const hrCounts = hr ? await part(ctx, '/v1/auth/badge-counts') : null;
-  const total = async (url: string, startDate: string, endDate: string) => {
-    if (!manager) return null;
-    const p = await part(ctx, url, {
-      startDate,
-      endDate,
-      page: 0,
-      size: 1,
-      sortDirection: 'DESC'
-    });
-    return p ? Number(p.total_count) || 0 : null;
-  };
+  // requests waiting for my decision, from the one Request / Approve list
+  const { byKind } = openApprovalsByKind(me(ctx.userId));
+  const forms = (byKind.CUSTOM ?? 0) + (byKind.ATTENDANCE_CORRECTION ?? 0);
   return {
     pendingSignups: hrCounts ? hrCounts.pendingSignups ?? 0 : null,
     lockedAccounts: hrCounts ? hrCounts.lockedAccounts ?? 0 : null,
     pendingProfileChanges: hrCounts
       ? hrCounts.pendingProfileChanges ?? 0
       : null,
-    pendingLeave: await total(
-      '/team/leave-requests',
-      q.leaveStartDate || day(shift(-1)),
-      q.leaveEndDate || day(shift(1))
-    ),
-    pendingOvertime: await total(
-      '/team/overtime-requests',
-      q.overtimeStartDate || day(shift(-1)),
-      q.overtimeEndDate || day(new Date())
-    ),
-    pendingForms: pendingFormsFor(me(ctx.userId))
+    pendingLeave: manager ? byKind.LEAVE ?? 0 : null,
+    pendingOvertime: manager ? byKind.OVERTIME ?? 0 : null,
+    pendingForms: forms
   };
 }
 
-route('GET', '/v1/me/badge-counts', (ctx) => badgeCounts(ctx, ctx.query));
+route('GET', '/v1/me/badge-counts', (ctx) => badgeCounts(ctx));
 
 route('GET', '/v1/me/bootstrap', async (ctx) => {
   const [session, user, access, branding, approvers, checkinToday, badges] =
@@ -73,7 +53,7 @@ route('GET', '/v1/me/bootstrap', async (ctx) => {
       part(ctx, '/v1/company/branding'),
       part(ctx, '/summary/getManagerApprover', { requestType: 'LEAVE' }),
       part(ctx, '/v1/checkin/me'),
-      badgeCounts(ctx, ctx.query).catch(() => null)
+      badgeCounts(ctx).catch(() => null)
     ]);
   return { session, user, access, branding, approvers, checkinToday, badges };
 });
@@ -112,11 +92,13 @@ route('GET', '/v1/me/home', async (ctx) => {
       ctx,
       hrOnly ? '/admin/announcements/all' : '/summary/announcements/all'
     ),
-    part(ctx, '/leave/get/all/leave/team/calendar', {
-      start_date: from,
-      end_date: to,
-      ...(q.dvsn_CD ? { dvsn_CD: q.dvsn_CD } : {})
-    })
+    Promise.resolve(
+      teamLeaveOf(me(ctx.userId), {
+        start_date: from,
+        end_date: to,
+        ...(q.dvsn_CD ? { dvsn_CD: q.dvsn_CD } : {})
+      })
+    )
   ]);
   return {
     summary,
@@ -140,11 +122,13 @@ route('GET', '/v1/calendar', async (ctx) => {
       start_date: from,
       end_date: to
     }),
-    part(ctx, '/leave/get/all/leave/team/calendar', {
-      start_date: from,
-      end_date: to,
-      ...(dvsn_CD ? { dvsn_CD } : {})
-    })
+    Promise.resolve(
+      teamLeaveOf(me(ctx.userId), {
+        start_date: from,
+        end_date: to,
+        ...(dvsn_CD ? { dvsn_CD } : {})
+      })
+    )
   ]);
   return { events, holidays, teamLeave };
 });

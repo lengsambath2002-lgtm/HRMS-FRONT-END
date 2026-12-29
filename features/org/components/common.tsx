@@ -20,17 +20,19 @@ import {
   Location,
   People
 } from 'iconsax-react';
+import type { Announcements, ScreenReaderInstructions } from '@dnd-kit/core';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 
+/** Avatar palette (data palette): every colour keeps white initials at 4.5:1 or more. */
 const AVATAR_COLORS = [
-  '#596AF4',
-  '#0EA5E9',
-  '#10B981',
-  '#F59E0B',
-  '#EF4444',
-  '#8B5CF6',
-  '#EC4899',
-  '#14B8A6'
+  '#4F46E5',
+  '#0369A1',
+  '#047857',
+  '#B45309',
+  '#DC2626',
+  '#7C3AED',
+  '#DB2777',
+  '#0F766E'
 ];
 
 /** Round photo, or initials on a colour picked from the name. */
@@ -68,7 +70,7 @@ export function PersonAvatar({
         width: size,
         height: size,
         background: color,
-        fontSize: Math.max(10, size * 0.38)
+        fontSize: Math.max(12, size * 0.38)
       }}
     >
       {initials(name)}
@@ -128,9 +130,9 @@ export function UnitTypeBadge({
   const Icon = UNIT_ICONS[type];
   return (
     <span
-      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${UNIT_COLORS[type]}`}
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${UNIT_COLORS[type]}`}
     >
-      {Icon && <Icon size={11} color="currentColor" variant="Bold" />}
+      {Icon && <Icon size={12} color="currentColor" variant="Bold" />}
       {text !== key ? text : label || type.replace('_', ' ')}
     </span>
   );
@@ -174,7 +176,7 @@ export function PersonPicker({
             <PersonAvatar name={p.name} photo={p.photo} size={24} />
             <div className="min-w-0">
               <p className="truncate text-sm">{p.name}</p>
-              <p className="truncate text-[11px] text-gray-500">
+              <p className="truncate text-xs text-muted-foreground">
                 {[p.position, p.unitName].filter(Boolean).join(' · ') ||
                   p.loginId}
               </p>
@@ -236,7 +238,9 @@ export function UnitPicker({
             <div className="min-w-0">
               <p className="truncate text-sm">{u.name}</p>
               {u.path && u.path !== u.name && (
-                <p className="truncate text-[11px] text-gray-500">{u.path}</p>
+                <p className="truncate text-xs text-muted-foreground">
+                  {u.path}
+                </p>
               )}
             </div>
             {u.type && <UnitTypeBadge type={u.type} />}
@@ -267,23 +271,8 @@ export function useLoad<T>(loader: () => Promise<T>, deps: any[] = []) {
   return { value, loading, reload: () => setTick((t) => t + 1), setValue };
 }
 
-export function EmptyState({
-  title,
-  hint,
-  icon
-}: {
-  title: string;
-  hint?: string;
-  icon?: React.ReactNode;
-}) {
-  return (
-    <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-gray-200 px-6 py-10 text-center">
-      {icon}
-      <p className="text-sm font-medium text-gray-600">{title}</p>
-      {hint && <p className="max-w-sm text-xs text-gray-400">{hint}</p>}
-    </div>
-  );
-}
+/** The shared empty state (kept here so existing org imports keep working). */
+export { EmptyState } from '@/components/ui/empty-state';
 
 export function StatCard({
   label,
@@ -303,23 +292,62 @@ export function StatCard({
       type="button"
       onClick={onClick}
       disabled={!onClick}
-      className={`flex h-full flex-col items-start justify-start rounded-2xl border bg-white p-4 text-left shadow-sm transition dark:bg-gray-900 ${
-        onClick ? 'hover:border-[#596AF4] hover:shadow' : 'cursor-default'
+      className={`flex h-full flex-col items-start justify-start rounded-2xl border bg-background p-4 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
+        onClick ? 'hover:border-primary hover:shadow-sm' : 'cursor-default'
       } ${
         tone === 'warn'
-          ? 'border-amber-200'
-          : 'border-gray-100 dark:border-gray-800'
+          ? 'border-amber-200 dark:border-amber-500/40'
+          : 'border-border'
       }`}
     >
-      <p className="text-xs font-medium text-gray-500">{label}</p>
+      <p className="text-sm font-medium text-muted-foreground">{label}</p>
       <p
-        className={`mt-1 text-2xl font-bold ${
-          tone === 'warn' ? 'text-amber-600' : 'text-gray-800 dark:text-white'
+        className={`mt-1 text-2xl font-bold tabular-nums ${
+          tone === 'warn' ? 'text-warning-text' : 'text-foreground'
         }`}
       >
         {value}
       </p>
-      {hint && <p className="mt-0.5 text-[11px] text-gray-400">{hint}</p>}
+      {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
     </button>
+  );
+}
+
+/**
+ * Translated screen-reader text for the org drag-and-drop (pointer and keyboard). Pass the result as
+ * DndContext `accessibility`. `nameOf` turns a drag id ("unit:3", "person:7", "root") into a name.
+ */
+export function useOrgDndA11y(nameOf: (id: string) => string): {
+  announcements: Announcements;
+  screenReaderInstructions: ScreenReaderInstructions;
+} {
+  const { t } = useI18n();
+  return useMemo(
+    () => ({
+      screenReaderInstructions: { draggable: t('empxOrg.dnd.instructions') },
+      announcements: {
+        onDragStart: ({ active }) =>
+          t('empxOrg.dnd.pickedUp', { name: nameOf(String(active.id)) }),
+        onDragOver: ({ active, over }) =>
+          over
+            ? t('empxOrg.dnd.over', {
+                name: nameOf(String(active.id)),
+                target: nameOf(String(over.id))
+              })
+            : t('empxOrg.dnd.notOver', { name: nameOf(String(active.id)) }),
+        onDragEnd: ({ active, over }) =>
+          over
+            ? t('empxOrg.dnd.dropped', {
+                name: nameOf(String(active.id)),
+                target: nameOf(String(over.id))
+              })
+            : t('empxOrg.dnd.droppedNowhere', {
+                name: nameOf(String(active.id))
+              }),
+        onDragCancel: ({ active }) =>
+          t('empxOrg.dnd.cancelled', { name: nameOf(String(active.id)) })
+      }
+    }),
+    [t, nameOf]
   );
 }

@@ -54,11 +54,8 @@ export default function ReactionBar({
   const shown = REACTIONS.filter((r) => (reactions[r.type] || 0) > 0);
 
   return (
-    <div
-      className="flex flex-wrap items-center gap-1.5"
-      // clicks here must not open the post when the bar sits on a card
-      onClick={(e) => e.stopPropagation()}
-    >
+    // relative z-10: on a post card the bar sits above the card's stretched "open" button
+    <div className="relative z-10 flex flex-wrap items-center gap-1.5">
       {shown.map((r) => {
         const on = mine.includes(r.type);
         return (
@@ -68,15 +65,18 @@ export default function ReactionBar({
             onClick={() => toggle(r.type)}
             disabled={busy || disabled}
             aria-pressed={on}
+            aria-label={`${t(`board.reaction.${r.type}`)} ${reactions[r.type]}`}
             title={t(`board.reaction.${r.type}`)}
-            className={`flex h-7 items-center gap-1 rounded-full border px-2 text-xs font-medium transition ${
+            className={`flex h-10 items-center gap-1 rounded-full border px-3 text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50 md:h-8 md:px-2.5 ${
               on
-                ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-500/50 dark:bg-indigo-500/10 dark:text-indigo-300'
-                : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:bg-transparent dark:text-gray-300 dark:hover:bg-gray-800'
+                ? 'border-primary/40 bg-primary-soft text-primary-text'
+                : 'border-border bg-background text-secondary-fg hover:bg-gray-50 dark:hover:bg-white/5'
             }`}
           >
-            <span className="text-sm leading-none">{r.emoji}</span>
-            {reactions[r.type]}
+            <span aria-hidden className="text-sm">
+              {r.emoji}
+            </span>
+            <span aria-hidden>{reactions[r.type]}</span>
           </button>
         );
       })}
@@ -87,9 +87,9 @@ export default function ReactionBar({
               type="button"
               aria-label={t('board.addReaction')}
               title={t('board.addReaction')}
-              className="flex h-7 w-7 items-center justify-center rounded-full border border-dashed border-gray-300 text-gray-500 hover:border-indigo-300 hover:text-indigo-600 dark:border-gray-600"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-dashed border-input text-secondary-fg transition-colors hover:border-primary hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background md:h-8 md:w-8"
             >
-              <EmojiHappy size={15} color="currentColor" />
+              <EmojiHappy size={16} color="currentColor" aria-hidden />
             </button>
           </PopoverTrigger>
           <PopoverContent className="flex w-auto gap-1 p-1.5" align="start">
@@ -101,10 +101,9 @@ export default function ReactionBar({
                 disabled={busy}
                 title={t(`board.reaction.${r.type}`)}
                 aria-label={t(`board.reaction.${r.type}`)}
-                className={`flex h-9 w-9 items-center justify-center rounded-lg text-xl transition hover:scale-110 hover:bg-gray-100 dark:hover:bg-gray-800 ${
-                  mine.includes(r.type)
-                    ? 'bg-indigo-50 dark:bg-indigo-500/10'
-                    : ''
+                aria-pressed={mine.includes(r.type)}
+                className={`flex h-10 w-10 items-center justify-center rounded-lg text-xl transition-colors hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-safe:transition-transform motion-safe:hover:scale-110 dark:hover:bg-white/5 ${
+                  mine.includes(r.type) ? 'bg-primary-soft' : ''
                 }`}
               >
                 {reactionEmoji(r.type)}

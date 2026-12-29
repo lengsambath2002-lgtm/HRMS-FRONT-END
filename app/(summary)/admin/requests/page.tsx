@@ -2,12 +2,12 @@
 import { Suspense } from 'react';
 import ApprovalsHub from '@/features/requests/components/ApprovalsHub';
 
-/** Request forms (allowance, trip, attendance correction, ...) to decide: the Requests tab of Approvals. */
+/** Approve → Requests: leave, overtime and HR forms waiting for a decision (?doc=leave|overtime|forms). */
 export default function Page() {
-  // the list reads ?open=<id> (a notification link), which Next.js needs inside a Suspense boundary
+  // the list reads ?doc= and ?open=<id> (a notification link), which Next.js needs inside a Suspense boundary
   return (
     <Suspense fallback={null}>
-      <ApprovalsHub kind="forms" />
+      <ApprovalsHub kind="requests" />
     </Suspense>
   );
 }

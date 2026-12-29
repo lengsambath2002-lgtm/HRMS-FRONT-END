@@ -1,5 +1,4 @@
 'use client';
-import { Label } from '@/components/ui/label';
 import { parseDate } from '@internationalized/date';
 import {
   updateUserInformation,
@@ -8,9 +7,7 @@ import {
   getAllWorkTypes,
   AssignRole
 } from '@/features/employees/api/userManage';
-import { PlusIcon } from '@/components/tables/table/PlusIcon';
 import {
-  Button,
   DatePicker,
   Modal,
   ModalBody,
@@ -22,16 +19,18 @@ import {
   SelectItem
 } from '@nextui-org/react';
 import { DateValue } from '@react-types/datepicker';
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import * as React from 'react';
 import { Selection } from '@react-types/shared';
 import debounce from 'lodash.debounce';
 import toast from 'react-hot-toast';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { getAssetPath } from '@/lib/utils';
-import TimePicker from '@/components/ui/time-picker';
-import { Loader2 } from 'lucide-react';
+import { Add, Trash } from 'iconsax-react';
+import TimePicker, { TimePickerTrigger } from '@/components/ui/time-picker';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
+import { FormField } from '@/components/ui/form-field';
+import { useI18n } from '@/lib/i18n/LanguageProvider';
 
 interface UpdateUserDialogProps {
   isOpen: boolean;
@@ -66,6 +65,7 @@ const UpdateUserDialog: React.FC<UpdateUserDialogProps> = ({
   onSuccess,
   userType
 }) => {
+  const { t } = useI18n();
   const isUserRequest = userType === 'user_request';
 
   // Prevent modal close when clicking inside
@@ -109,38 +109,6 @@ const UpdateUserDialog: React.FC<UpdateUserDialogProps> = ({
       !hasInvalidDateRanges
     );
   };
-  // Styles for the date picker
-  const stylesDatePicker = {
-    selectorButton: ['hover:text-primary'],
-    popoverContent: 'right-0 transform translate-x-[15px] w-auto border'
-  };
-
-  const stylesDateInput = {
-    base: '!h-8 !min-h-8] !max-h-8 text-base focus:outline-none focus:ring-transparent focus:ring-0 dark:focus:ring-0',
-    label: ['!text-primary'],
-    inputWrapper: [
-      'border',
-      '!h-8', // Force height
-      '!min-h-8',
-      '!max-h-8',
-      'rounded-lg', // Moderate border radius
-      'px-4' // Adjust padding
-    ]
-  };
-
-  // Styles for the input fields
-  const stylesInput = {
-    base: 'max-w-full',
-    inputWrapper: 'border-1 rounded-lg h-8 min-h-8 dark:text-white'
-  };
-
-  const stylesSelectInput = {
-    trigger: 'border rounded-lg h-8 px-4',
-    value: 'text-gray',
-    selectorIcon: 'text-gray-600 w-5 h-5',
-    listbox: 'p-2 shadow-lg rounded-sm [&_svg]:hidden'
-  };
-
   // For store data in DataPicker
   // Convert initial date to DateValue format
   const [selectedDate, setSelectedDate] = useState<DateValue | null>(
@@ -156,7 +124,7 @@ const UpdateUserDialog: React.FC<UpdateUserDialogProps> = ({
   const [displayDepartmentName, setDisplayDepartmentName] = useState(
     departments.find((dept) => dept.id === userInfo.department?.id)?.name ||
       userInfo.department?.name ||
-      'Select Department'
+      ''
   );
 
   // Handle the change in the selected department
@@ -230,7 +198,7 @@ const UpdateUserDialog: React.FC<UpdateUserDialogProps> = ({
     managers?.length
       ? allManagers.find((mng) => mng?.id === managers[0]?.id)?.name ||
           managers[0]?.name
-      : 'Select First Manager'
+      : ''
   );
 
   // Handle the change in the selected department
@@ -268,7 +236,7 @@ const UpdateUserDialog: React.FC<UpdateUserDialogProps> = ({
     managers?.length
       ? allManagers.find((mng) => mng?.id === managers[1]?.id)?.name ||
           managers[1]?.name
-      : 'Select Second Manager'
+      : ''
   );
 
   // Handle the change in the selected department
@@ -298,9 +266,9 @@ const UpdateUserDialog: React.FC<UpdateUserDialogProps> = ({
 
   // Initialize user role key and value
   const roleLabels: Record<string, string> = {
-    HR_ADMIN: 'HR',
-    MANAGER_ADMIN: 'Manager',
-    USER: 'User'
+    HR_ADMIN: t('empxEdit.roleHr'),
+    MANAGER_ADMIN: t('empxEdit.roleManager'),
+    USER: t('empxEdit.roleUser')
   };
 
   // Map user role key and value
@@ -363,7 +331,7 @@ const UpdateUserDialog: React.FC<UpdateUserDialogProps> = ({
       (cnt) => cnt?.id === userInfo?.contract?.id
     )?.name ||
       userInfo?.contract?.name ||
-      'Select Contract'
+      ''
   );
 
   // Handle the change in the selected contract
@@ -458,13 +426,11 @@ const UpdateUserDialog: React.FC<UpdateUserDialogProps> = ({
   const [topikLevel, setTopikLevel] = useState(userInfo?.topikLevel || null);
 
   const topikLevelOptions = [
-    { key: 'LEVEL_1', label: 'Level 1' },
-    { key: 'LEVEL_2', label: 'Level 2' },
-    { key: 'LEVEL_3', label: 'Level 3' },
-    { key: 'LEVEL_4', label: 'Level 4' },
-    { key: 'LEVEL_5', label: 'Level 5' },
-    { key: 'LEVEL_6', label: 'Level 6' },
-    { key: 'NONE', label: 'None' }
+    ...[1, 2, 3, 4, 5, 6].map((n) => ({
+      key: `LEVEL_${n}`,
+      label: t('empxEdit.topikN', { n })
+    })),
+    { key: 'NONE', label: t('empxEdit.topikNone') }
   ];
 
   const handleTopikLevelChange = (keys: Selection) => {
@@ -564,7 +530,7 @@ const UpdateUserDialog: React.FC<UpdateUserDialogProps> = ({
       }));
       setWorkTypes(mappedWorkTypes);
     } catch (error) {
-      toast.error('Failed to load work types');
+      toast.error(t('empxEdit.loadWorkTypesFailed'));
     } finally {
       setIsLoadingWorkTypes(false);
     }
@@ -1006,29 +972,25 @@ const UpdateUserDialog: React.FC<UpdateUserDialogProps> = ({
     const defaultDept = departments.find(
       (dept) => dept.id === userInfo.department?.id
     );
-    setDisplayDepartmentName(defaultDept?.name || 'Select Department');
+    setDisplayDepartmentName(defaultDept?.name || '');
 
     const defaultContract = allContract.find(
       (cnt) => cnt.id === userInfo?.contract?.id
     );
-    setDisplayContractName(defaultContract?.name || 'Select Contract');
+    setDisplayContractName(defaultContract?.name || '');
 
     // Map the role to its label
-    setDisplayRole(roleLabels[userInfo.roles[0]] || 'Select Role');
+    setDisplayRole(roleLabels[userInfo.roles[0]] || '');
 
     const defaultFirstManager = allManagers.find(
       (mng) => mng.id === managers[0]?.id
     );
-    setDisplayFirstManagerName(
-      defaultFirstManager?.name || 'Select First Manager'
-    );
+    setDisplayFirstManagerName(defaultFirstManager?.name || '');
 
     const defaultSecondManager = allManagers.find(
       (mng) => mng.id === managers[1]?.id
     );
-    setDisplaySecondManagerName(
-      defaultSecondManager?.name || 'Select Second Manager'
-    );
+    setDisplaySecondManagerName(defaultSecondManager?.name || '');
 
     setExtraAttendanceExceptions([]);
     setPendingNewWorkHour(null);
@@ -1123,7 +1085,7 @@ const UpdateUserDialog: React.FC<UpdateUserDialogProps> = ({
             workHourSetId: pendingNewWorkHour.workHourSetId
           });
           if (createRes?.payload?.id == null) {
-            toast.error('Failed to get created work hour ID');
+            toast.error(t('empxEdit.newHourIdFailed'));
             setIsLoading(false);
             return;
           }
@@ -1151,7 +1113,7 @@ const UpdateUserDialog: React.FC<UpdateUserDialogProps> = ({
         !selectedOption?.id &&
         !pendingNewWorkHour;
       if (isNewCustomWithoutWorkType) {
-        toast.error('Please select work type for new custom work hour');
+        toast.error(t('empxEdit.workTypeRequired'));
         setIsLoading(false);
         return;
       }
@@ -1169,15 +1131,16 @@ const UpdateUserDialog: React.FC<UpdateUserDialogProps> = ({
 
       const response = await updateUserInformation(userInfo.id, payload);
 
-      toast.success('User information updated successfully');
+      toast.success(t('empxEdit.updated'));
       onSuccess();
       onClose();
       return response;
     } catch (e: any) {
       toast.error(
-        `Failed to update user information: ${
-          e.response?.data?.message || e.message || 'Unknown error'
-        }`
+        t('empxEdit.updateFailed', {
+          msg:
+            e.response?.data?.message || e.message || t('empxEdit.unknownError')
+        })
       );
       return e;
     } finally {
@@ -1250,7 +1213,7 @@ const UpdateUserDialog: React.FC<UpdateUserDialogProps> = ({
       (error) => error
     );
     if (hasDateOverlaps) {
-      showToastFn('Overlapping date ranges in attendance exceptions.');
+      showToastFn(t('empxEdit.overlapToast'));
       return;
     }
 
@@ -1259,9 +1222,7 @@ const UpdateUserDialog: React.FC<UpdateUserDialogProps> = ({
       (error) => error
     );
     if (hasInvalidDateRanges) {
-      showToastFn(
-        'Start date cannot be after end date in attendance exceptions.'
-      );
+      showToastFn(t('empxEdit.rangeToast'));
       return;
     }
 
@@ -1274,9 +1235,7 @@ const UpdateUserDialog: React.FC<UpdateUserDialogProps> = ({
     if (hasMainRowData || hasExtraRowData) {
       // Validate that all attendance exceptions have complete data
       if (hasMainRowData && (!startDate || !endDate || !reason.trim())) {
-        showToastFn(
-          'Please fill in all fields for the main attendance exception.'
-        );
+        showToastFn(t('empxEdit.mainIncomplete'));
         return;
       }
 
@@ -1288,13 +1247,13 @@ const UpdateUserDialog: React.FC<UpdateUserDialogProps> = ({
       );
 
       if (incompleteExtraRows.length > 0) {
-        showToastFn('Please fill in all fields for all attendance exceptions.');
+        showToastFn(t('empxEdit.rowsIncomplete'));
         return;
       }
     }
 
     if (!validateFields()) {
-      showToastFn('Please fill in all required fields.');
+      showToastFn(t('empxEdit.requiredMissing'));
       return;
     }
     await requestUpdateUserInfo();
@@ -1304,177 +1263,169 @@ const UpdateUserDialog: React.FC<UpdateUserDialogProps> = ({
     toast.error(message);
   }, 100);
 
+  // Shared NextUI field props: bordered, label above the field (§3 rule 3).
+  const field = {
+    variant: 'bordered' as const,
+    labelPlacement: 'outside' as const
+  };
+
+  // One attendance-exception row (the first row is kept in its own state, as before).
+  const exceptionRows = [
+    {
+      key: 'main',
+      startDate,
+      endDate,
+      reason: reason || '',
+      onStart: (v: DateValue | null) => updateMainRowDates('startDate', v),
+      onEnd: (v: DateValue | null) => updateMainRowDates('endDate', v),
+      onReason: (v: string) => setReason(v),
+      canRemove: extraAttendanceExceptions.length > 0
+    },
+    ...extraAttendanceExceptions.map((row) => ({
+      key: row.id,
+      startDate: row.startDate,
+      endDate: row.endDate,
+      reason: row.reason,
+      onStart: (v: DateValue | null) =>
+        updateExtraAttendanceException(row.id, 'startDate', v),
+      onEnd: (v: DateValue | null) =>
+        updateExtraAttendanceException(row.id, 'endDate', v),
+      onReason: (v: string) =>
+        updateExtraAttendanceException(row.id, 'reason', v),
+      canRemove: true
+    }))
+  ];
+
   return (
     <Modal
       isOpen={isOpen}
       onClose={handleClickCancel}
-      size="xl"
-      hideCloseButton={true}
+      size="2xl"
+      placement="auto"
+      scrollBehavior="inside"
       shouldBlockScroll={true}
-      classNames={{
-        base: 'max-h-[90vh] overflow-hidden',
-        body: 'overflow-y-auto max-h-[calc(90vh-120px)] custom-scroll'
-      }}
     >
-      <ModalContent
-        className="max-h-[90vh] outline-none focus:outline-none"
-        onClick={handleContentClick}
-      >
+      <ModalContent onClick={handleContentClick}>
         <>
-          <ModalHeader className="text-left text-2xl font-semibold">
-            Update User Info
+          <ModalHeader className="pr-12 text-lg font-semibold text-foreground">
+            {t('empxEdit.title')}
           </ModalHeader>
-          <ModalBody className="py-0">
-            {/* Date Hired & Annual Leave */}
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-              {/* or change to  md:grid-cols-2*/}
-              {/* <div className="grid grid-cols-1 gap-4 pt-2 md:grid-cols-2"> */}
-              <div className="grid gap-1">
-                <Label htmlFor="fullName">Full Name </Label>
+          <ModalBody className="space-y-5 px-4 py-4 sm:px-6 sm:py-5">
+            {/* Personal details */}
+            <fieldset className="space-y-4">
+              <legend className="mb-3 text-sm font-semibold text-foreground">
+                {t('empxEdit.sectionPersonal')}
+              </legend>
+              <div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2">
                 <Input
+                  {...field}
                   id="fullName"
-                  variant="bordered"
-                  size="md"
-                  classNames={{
-                    ...stylesInput,
-                    input: 'text-black dark:text-white'
-                  }}
+                  label={t('empxEdit.fullName')}
+                  placeholder=" "
                   value={fullName || ''}
                   onChange={(e) => setFullName(e.target.value)}
                 />
-              </div>
-              <div className="grid gap-1">
-                <Label htmlFor="koreanName">Korean Name </Label>
                 <Input
+                  {...field}
                   id="koreanName"
-                  variant="bordered"
-                  size="md"
-                  classNames={stylesInput}
-                  value={koreanName}
+                  label={t('empxEdit.koreanName')}
+                  placeholder=" "
+                  value={koreanName || ''}
                   onChange={(e) => setKoreanName(e.target.value)}
-                  disabled={isUserRequest}
-                  tabIndex={isUserRequest ? -1 : 0}
+                  isDisabled={isUserRequest}
                 />
-              </div>
-              <div className="grid gap-1">
-                <Label htmlFor="khmerName">Khmer Name</Label>
                 <Input
+                  {...field}
                   id="khmerName"
-                  variant="bordered"
-                  size="md"
-                  classNames={stylesInput}
-                  value={khmerName}
+                  label={t('empxEdit.khmerName')}
+                  placeholder=" "
+                  value={khmerName || ''}
                   onChange={(e) => setKhmerName(e.target.value)}
                 />
-              </div>
-              <div className="grid gap-1">
-                <Label htmlFor="gender">Gender</Label>
                 <Input
+                  {...field}
                   id="gender"
-                  variant="bordered"
-                  size="md"
-                  classNames={stylesInput}
-                  value={gender}
+                  label={t('empxEdit.gender')}
+                  placeholder=" "
+                  value={gender || ''}
                   onChange={(e) => setGender(e.target.value)}
                 />
-              </div>
-              <div className="grid gap-1">
-                <Label htmlFor="edu">Education</Label>
                 <Input
+                  {...field}
                   id="edu"
-                  variant="bordered"
-                  size="md"
-                  classNames={stylesInput}
-                  value={edu}
+                  label={t('empxEdit.education')}
+                  placeholder=" "
+                  value={edu || ''}
                   onChange={(e) => setEdu(e.target.value)}
                 />
-              </div>
-
-              <div className="grid gap-1">
-                <Label htmlFor="topikLevel">TOPIK Level</Label>
                 <Select
+                  {...field}
+                  label={t('empxEdit.topikLevel')}
                   selectedKeys={new Set([topikLevel])}
                   onSelectionChange={handleTopikLevelChange}
-                  className="w-full"
                   disallowEmptySelection
-                  classNames={stylesSelectInput}
-                  variant="bordered"
-                  size="sm"
                   placeholder={
-                    topikLevelOptions.find((t) => t.key === topikLevel)
-                      ?.label || 'Select TOPIK Level'
+                    topikLevelOptions.find((o) => o.key === topikLevel)
+                      ?.label || t('empxEdit.topikSelect')
                   }
                 >
                   {topikLevelOptions.map((level) => (
                     <SelectItem key={level.key}>{level.label}</SelectItem>
                   ))}
                 </Select>
-              </div>
-              <div className="grid gap-1">
-                <Label htmlFor="dateOfBirth">Date of Birth</Label>
                 <DatePicker
-                  variant="bordered"
-                  classNames={stylesDatePicker}
-                  dateInputClassNames={stylesDateInput}
+                  {...field}
+                  label={t('empxEdit.dateOfBirth')}
                   value={dateOfBirth as any}
                   onChange={(e) => setDateOfBirth(e)}
-                  // isDisabled={isUserRequest}
                 />
-              </div>
-
-              <div className="grid gap-1">
-                <Label htmlFor="phone">Phone Number</Label>
                 <Input
+                  {...field}
                   id="phone"
-                  variant="bordered"
-                  size="md"
-                  classNames={{
-                    ...stylesInput,
-                    input: 'text-black dark:text-white'
-                  }}
+                  type="tel"
+                  label={t('empxEdit.phone')}
+                  placeholder=" "
                   value={phone || ''}
                   onChange={(e) => setPhone(e.target.value)}
                 />
-              </div>
-              <div className="grid gap-1">
-                <Label htmlFor="email">Email Address</Label>
                 <Input
+                  {...field}
                   id="email"
-                  variant="bordered"
-                  size="md"
-                  classNames={{
-                    ...stylesInput,
-                    input: 'text-black dark:text-white'
-                  }}
+                  type="email"
+                  label={t('empxEdit.email')}
+                  placeholder=" "
                   value={email || ''}
                   onChange={(e) => setEmail(e.target.value)}
                 />
               </div>
+            </fieldset>
 
-              <div className="grid gap-1">
-                <Label htmlFor="position">Position</Label>
+            {/* Job and work */}
+            <fieldset className="space-y-4 border-t border-border pt-5">
+              <legend className="sr-only">{t('empxEdit.sectionJob')}</legend>
+              <h3 aria-hidden className="text-sm font-semibold text-foreground">
+                {t('empxEdit.sectionJob')}
+              </h3>
+              <div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2">
                 <Input
+                  {...field}
                   id="position"
-                  variant="bordered"
-                  size="md"
-                  classNames={{
-                    ...stylesInput,
-                    input: 'text-black dark:text-white'
-                  }}
+                  label={t('empxEdit.position')}
+                  placeholder=" "
                   value={position || ''}
                   onChange={(e) => setPosition(e.target.value)}
                 />
-              </div>
-              {/* </div> */}
-              <div className="grid gap-1">
-                <Label htmlFor="hiredDate">Date Hired</Label>
+                <Input
+                  {...field}
+                  id="internalId"
+                  label={t('empxEdit.internalId')}
+                  placeholder={t('empxEdit.internalIdPlaceholder')}
+                  value={internalId || ''}
+                  onChange={(e) => setInternalId(e.target.value)}
+                />
                 <DatePicker
-                  variant="bordered"
-                  classNames={{
-                    ...stylesDatePicker,
-                    input: 'text-black'
-                  }}
-                  dateInputClassNames={stylesDateInput}
+                  {...field}
+                  label={t('empxEdit.hiredDate')}
                   isDisabled={true}
                   value={selectedDate as any}
                   onChange={(e) => {
@@ -1482,520 +1433,288 @@ const UpdateUserDialog: React.FC<UpdateUserDialogProps> = ({
                     setFormErrors((prev) => ({ ...prev, hiredDate: false }));
                   }}
                 />
-              </div>
-              <div className="grid gap-1">
-                <Label htmlFor="annualLeaveAvailable">
-                  Annual Leave Available
-                </Label>
                 <Input
+                  {...field}
                   type="number"
                   id="annualLeaveAvailable"
-                  variant="bordered"
-                  size="md"
-                  classNames={stylesInput}
-                  value={annualLeaveAvailable}
+                  label={t('empxEdit.annualLeave')}
+                  placeholder=" "
+                  classNames={{ input: 'tabular-nums' }}
+                  value={annualLeaveAvailable ?? ''}
                   onChange={(e) => setAnnualLeaveAvailable(e.target.value)}
                 />
-              </div>
-            </div>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="grid gap-1">
-                <Label htmlFor="role">Role</Label>
                 <Select
+                  {...field}
+                  label={t('empxEdit.role')}
                   selectedKeys={new Set([selectedRole])}
-                  className="w-full"
                   onSelectionChange={handleSelectRoleChange}
                   onClick={(e) => e.stopPropagation()}
                   disableAnimation={true}
                   disallowEmptySelection={true}
-                  popoverProps={{
-                    classNames: {
-                      content: 'p-2 rounded-lg shadow-lg border'
-                    }
-                  }}
-                  classNames={stylesSelectInput}
-                  variant="bordered"
-                  size="sm"
                   showScrollIndicators={true}
-                  placeholder={roleLabels[selectedRole] || selectedRole}
+                  placeholder={
+                    roleLabels[selectedRole] ||
+                    selectedRole ||
+                    t('empxEdit.selectRole')
+                  }
                 >
                   {listAllRole.map((role: any) => (
-                    <SelectItem
-                      key={role.key}
-                      className={`px-2 py-2 hover:bg-[#F2F0F9] ${
-                        role.key === selectedRole
-                          ? 'bg-[#F2F0F9] dark:bg-gray-800'
-                          : ''
-                      }`}
-                    >
-                      {role.label}
-                    </SelectItem>
+                    <SelectItem key={role.key}>{role.label}</SelectItem>
                   ))}
                 </Select>
-              </div>
-
-              <div className="grid gap-2">
-                <Label htmlFor="contract">Contract</Label>
                 <Select
+                  {...field}
+                  label={t('empxEdit.contract')}
                   selectedKeys={selectedContractId ? [selectedContractId] : []}
-                  className="w-full"
-                  // onSelectionChange={handleSelectContractChange}
                   onSelectionChange={(keys) => {
                     handleSelectContractChange(keys);
                     setFormErrors((prev) => ({ ...prev, contract: false }));
                   }}
                   onClick={(e) => e.stopPropagation()}
                   disableAnimation={true}
-                  popoverProps={{
-                    classNames: {
-                      content: 'p-2 rounded-lg shadow-lg border'
-                    }
-                  }}
-                  classNames={stylesSelectInput}
-                  variant="bordered"
-                  size="sm"
                   showScrollIndicators={true}
-                  placeholder={displayContractName}
+                  placeholder={
+                    displayContractName || t('empxEdit.selectContract')
+                  }
                 >
                   {(Array.isArray(allContract) ? allContract : []).map(
                     (contract: any) => (
-                      <SelectItem
-                        key={contract.id}
-                        className={`px-2 py-2 hover:bg-[#F2F0F9] ${
-                          contract.id === (selectedContractId || '')
-                            ? 'bg-[#F2F0F9] dark:bg-gray-800'
-                            : ''
-                        }`}
-                      >
-                        {contract.name}
-                      </SelectItem>
+                      <SelectItem key={contract.id}>{contract.name}</SelectItem>
                     )
                   )}
                 </Select>
-              </div>
-            </div>
-            {/* Department */}
-            <div className="relative grid gap-2">
-              <Label htmlFor="department">Department</Label>
-              <Select
-                isDisabled={true}
-                selectedKeys={
-                  selectedDepartmentId ? [selectedDepartmentId] : []
-                }
-                className="w-full focus:outline-none focus:ring-0"
-                onSelectionChange={handleSelectDepartmentChange}
-                onClick={(e) => e.stopPropagation()}
-                disableAnimation={true}
-                popoverProps={{
-                  classNames: {
-                    content: 'p-2 rounded-lg shadow-lg border'
-                  }
-                }}
-                classNames={{
-                  ...stylesSelectInput,
-                  selectorIcon: 'hidden'
-                }}
-                variant="bordered"
-                size="sm"
-                showScrollIndicators={true}
-                placeholder={displayDepartmentName}
-              >
-                {departments.map((department: any) => (
-                  <SelectItem
-                    key={department.id}
-                    className={`px-2 py-2 hover:bg-[#F2F0F9] ${
-                      department.id === (selectedDepartmentId || '')
-                        ? 'bg-[#F2F0F9] dark:bg-gray-800'
-                        : ''
-                    }`}
-                  >
-                    {department.name}
-                  </SelectItem>
-                ))}
-              </Select>
-            </div>
-
-            {/* First & Second Manager */}
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {/* <div className="grid gap-2">
-                <Label htmlFor="firstmanager">First Manager</Label>
                 <Select
+                  {...field}
+                  label={t('empxEdit.department')}
+                  isDisabled={true}
                   selectedKeys={
-                    selectedFirstManagerId ? [selectedFirstManagerId] : []
+                    selectedDepartmentId ? [selectedDepartmentId] : []
                   }
-                  className="w-full"
-                  onSelectionChange={(keys) => {
-                    handleSelectFirstManagerChange(keys);
-                    setFormErrors((prev) => ({ ...prev, firstManager: false }));
-                  }}
+                  onSelectionChange={handleSelectDepartmentChange}
                   onClick={(e) => e.stopPropagation()}
                   disableAnimation={true}
-                  disallowEmptySelection={true}
-                  popoverProps={{
-                    classNames: {
-                      content: 'p-2 rounded-lg shadow-lg border'
-                    }
-                  }}
-                  classNames={stylesSelectInput}
-                  variant="bordered"
-                  size="sm"
                   showScrollIndicators={true}
-                  placeholder={displayFirstManagerName}
-                  isDisabled={isCEO}
+                  placeholder={
+                    displayDepartmentName || t('empxEdit.selectDepartment')
+                  }
                 >
-                  {allManagers.map((manager: any) => (
-                    <SelectItem
-                      key={manager?.id}
-                      className={`px-2 py-2 hover:bg-[#F2F0F9] ${
-                        manager?.id === (selectedFirstManagerId || '')
-                          ? 'bg-[#F2F0F9] dark:bg-gray-800'
-                          : ''
-                      }`}
-                    >
-                      {manager?.name}
+                  {departments.map((department: any) => (
+                    <SelectItem key={department.id}>
+                      {department.name}
                     </SelectItem>
                   ))}
                 </Select>
-              </div> */}
 
-              {/* <div className="grid gap-2">
-                <Label htmlFor="secondmanager">Second Manager</Label>
-                <Select
-                  selectedKeys={
-                    selectedSecondManagerId ? [selectedSecondManagerId] : []
-                  }
-                  className="w-full"
-                  onSelectionChange={handleSelectSecondManagerChange}
-                  onClick={(e) => e.stopPropagation()}
-                  disableAnimation={true}
-                  popoverProps={{
-                    classNames: {
-                      content: 'p-2 rounded-lg shadow-lg border'
-                    }
-                  }}
-                  classNames={stylesSelectInput}
-                  variant="bordered"
-                  size="sm"
-                  showScrollIndicators={true}
-                  placeholder={displaySecondManagerName}
-                  isDisabled={isCEO}
-                >
-                  {allManagers.map((manager: any) => (
-                    <SelectItem
-                      key={manager?.id}
-                      className={`px-2 py-2 hover:bg-[#F2F0F9] ${
-                        manager?.id === (selectedSecondManagerId || '')
-                          ? 'bg-[#F2F0F9] dark:bg-gray-800'
-                          : ''
-                      }`}
-                    >
-                      {manager?.name}
-                    </SelectItem>
-                  ))}
-                </Select>
-              </div> */}
-              {/* Internal/Company ID */}
-              <div className="relative grid gap-2">
-                <Label htmlFor="internalId">Internal/Company ID</Label>
-                <Input
-                  id="internalId"
-                  variant="bordered"
-                  size="md"
-                  placeholder="Enter Company ID"
-                  classNames={stylesInput}
-                  value={internalId}
-                  onChange={(e) => setInternalId(e.target.value)}
-                />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="workHour">Work Hour</Label>
+                {/* Work hours, with "+ Add work hours" opening the custom panel */}
                 <div className="relative">
                   <Select
+                    {...field}
+                    label={t('empxEdit.workHour')}
                     selectedKeys={new Set(workHour ? [workHour] : [])}
                     onSelectionChange={handleWorhHourChange}
-                    className="w-full"
                     disallowEmptySelection={false}
-                    classNames={{
-                      ...stylesSelectInput,
-                      listbox:
-                        'max-h-[200px] overflow-y-auto [&_svg]:hidden scrollbar-hide'
-                    }}
-                    variant="bordered"
-                    size="sm"
+                    classNames={{ listbox: 'max-h-[200px] overflow-y-auto' }}
                     placeholder={
                       workHourOptions.find((w) => w.key === workHour)?.label ||
-                      'Select Work Hour'
+                      t('empxEdit.selectWorkHour')
                     }
                   >
                     <>
                       {workHourOptions.map((option) => (
-                        <SelectItem key={option.key}>{option.label}</SelectItem>
+                        <SelectItem key={option.key} className="tabular-nums">
+                          {option.label}
+                        </SelectItem>
                       ))}
                       <SelectItem
                         key="add_custom"
-                        className="sticky bottom-0 z-10 border-gray-200 bg-white text-blue-600 hover:text-blue-700 dark:border dark:bg-background"
+                        textValue={t('empxEdit.addHour')}
+                        className="font-medium text-primary-text"
                       >
-                        + Add hour
+                        {t('empxEdit.addHour')}
                       </SelectItem>
                     </>
                   </Select>
 
-                  {/* Custom hour overlay (shown when "+ Add hour" is clicked) */}
                   {showCustomHourInput && (
-                    <div className="custom-hour-overlay absolute left-0 right-0 top-full z-50 mt-1 rounded-lg border border-gray-300 bg-white p-3 shadow-lg dark:border-gray-600 dark:bg-background">
-                      <div className="mb-3 flex items-center justify-between gap-2">
+                    <div
+                      role="group"
+                      aria-label={t('empxEdit.newHour')}
+                      className="custom-hour-overlay absolute inset-x-0 top-full z-dropdown mt-1 space-y-3 rounded-2xl border border-border bg-background p-3 shadow-lg"
+                    >
+                      <p className="text-sm font-semibold text-foreground">
+                        {t('empxEdit.newHour')}
+                      </p>
+                      <div className="grid grid-cols-2 gap-2">
                         <div className="time-picker-start relative">
-                          <div
-                            className="flex w-[100px] cursor-pointer items-center justify-between rounded-[8px] border border-[#E4E4E7] px-[9px] py-1.5 dark:border-gray-600"
-                            onClick={() =>
-                              setShowStartTimePicker(!showStartTimePicker)
-                            }
-                          >
-                            <img
-                              src={getAssetPath('/svg/timeicon.svg')}
-                              alt=""
-                              className="h-4 w-4 dark:invert"
+                          <FormField label={t('empxEdit.start')}>
+                            <TimePickerTrigger
+                              value={customStartHour}
+                              open={showStartTimePicker}
+                              onClick={() =>
+                                setShowStartTimePicker(!showStartTimePicker)
+                              }
                             />
-                            <span className="text-sm">
-                              {customStartHour || 'Select'}
-                            </span>
-                          </div>
+                          </FormField>
                           <TimePicker
                             value={customStartHour}
                             onChange={setCustomStartHour}
                             isOpen={showStartTimePicker}
                             onClose={() => setShowStartTimePicker(false)}
+                            placement="bottom"
                           />
                         </div>
-                        <span className="text-sm text-gray-500">to</span>
                         <div className="time-picker-end relative">
-                          <div
-                            className="flex w-[100px] cursor-pointer items-center justify-between rounded-[8px] border border-[#E4E4E7] px-[9px] py-1.5 dark:border-gray-600"
-                            onClick={() =>
-                              setShowEndTimePicker(!showEndTimePicker)
-                            }
-                          >
-                            <img
-                              src={getAssetPath('/svg/timeicon.svg')}
-                              alt=""
-                              className="h-4 w-4 dark:invert"
+                          <FormField label={t('empxEdit.end')}>
+                            <TimePickerTrigger
+                              value={customEndHour}
+                              open={showEndTimePicker}
+                              onClick={() =>
+                                setShowEndTimePicker(!showEndTimePicker)
+                              }
                             />
-                            <span className="text-sm">
-                              {customEndHour || 'Select'}
-                            </span>
-                          </div>
+                          </FormField>
                           <TimePicker
                             value={customEndHour}
                             onChange={setCustomEndHour}
                             isOpen={showEndTimePicker}
                             onClose={() => setShowEndTimePicker(false)}
+                            placement="bottom"
                           />
                         </div>
                       </div>
-                      <div className="">
-                        <Label className="mb-1 block text-xs">Work type</Label>
-                        {isLoadingWorkTypes ? (
-                          <Skeleton className="h-8 w-full rounded-lg" />
-                        ) : (
-                          <Select
-                            items={workTypes}
-                            placeholder="Select work type"
-                            selectedKeys={
-                              selectedWorkType ? [selectedWorkType] : []
-                            }
-                            onSelectionChange={(keys) => {
-                              const value = Array.from(keys)[0] as string;
-                              setSelectedWorkType(value);
-                            }}
-                            classNames={{
-                              trigger:
-                                'border border-gray-300 dark:border-gray-600 min-h-8 h-8 rounded-lg',
-                              listbox:
-                                'max-h-[200px] overflow-y-auto [&_svg]:hidden scrollbar-hide'
-                            }}
-                          >
-                            {(workType: WorkType) => (
-                              <SelectItem
-                                key={workType.id.toString()}
-                                textValue={formatWorkType(workType.workType)}
-                              >
-                                {formatWorkType(workType.workType)}
-                              </SelectItem>
-                            )}
-                          </Select>
-                        )}
-                      </div>
+                      {isLoadingWorkTypes ? (
+                        <Skeleton className="h-10 w-full rounded-lg" />
+                      ) : (
+                        <Select
+                          {...field}
+                          label={t('empxEdit.workType')}
+                          items={workTypes}
+                          placeholder={t('empxEdit.selectWorkType')}
+                          selectedKeys={
+                            selectedWorkType ? [selectedWorkType] : []
+                          }
+                          onSelectionChange={(keys) => {
+                            const value = Array.from(keys)[0] as string;
+                            setSelectedWorkType(value);
+                          }}
+                          classNames={{
+                            listbox: 'max-h-[200px] overflow-y-auto'
+                          }}
+                        >
+                          {(workType: WorkType) => (
+                            <SelectItem
+                              key={workType.id.toString()}
+                              textValue={formatWorkType(workType.workType)}
+                            >
+                              {formatWorkType(workType.workType)}
+                            </SelectItem>
+                          )}
+                        </Select>
+                      )}
                     </div>
                   )}
                 </div>
               </div>
-            </div>
+            </fieldset>
 
-            {/* Role & Contract */}
-            {/* Attendance Exception */}
-            <div className="relative grid gap-2 pt-4">
-              <div className="rounded-lg border border-gray-300 p-4">
-                <div className="-mt-7 mb-4 ml-1 w-fit bg-white px-1 dark:bg-background">
-                  <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-                    Attendance Exception
-                  </h2>
-                </div>
-                {/* Scrollable content area */}
-                <ScrollArea
-                  className={`${
-                    extraAttendanceExceptions.length === 0
-                      ? 'h-[50px]'
-                      : extraAttendanceExceptions.length === 1
-                      ? 'h-[100px]'
-                      : 'h-[110px]'
-                  } [&_[data-orientation="vertical"]]:!hidden`}
-                >
-                  <div className="mb-2 flex items-center gap-2">
-                    <div className="grid gap-1">
-                      <DatePicker
-                        variant="bordered"
-                        classNames={stylesDatePicker}
-                        dateInputClassNames={stylesDateInput}
-                        value={startDate as any}
-                        onChange={(e) => updateMainRowDates('startDate', e)}
-                      />
-                    </div>
-                    <div className="grid gap-1">
-                      <DatePicker
-                        variant="bordered"
-                        classNames={stylesDatePicker}
-                        dateInputClassNames={stylesDateInput}
-                        value={endDate as any}
-                        onChange={(e) => updateMainRowDates('endDate', e)}
-                      />
-                    </div>
-                    <Input
-                      id="reason"
-                      type="text"
-                      variant="bordered"
-                      size="md"
-                      placeholder="Enter reason"
-                      classNames={stylesInput}
-                      value={reason}
-                      onChange={(e) => setReason(e.target.value)}
-                    />
-                    {/* First row: show Plus when no extra rows; otherwise show Subtract */}
-                    {extraAttendanceExceptions.length === 0 ? (
-                      <Button
-                        isIconOnly
-                        size="sm"
-                        variant="bordered"
-                        className="rounded-md border-gray-300 hover:bg-gray-50"
-                        onPress={addExtraAttendanceException}
-                      >
-                        <PlusIcon className="h-4 w-4 text-gray-600" />
-                      </Button>
-                    ) : (
-                      <Button
-                        isIconOnly
-                        size="sm"
-                        variant="bordered"
-                        className="rounded-md border-gray-300 hover:bg-gray-50"
-                        onPress={() => removeExtraAttendanceException('main')}
-                      >
-                        -
-                      </Button>
-                    )}
-                  </div>
-                  {extraAttendanceExceptions.map((row, idx) => (
-                    <div key={row.id} className="mb-2 flex items-center gap-2">
-                      <div className="grid gap-1">
+            {/* Attendance exceptions: a list that grows, one card per row */}
+            <fieldset className="space-y-3 border-t border-border pt-5">
+              <legend className="sr-only">{t('empxEdit.exceptions')}</legend>
+              <h3 aria-hidden className="text-sm font-semibold text-foreground">
+                {t('empxEdit.exceptions')}
+              </h3>
+              <ul className="space-y-3">
+                {exceptionRows.map((row, idx) => {
+                  const n = idx + 1;
+                  const overlap = !!dateValidationErrors[row.key];
+                  const badRange = !!invalidDateRangeErrors[row.key];
+                  return (
+                    <li
+                      key={row.key}
+                      className="rounded-2xl border border-border p-3"
+                    >
+                      <div className="mb-2 flex min-h-10 items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-muted-foreground">
+                          {t('empxEdit.exRow', { n })}
+                        </span>
+                        {row.canRemove && (
+                          <IconButton
+                            label={t('empxEdit.removeException', { n })}
+                            variant="danger"
+                            icon={<Trash size={18} color="currentColor" />}
+                            onClick={() =>
+                              removeExtraAttendanceException(row.key)
+                            }
+                          />
+                        )}
+                      </div>
+                      <div className="grid grid-cols-1 gap-x-3 gap-y-4 sm:grid-cols-2">
                         <DatePicker
-                          variant="bordered"
-                          classNames={stylesDatePicker}
-                          dateInputClassNames={stylesDateInput}
+                          {...field}
+                          label={t('empxEdit.exStart')}
                           value={row.startDate as any}
-                          onChange={(e) =>
-                            updateExtraAttendanceException(
-                              row.id,
-                              'startDate',
-                              e
-                            )
-                          }
+                          onChange={(e) => row.onStart(e)}
+                          isInvalid={overlap || badRange}
                         />
-                      </div>
-                      <div className="grid gap-1">
                         <DatePicker
-                          variant="bordered"
-                          classNames={stylesDatePicker}
-                          dateInputClassNames={stylesDateInput}
+                          {...field}
+                          label={t('empxEdit.exEnd')}
                           value={row.endDate as any}
-                          onChange={(e) =>
-                            updateExtraAttendanceException(row.id, 'endDate', e)
+                          onChange={(e) => row.onEnd(e)}
+                          isInvalid={overlap || badRange}
+                          errorMessage={
+                            badRange
+                              ? t('empxEdit.rangeInline')
+                              : overlap
+                              ? t('empxEdit.overlapInline')
+                              : undefined
                           }
                         />
+                        <Input
+                          {...field}
+                          id={
+                            row.key === 'main' ? 'reason' : `reason-${row.key}`
+                          }
+                          type="text"
+                          label={t('empxEdit.exReason')}
+                          placeholder={t('empxEdit.exReasonPlaceholder')}
+                          className="sm:col-span-2"
+                          value={row.reason}
+                          onChange={(e) => row.onReason(e.target.value)}
+                        />
                       </div>
-                      <Input
-                        id={`reason-${row.id}`}
-                        type="text"
-                        variant="bordered"
-                        size="md"
-                        placeholder="Enter reason"
-                        classNames={stylesInput}
-                        value={row.reason}
-                        onChange={(e) =>
-                          updateExtraAttendanceException(
-                            row.id,
-                            'reason',
-                            e.target.value
-                          )
-                        }
-                      />
-                      {/* Subtract button only on non-last extra rows */}
-                      {idx !== extraAttendanceExceptions.length - 1 && (
-                        <Button
-                          isIconOnly
-                          size="sm"
-                          variant="bordered"
-                          className="rounded-md border-gray-300 hover:bg-gray-50"
-                          onPress={() => removeExtraAttendanceException(row.id)}
-                        >
-                          -
-                        </Button>
-                      )}
-                      {/* Plus only on the last extra row (so the button moves down as you add) */}
-                      {idx === extraAttendanceExceptions.length - 1 && (
-                        <Button
-                          isIconOnly
-                          size="sm"
-                          variant="bordered"
-                          className="rounded-md border-gray-300 hover:bg-gray-50"
-                          onPress={addExtraAttendanceException}
-                        >
-                          <PlusIcon className="h-4 w-4 text-gray-600" />
-                        </Button>
-                      )}
-                    </div>
-                  ))}
-                </ScrollArea>
-              </div>
-            </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              <Button
+                type="button"
+                variant="secondary"
+                className="w-full sm:w-auto"
+                onClick={addExtraAttendanceException}
+              >
+                <Add size={18} color="currentColor" aria-hidden />
+                {t('empxEdit.addException')}
+              </Button>
+            </fieldset>
           </ModalBody>
-          <ModalFooter>
+          <ModalFooter className="flex-col-reverse gap-2 border-t border-border px-4 py-3 sm:flex-row sm:justify-end sm:px-6">
             <Button
-              color="default"
-              variant="light"
-              className="h-8 rounded-md border border-gray-300 px-4 py-2 hover:bg-gray-200"
-              onPress={handleClickCancel}
+              type="button"
+              variant="secondary"
+              className="w-full sm:w-auto"
+              onClick={handleClickCancel}
             >
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
-              color="primary"
-              className="hover:bg-blue-dark h-8 rounded-md bg-blue-500 px-4 py-2 text-white shadow focus:ring-primary"
-              // isLoading={isLoading}
-              onPress={handleClickSubmitButton}
+              type="button"
+              variant="primary"
+              className="w-full sm:w-auto"
+              loading={isLoading}
+              onClick={handleClickSubmitButton}
             >
-              {isLoading ? (
-                <Loader2 className="h-5 w-5 animate-spin" />
-              ) : (
-                'Save'
-              )}
+              {t('common.save')}
             </Button>
           </ModalFooter>
         </>

@@ -5,9 +5,17 @@
  * is only read, never stored (backend: /admin/salary-import, HR admins only).
  */
 import React, { useRef, useState } from 'react';
-import { Button } from '@nextui-org/react';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { EmptyState } from '@/components/ui/empty-state';
+import { INPUT_CLASSES } from '@/components/ui/input';
 import toast from 'react-hot-toast';
-import { DocumentDownload, DocumentUpload, TickCircle } from 'iconsax-react';
+import {
+  DocumentDownload,
+  DocumentUpload,
+  Monitor,
+  TickCircle
+} from 'iconsax-react';
 import {
   downloadSalaryImportTemplate,
   exportOvertimeExcel,
@@ -60,9 +68,10 @@ export default function OvertimePayroll() {
 
   if (phone) {
     return (
-      <p className="rounded-2xl border border-gray-100 p-8 text-center text-sm text-gray-500 dark:border-gray-800">
-        {t('payroll.computerOnly')}
-      </p>
+      <EmptyState
+        icon={<Monitor size={40} color="currentColor" />}
+        title={t('payroll.computerOnly')}
+      />
     );
   }
 
@@ -128,56 +137,50 @@ export default function OvertimePayroll() {
     }
   };
 
-  const field =
-    'h-10 rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100';
-  const step =
-    'rounded-2xl border border-gray-100 bg-white p-4 dark:border-gray-800 dark:bg-gray-900';
+  const field = `${INPUT_CLASSES} w-auto min-w-[10rem]`;
+  const step = 'p-4 sm:p-5';
+  const label = 'mb-1 block text-sm font-medium text-secondary-fg';
   const rows = result?.validations ?? [];
 
   return (
     <div className="space-y-4">
       {/* 1. template */}
-      <section className={step} aria-labelledby="payroll-step1">
+      <Card className={step} role="region" aria-labelledby="payroll-step1">
         <h3
           id="payroll-step1"
-          className="text-sm font-semibold text-gray-900 dark:text-white"
+          className="text-base font-semibold text-foreground"
         >
           {t('payroll.step1')}
         </h3>
-        <p className="mb-3 mt-1 text-sm text-gray-500">
+        <p className="mb-4 mt-1 text-sm text-muted-foreground">
           {t('payroll.step1Hint')}
         </p>
         <Button
-          size="sm"
-          variant="bordered"
-          isLoading={busy === 'template'}
-          startContent={
-            busy !== 'template' && (
-              <DocumentDownload size={16} color="currentColor" />
-            )
-          }
-          onPress={template}
+          variant="secondary"
+          loading={busy === 'template'}
+          onClick={template}
         >
+          {busy !== 'template' && (
+            <DocumentDownload size={18} color="currentColor" aria-hidden />
+          )}
           {t('payroll.template')}
         </Button>
-      </section>
+      </Card>
 
       {/* 2. period and file */}
-      <section className={step} aria-labelledby="payroll-step2">
+      <Card className={step} role="region" aria-labelledby="payroll-step2">
         <h3
           id="payroll-step2"
-          className="text-sm font-semibold text-gray-900 dark:text-white"
+          className="text-base font-semibold text-foreground"
         >
           {t('payroll.step2')}
         </h3>
-        <p className="mb-3 mt-1 text-sm text-gray-500">
+        <p className="mb-4 mt-1 text-sm text-muted-foreground">
           {t('payroll.step2Hint')}
         </p>
         <div className="flex flex-wrap items-end gap-3">
           <label className="block text-sm">
-            <span className="mb-1 block text-gray-600 dark:text-gray-300">
-              {t('payroll.month')}
-            </span>
+            <span className={label}>{t('payroll.month')}</span>
             <input
               type="month"
               value={month}
@@ -186,9 +189,7 @@ export default function OvertimePayroll() {
             />
           </label>
           <label className="block text-sm">
-            <span className="mb-1 block text-gray-600 dark:text-gray-300">
-              {t('payroll.from')}
-            </span>
+            <span className={label}>{t('payroll.from')}</span>
             <input
               type="date"
               value={startDate}
@@ -200,9 +201,7 @@ export default function OvertimePayroll() {
             />
           </label>
           <label className="block text-sm">
-            <span className="mb-1 block text-gray-600 dark:text-gray-300">
-              {t('payroll.to')}
-            </span>
+            <span className={label}>{t('payroll.to')}</span>
             <input
               type="date"
               value={endDate}
@@ -214,62 +213,54 @@ export default function OvertimePayroll() {
             />
           </label>
           <label className="block min-w-[240px] flex-1 text-sm">
-            <span className="mb-1 block text-gray-600 dark:text-gray-300">
-              {t('payroll.file')}
-            </span>
+            <span className={label}>{t('payroll.file')}</span>
             <input
               ref={input}
               type="file"
               accept={EXTENSIONS.join(',')}
               onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
-              className="block w-full text-sm text-gray-700 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-sm file:font-medium file:text-indigo-700 hover:file:bg-indigo-100 dark:text-gray-300"
+              className="block w-full rounded-lg text-sm text-secondary-fg file:mr-3 file:h-10 file:rounded-lg file:border-0 file:bg-primary-soft file:px-4 file:text-sm file:font-medium file:text-primary-text hover:file:bg-indigo-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:hover:file:bg-white/10"
             />
           </label>
         </div>
         {!periodOk && (
-          <p className="mt-2 text-sm text-red-600">{t('payroll.badPeriod')}</p>
+          <p role="alert" className="mt-2 text-sm text-danger-text">
+            {t('payroll.badPeriod')}
+          </p>
         )}
-      </section>
+      </Card>
 
       {/* 3. check and export */}
-      <section className={step} aria-labelledby="payroll-step3">
+      <Card className={step} role="region" aria-labelledby="payroll-step3">
         <h3
           id="payroll-step3"
-          className="text-sm font-semibold text-gray-900 dark:text-white"
+          className="text-base font-semibold text-foreground"
         >
           {t('payroll.step3')}
         </h3>
-        <p className="mb-3 mt-1 text-sm text-gray-500">
+        <p className="mb-4 mt-1 text-sm text-muted-foreground">
           {t('payroll.step3Hint')}
         </p>
         <div className="flex flex-wrap gap-2">
           <Button
-            size="sm"
-            variant="bordered"
-            isDisabled={!file || !periodOk || !!busy}
-            isLoading={busy === 'check'}
-            startContent={
-              busy !== 'check' && (
-                <DocumentUpload size={16} color="currentColor" />
-              )
-            }
-            onPress={check}
+            variant="secondary"
+            disabled={!file || !periodOk || !!busy}
+            loading={busy === 'check'}
+            onClick={check}
           >
+            {busy !== 'check' && (
+              <DocumentUpload size={18} color="currentColor" aria-hidden />
+            )}
             {t('payroll.check')}
           </Button>
           <Button
-            size="sm"
-            color="primary"
-            className="bg-indigo-600"
-            isDisabled={!file || !periodOk || !!busy}
-            isLoading={busy === 'export'}
-            startContent={
-              busy !== 'export' && (
-                <DocumentDownload size={16} color="currentColor" />
-              )
-            }
-            onPress={exportPayroll}
+            disabled={!file || !periodOk || !!busy}
+            loading={busy === 'export'}
+            onClick={exportPayroll}
           >
+            {busy !== 'export' && (
+              <DocumentDownload size={18} color="currentColor" aria-hidden />
+            )}
             {t('payroll.export')}
           </Button>
         </div>
@@ -277,7 +268,7 @@ export default function OvertimePayroll() {
         {error && (
           <p
             role="alert"
-            className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300"
+            className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger-text"
           >
             {error}
           </p>
@@ -285,51 +276,61 @@ export default function OvertimePayroll() {
 
         {result && (
           <div className="mt-4" aria-live="polite">
-            <p className="mb-3 flex items-center gap-2 text-sm text-green-700 dark:text-green-300">
+            <p className="mb-3 flex items-center gap-2 text-sm font-medium text-success-text">
               <TickCircle size={18} color="currentColor" variant="Bold" />
               {t('payroll.checked')}
             </p>
             <dl className="mb-3 grid grid-cols-3 gap-2 text-center">
               {(
                 [
-                  ['payroll.total', result.totalRecords, 'text-gray-900'],
+                  ['payroll.total', result.totalRecords, 'text-foreground'],
                   [
                     'payroll.withOt',
                     result.successfulRecords,
-                    'text-green-700'
+                    'text-success-text'
                   ],
-                  ['payroll.withoutOt', result.failedRecords, 'text-amber-700']
+                  [
+                    'payroll.withoutOt',
+                    result.failedRecords,
+                    'text-warning-text'
+                  ]
                 ] as const
               ).map(([k, n, c]) => (
                 <div
                   key={k}
-                  className="rounded-xl bg-gray-50 px-3 py-2 dark:bg-gray-800/60"
+                  className="rounded-lg bg-gray-50 px-3 py-2 dark:bg-white/5"
                 >
-                  <dt className="text-xs text-gray-500">{t(k)}</dt>
-                  <dd className={`text-lg font-semibold dark:text-white ${c}`}>
+                  <dt className="text-xs text-muted-foreground">{t(k)}</dt>
+                  <dd className={`text-2xl font-bold tabular-nums ${c}`}>
                     {n}
                   </dd>
                 </div>
               ))}
             </dl>
             {rows.length > 0 && (
-              <div className="overflow-x-auto rounded-xl border border-gray-100 dark:border-gray-800">
+              <div className="overflow-x-auto rounded-2xl border border-border bg-background">
                 <table className="w-full text-left text-sm">
-                  <thead>
-                    <tr className="bg-gray-50 text-[11px] uppercase tracking-wide text-gray-500 dark:bg-gray-800/40">
-                      <th scope="col" className="px-3 py-2">
+                  <thead className="sticky top-0 z-[1]">
+                    <tr className="border-b border-border bg-gray-50 text-xs text-secondary-fg dark:bg-white/5 [&:lang(en)]:uppercase">
+                      <th scope="col" className="px-4 py-3 font-medium">
                         {t('payroll.row')}
                       </th>
-                      <th scope="col" className="px-3 py-2">
-                        {t('review.employee')}
+                      <th scope="col" className="px-4 py-3 font-medium">
+                        {t('payroll.employee')}
                       </th>
-                      <th scope="col" className="px-3 py-2">
-                        {t('my.date')}
+                      <th scope="col" className="px-4 py-3 font-medium">
+                        {t('payroll.date')}
                       </th>
-                      <th scope="col" className="px-3 py-2 text-right">
+                      <th
+                        scope="col"
+                        className="px-4 py-3 text-right font-medium"
+                      >
                         {t('payroll.hours')}
                       </th>
-                      <th scope="col" className="px-3 py-2 text-right">
+                      <th
+                        scope="col"
+                        className="px-4 py-3 text-right font-medium"
+                      >
                         {t('payroll.fee')}
                       </th>
                     </tr>
@@ -338,25 +339,25 @@ export default function OvertimePayroll() {
                     {rows.slice(0, PREVIEW_ROWS).map((v, i) => (
                       <tr
                         key={`${v.rowNumber}-${i}`}
-                        className="border-t border-gray-50 dark:border-gray-800"
+                        className="border-b border-border last:border-0"
                       >
-                        <td className="px-3 py-2 tabular-nums text-gray-500">
+                        <td className="px-4 py-3 tabular-nums text-muted-foreground">
                           {v.rowNumber}
                         </td>
-                        <td className="px-3 py-2">
+                        <td className="px-4 py-3 text-foreground">
                           {v.employeeName || v.internalId || v.employeeId}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2">
+                        <td className="whitespace-nowrap px-4 py-3 text-secondary-fg">
                           {v.overtimeDate || (
-                            <span className="text-gray-400">
+                            <span className="text-muted-foreground">
                               {t('payroll.noOt')}
                             </span>
                           )}
                         </td>
-                        <td className="px-3 py-2 text-right tabular-nums">
+                        <td className="px-4 py-3 text-right tabular-nums">
                           {v.calTotalHours ?? v.totalHours ?? '—'}
                         </td>
-                        <td className="px-3 py-2 text-right tabular-nums">
+                        <td className="px-4 py-3 text-right tabular-nums">
                           {v.totalFee != null ? v.totalFee.toFixed(2) : '—'}
                         </td>
                       </tr>
@@ -364,7 +365,7 @@ export default function OvertimePayroll() {
                   </tbody>
                 </table>
                 {rows.length > PREVIEW_ROWS && (
-                  <p className="border-t border-gray-50 px-3 py-2 text-xs text-gray-500 dark:border-gray-800">
+                  <p className="border-t border-border px-4 py-3 text-xs text-muted-foreground">
                     {t('payroll.more', { n: rows.length - PREVIEW_ROWS })}
                   </p>
                 )}
@@ -372,7 +373,7 @@ export default function OvertimePayroll() {
             )}
           </div>
         )}
-      </section>
+      </Card>
     </div>
   );
 }

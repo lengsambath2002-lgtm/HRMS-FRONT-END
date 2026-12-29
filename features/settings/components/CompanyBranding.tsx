@@ -1,6 +1,8 @@
 'use client';
-import React, { useEffect, useRef, useState } from 'react';
-import { Button } from '@nextui-org/react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { TickCircle } from 'iconsax-react';
+import { Button } from '@/components/ui/button';
+import { ErrorState } from '@/components/ui/error-state';
 import toast from 'react-hot-toast';
 import { errorMessage } from '@/features/employees/api/management';
 import {
@@ -14,17 +16,18 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { FormSkeleton } from '@/components/ui/skeletons';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 
+/** Branding presets (a data palette, docs/UI_REVIEW.md §3.1); `name` is under brand.colorName.* */
 const PRESETS = [
-  '#4F46E5',
-  '#2563EB',
-  '#0F766E',
-  '#16A34A',
-  '#CA8A04',
-  '#EA580C',
-  '#DC2626',
-  '#9333EA',
-  '#111827'
-];
+  { hex: '#4F46E5', name: 'indigo' },
+  { hex: '#2563EB', name: 'blue' },
+  { hex: '#0F766E', name: 'teal' },
+  { hex: '#16A34A', name: 'green' },
+  { hex: '#CA8A04', name: 'gold' },
+  { hex: '#EA580C', name: 'orange' },
+  { hex: '#DC2626', name: 'red' },
+  { hex: '#9333EA', name: 'purple' },
+  { hex: '#111827', name: 'black' }
+] as const;
 
 /**
  * Cuts off the blank (white or clear) margins around an image, then shrinks it so its longer side
@@ -104,8 +107,10 @@ export default function CompanyBranding() {
   const [icon, setIcon] = useState<string | null>(null);
   const [color, setColor] = useState(DEFAULT_BRAND_COLOR);
   const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setLoadError(null);
     getBranding()
       .then((r) => {
         const b: Branding = r.data?.payload || {};
@@ -114,8 +119,14 @@ export default function CompanyBranding() {
         setIcon(b.icon || null);
         setColor(b.brandColor || DEFAULT_BRAND_COLOR);
       })
-      .catch((e) => toast.error(errorMessage(e, t('brand.loadFailed'))));
+      .catch((e) => {
+        const msg = errorMessage(e, t('brand.loadFailed'));
+        setLoadError(msg);
+        toast.error(msg);
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useEffect(load, [load]);
 
   const save = async () => {
     setSaving(true);
@@ -135,6 +146,8 @@ export default function CompanyBranding() {
     }
   };
 
+  if (!brand && loadError)
+    return <ErrorState message={loadError} onRetry={load} />;
   // while loading: the image and colour settings, then the preview
   if (!brand)
     return (
@@ -167,48 +180,70 @@ export default function CompanyBranding() {
           onChange={setIcon}
           max={240}
         />
-        <div>
-          <p className="mb-2 text-sm font-medium">{t('brand.color')}</p>
+        <fieldset>
+          <legend className="mb-2 text-sm font-medium text-foreground">
+            {t('brand.color')}
+          </legend>
           <div className="flex flex-wrap items-center gap-2">
-            {PRESETS.map((c) => (
-              <button
-                key={c}
-                type="button"
-                aria-label={c}
-                onClick={() => setColor(c)}
-                className={`h-8 w-8 rounded-full border-2 ${
-                  color.toUpperCase() === c
-                    ? 'border-gray-900 dark:border-white'
-                    : 'border-transparent'
-                }`}
-                style={{ background: c }}
-              />
-            ))}
-            <label className="ml-1 flex items-center gap-2 text-xs text-gray-500">
+            {PRESETS.map(({ hex, name: colorName }) => {
+              const on = color.toUpperCase() === hex;
+              return (
+                <button
+                  key={hex}
+                  type="button"
+                  aria-label={t(`brand.colorName.${colorName}`)}
+                  aria-pressed={on}
+                  title={t(`brand.colorName.${colorName}`)}
+                  onClick={() => setColor(hex)}
+                  className={`flex h-10 w-10 items-center justify-center rounded-full border-2 text-white transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
+                    on ? 'border-foreground' : 'border-transparent'
+                  }`}
+                  style={{ background: hex }}
+                >
+                  {on && (
+                    <TickCircle
+                      size={18}
+                      color="currentColor"
+                      variant="Bold"
+                      aria-hidden
+                    />
+                  )}
+                </button>
+              );
+            })}
+            <label className="ml-1 flex min-h-10 items-center gap-2 text-xs text-muted-foreground">
               <input
                 type="color"
                 value={color}
                 onChange={(e) => setColor(e.target.value.toUpperCase())}
-                className="h-8 w-10 cursor-pointer"
+                className="h-10 w-12 cursor-pointer rounded-lg border border-input bg-background"
               />
-              {color}
+              <span>
+                {t('brand.customColor')}{' '}
+                <span className="tabular-nums">{color}</span>
+              </span>
             </label>
           </div>
+        </fieldset>
+        <div className="flex justify-end border-t border-border pt-4">
+          <Button
+            type="button"
+            disabled={!changed}
+            loading={saving}
+            onClick={save}
+          >
+            {t('brand.save')}
+          </Button>
         </div>
-        <Button
-          color="primary"
-          isDisabled={!changed}
-          isLoading={saving}
-          onPress={save}
-        >
-          {t('brand.save')}
-        </Button>
       </div>
       <div>
-        <p className="mb-2 text-sm font-medium">{t('brand.preview')}</p>
+        <p className="mb-2 text-sm font-medium text-foreground">
+          {t('brand.preview')}
+        </p>
         <div className="flex gap-3">
-          <div className="flex-1 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-            <p className="border-b px-3 py-1.5 text-[11px] font-semibold uppercase text-gray-400">
+          {/* a picture of the light sidebar, so it keeps light colours in dark mode too */}
+          <div className="flex-1 overflow-hidden rounded-2xl border border-gray-200 bg-white">
+            <p className="border-b border-gray-200 px-3 py-1.5 text-xs font-semibold uppercase text-gray-500">
               {t('brand.sidebarOpen')}
             </p>
             <div className="flex h-16 items-center px-3">
@@ -235,8 +270,8 @@ export default function CompanyBranding() {
               </span>
             </div>
           </div>
-          <div className="w-[76px] overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-            <p className="border-b px-1 py-1.5 text-center text-[11px] font-semibold uppercase text-gray-400">
+          <div className="w-[76px] overflow-hidden rounded-2xl border border-gray-200 bg-white">
+            <p className="border-b border-gray-200 px-1 py-1.5 text-center text-xs font-semibold uppercase text-gray-500">
               {t('brand.sidebarClosed')}
             </p>
             <div className="flex h-16 items-center justify-center px-1">
@@ -248,7 +283,7 @@ export default function CompanyBranding() {
                   className="h-10 w-10 rounded-lg object-contain"
                 />
               ) : (
-                <span className="line-clamp-3 break-words text-center text-[11px] font-bold leading-tight text-gray-900">
+                <span className="line-clamp-3 break-words text-center text-xs font-bold text-gray-900">
                   {name}
                 </span>
               )}
@@ -287,10 +322,10 @@ function ImageSlot({
   };
   return (
     <div>
-      <p className="mb-2 text-sm font-medium">{title}</p>
-      <div className="flex items-center gap-4">
+      <p className="mb-2 text-sm font-medium text-foreground">{title}</p>
+      <div className="flex flex-wrap items-center gap-4">
         <div
-          className={`flex h-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-dashed border-gray-300 bg-white p-2 ${
+          className={`flex h-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-dashed border-input bg-white p-2 ${
             wide ? 'w-40' : 'w-20'
           }`}
         >
@@ -302,10 +337,10 @@ function ImageSlot({
               className="max-h-full max-w-full object-contain"
             />
           ) : (
-            <span className="text-xs text-gray-400">{t('brand.none')}</span>
+            <span className="text-xs text-gray-500">{t('brand.none')}</span>
           )}
         </div>
-        <div className="flex flex-col gap-2">
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
           <input
             ref={fileRef}
             type="file"
@@ -316,12 +351,11 @@ function ImageSlot({
               e.target.value = '';
             }}
           />
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button
-              size="sm"
-              variant="flat"
-              color="primary"
-              onPress={() => fileRef.current?.click()}
+              type="button"
+              variant="secondary"
+              onClick={() => fileRef.current?.click()}
             >
               {value
                 ? t('brand.change', { what: title.toLowerCase() })
@@ -329,16 +363,15 @@ function ImageSlot({
             </Button>
             {value && (
               <Button
-                size="sm"
-                variant="light"
-                color="danger"
-                onPress={() => onChange(null)}
+                type="button"
+                variant="danger-outline"
+                onClick={() => onChange(null)}
               >
                 {t('brand.remove')}
               </Button>
             )}
           </div>
-          <p className="max-w-sm text-[11px] text-gray-500">
+          <p className="max-w-sm text-xs text-muted-foreground">
             {hint} {t('brand.formats')}
           </p>
         </div>

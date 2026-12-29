@@ -2,8 +2,6 @@
 import { confirmAction } from '@/components/ui/confirm';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Button,
-  Checkbox,
   Input,
   Modal,
   ModalBody,
@@ -76,39 +74,49 @@ import ScheduleKindsDialog, {
 } from '@/features/schedule/components/ScheduleKindsDialog';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { ListSkeleton, StatCardsSkeleton } from '@/components/ui/skeletons';
+import ResponsiveList, { Column } from '@/components/lists/ResponsiveList';
+import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
+import { Badge } from '@/components/ui/badge';
+import { Banner } from '@/components/ui/banner';
+import { EmptyState } from '@/components/ui/empty-state';
+import { cn } from '@/lib/utils';
 
 const TABS: OpsTab[] = [
   {
     key: 'schedules',
     icon: Clock,
-    permission: 'attendance.policy',
-    color: '#0891B2'
+    permission: 'attendance.policy'
   },
   {
     key: 'people',
     icon: UserTick,
-    permission: 'attendance.policy',
-    color: '#4F46E5'
+    permission: 'attendance.policy'
   },
   {
     key: 'exceptions',
     icon: CalendarRemove,
-    permission: 'attendance.policy',
-    color: '#7C3AED'
+    permission: 'attendance.policy'
   },
   {
     key: 'methods',
     icon: ScanBarcode,
-    permission: 'attendance.policy',
-    color: '#D97706'
+    permission: 'attendance.policy'
   },
   {
     key: 'policy',
     icon: Book1,
-    permission: 'attendance.policy',
-    color: '#DB2777'
+    permission: 'attendance.policy'
   }
 ];
+
+/**
+ * Every permission that opens at least one attendance tab. Settings uses it to hide the whole
+ * Attendance section when none of its tabs would open (E1); it does not change who can do what.
+ */
+export const ATTENDANCE_TAB_PERMISSIONS: string[] = Array.from(
+  new Set(TABS.flatMap((tab) => [tab.permission].flat()))
+);
 
 const hoursBetween = (a: string, b: string) => {
   const [h1, m1] = a.split(':').map(Number);
@@ -180,7 +188,7 @@ export function AttendanceOperations({
     <>
       <OpsShell
         embedded={embedded}
-        icon={<Clock size="24" variant="Bold" color="#596AF4" />}
+        icon={<Clock size="24" variant="Bold" color="currentColor" />}
         title={t('attops.title')}
         subtitle={t('attops.subtitle')}
         tabs={TABS}
@@ -200,13 +208,8 @@ export function AttendanceOperations({
                     value={unitCode}
                     onChange={setUnitCode}
                   />
-                  <Button
-                    size="sm"
-                    color="primary"
-                    className="bg-indigo-600"
-                    startContent={<Add size={16} color="currentColor" />}
-                    onPress={() => setEditingException('new')}
-                  >
+                  <Button size="sm" onClick={() => setEditingException('new')}>
+                    <Add size={18} color="currentColor" />
                     {t('exc.add')}
                   </Button>
                 </>
@@ -232,23 +235,28 @@ export function AttendanceOperations({
                   onAddMachine={() => setEditingMachine('new')}
                   onEditMachine={setEditingMachine}
                   locations={
-                    <section>
-                      <div className="mb-3 flex items-start justify-between gap-4">
-                        <div>
-                          <p className="font-semibold text-slate-900 dark:text-white">
+                    <section
+                      aria-labelledby="attops-locations-title"
+                      className="space-y-3"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0 flex-1">
+                          <h3
+                            id="attops-locations-title"
+                            className="text-base font-semibold text-foreground sm:text-lg"
+                          >
                             {t('attops.tab.locations')}
-                          </p>
-                          <p className="text-xs text-slate-500 dark:text-gray-400">
+                          </h3>
+                          <p className="text-sm text-muted-foreground">
                             {t('attops.hint.locations')}
                           </p>
                         </div>
                         <Button
                           size="sm"
-                          variant="flat"
-                          color="primary"
-                          startContent={<Add size={16} color="currentColor" />}
-                          onPress={() => setEditingLocation('new')}
+                          variant="secondary"
+                          onClick={() => setEditingLocation('new')}
                         >
+                          <Add size={18} color="currentColor" />
                           {t('ckin.addLocation')}
                         </Button>
                       </div>
@@ -270,19 +278,14 @@ export function AttendanceOperations({
                 <>
                   <Button
                     size="sm"
-                    variant="flat"
-                    startContent={<Category size={16} color="currentColor" />}
-                    onPress={() => setKindsOpen(true)}
+                    variant="secondary"
+                    onClick={() => setKindsOpen(true)}
                   >
+                    <Category size={18} color="currentColor" />
                     {t('kinds.title')}
                   </Button>
-                  <Button
-                    size="sm"
-                    color="primary"
-                    className="bg-indigo-600"
-                    startContent={<Add size={16} color="currentColor" />}
-                    onPress={() => setEditing('new')}
-                  >
+                  <Button size="sm" onClick={() => setEditing('new')}>
+                    <Add size={18} color="currentColor" />
                     {t('attops.newSchedule')}
                   </Button>
                 </>
@@ -315,7 +318,7 @@ export function AttendanceOperations({
                   variant="bordered"
                   aria-label={t('attops.schedule')}
                   placeholder={t('attops.allSchedules')}
-                  className="w-52"
+                  className="w-full sm:w-52"
                   selectedKeys={
                     scheduleFilter ? new Set([scheduleFilter]) : new Set()
                   }
@@ -427,27 +430,28 @@ function SchedulesGrid({
   return (
     <div className="space-y-3">
       {overview.withoutSchedule > 0 && (
-        <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
+        <Banner tone="warning">
           {t('attops.withoutSchedule', { n: overview.withoutSchedule })}
-        </p>
+        </Banner>
       )}
       {overview.schedules.length === 0 ? (
-        <p className="p-8 text-center text-sm text-gray-500">
-          {t('attops.empty')}
-        </p>
+        <EmptyState
+          icon={<Clock size={40} color="currentColor" variant="Linear" />}
+          title={t('attops.empty')}
+        />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
+        <ul className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
           {overview.schedules.map((s) => (
-            <div
+            <li
               key={s.id}
-              className="flex flex-col gap-3 rounded-2xl border border-gray-100 p-4 dark:border-gray-800"
+              className="flex flex-col gap-3 rounded-2xl border border-border bg-background p-4 sm:p-5"
             >
               <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-xl font-semibold tabular-nums text-gray-900 dark:text-gray-100">
+                <div className="min-w-0">
+                  <p className="text-xl font-bold tabular-nums text-foreground">
                     {s.startWorkTime} – {s.endWorkTime}
                   </p>
-                  <p className="text-xs text-gray-500">
+                  <p className="text-xs text-muted-foreground">
                     {t('attops.hours', {
                       n: hoursBetween(s.startWorkTime, s.endWorkTime)
                     })}
@@ -458,69 +462,68 @@ function SchedulesGrid({
                       : ''}
                   </p>
                   {s.workType === 'FLEXIBLE' && (
-                    <p className="mt-1.5 inline-flex rounded-full bg-teal-50 px-2 py-0.5 text-xs font-medium text-teal-700">
+                    <Badge tone="success" className="mt-2">
                       {t('attops.flexChip', {
                         n: hoursBetween(s.startWorkTime, s.endWorkTime)
                       })}
-                    </p>
+                    </Badge>
                   )}
                 </div>
                 {s.isDefault && (
-                  <span className="flex shrink-0 items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
-                    <Star1 size={12} variant="Bold" color="currentColor" />{' '}
+                  <Badge
+                    tone="brand"
+                    nowrap
+                    icon={
+                      <Star1 size={12} variant="Bold" color="currentColor" />
+                    }
+                  >
                     {t('attops.default')}
-                  </span>
+                  </Badge>
                 )}
               </div>
               <button
                 type="button"
                 onClick={() => onShowPeople(s.id)}
-                className="flex w-fit items-center gap-2 text-sm text-gray-600 hover:text-indigo-600 dark:text-gray-300"
+                className="-mx-2 flex min-h-10 w-fit items-center gap-2 rounded-lg px-2 text-sm text-secondary-fg transition-colors duration-150 hover:bg-primary-soft hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               >
-                <People size={16} color="currentColor" />{' '}
+                <People size={18} color="currentColor" />{' '}
                 {s.people === 1
                   ? t('attops.peopleOne')
                   : t('attops.peopleCount', { n: s.people })}
               </button>
               {canEdit && (
-                <div className="mt-auto flex flex-wrap gap-1 border-t border-gray-100 pt-3 dark:border-gray-800">
+                <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-border pt-3">
                   {!s.isDefault && (
                     <Button
                       size="sm"
-                      variant="light"
-                      startContent={<Star1 size={14} color="currentColor" />}
-                      onPress={() => makeDefault(s)}
+                      variant="ghost"
+                      onClick={() => makeDefault(s)}
                     >
+                      <Star1 size={16} color="currentColor" />
                       {t('attops.makeDefault')}
                     </Button>
                   )}
-                  <Button
-                    size="sm"
-                    variant="light"
-                    startContent={<Edit2 size={14} color="currentColor" />}
-                    onPress={() => onEdit(s)}
-                  >
+                  <Button size="sm" variant="ghost" onClick={() => onEdit(s)}>
+                    <Edit2 size={16} color="currentColor" />
                     {t('cal.edit')}
                   </Button>
                   {/* the default schedule, or one people still work, cannot be deleted: don't offer it */}
                   {!s.isDefault && !s.people && (
-                    <Button
-                      size="sm"
-                      variant="light"
-                      color="danger"
+                    <IconButton
+                      variant="danger"
                       className="ml-auto"
-                      isIconOnly
-                      aria-label={t('org.remove')}
-                      onPress={() => remove(s)}
-                    >
-                      <Trash size={16} color="currentColor" />
-                    </Button>
+                      label={`${t('org.remove')}: ${s.startWorkTime} – ${
+                        s.endWorkTime
+                      }`}
+                      icon={<Trash size={18} color="currentColor" />}
+                      onClick={() => remove(s)}
+                    />
                   )}
                 </div>
               )}
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </div>
   );
@@ -587,19 +590,87 @@ function PeopleTable({
 
   if (!people) return <ListSkeleton rows={6} columns={4} />;
   const allPicked = shown.length > 0 && shown.every((p) => picked.has(p.id));
+  const toggle = (id: number, on: boolean) =>
+    setPicked((s) => {
+      const n = new Set(s);
+      on ? n.add(id) : n.delete(id);
+      return n;
+    });
+
+  /** The schedule picker of one person (in the table row and on the phone card). */
+  const schedulePicker = (p: SchedulePerson) => (
+    <Select
+      size="sm"
+      variant="bordered"
+      aria-label={`${t('attops.schedule')}: ${p.name}`}
+      placeholder={t('attops.noSchedule')}
+      className="w-full min-w-[11rem] max-w-xs"
+      isDisabled={saving}
+      selectedKeys={
+        p.scheduleId != null ? new Set([String(p.scheduleId)]) : new Set()
+      }
+      onSelectionChange={(k) => {
+        const v = Array.from(k)[0];
+        if (v && Number(v) !== p.scheduleId) apply(Number(v), [p.id]);
+      }}
+      classNames={{
+        value:
+          p.scheduleId == null
+            ? 'text-warning-text group-data-[has-value=true]:text-warning-text'
+            : ''
+      }}
+    >
+      {schedules.map((s) => (
+        <SelectItem key={String(s.id)}>{label(byId.get(s.id))}</SelectItem>
+      ))}
+    </Select>
+  );
+
+  const personCell = (p: SchedulePerson) => (
+    <div className="flex min-w-0 items-center gap-3">
+      <PersonAvatar name={p.name} photo={p.photo} size={32} />
+      <div className="min-w-0">
+        <p className="break-words font-medium text-foreground">{p.name}</p>
+        <p className="break-words text-xs text-muted-foreground">
+          {p.position || p.loginId}
+        </p>
+      </div>
+    </div>
+  );
+
+  const columns: Column<SchedulePerson>[] = [
+    { key: 'person', header: t('attops.person'), cell: personCell },
+    {
+      key: 'unit',
+      header: t('ops.unit'),
+      cell: (p) => (
+        <span className="text-secondary-fg">{p.unitName || '—'}</span>
+      )
+    },
+    {
+      key: 'schedule',
+      header: t('attops.schedule'),
+      className: 'w-72',
+      cell: schedulePicker
+    }
+  ];
 
   return (
-    <div>
+    <div className="space-y-3">
       {picked.size > 0 && (
-        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-indigo-50 px-3 py-2 dark:bg-indigo-500/10">
-          <span className="text-sm font-medium text-indigo-800 dark:text-indigo-200">
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-primary/30 bg-primary-soft px-3 py-2">
+          <span
+            className="text-sm font-medium text-primary-text"
+            aria-live="polite"
+          >
             {t('attops.selected', { n: picked.size })}
           </span>
           <Select
             size="sm"
+            variant="bordered"
             aria-label={t('attops.moveTo')}
             placeholder={t('attops.moveTo')}
-            className="w-56"
+            className="w-full sm:w-56"
             selectedKeys={target ? new Set([target]) : new Set()}
             onSelectionChange={(k) => setTarget(String(Array.from(k)[0] ?? ''))}
           >
@@ -607,122 +678,111 @@ function PeopleTable({
               <SelectItem key={String(s.id)}>{label(s)}</SelectItem>
             ))}
           </Select>
-          <Button
-            size="sm"
-            color="primary"
-            className="bg-indigo-600"
-            isDisabled={!target}
-            isLoading={saving}
-            onPress={() => apply(Number(target), Array.from(picked))}
-          >
-            {t('attops.apply')}
-          </Button>
-          <Button
-            size="sm"
-            variant="light"
-            onPress={() => setPicked(new Set())}
-          >
-            {t('common.cancel')}
-          </Button>
+          <div className="flex gap-2 max-sm:w-full max-sm:[&>*]:flex-1">
+            <Button
+              size="sm"
+              disabled={!target}
+              loading={saving}
+              onClick={() => apply(Number(target), Array.from(picked))}
+            >
+              {t('attops.apply')}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setPicked(new Set())}
+            >
+              {t('common.cancel')}
+            </Button>
+          </div>
         </div>
       )}
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-gray-100 text-left text-[11px] uppercase tracking-wide text-gray-500 dark:border-gray-800">
-              <th className="w-10 px-2 py-2">
-                <Checkbox
-                  size="sm"
-                  aria-label={t('attops.selectAll')}
-                  isSelected={allPicked}
-                  isIndeterminate={
-                    !allPicked && shown.some((p) => picked.has(p.id))
-                  }
-                  onValueChange={(v) =>
-                    setPicked(v ? new Set(shown.map((p) => p.id)) : new Set())
-                  }
-                />
-              </th>
-              <th className="px-2 py-2 font-semibold">{t('attops.person')}</th>
-              <th className="px-2 py-2 font-semibold">{t('ops.unit')}</th>
-              <th className="w-64 px-2 py-2 font-semibold">
-                {t('attops.schedule')}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {shown.length === 0 && (
-              <tr>
-                <td colSpan={4} className="p-8 text-center text-gray-500">
-                  {t('attops.noPeople')}
-                </td>
-              </tr>
-            )}
-            {shown.map((p) => (
-              <tr
-                key={p.id}
-                className="border-b border-gray-50 hover:bg-gray-50/60 dark:border-gray-800 dark:hover:bg-gray-800/40"
-              >
-                <td className="px-2 py-2">
-                  <Checkbox
-                    size="sm"
-                    aria-label={p.name}
-                    isSelected={picked.has(p.id)}
-                    onValueChange={(v) =>
-                      setPicked((s) => {
-                        const n = new Set(s);
-                        v ? n.add(p.id) : n.delete(p.id);
-                        return n;
-                      })
-                    }
-                  />
-                </td>
-                <td className="px-2 py-2">
-                  <div className="flex items-center gap-2">
-                    <PersonAvatar name={p.name} photo={p.photo} size={30} />
-                    <div className="min-w-0">
-                      <p className="truncate font-medium">{p.name}</p>
-                      <p className="truncate text-xs text-gray-500">
-                        {p.position || p.loginId}
-                      </p>
+
+      {shown.length === 0 ? (
+        <EmptyState
+          icon={<People size={40} color="currentColor" variant="Linear" />}
+          title={t('attops.noPeople')}
+        />
+      ) : (
+        <>
+          {/* md and up: the shared table, with the schedule picker in its own column */}
+          <div className="hidden md:block">
+            <ResponsiveList
+              rows={shown}
+              columns={columns}
+              rowKey={(p) => p.id}
+              empty={t('attops.noPeople')}
+              pageSize={Math.max(shown.length, 1)}
+              selection={{
+                selected: picked,
+                onChange: (next) =>
+                  setPicked(new Set(Array.from(next, Number))),
+                label: (p) => p.name
+              }}
+            />
+          </div>
+
+          {/* phones: one card per person, the schedule picker inside the card */}
+          <div className="space-y-2 md:hidden">
+            <label className="flex min-h-10 items-center gap-3 px-1 text-sm text-secondary-fg">
+              <input
+                type="checkbox"
+                className="h-5 w-5 cursor-pointer accent-primary"
+                checked={allPicked}
+                ref={(el) => {
+                  if (el)
+                    el.indeterminate =
+                      !allPicked && shown.some((p) => picked.has(p.id));
+                }}
+                onChange={(e) =>
+                  setPicked(
+                    e.target.checked
+                      ? new Set(shown.map((p) => p.id))
+                      : new Set()
+                  )
+                }
+              />
+              {t('attops.selectAll')}
+            </label>
+            <ul className="space-y-2">
+              {shown.map((p) => (
+                <li
+                  key={p.id}
+                  className={cn(
+                    'space-y-3 rounded-2xl border p-4',
+                    picked.has(p.id)
+                      ? 'border-primary/40 bg-primary-soft'
+                      : 'border-border bg-background'
+                  )}
+                >
+                  <div className="flex items-start gap-3">
+                    <label className="-m-2.5 flex shrink-0 cursor-pointer p-2.5">
+                      <input
+                        type="checkbox"
+                        className="h-5 w-5 cursor-pointer accent-primary"
+                        checked={picked.has(p.id)}
+                        onChange={(e) => toggle(p.id, e.target.checked)}
+                        aria-label={p.name}
+                      />
+                    </label>
+                    <div className="min-w-0 flex-1 text-sm">
+                      {personCell(p)}
+                      {p.unitName && (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {t('ops.unit')}: {p.unitName}
+                        </p>
+                      )}
                     </div>
                   </div>
-                </td>
-                <td className="px-2 py-2 text-gray-600 dark:text-gray-300">
-                  {p.unitName || '—'}
-                </td>
-                <td className="px-2 py-2">
-                  <Select
-                    size="sm"
-                    variant="bordered"
-                    aria-label={t('attops.schedule')}
-                    placeholder={t('attops.noSchedule')}
-                    selectedKeys={
-                      p.scheduleId != null
-                        ? new Set([String(p.scheduleId)])
-                        : new Set()
-                    }
-                    onSelectionChange={(k) => {
-                      const v = Array.from(k)[0];
-                      if (v && Number(v) !== p.scheduleId)
-                        apply(Number(v), [p.id]);
-                    }}
-                    classNames={{
-                      value: p.scheduleId == null ? 'text-amber-600' : ''
-                    }}
-                  >
-                    {schedules.map((s) => (
-                      <SelectItem key={String(s.id)}>
-                        {label(byId.get(s.id))}
-                      </SelectItem>
-                    ))}
-                  </Select>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                  <div className="[&_[data-slot=base]]:max-w-none">
+                    {schedulePicker(p)}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -779,33 +839,45 @@ function ScheduleDialog({
   };
 
   return (
-    <Modal isOpen={!!value} onClose={onClose} size="md">
+    <Modal
+      isOpen={!!value}
+      onClose={onClose}
+      size="md"
+      placement="auto"
+      scrollBehavior="inside"
+    >
       <ModalContent>
-        <ModalHeader>
+        <ModalHeader className="text-lg font-semibold">
           {existing ? t('attops.editSchedule') : t('attops.newSchedule')}
         </ModalHeader>
         <ModalBody className="gap-4">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-4">
             <Input
               type="time"
+              variant="bordered"
+              labelPlacement="outside"
               label={t('attops.start')}
               value={start}
               onValueChange={setStart}
             />
             <Input
               type="time"
+              variant="bordered"
+              labelPlacement="outside"
               label={t('attops.end')}
               value={end}
               onValueChange={setEnd}
             />
           </div>
-          <p className="-mt-2 text-xs text-gray-500">
+          <p className="-mt-2 text-xs text-muted-foreground">
             {t('attops.hours', { n: hoursBetween(start, end) })}
           </p>
-          <div className="flex items-end gap-2">
+          <div className="flex flex-wrap items-end gap-2">
             <Select
+              variant="bordered"
+              labelPlacement="outside"
               label={t('attops.kind')}
-              className="flex-1"
+              className="min-w-[12rem] flex-1"
               selectedKeys={typeId ? new Set([typeId]) : new Set()}
               onSelectionChange={(k) =>
                 setTypeId(String(Array.from(k)[0] ?? ''))
@@ -828,26 +900,17 @@ function ScheduleDialog({
                 </SelectItem>
               )}
             </Select>
-            <Button
-              variant="flat"
-              className="h-14"
-              startContent={<Add size={16} color="currentColor" />}
-              onPress={() => setKindsOpen(true)}
-            >
+            <Button variant="secondary" onClick={() => setKindsOpen(true)}>
+              <Add size={18} color="currentColor" />
               {t('kinds.add')}
             </Button>
           </div>
         </ModalBody>
         <ModalFooter>
-          <Button variant="light" onPress={onClose}>
+          <Button variant="secondary" onClick={onClose}>
             {t('common.cancel')}
           </Button>
-          <Button
-            color="primary"
-            className="bg-indigo-600"
-            isLoading={saving}
-            onPress={save}
-          >
+          <Button loading={saving} onClick={save}>
             {t('common.save')}
           </Button>
         </ModalFooter>

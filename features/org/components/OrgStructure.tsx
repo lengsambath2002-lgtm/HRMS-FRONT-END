@@ -7,20 +7,14 @@ import {
   DragMoveEvent,
   DragOverlay,
   DragStartEvent,
+  KeyboardSensor,
   PointerSensor,
   useDraggable,
   useDroppable,
   useSensor,
   useSensors
 } from '@dnd-kit/core';
-import {
-  Button,
-  Checkbox,
-  Chip,
-  Input,
-  Switch,
-  Tooltip
-} from '@nextui-org/react';
+import { Checkbox, Chip, Switch, Tooltip } from '@nextui-org/react';
 import toast from 'react-hot-toast';
 import {
   Add,
@@ -32,8 +26,8 @@ import {
   Crown1,
   Edit2,
   Element3,
+  HambergerMenu,
   People,
-  SearchNormal1,
   Trash,
   UserAdd,
   UserOctagon
@@ -59,7 +53,8 @@ import {
   PersonAvatar,
   PersonPicker,
   UnitTypeBadge,
-  UnitTypeIcon
+  UnitTypeIcon,
+  useOrgDndA11y
 } from '@/features/org/components/common';
 import UnitDialog from '@/features/org/components/UnitDialog';
 import AssignmentDialog from '@/features/org/components/AssignmentDialog';
@@ -69,6 +64,11 @@ import {
 } from '@/features/org/components/PeopleDialogs';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { PanelSkeleton } from '@/components/ui/skeletons';
+import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
+import { SearchBox } from '@/components/lists/RequestFilters';
+
+const PANEL = 'rounded-2xl border border-border bg-background';
 
 type DropPos = 'before' | 'inside' | 'after';
 type Indicator = { overId: string; pos: DropPos } | null;
@@ -149,8 +149,9 @@ export default function OrgStructure({
         return open;
       });
     } catch (e) {
-      toast.error(errorMessage(e, 'Could not load the organization.'));
+      toast.error(errorMessage(e, t('empxOrg.loadOrgFailed')));
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const loadMembers = useCallback(async () => {
@@ -202,8 +203,21 @@ export default function OrgStructure({
 
   // ------------------------------------------------------------ drag and drop
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    // keyboard: focus a drag handle (unit) or a person, Space/Enter to pick up, arrows, Space/Enter to drop
+    useSensor(KeyboardSensor)
   );
+  const nameOf = useCallback(
+    (id: string) => {
+      if (id === 'root') return t('empxOrg.topLevel');
+      const [kind, raw] = id.split(':');
+      const n = Number(raw);
+      if (kind === 'unit') return byId.get(n)?.name || '';
+      return people.find((p) => p.id === n)?.name || '';
+    },
+    [t, byId, people]
+  );
+  const accessibility = useOrgDndA11y(nameOf);
 
   const draggedPeople = (id: string): number[] => {
     const pid = Number(id.split(':')[1]);
@@ -250,15 +264,17 @@ export default function OrgStructure({
           .map((pid) => people.find((p) => p.id === pid)?.name)
           .filter(Boolean);
         toast.success(
-          `${
-            names.length === 1 ? names[0] : `${names.length} people`
-          } moved to ${target.name}` +
-            (target.head ? ` · now reporting to ${target.head.name}` : '')
+          (names.length === 1
+            ? t('org.pm.movedOne', { name: names[0] || '', unit: target.name })
+            : t('org.pm.movedMany', { n: names.length, unit: target.name })) +
+            (target.head
+              ? ` · ${t('org.pm.reportTo', { name: target.head.name })}`
+              : '')
         );
         setPicked(new Set());
         await refresh();
       } catch (err) {
-        toast.error(errorMessage(err, 'Could not move.'));
+        toast.error(errorMessage(err, t('empxOrg.moveFailed')));
       }
       return;
     }
@@ -288,7 +304,7 @@ export default function OrgStructure({
     }
     if (parentId !== null) {
       if (subtreeIds(units, unit.id).has(parentId))
-        return toast.error('A unit cannot go inside its own sub-unit.');
+        return toast.error(t('org.chartIntoOwn'));
       const parent = byId.get(parentId)!;
       if (!mayBeUnder(unit.type, parent.type)) {
         return toast.error(
@@ -304,10 +320,10 @@ export default function OrgStructure({
       const res = await moveUnit(unit.id, parentId, index);
       setTree(data<OrgTree>(res));
       if (parentId) setExpanded((s) => new Set(s).add(parentId!));
-      toast.success(`${unit.name} moved`);
+      toast.success(t('empxOrg.unitMoved', { name: unit.name }));
       loadMembers();
     } catch (err) {
-      toast.error(errorMessage(err, 'Could not move the unit.'));
+      toast.error(errorMessage(err, t('empxOrg.moveUnitFailed')));
     }
   };
 
@@ -317,7 +333,7 @@ export default function OrgStructure({
       return;
     try {
       await deleteUnit(u.id);
-      toast.success('Unit deleted');
+      toast.success(t('empxOrg.unitDeleted'));
       setSelectedId(u.parentId);
       refresh();
     } catch (e) {
@@ -330,9 +346,7 @@ export default function OrgStructure({
     try {
       await setUnitHead(selected.id, userId);
       toast.success(
-        userId
-          ? 'Head updated · people below now report to them'
-          : 'Head removed'
+        userId ? t('empxOrg.headUpdated') : t('empxOrg.headRemoved')
       );
       refresh();
     } catch (e) {
@@ -344,7 +358,9 @@ export default function OrgStructure({
     if (!selected || !picked.size) return;
     try {
       await addUnitMembers(selected.id, Array.from(picked));
-      toast.success(`${picked.size} moved to ${selected.name}`);
+      toast.success(
+        t('org.pm.movedMany', { n: picked.size, unit: selected.name })
+      );
       setPicked(new Set());
       refresh();
     } catch (e) {
@@ -387,6 +403,7 @@ export default function OrgStructure({
   return (
     <DndContext
       sensors={sensors}
+      accessibility={accessibility}
       onDragStart={onDragStart}
       onDragMove={onDragMove}
       onDragEnd={onDragEnd}
@@ -397,21 +414,24 @@ export default function OrgStructure({
     >
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[320px_minmax(0,1fr)] min-[1800px]:grid-cols-[360px_minmax(0,1fr)_300px]">
         {/* ------------------------------------------------ tree */}
-        <section className="flex min-h-[420px] flex-col rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900 xl:h-[calc(100vh-230px)]">
-          <div className="flex items-center justify-between gap-2 border-b border-gray-100 px-4 py-3 dark:border-gray-800">
+        <section
+          className={`${PANEL} flex min-h-[420px] min-w-0 flex-col xl:h-[calc(100vh-230px)]`}
+        >
+          <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
             <button
               type="button"
               onClick={() => setSelectedId(null)}
-              className="flex min-w-0 items-center gap-2 text-left"
+              aria-current={selectedId === null ? 'true' : undefined}
+              className="flex min-h-10 min-w-0 items-center gap-2 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#596AF4]">
-                <Buildings2 size="16" color="#fff" variant="Bold" />
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary-text">
+                <Buildings2 size="16" color="currentColor" variant="Bold" />
               </span>
               <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold text-gray-800 dark:text-white">
+                <span className="block break-words text-sm font-semibold text-foreground">
                   {tree.company.name}
                 </span>
-                <span className="block text-[11px] text-gray-500">
+                <span className="block text-xs text-muted-foreground">
                   {t('org.unitsPeople', {
                     u: units.length,
                     p: tree.employeeCount
@@ -420,29 +440,23 @@ export default function OrgStructure({
               </span>
             </button>
             {canEdit && (
-              <Button
-                size="sm"
-                color="primary"
-                isIconOnly
-                aria-label="Add unit"
-                onPress={() => setDialog({ unit: null, parentId: selectedId })}
-              >
-                <Add size="18" color="currentColor" />
-              </Button>
+              <IconButton
+                label={t('org.addUnit')}
+                variant="secondary"
+                className="shrink-0 text-primary-text"
+                onClick={() => setDialog({ unit: null, parentId: selectedId })}
+                icon={<Add size="20" color="currentColor" />}
+              />
             )}
           </div>
           <div className="px-3 pt-3">
-            <Input
-              size="sm"
-              placeholder={t('org.findUnit')}
+            <SearchBox
               value={search}
-              onValueChange={setSearch}
-              isClearable
-              onClear={() => setSearch('')}
-              startContent={<SearchNormal1 size="14" color="#9CA3AF" />}
+              onChange={setSearch}
+              placeholder={t('org.findUnit')}
             />
             {canEdit && (
-              <p className="mt-2 px-1 text-[11px] text-gray-400">
+              <p className="mt-2 px-1 text-xs text-muted-foreground">
                 {t('org.dragHint')}
               </p>
             )}
@@ -450,33 +464,35 @@ export default function OrgStructure({
           <div className="flex-1 overflow-y-auto px-2 py-2">
             {units.length === 0 ? (
               <EmptyState
-                icon={<Element3 size="28" color="#9CA3AF" />}
+                icon={<Element3 size="28" color="currentColor" />}
                 title={t('org.noUnits')}
                 hint={t('org.noUnitsHint')}
               />
             ) : (
-              (childrenOf.get(null) || []).map((u) => (
-                <TreeNode
-                  key={u.id}
-                  unit={u}
-                  depth={0}
-                  childrenOf={childrenOf}
-                  expanded={expanded}
-                  toggle={(id) =>
-                    setExpanded((s) => {
-                      const n = new Set(s);
-                      n.has(id) ? n.delete(id) : n.add(id);
-                      return n;
-                    })
-                  }
-                  visible={visible}
-                  selectedId={selectedId}
-                  onSelect={setSelectedId}
-                  canDrag={canEdit}
-                  indicator={indicator}
-                  dragging={dragging}
-                />
-              ))
+              <ul role="list" aria-label={t('empxOrg.unitTree')}>
+                {(childrenOf.get(null) || []).map((u) => (
+                  <TreeNode
+                    key={u.id}
+                    unit={u}
+                    depth={0}
+                    childrenOf={childrenOf}
+                    expanded={expanded}
+                    toggle={(id) =>
+                      setExpanded((s) => {
+                        const n = new Set(s);
+                        n.has(id) ? n.delete(id) : n.add(id);
+                        return n;
+                      })
+                    }
+                    visible={visible}
+                    selectedId={selectedId}
+                    onSelect={setSelectedId}
+                    canDrag={canEdit}
+                    indicator={indicator}
+                    dragging={dragging}
+                  />
+                ))}
+              </ul>
             )}
             {canEdit && dragging?.startsWith('unit:') && (
               <RootDrop active={indicator?.overId === 'root'} />
@@ -485,7 +501,10 @@ export default function OrgStructure({
         </section>
 
         {/* ------------------------------------------------ details */}
-        <section className="min-h-[420px] rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900 xl:h-[calc(100vh-230px)] xl:overflow-y-auto">
+        <section
+          className={`${PANEL} min-h-[420px] min-w-0 xl:h-[calc(100vh-230px)] xl:overflow-y-auto`}
+          aria-live="polite"
+        >
           {!selected ? (
             <CompanyPanel
               tree={tree}
@@ -495,10 +514,10 @@ export default function OrgStructure({
               onAdd={() => setDialog({ unit: null, parentId: null })}
             />
           ) : (
-            <div className="p-5">
+            <div className="p-4 sm:p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <UnitTypeBadge
                       type={selected.type}
                       label={selected.typeLabel}
@@ -508,11 +527,11 @@ export default function OrgStructure({
                         {t('org.inactive')}
                       </Chip>
                     )}
-                    <span className="text-[11px] text-gray-400">
+                    <span className="text-xs text-muted-foreground">
                       {selected.code}
                     </span>
                   </div>
-                  <h2 className="mt-1 truncate text-xl font-bold text-gray-800 dark:text-white">
+                  <h2 className="mt-1 break-words text-xl font-bold text-foreground">
                     {selected.name}
                   </h2>
                   <Breadcrumb
@@ -521,42 +540,34 @@ export default function OrgStructure({
                     onSelect={setSelectedId}
                   />
                   {selected.description && (
-                    <p className="mt-1 text-sm text-gray-500">
+                    <p className="mt-1 text-sm text-muted-foreground">
                       {selected.description}
                     </p>
                   )}
                 </div>
                 {canEdit && (
-                  <div className="flex gap-1">
+                  <div className="flex flex-wrap gap-1">
                     <Button
-                      size="sm"
-                      variant="flat"
-                      color="primary"
-                      startContent={<Add size="16" color="currentColor" />}
-                      onPress={() =>
+                      variant="secondary"
+                      onClick={() =>
                         setDialog({ unit: null, parentId: selected.id })
                       }
                     >
+                      <Add size="18" color="currentColor" aria-hidden />
                       {t('org.subUnit')}
                     </Button>
-                    <Button
-                      size="sm"
-                      variant="flat"
-                      isIconOnly
-                      aria-label="Edit"
-                      onPress={() => setDialog({ unit: selected })}
-                    >
-                      <Edit2 size="16" color="#596AF4" />
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="flat"
-                      isIconOnly
-                      aria-label="Delete"
-                      onPress={() => remove(selected)}
-                    >
-                      <Trash size="16" color="#DC2626" />
-                    </Button>
+                    <IconButton
+                      label={t('org.editUnit', { name: selected.name })}
+                      variant="secondary"
+                      onClick={() => setDialog({ unit: selected })}
+                      icon={<Edit2 size="18" color="currentColor" />}
+                    />
+                    <IconButton
+                      label={t('common.delete')}
+                      variant="danger"
+                      onClick={() => remove(selected)}
+                      icon={<Trash size="18" color="currentColor" />}
+                    />
                   </div>
                 )}
               </div>
@@ -588,9 +599,15 @@ export default function OrgStructure({
               </div>
 
               {/* head */}
-              <div className="mt-4 rounded-xl border border-gray-100 p-4 dark:border-gray-800">
-                <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                  <Crown1 size="14" color="#F59E0B" variant="Bold" />{' '}
+              <div className="mt-4 rounded-2xl border border-border p-4">
+                <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase text-muted-foreground">
+                  <Crown1
+                    size="14"
+                    color="currentColor"
+                    variant="Bold"
+                    className="text-warning-text"
+                    aria-hidden
+                  />{' '}
                   {t('org.headOf', {
                     type: t(`org.type.${selected.type}`).toLowerCase()
                   })}
@@ -604,16 +621,16 @@ export default function OrgStructure({
                         size={40}
                       />
                       <div className="min-w-0">
-                        <p className="truncate font-medium text-gray-800 dark:text-white">
+                        <p className="break-words font-medium text-foreground">
                           {selected.head.name}
                         </p>
-                        <p className="truncate text-xs text-gray-500">
+                        <p className="break-words text-xs text-muted-foreground">
                           {selected.head.position || t('org.head')}
                         </p>
                       </div>
                     </div>
                   ) : (
-                    <p className="flex-1 text-sm text-amber-600">
+                    <p className="flex-1 text-sm text-warning-text">
                       {t('org.noHeadHere')}
                     </p>
                   )}
@@ -631,10 +648,9 @@ export default function OrgStructure({
                       />
                       {selected.head && (
                         <Button
-                          size="sm"
-                          variant="light"
-                          color="danger"
-                          onPress={() => changeHead(null)}
+                          variant="danger-outline"
+                          className="shrink-0"
+                          onClick={() => changeHead(null)}
                         >
                           {t('org.remove')}
                         </Button>
@@ -646,75 +662,58 @@ export default function OrgStructure({
 
               {/* members */}
               <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
-                <h3 className="flex items-center gap-2 font-semibold text-gray-800 dark:text-white">
-                  <People size="18" color="#596AF4" variant="Bold" />{' '}
+                <h3 className="flex items-center gap-2 font-semibold text-foreground">
+                  <People
+                    size="18"
+                    color="currentColor"
+                    variant="Bold"
+                    className="text-primary-text"
+                    aria-hidden
+                  />{' '}
                   {t('org.people')}
-                  <span className="text-sm font-normal text-gray-400">
+                  <span className="text-sm font-normal tabular-nums text-muted-foreground">
                     {members?.length ?? ''}
                   </span>
                 </h3>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                   <Switch
-                    color="success"
+                    color="primary"
                     size="sm"
                     isSelected={includeSub}
                     onValueChange={setIncludeSub}
                   >
-                    <span className="text-xs">{t('org.includeSubUnits')}</span>
+                    <span className="text-sm">{t('org.includeSubUnits')}</span>
                   </Switch>
                   {canMovePeople && picked.size > 0 && (
-                    <Button
-                      size="sm"
-                      variant="flat"
-                      color="primary"
-                      onPress={movePicked}
-                    >
+                    <Button variant="secondary" onClick={movePicked}>
                       {t('org.moveSelected', { n: picked.size })}
                     </Button>
                   )}
                   {canMovePeople && (
-                    <Button
-                      size="sm"
-                      color="primary"
-                      className="bg-indigo-600"
-                      startContent={<UserAdd size={16} color="currentColor" />}
-                      onPress={() => setAddTo(selected)}
-                    >
+                    <Button onClick={() => setAddTo(selected)}>
+                      <UserAdd size={18} color="currentColor" aria-hidden />
                       {t('org.pm.addPeople')}
                     </Button>
                   )}
                 </div>
               </div>
-              <div className="mt-2 divide-y divide-gray-50 dark:divide-gray-800">
+              <div className="mt-2 divide-y divide-border">
                 {members === null ? (
                   <PanelSkeleton rows={3} bare className="py-3" />
                 ) : members.length === 0 ? (
-                  <div className="flex flex-col items-center gap-3 rounded-xl border-2 border-dashed border-gray-200 py-8 text-center dark:border-gray-700">
-                    <UserOctagon size="28" color="#9CA3AF" />
-                    <div>
-                      <p className="text-sm font-medium text-gray-700 dark:text-gray-200">
-                        {t('org.pm.emptyAdd')}
-                      </p>
-                      {canMovePeople && (
-                        <p className="mt-0.5 text-xs text-gray-400">
-                          {t('org.nobodyHint')}
-                        </p>
-                      )}
-                    </div>
-                    {canMovePeople && (
-                      <Button
-                        size="sm"
-                        color="primary"
-                        className="bg-indigo-600"
-                        startContent={
-                          <UserAdd size={16} color="currentColor" />
-                        }
-                        onPress={() => setAddTo(selected)}
-                      >
-                        {t('org.pm.addPeople')}
-                      </Button>
-                    )}
-                  </div>
+                  <EmptyState
+                    icon={<UserOctagon size="28" color="currentColor" />}
+                    title={t('org.pm.emptyAdd')}
+                    hint={canMovePeople ? t('org.nobodyHint') : undefined}
+                    action={
+                      canMovePeople ? (
+                        <Button onClick={() => setAddTo(selected)}>
+                          <UserAdd size={18} color="currentColor" aria-hidden />
+                          {t('org.pm.addPeople')}
+                        </Button>
+                      ) : undefined
+                    }
+                  />
                 ) : (
                   members.map((p) => (
                     <PersonRow
@@ -725,46 +724,33 @@ export default function OrgStructure({
                       actions={
                         <>
                           {canEdit && !p.isHead && (
-                            <Tooltip content={t('org.makeHead')}>
-                              <Button
-                                isIconOnly
-                                size="sm"
-                                variant="light"
-                                aria-label="Make head"
-                                onPress={() => changeHead(p.id)}
-                              >
-                                <Crown1 size="16" color="#F59E0B" />
-                              </Button>
-                            </Tooltip>
+                            <IconButton
+                              label={t('org.makeHead')}
+                              className="text-warning-text"
+                              onClick={() => changeHead(p.id)}
+                              icon={<Crown1 size="18" color="currentColor" />}
+                            />
                           )}
                           {canMovePeople && (
-                            <Tooltip content={t('org.pm.moveTo')}>
-                              <Button
-                                isIconOnly
-                                size="sm"
-                                variant="light"
-                                aria-label="Move to"
-                                onPress={() => setMoveIds([p.id])}
-                              >
+                            <IconButton
+                              label={t('org.pm.moveTo')}
+                              onClick={() => setMoveIds([p.id])}
+                              icon={
                                 <ArrowSwapHorizontal
-                                  size="16"
-                                  color="#4F46E5"
+                                  size="18"
+                                  color="currentColor"
                                 />
-                              </Button>
-                            </Tooltip>
+                              }
+                            />
                           )}
                           {canMovePeople && (
-                            <Tooltip content={t('org.assignmentTip')}>
-                              <Button
-                                isIconOnly
-                                size="sm"
-                                variant="light"
-                                aria-label="Assignment"
-                                onPress={() => setAssignFor(p.id)}
-                              >
-                                <Briefcase size="16" color="#596AF4" />
-                              </Button>
-                            </Tooltip>
+                            <IconButton
+                              label={t('org.assignmentTip')}
+                              onClick={() => setAssignFor(p.id)}
+                              icon={
+                                <Briefcase size="18" color="currentColor" />
+                              }
+                            />
                           )}
                         </>
                       }
@@ -777,42 +763,40 @@ export default function OrgStructure({
         </section>
 
         {/* ------------------------------------------------ people */}
-        <section className="flex min-h-[420px] flex-col rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900 xl:col-span-2 xl:max-h-[480px] min-[1800px]:col-span-1 min-[1800px]:h-[calc(100vh-230px)] min-[1800px]:max-h-none">
-          <div className="border-b border-gray-100 px-4 py-3 dark:border-gray-800">
-            <p className="text-sm font-semibold text-gray-800 dark:text-white">
+        <section
+          className={`${PANEL} flex min-h-[420px] min-w-0 flex-col xl:col-span-2 xl:max-h-[480px] min-[1800px]:col-span-1 min-[1800px]:h-[calc(100vh-230px)] min-[1800px]:max-h-none`}
+        >
+          <div className="border-b border-border px-4 py-3">
+            <h3 className="text-sm font-semibold text-foreground">
               {t('org.employees')}
-            </p>
-            <p className="text-[11px] text-gray-500">
+            </h3>
+            <p className="text-xs text-muted-foreground">
               {canMovePeople
                 ? t('org.employeesDragHint')
                 : t('org.employeesView')}
             </p>
           </div>
           <div className="space-y-2 px-3 pt-3">
-            <Input
-              size="sm"
-              placeholder={t('org.searchPeople')}
+            <SearchBox
               value={peopleQuery}
-              onValueChange={setPeopleQuery}
-              isClearable
-              onClear={() => setPeopleQuery('')}
-              startContent={<SearchNormal1 size="14" color="#9CA3AF" />}
+              onChange={setPeopleQuery}
+              placeholder={t('org.searchPeople')}
             />
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <Switch
-                color="success"
+                color="primary"
                 size="sm"
                 isSelected={onlyUnassigned}
                 onValueChange={setOnlyUnassigned}
               >
-                <span className="text-xs">
+                <span className="text-sm">
                   {t('org.notInUnitCount', { n: tree.unassignedCount })}
                 </span>
               </Switch>
               {picked.size > 0 && (
                 <button
                   type="button"
-                  className="text-xs text-[#596AF4]"
+                  className="min-h-10 rounded-lg px-2 text-sm font-medium text-primary-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   onClick={() => setPicked(new Set())}
                 >
                   {t('org.clear', { n: picked.size })}
@@ -840,35 +824,25 @@ export default function OrgStructure({
                           return n;
                         })
                       }
-                      aria-label={`Select ${p.name}`}
+                      aria-label={t('empxOrg.selectPerson', { name: p.name })}
                     />
                   ) : undefined
                 }
                 actions={
                   canMovePeople ? (
                     <>
-                      <Tooltip content={t('org.pm.moveTo')} delay={300}>
-                        <Button
-                          isIconOnly
-                          size="sm"
-                          variant="light"
-                          aria-label="Move to"
-                          onPress={() => setMoveIds([p.id])}
-                        >
-                          <ArrowSwapHorizontal size="15" color="#4F46E5" />
-                        </Button>
-                      </Tooltip>
-                      <Tooltip content={t('org.assignmentTip')} delay={300}>
-                        <Button
-                          isIconOnly
-                          size="sm"
-                          variant="light"
-                          aria-label="Assignment"
-                          onPress={() => setAssignFor(p.id)}
-                        >
-                          <Briefcase size="14" color="#596AF4" />
-                        </Button>
-                      </Tooltip>
+                      <IconButton
+                        label={t('org.pm.moveTo')}
+                        onClick={() => setMoveIds([p.id])}
+                        icon={
+                          <ArrowSwapHorizontal size="18" color="currentColor" />
+                        }
+                      />
+                      <IconButton
+                        label={t('org.assignmentTip')}
+                        onClick={() => setAssignFor(p.id)}
+                        icon={<Briefcase size="18" color="currentColor" />}
+                      />
                     </>
                   ) : undefined
                 }
@@ -879,32 +853,29 @@ export default function OrgStructure({
               />
             ))}
             {shownPeople.length === 0 && (
-              <p className="py-6 text-center text-xs text-gray-400">
+              <p className="py-6 text-center text-sm text-muted-foreground">
                 {t('org.noMatch')}
               </p>
             )}
           </div>
           {canMovePeople && picked.size > 0 && (
-            <div className="flex items-center gap-2 border-t border-gray-100 bg-indigo-50/70 px-3 py-2.5 dark:border-gray-800 dark:bg-indigo-500/10">
-              <span className="flex-1 text-xs font-semibold text-indigo-800 dark:text-indigo-200">
+            <div className="flex flex-wrap items-center gap-2 rounded-b-2xl border-t border-border bg-primary-soft px-3 py-2.5">
+              <span className="flex-1 text-sm font-semibold text-primary-text">
                 {t('org.pm.bulkBar', { n: picked.size })}
               </span>
               <Button
                 size="sm"
-                variant="light"
-                onPress={() => setPicked(new Set())}
+                variant="ghost"
+                onClick={() => setPicked(new Set())}
               >
                 {t('common.cancel')}
               </Button>
-              <Button
-                size="sm"
-                color="primary"
-                className="bg-indigo-600"
-                startContent={
-                  <ArrowSwapHorizontal size={15} color="currentColor" />
-                }
-                onPress={() => setMoveIds(Array.from(picked))}
-              >
+              <Button size="sm" onClick={() => setMoveIds(Array.from(picked))}>
+                <ArrowSwapHorizontal
+                  size={16}
+                  color="currentColor"
+                  aria-hidden
+                />
                 {t('org.pm.moveTo')}
               </Button>
             </div>
@@ -914,21 +885,23 @@ export default function OrgStructure({
 
       <DragOverlay dropAnimation={null}>
         {draggedUnit ? (
-          <div className="flex items-center gap-2 rounded-lg border border-[#596AF4] bg-white px-3 py-2 shadow-lg">
+          <div className="flex items-center gap-2 rounded-lg border border-primary bg-background px-3 py-2 shadow-lg">
             <UnitTypeBadge
               type={draggedUnit.type}
               label={draggedUnit.typeLabel}
             />
-            <span className="text-sm font-medium">{draggedUnit.name}</span>
+            <span className="text-sm font-medium text-foreground">
+              {draggedUnit.name}
+            </span>
           </div>
         ) : draggedPerson ? (
-          <div className="flex items-center gap-2 rounded-full border border-[#596AF4] bg-white py-1 pl-1 pr-3 shadow-lg">
+          <div className="flex items-center gap-2 rounded-full border border-primary bg-background py-1 pl-1 pr-3 shadow-lg">
             <PersonAvatar
               name={draggedPerson.name}
               photo={draggedPerson.photo}
               size={26}
             />
-            <span className="text-sm font-medium">
+            <span className="text-sm font-medium text-foreground">
               {draggedCount > 1
                 ? `${draggedPerson.name} +${draggedCount - 1}`
                 : draggedPerson.name}
@@ -1015,100 +988,132 @@ function TreeNode({
   const isOver = indicator?.overId === id && dragging !== id;
   const pos = isOver ? indicator!.pos : null;
   const personDrag = dragging?.startsWith('person:');
+  const isSelected = selectedId === unit.id;
 
   return (
-    <div>
+    <li>
+      {/* The row is the drag source (pointer) and drop target. Keyboard: the name button selects,
+          the arrow button expands/collapses, the grip button picks the unit up (KeyboardSensor). */}
       <div
         ref={(el) => {
           drag.setNodeRef(el);
           drop.setNodeRef(el);
         }}
-        {...drag.attributes}
         {...drag.listeners}
-        onClick={() => onSelect(unit.id)}
-        className={`group relative flex cursor-pointer select-none items-center gap-1.5 rounded-lg py-1.5 pr-2 text-sm transition ${
-          selectedId === unit.id
-            ? 'bg-[#E5F2FF] dark:bg-gray-800'
-            : 'hover:bg-gray-50 dark:hover:bg-gray-800/60'
+        className={`group relative flex select-none items-center gap-1 rounded-lg py-0.5 pr-1 text-sm transition-colors duration-150 ${
+          isSelected
+            ? 'bg-primary-soft'
+            : 'hover:bg-gray-50 dark:hover:bg-white/5'
         } ${drag.isDragging ? 'opacity-40' : ''} ${
           pos === 'inside'
             ? personDrag
-              ? 'bg-green-50 ring-2 ring-green-400'
-              : 'ring-2 ring-[#596AF4]'
+              ? 'bg-success-soft ring-2 ring-green-500'
+              : 'ring-2 ring-primary'
             : ''
         } ${!unit.active ? 'opacity-60' : ''}`}
-        style={{ paddingLeft: 6 + depth * 16 }}
+        style={{ paddingLeft: 2 + depth * 16 }}
       >
         {pos === 'before' && (
-          <span className="absolute -top-px left-2 right-2 h-0.5 rounded bg-[#596AF4]" />
+          <span className="absolute -top-px left-2 right-2 h-0.5 rounded bg-primary" />
         )}
         {pos === 'after' && (
-          <span className="absolute -bottom-px left-2 right-2 h-0.5 rounded bg-[#596AF4]" />
+          <span className="absolute -bottom-px left-2 right-2 h-0.5 rounded bg-primary" />
         )}
-        <button
-          type="button"
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => {
-            e.stopPropagation();
-            toggle(unit.id);
-          }}
-          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded hover:bg-gray-200 ${
-            kids.length ? '' : 'invisible'
-          }`}
-          aria-label={open ? 'Collapse' : 'Expand'}
-        >
-          {open ? (
-            <ArrowDown2 size="12" color="#6B7280" />
-          ) : (
-            <ArrowRight2 size="12" color="#6B7280" />
-          )}
-        </button>
-        <span title={t(`org.type.${unit.type}`)} className="flex">
+        {kids.length ? (
+          <IconButton
+            size="sm"
+            tooltip={false}
+            label={t(open ? 'empxOrg.collapse' : 'empxOrg.expand', {
+              name: unit.name
+            })}
+            aria-expanded={open}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              toggle(unit.id);
+            }}
+            className="relative z-10 shrink-0"
+            icon={
+              open ? (
+                <ArrowDown2 size="14" color="currentColor" />
+              ) : (
+                <ArrowRight2 size="14" color="currentColor" />
+              )
+            }
+          />
+        ) : (
+          <span aria-hidden className="h-8 w-8 shrink-0" />
+        )}
+        <span title={t(`org.type.${unit.type}`)} className="flex shrink-0">
           <UnitTypeIcon type={unit.type} size={13} boxed />
         </span>
-        <span className="min-w-0 flex-1 truncate font-medium text-gray-700 dark:text-gray-200">
-          {unit.name}
-        </span>
+        {/* stretched: a click anywhere on the row selects */}
+        <button
+          type="button"
+          onClick={() => onSelect(unit.id)}
+          aria-current={isSelected ? 'true' : undefined}
+          className={`min-h-10 min-w-0 flex-1 rounded-lg px-1 text-left after:absolute after:inset-0 after:rounded-lg after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring ${
+            isSelected
+              ? 'font-semibold text-primary-text'
+              : 'font-medium text-secondary-fg'
+          }`}
+        >
+          <span className="line-clamp-2 break-words">{unit.name}</span>
+        </button>
         {unit.head && (
           <Tooltip content={`${t('org.head')}: ${unit.head.name}`} delay={400}>
-            <span>
+            <span className="relative z-10 shrink-0">
               <PersonAvatar
                 name={unit.head.name}
                 photo={unit.head.photo}
-                size={20}
+                size={22}
               />
             </span>
           </Tooltip>
         )}
-        <span className="min-w-[22px] rounded-full bg-gray-100 px-1.5 text-center text-[11px] text-gray-500 dark:bg-gray-800">
+        <span className="min-w-[24px] shrink-0 rounded-full bg-gray-100 px-1.5 text-center text-xs tabular-nums text-secondary-fg dark:bg-white/10">
           {unit.totalCount}
         </span>
+        {canDrag && (
+          <button
+            type="button"
+            ref={drag.setActivatorNodeRef}
+            {...drag.attributes}
+            aria-label={t('empxOrg.dragUnit', { name: unit.name })}
+            className="relative z-10 flex h-8 w-8 shrink-0 cursor-grab items-center justify-center rounded-lg text-muted-foreground opacity-100 transition-opacity hover:bg-gray-100 hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing dark:hover:bg-white/10 xl:opacity-0 xl:group-hover:opacity-100"
+          >
+            <HambergerMenu size="16" color="currentColor" aria-hidden />
+          </button>
+        )}
       </div>
       {open && kids.length > 0 && (
         <div className="relative">
           <span
-            className="absolute bottom-2 top-0 w-px bg-gray-100 dark:bg-gray-800"
-            style={{ left: 15 + depth * 16 }}
+            aria-hidden
+            className="absolute bottom-2 top-0 w-px bg-border"
+            style={{ left: 17 + depth * 16 }}
           />
-          {kids.map((k) => (
-            <TreeNode
-              key={k.id}
-              unit={k}
-              depth={depth + 1}
-              childrenOf={childrenOf}
-              expanded={expanded}
-              toggle={toggle}
-              visible={visible}
-              selectedId={selectedId}
-              onSelect={onSelect}
-              canDrag={canDrag}
-              indicator={indicator}
-              dragging={dragging}
-            />
-          ))}
+          <ul role="list">
+            {kids.map((k) => (
+              <TreeNode
+                key={k.id}
+                unit={k}
+                depth={depth + 1}
+                childrenOf={childrenOf}
+                expanded={expanded}
+                toggle={toggle}
+                visible={visible}
+                selectedId={selectedId}
+                onSelect={onSelect}
+                canDrag={canDrag}
+                indicator={indicator}
+                dragging={dragging}
+              />
+            ))}
+          </ul>
         </div>
       )}
-    </div>
+    </li>
   );
 }
 
@@ -1118,10 +1123,10 @@ function RootDrop({ active }: { active: boolean }) {
   return (
     <div
       ref={setNodeRef}
-      className={`mx-1 mt-2 rounded-lg border-2 border-dashed px-3 py-3 text-center text-xs ${
+      className={`mx-1 mt-2 rounded-lg border-2 border-dashed px-3 py-3 text-center text-sm ${
         active
-          ? 'border-[#596AF4] bg-[#E5F2FF] text-[#596AF4]'
-          : 'border-gray-200 text-gray-400'
+          ? 'border-primary bg-primary-soft text-primary-text'
+          : 'border-border text-muted-foreground'
       }`}
     >
       {t('org.dropRoot')}
@@ -1149,24 +1154,28 @@ function PersonRow({
   dimmed?: boolean;
 }) {
   const { t } = useI18n();
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
-    id: `person:${person.id}`,
-    disabled: !draggable
-  });
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } =
+    useDraggable({
+      id: `person:${person.id}`,
+      disabled: !draggable
+    });
   return (
     <div
       className={`flex items-center gap-2 rounded-lg ${
-        compact ? 'px-1.5 py-1.5' : 'px-2 py-2.5'
-      } hover:bg-gray-50 dark:hover:bg-gray-800/60 ${
+        compact ? 'px-1.5 py-1' : 'px-2 py-2'
+      } hover:bg-gray-50 dark:hover:bg-white/5 ${
         isDragging || dimmed ? 'opacity-40' : ''
       }`}
     >
       {checkbox}
       <div
-        ref={setNodeRef}
-        {...attributes}
+        ref={(el) => {
+          setNodeRef(el);
+          setActivatorNodeRef(el);
+        }}
+        {...(draggable ? attributes : {})}
         {...listeners}
-        className={`flex min-w-0 flex-1 items-center gap-2 ${
+        className={`flex min-w-0 flex-1 items-center gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
           draggable ? 'cursor-grab active:cursor-grabbing' : ''
         }`}
       >
@@ -1176,13 +1185,19 @@ function PersonRow({
           size={compact ? 28 : 34}
         />
         <div className="min-w-0">
-          <p className="flex items-center gap-1.5 truncate text-sm font-medium text-gray-800 dark:text-gray-100">
-            <span className="truncate">{person.name}</span>
+          <p className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+            <span className="break-words">{person.name}</span>
             {person.isHead && (
-              <Crown1 size="13" color="#F59E0B" variant="Bold" />
+              <Crown1
+                size="14"
+                color="currentColor"
+                variant="Bold"
+                className="shrink-0 text-warning-text"
+                aria-label={t('org.head')}
+              />
             )}
           </p>
-          <p className="truncate text-[11px] text-gray-500">
+          <p className="break-words text-xs text-muted-foreground">
             {[
               person.position,
               showUnit ? person.unitName || t('org.notInUnit') : null
@@ -1211,16 +1226,16 @@ function MiniStat({
   warn?: boolean;
 }) {
   return (
-    <div className="rounded-xl bg-gray-50 px-3 py-2.5 dark:bg-gray-800/60">
-      <p className="text-[11px] text-gray-500">{label}</p>
+    <div className="rounded-lg bg-gray-50 px-3 py-2.5 dark:bg-white/5">
+      <p className="text-xs text-muted-foreground">{label}</p>
       <p
-        className={`text-lg font-bold ${
-          warn ? 'text-amber-600' : 'text-gray-800 dark:text-white'
+        className={`text-lg font-bold tabular-nums ${
+          warn ? 'text-warning-text' : 'text-foreground'
         }`}
       >
         {value}
       </p>
-      {hint && <p className="text-xs text-gray-400">{hint}</p>}
+      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
 }
@@ -1234,6 +1249,7 @@ function Breadcrumb({
   byId: Map<number, OrgUnit>;
   onSelect: (id: number) => void;
 }) {
+  const { t } = useI18n();
   const chain: OrgUnit[] = [];
   let cur = unit.parentId ? byId.get(unit.parentId) : undefined;
   const seen = new Set<number>();
@@ -1244,21 +1260,25 @@ function Breadcrumb({
   }
   if (!chain.length) return null;
   return (
-    <div className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-gray-500">
-      {chain.map((c) => (
-        <React.Fragment key={c.id}>
-          <button
-            type="button"
-            className="hover:text-[#596AF4] hover:underline"
-            onClick={() => onSelect(c.id)}
-          >
-            {c.name}
-          </button>
-          <ArrowRight2 size="10" color="#9CA3AF" />
-        </React.Fragment>
-      ))}
-      <span className="text-gray-700 dark:text-gray-300">{unit.name}</span>
-    </div>
+    <nav aria-label={t('ui.breadcrumb')}>
+      <ol className="mt-0.5 flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
+        {chain.map((c) => (
+          <li key={c.id} className="flex items-center gap-1">
+            <button
+              type="button"
+              className="rounded py-1 hover:text-primary-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              onClick={() => onSelect(c.id)}
+            >
+              {c.name}
+            </button>
+            <ArrowRight2 size="12" color="currentColor" aria-hidden />
+          </li>
+        ))}
+        <li aria-current="page" className="text-secondary-fg">
+          {unit.name}
+        </li>
+      </ol>
+    </nav>
   );
 }
 
@@ -1278,17 +1298,17 @@ function CompanyPanel({
   const { t } = useI18n();
   const top = childrenOf.get(null) || [];
   return (
-    <div className="p-5">
-      <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+    <div className="p-4 sm:p-5">
+      <p className="text-xs font-semibold uppercase text-muted-foreground">
         {t('org.company')}
       </p>
-      <h2 className="text-xl font-bold text-gray-800 dark:text-white">
+      <h2 className="break-words text-xl font-bold text-foreground">
         {tree.company.name}
       </h2>
-      <p className="text-sm text-gray-500">
+      <p className="text-sm text-muted-foreground">
         {t('org.unitsPeople', { u: tree.units.length, p: tree.employeeCount })}
         {tree.unassignedCount > 0 && (
-          <span className="text-amber-600">
+          <span className="text-warning-text">
             {' '}
             · {t('org.notInUnitN', { n: tree.unassignedCount })}
           </span>
@@ -1300,16 +1320,13 @@ function CompanyPanel({
             key={u.id}
             type="button"
             onClick={() => onSelect(u.id)}
-            className="rounded-xl border border-gray-100 p-4 text-left transition hover:border-[#596AF4] hover:shadow-sm dark:border-gray-800"
+            className="rounded-2xl border border-border p-4 text-left transition-colors duration-150 hover:border-primary hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             style={{ borderLeft: `4px solid ${UNIT_ACCENT[u.type]}` }}
           >
             <div className="flex items-start gap-2.5">
               <UnitTypeIcon type={u.type} size={18} boxed />
               <div className="min-w-0 flex-1">
-                <p
-                  className="truncate font-semibold text-gray-800 dark:text-white"
-                  title={u.name}
-                >
+                <p className="break-words font-semibold text-foreground">
                   {u.name}
                 </p>
                 <div className="mt-1">
@@ -1317,21 +1334,21 @@ function CompanyPanel({
                 </div>
               </div>
             </div>
-            <div className="mt-2 flex items-center gap-2 text-xs text-gray-500">
+            <div className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
               {u.head ? (
                 <>
                   <PersonAvatar
                     name={u.head.name}
                     photo={u.head.photo}
-                    size={20}
+                    size={22}
                   />
-                  <span className="truncate">{u.head.name}</span>
+                  <span className="break-words">{u.head.name}</span>
                 </>
               ) : (
-                <span className="text-amber-600">{t('org.noHead')}</span>
+                <span className="text-warning-text">{t('org.noHead')}</span>
               )}
             </div>
-            <p className="mt-2 text-xs text-gray-400">
+            <p className="mt-2 text-xs text-muted-foreground">
               {t('org.peopleSub', { p: u.totalCount, s: u.childCount })}
             </p>
           </button>
@@ -1340,9 +1357,10 @@ function CompanyPanel({
           <button
             type="button"
             onClick={onAdd}
-            className="flex min-h-[110px] items-center justify-center gap-2 rounded-xl border-2 border-dashed border-gray-200 text-sm text-gray-500 hover:border-[#596AF4] hover:text-[#596AF4]"
+            className="flex min-h-[110px] items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border text-sm font-medium text-muted-foreground transition-colors duration-150 hover:border-primary hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <Add size="18" color="currentColor" /> {t('org.addUnit')}
+            <Add size="18" color="currentColor" aria-hidden />{' '}
+            {t('org.addUnit')}
           </button>
         )}
       </div>

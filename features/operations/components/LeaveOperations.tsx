@@ -1,6 +1,6 @@
 'use client';
 import React, { useState } from 'react';
-import { Button } from '@nextui-org/react';
+import { Button } from '@/components/ui/button';
 import { Add, Book1, Briefcase, DocumentText, Wallet3 } from 'iconsax-react';
 import RulePolicy from '@/features/policies/components/RulePolicy';
 import OpsShell, { OpsTab } from '@/features/operations/components/OpsShell';
@@ -18,16 +18,14 @@ const TABS: OpsTab[] = [
   {
     key: 'balances',
     icon: Wallet3,
-    permission: 'leave.policy',
-    color: '#4F46E5'
+    permission: 'leave.policy'
   },
   {
     key: 'entitlements',
     icon: DocumentText,
-    permission: 'leave.policy',
-    color: '#059669'
+    permission: 'leave.policy'
   },
-  { key: 'policy', icon: Book1, permission: 'leave.policy', color: '#DB2777' }
+  { key: 'policy', icon: Book1, permission: 'leave.policy' }
 ];
 
 /** Leave balances and entitlements that HR keeps up to date. */
@@ -43,7 +41,7 @@ export function LeaveOperations({ embedded = false }: { embedded?: boolean }) {
   return (
     <OpsShell
       embedded={embedded}
-      icon={<Briefcase size="24" variant="Bold" color="#596AF4" />}
+      icon={<Briefcase size="24" variant="Bold" color="currentColor" />}
       title={t('ops.title')}
       subtitle={t('ops.subtitle')}
       tabs={TABS}
@@ -60,13 +58,8 @@ export function LeaveOperations({ embedded = false }: { embedded?: boolean }) {
                     onChange={setUnitCode}
                   />
                   <YearSelect value={year} onChange={setYear} />
-                  <Button
-                    size="sm"
-                    color="primary"
-                    className="bg-indigo-600"
-                    startContent={<Add size={16} color="currentColor" />}
-                    onPress={() => setInitOpen(true)}
-                  >
+                  <Button type="button" onClick={() => setInitOpen(true)}>
+                    <Add size={18} color="currentColor" aria-hidden />
                     {t('ops.initYear')}
                   </Button>
                 </>

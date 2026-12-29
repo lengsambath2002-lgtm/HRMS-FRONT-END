@@ -1,6 +1,8 @@
 'use client';
-import React, { useEffect, useRef, useState } from 'react';
-import { Button, Input, Textarea } from '@nextui-org/react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Input } from '@nextui-org/react';
+import { Button } from '@/components/ui/button';
+import { ErrorState } from '@/components/ui/error-state';
 import toast from 'react-hot-toast';
 import {
   CompanyInfo as Info,
@@ -47,17 +49,26 @@ export default function CompanyInfo() {
   const [form, setForm] = useState<Form | null>(null);
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const sealRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setLoadError(null);
     getCompanyInfo()
       .then((r) => {
         setInfo(r.data.payload);
         setForm(toForm(r.data.payload));
       })
-      .catch((e) => toast.error(errorMessage(e, t('companyInfo.loadFailed'))));
+      .catch((e) => {
+        const msg = errorMessage(e, t('companyInfo.loadFailed'));
+        setLoadError(msg);
+        toast.error(msg);
+      });
   }, [t]);
+  useEffect(load, [load]);
 
+  if (loadError && (!info || !form))
+    return <ErrorState message={loadError} onRetry={load} />;
   if (!info || !form) return <FormSkeleton fields={6} />;
 
   const set = (k: Field) => (v: string) => setForm({ ...form, [k]: v });
@@ -109,6 +120,7 @@ export default function CompanyInfo() {
       isRequired={opts.required}
       value={form[k]}
       onValueChange={set(k)}
+      variant="bordered"
       isInvalid={tried && !!errors[k]}
       errorMessage={errors[k]}
       validationBehavior="aria"
@@ -125,16 +137,16 @@ export default function CompanyInfo() {
       : '';
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       {/* plan: set by E-HRMS, HR only sees it */}
-      <section className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm dark:border-white/10 dark:bg-white/5">
-        <p className="font-medium">
+      <section className="rounded-2xl bg-gray-50 px-4 py-3 text-sm dark:bg-white/5">
+        <p className="font-medium text-foreground">
           {t('companyInfo.planLine', {
             plan: info.plan
               ? t(`plat.plan.name.${info.plan}`)
               : t('companyInfo.noPlan')
           })}
-          <span className="font-normal text-gray-600 dark:text-gray-300">
+          <span className="font-normal text-secondary-fg">
             {' · '}
             {info.employeeLimit
               ? t('plat.plan.used', {
@@ -149,13 +161,15 @@ export default function CompanyInfo() {
               ` · ${t('plat.plan.trialEnds')}: ${day(info.trialEndsAt)}`}
           </span>
         </p>
-        <p className="mt-0.5 text-xs text-gray-500">
+        <p className="mt-0.5 text-xs text-muted-foreground">
           {t('companyInfo.planHelp', { code: info.code })}
         </p>
       </section>
 
       <section>
-        <h3 className="mb-4 font-semibold">{t('companyInfo.title')}</h3>
+        <h3 className="mb-4 text-base font-semibold text-foreground">
+          {t('companyInfo.title')}
+        </h3>
         <div className="grid gap-x-4 gap-y-6 md:grid-cols-2">
           <div className="md:col-span-2">
             {field('name', { required: true })}
@@ -167,12 +181,18 @@ export default function CompanyInfo() {
             placeholder: t('companyInfo.addressPlaceholder')
           })}
         </div>
-        <p className="mt-3 text-xs text-gray-500">{t('companyInfo.taxHelp')}</p>
+        <p className="mt-3 text-xs text-muted-foreground">
+          {t('companyInfo.taxHelp')}
+        </p>
       </section>
 
       <section>
-        <h3 className="font-semibold">{t('companyInfo.hrTitle')}</h3>
-        <p className="mb-4 text-xs text-gray-500">{t('companyInfo.hrHelp')}</p>
+        <h3 className="text-base font-semibold text-foreground">
+          {t('companyInfo.hrTitle')}
+        </h3>
+        <p className="mb-4 text-xs text-muted-foreground">
+          {t('companyInfo.hrHelp')}
+        </p>
         <div className="grid gap-x-4 gap-y-6 md:grid-cols-2">
           {field('hrContactName')}
           {field('hrContactTitle')}
@@ -185,12 +205,14 @@ export default function CompanyInfo() {
       </section>
 
       <section>
-        <h3 className="font-semibold">{t('companyInfo.seal')}</h3>
-        <p className="mb-3 text-xs text-gray-500">
+        <h3 className="text-base font-semibold text-foreground">
+          {t('companyInfo.seal')}
+        </h3>
+        <p className="mb-3 text-xs text-muted-foreground">
           {t('companyInfo.sealHelp')}
         </p>
-        <div className="flex items-center gap-4">
-          <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-dashed border-gray-300 bg-white p-2">
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-dashed border-input bg-white p-2">
             {form.seal ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -199,7 +221,7 @@ export default function CompanyInfo() {
                 className="max-h-full max-w-full object-contain"
               />
             ) : (
-              <span className="text-xs text-gray-400">
+              <span className="text-xs text-muted-foreground">
                 {t('companyInfo.none')}
               </span>
             )}
@@ -220,20 +242,19 @@ export default function CompanyInfo() {
               }
             }}
           />
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button
-              size="sm"
-              variant="bordered"
-              onPress={() => sealRef.current?.click()}
+              type="button"
+              variant="secondary"
+              onClick={() => sealRef.current?.click()}
             >
               {form.seal ? t('companyInfo.replace') : t('companyInfo.upload')}
             </Button>
             {form.seal && (
               <Button
-                size="sm"
-                variant="bordered"
-                color="danger"
-                onPress={() => set('seal')('')}
+                type="button"
+                variant="danger-outline"
+                onClick={() => set('seal')('')}
               >
                 {t('companyInfo.remove')}
               </Button>
@@ -242,20 +263,24 @@ export default function CompanyInfo() {
         </div>
       </section>
 
-      <div className="flex items-center gap-3">
-        <Button
-          color="primary"
-          isDisabled={!changed}
-          isLoading={saving}
-          onPress={save}
-        >
-          {t('companyInfo.save')}
-        </Button>
+      <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4">
         {changed && (
-          <Button variant="light" onPress={() => setForm(original)}>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => setForm(original)}
+          >
             {t('companyInfo.discard')}
           </Button>
         )}
+        <Button
+          type="button"
+          disabled={!changed}
+          loading={saving}
+          onClick={save}
+        >
+          {t('companyInfo.save')}
+        </Button>
       </div>
     </div>
   );

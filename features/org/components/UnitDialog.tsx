@@ -138,16 +138,16 @@ export default function UnitDialog({
           await moveUnit(unit.id, form.parentId);
         }
         id = unit.id;
-        toast.success('Unit updated');
+        toast.success(t('empxOrgset.unitUpdated'));
       } else {
         const res = await createUnit({ ...form, code: form.code || undefined });
         id = res.data?.payload?.id;
-        toast.success('Unit created');
+        toast.success(t('empxOrgset.unitCreated'));
       }
       onSaved(id);
       onClose();
     } catch (e) {
-      toast.error(errorMessage(e, 'Could not save the unit.'));
+      toast.error(errorMessage(e, t('empxOrgset.unitSaveFailed')));
     } finally {
       setSaving(false);
     }
@@ -158,6 +158,7 @@ export default function UnitDialog({
       isOpen={isOpen}
       onOpenChange={(o) => !o && onClose()}
       size="xl"
+      placement="auto"
       scrollBehavior="inside"
     >
       <ModalContent>
@@ -215,7 +216,9 @@ export default function UnitDialog({
             value={form.headUserId}
             onChange={(id) => setForm((f) => ({ ...f, headUserId: id }))}
           />
-          <p className="-mt-1 text-[11px] text-gray-500">{t('org.headHelp')}</p>
+          <p className="-mt-1 text-xs text-muted-foreground">
+            {t('org.headHelp')}
+          </p>
           <Input
             label={t('org.code')}
             placeholder={t('org.codeAuto')}

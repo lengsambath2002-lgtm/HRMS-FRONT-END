@@ -10,20 +10,28 @@ import {
   Lock,
   MessageText1,
   Notepad2,
+  Danger,
+  TickCircle,
   Trash
 } from 'iconsax-react';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
+import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { NativeSelect } from '@/components/ui/select';
+import { FormField, Fieldset } from '@/components/ui/form-field';
+import { EmptyState } from '@/components/ui/empty-state';
 import { PanelSkeleton } from '@/components/ui/skeletons';
 import {
   BOARD_COLORS,
@@ -38,6 +46,84 @@ import {
 import { errorMessage } from '@/features/employees/api/management';
 import InvitePicker from '@/features/board/components/InvitePicker';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+
+/** Names for BOARD_COLORS, in the same order (boardSet.colorName.*): swatches announce a name, not a hex code. */
+const COLOR_NAMES = [
+  'blue',
+  'indigo',
+  'cyan',
+  'green',
+  'lime',
+  'orange',
+  'red',
+  'pink',
+  'violet',
+  'slate'
+] as const;
+
+/**
+ * Radio cards: a labelled group of 2+ choices, each with a title and a one-line hint. Real radio
+ * inputs (arrow keys move between them); the selected card is primary-soft with a bold title.
+ */
+function RadioCards<V extends string>({
+  name,
+  legend,
+  value,
+  options,
+  onChange
+}: {
+  name: string;
+  legend: string;
+  value: V;
+  options: { value: V; title: string; hint: string; icon?: React.ReactNode }[];
+  onChange: (v: V) => void;
+}) {
+  return (
+    <Fieldset legend={legend}>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {options.map((o) => {
+          const on = value === o.value;
+          return (
+            <label
+              key={o.value}
+              className={`flex min-h-10 cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 text-sm transition-colors focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background ${
+                on
+                  ? 'border-primary bg-primary-soft text-primary-text'
+                  : 'border-input text-foreground hover:bg-gray-50 dark:hover:bg-white/5'
+              }`}
+            >
+              <input
+                type="radio"
+                name={name}
+                value={o.value}
+                checked={on}
+                onChange={() => onChange(o.value)}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+              />
+              <span className="min-w-0">
+                <span
+                  className={`flex items-center gap-1.5 ${
+                    on ? 'font-semibold' : 'font-medium'
+                  }`}
+                >
+                  {o.icon}
+                  {o.title}
+                </span>
+                <span
+                  className={`block text-xs ${
+                    on ? 'text-primary-text' : 'text-muted-foreground'
+                  }`}
+                >
+                  {o.hint}
+                </span>
+              </span>
+            </label>
+          );
+        })}
+      </div>
+    </Fieldset>
+  );
+}
 
 const EMPTY: Required<BoardInput> = {
   name: '',
@@ -118,139 +204,136 @@ export default function BoardSettings({
 
   if (loading) return <PanelSkeleton rows={4} />;
 
+  const privateWho = (b: Board) => {
+    const names = [
+      ...(b.departments || []).map((d) => d.name),
+      ...(b.users || []).map((u) => u.name)
+    ];
+    const extra = names.length - 3;
+    return t('boardSet.privateFor', {
+      who: names.slice(0, 3).join(', '),
+      more: extra > 0 ? ` +${extra}` : ''
+    });
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-gray-500">{t('boardSet.intro')}</p>
+        <p className="min-w-0 flex-1 text-sm text-muted-foreground">
+          {t('boardSet.intro')}
+        </p>
         <Button
           type="button"
           onClick={() => setEdit({ open: true, board: null })}
-          className="h-9 gap-1.5 bg-indigo-600 hover:bg-indigo-700"
         >
-          <Add size={18} color="currentColor" />
+          <Add size={18} color="currentColor" aria-hidden />
           {t('boardSet.add')}
         </Button>
       </div>
 
       {boards.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-gray-200 py-12 text-center dark:border-gray-800">
-          <Notepad2 size={32} color="#9CA3AF" />
-          <p className="text-sm text-gray-500">{t('boardSet.empty')}</p>
-        </div>
+        <EmptyState
+          icon={<Notepad2 size={36} color="currentColor" />}
+          title={t('boardSet.empty')}
+        />
       ) : (
-        <ul className="divide-y divide-gray-100 overflow-hidden rounded-2xl border border-gray-100 dark:divide-gray-800 dark:border-gray-800">
+        <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border">
           {boards.map((b, i) => (
             <li
               key={b.id}
-              className={`flex flex-wrap items-center gap-3 px-4 py-3 ${
-                b.active ? '' : 'bg-gray-50/70 dark:bg-gray-800/30'
+              className={`flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-3 sm:px-4 ${
+                b.active ? '' : 'bg-gray-50 dark:bg-white/5'
               }`}
             >
               <div className="flex flex-col">
-                <button
-                  type="button"
+                <IconButton
+                  size="sm"
+                  label={`${t('boardSet.up')}: ${b.name}`}
                   onClick={() => move(i, -1)}
                   disabled={i === 0}
-                  aria-label={t('boardSet.up')}
-                  className="rounded p-0.5 text-gray-400 hover:text-gray-700 disabled:opacity-30"
-                >
-                  <ArrowUp2 size={14} color="currentColor" />
-                </button>
-                <button
-                  type="button"
+                  icon={<ArrowUp2 size={16} color="currentColor" />}
+                />
+                <IconButton
+                  size="sm"
+                  label={`${t('boardSet.down')}: ${b.name}`}
                   onClick={() => move(i, 1)}
                   disabled={i === boards.length - 1}
-                  aria-label={t('boardSet.down')}
-                  className="rounded p-0.5 text-gray-400 hover:text-gray-700 disabled:opacity-30"
-                >
-                  <ArrowDown2 size={14} color="currentColor" />
-                </button>
+                  icon={<ArrowDown2 size={16} color="currentColor" />}
+                />
               </div>
               <span
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
-                style={{ background: `${b.color}1A` }}
+                aria-hidden
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg"
+                style={{ background: `${b.color}1F` }}
               >
-                <Notepad2 size={18} color={b.color} variant="Bold" />
+                <Notepad2 size={20} color={b.color} variant="Bold" />
               </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-medium text-gray-900 dark:text-gray-100">
+              <div className="min-w-0 flex-1 basis-40">
+                <p className="break-words font-medium text-foreground">
                   {b.name}
                 </p>
-                <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
-                  <span>{t('boardSet.posts', { n: b.postCount ?? 0 })}</span>
+                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                  <span className="tabular-nums">
+                    {t('boardSet.posts', { n: b.postCount ?? 0 })}
+                  </span>
                   {b.visibility === 'PRIVATE' ? (
-                    <span className="flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400">
-                      <Lock size={12} color="currentColor" />
-                      {t('boardSet.privateFor', {
-                        who: [
-                          ...(b.departments || []).map((d) => d.name),
-                          ...(b.users || []).map((u) => u.name)
-                        ]
-                          .slice(0, 3)
-                          .join(', '),
-                        more: Math.max(
-                          0,
-                          (b.departments?.length || 0) +
-                            (b.users?.length || 0) -
-                            3
-                        )
-                          ? ` +${
-                              (b.departments?.length || 0) +
-                              (b.users?.length || 0) -
-                              3
-                            }`
-                          : ''
-                      })}
-                    </span>
+                    <Badge
+                      tone="warning"
+                      icon={<Lock size={12} color="currentColor" />}
+                    >
+                      {privateWho(b)}
+                    </Badge>
                   ) : (
-                    <span>{t('boardSet.vis.PUBLIC')}</span>
+                    <Badge
+                      tone="neutral"
+                      icon={<Global size={12} color="currentColor" />}
+                    >
+                      {t('boardSet.vis.PUBLIC')}
+                    </Badge>
                   )}
-                  <span>
+                  <Badge tone="neutral">
                     {b.whoCanPost === 'EVERYONE'
                       ? t('boardSet.everyonePosts')
                       : t('boardSet.hrPosts')}
-                  </span>
+                  </Badge>
                   {!b.allowComments && (
-                    <span className="flex items-center gap-1">
-                      <MessageText1 size={12} color="currentColor" />
+                    <Badge
+                      tone="neutral"
+                      icon={<MessageText1 size={12} color="currentColor" />}
+                    >
                       {t('boardSet.commentsOff')}
-                    </span>
+                    </Badge>
                   )}
                   {!b.allowReactions && (
-                    <span>{t('boardSet.reactionsOff')}</span>
-                  )}
-                  {b.description && (
-                    <span className="max-w-xs truncate">{b.description}</span>
+                    <Badge tone="neutral">{t('boardSet.reactionsOff')}</Badge>
                   )}
                 </div>
+                {b.description && (
+                  <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                    {b.description}
+                  </p>
+                )}
               </div>
-              <label className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
-                <Switch
-                  checked={b.active}
-                  onCheckedChange={(v) => toggle(b, v)}
-                  aria-label={t('boardSet.shown')}
-                />
-                {b.active ? t('boardSet.shown') : t('boardSet.hiddenState')}
-              </label>
-              <div className="flex gap-1">
-                <button
-                  type="button"
+              <div className="ml-auto flex items-center gap-1">
+                <label className="flex min-h-10 cursor-pointer items-center gap-2 pr-1 text-xs font-medium text-secondary-fg">
+                  <Switch
+                    checked={b.active}
+                    onCheckedChange={(v) => toggle(b, v)}
+                    aria-label={`${t('boardSet.shown')}: ${b.name}`}
+                  />
+                  {b.active ? t('boardSet.shown') : t('boardSet.hiddenState')}
+                </label>
+                <IconButton
+                  label={`${t('boardSet.edit')}: ${b.name}`}
                   onClick={() => setEdit({ open: true, board: b })}
-                  aria-label={t('boardSet.edit')}
-                  title={t('boardSet.edit')}
-                  className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 hover:text-indigo-600 dark:hover:bg-gray-800"
-                >
-                  <Edit2 size={16} color="currentColor" />
-                </button>
-                <button
-                  type="button"
+                  icon={<Edit2 size={18} color="currentColor" />}
+                />
+                <IconButton
+                  variant="danger"
+                  label={`${t('boardSet.delete')}: ${b.name}`}
                   onClick={() => setRemoving(b)}
-                  aria-label={t('boardSet.delete')}
-                  title={t('boardSet.delete')}
-                  className="rounded-lg p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10"
-                >
-                  <Trash size={16} color="currentColor" />
-                </button>
+                  icon={<Trash size={18} color="currentColor" />}
+                />
               </div>
             </li>
           ))}
@@ -287,9 +370,12 @@ export function BoardDialog({
   const { t } = useI18n();
   const [f, setF] = useState<Required<BoardInput>>(EMPTY);
   const [saving, setSaving] = useState(false);
+  // inline errors, shown after Save is pressed
+  const [errors, setErrors] = useState<{ name?: string; invite?: string }>({});
 
   useEffect(() => {
     if (!open) return;
+    setErrors({});
     setF(
       board
         ? {
@@ -327,12 +413,19 @@ export function BoardDialog({
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!f.name.trim()) return toast.error(t('boardSet.nameRequired'));
+    const next: { name?: string; invite?: string } = {};
+    if (!f.name.trim()) next.name = t('boardSet.nameRequired');
     if (
       f.visibility === 'PRIVATE' &&
       f.departmentIds.length + f.userIds.length === 0
     )
-      return toast.error(t('boardSet.inviteNone'));
+      next.invite = t('boardSet.inviteNone');
+    setErrors(next);
+    if (next.name) {
+      document.getElementById('bf-name')?.focus();
+      return;
+    }
+    if (next.invite) return;
     setSaving(true);
     try {
       const body = {
@@ -359,177 +452,191 @@ export function BoardDialog({
     checked: boolean,
     onChange: (v: boolean) => void
   ) => (
-    <label
-      htmlFor={id}
-      className="flex cursor-pointer items-start justify-between gap-4 py-2.5"
-    >
-      <span>
-        <span className="block text-sm font-medium text-gray-800 dark:text-gray-200">
+    <div className="flex min-h-12 items-start justify-between gap-4 py-3">
+      <label htmlFor={id} className="min-w-0 cursor-pointer">
+        <span className="block text-sm font-medium text-foreground">
           {label}
         </span>
-        <span className="block text-xs text-gray-500">{hint}</span>
-      </span>
-      <Switch id={id} checked={checked} onCheckedChange={onChange} />
-    </label>
+        <span className="block text-xs text-muted-foreground">{hint}</span>
+      </label>
+      <Switch
+        id={id}
+        checked={checked}
+        onCheckedChange={onChange}
+        className="mt-0.5 shrink-0"
+      />
+    </div>
   );
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[88vh] flex-col p-0 sm:max-w-lg">
-        <DialogHeader className="border-b border-gray-100 px-6 py-4 dark:border-gray-800">
-          <DialogTitle className="text-lg font-bold">
+      <DialogContent size="md">
+        <DialogHeader>
+          <DialogTitle>
             {board ? t('boardSet.editTitle') : t('boardSet.addTitle')}
           </DialogTitle>
         </DialogHeader>
-        <form
-          id="board-form"
-          onSubmit={save}
-          className="flex-1 space-y-4 overflow-y-auto px-6 py-4"
-        >
-          <div className="space-y-1.5">
-            <Label htmlFor="bf-name">{t('boardSet.name')}</Label>
-            <Input
-              id="bf-name"
-              value={f.name}
-              maxLength={60}
-              placeholder={t('boardSet.namePlaceholder')}
-              onChange={(e) => set('name', e.target.value)}
-              className="h-10 rounded-lg"
+        <DialogBody>
+          <form
+            id="board-form"
+            noValidate
+            onSubmit={save}
+            className="space-y-5 py-2"
+          >
+            <FormField
+              label={t('boardSet.name')}
               required
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="bf-desc">{t('boardSet.description')}</Label>
-            <Textarea
-              id="bf-desc"
-              value={f.description || ''}
-              maxLength={300}
-              rows={2}
-              onChange={(e) => set('description', e.target.value)}
-              className="resize-none rounded-lg"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label>{t('boardSet.color')}</Label>
-            <div className="flex flex-wrap gap-2">
-              {BOARD_COLORS.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => set('color', c)}
-                  aria-label={c}
-                  aria-pressed={f.color === c}
-                  className={`h-7 w-7 rounded-full ring-offset-2 transition dark:ring-offset-gray-900 ${
-                    f.color === c ? 'ring-2 ring-gray-900 dark:ring-white' : ''
-                  }`}
-                  style={{ background: c }}
-                />
-              ))}
-            </div>
-          </div>
-          <div className="space-y-1.5">
-            <Label>{t('boardSet.whoCanSee')}</Label>
-            <div className="grid grid-cols-2 gap-2">
-              {(['PUBLIC', 'PRIVATE'] as const).map((v) => (
-                <button
-                  key={v}
-                  type="button"
-                  onClick={() => set('visibility', v)}
-                  aria-pressed={f.visibility === v}
-                  className={`rounded-xl border px-3 py-2 text-left text-sm ${
-                    f.visibility === v
-                      ? 'border-indigo-400 bg-indigo-50 text-indigo-800 dark:bg-indigo-500/10 dark:text-indigo-200'
-                      : 'border-gray-200 text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300'
-                  }`}
-                >
-                  <span className="flex items-center gap-1.5 font-medium">
-                    {v === 'PRIVATE' ? (
-                      <Lock size={14} color="currentColor" />
-                    ) : (
-                      <Global size={14} color="currentColor" />
-                    )}
-                    {t(`boardSet.vis.${v}`)}
-                  </span>
-                  <span className="block text-xs opacity-70">
-                    {t(`boardSet.visHint.${v}`)}
-                  </span>
-                </button>
-              ))}
-            </div>
-            {f.visibility === 'PRIVATE' && (
-              <InvitePicker
-                departmentIds={f.departmentIds}
-                userIds={f.userIds}
-                onChange={(departmentIds, userIds) =>
-                  setF((x) => ({ ...x, departmentIds, userIds }))
-                }
+              error={errors.name}
+              id="bf-name"
+            >
+              <Input
+                value={f.name}
+                maxLength={60}
+                placeholder={t('boardSet.namePlaceholder')}
+                onChange={(e) => {
+                  set('name', e.target.value);
+                  if (errors.name && e.target.value.trim())
+                    setErrors((x) => ({ ...x, name: undefined }));
+                }}
               />
-            )}
-          </div>
-          <div className="space-y-1.5">
-            <Label>{t('boardSet.whoCanPost')}</Label>
-            <div className="grid grid-cols-2 gap-2">
-              {(['MANAGERS', 'EVERYONE'] as const).map((w) => (
-                <button
-                  key={w}
-                  type="button"
-                  onClick={() => set('whoCanPost', w)}
-                  aria-pressed={f.whoCanPost === w}
-                  className={`rounded-xl border px-3 py-2 text-left text-sm ${
-                    f.whoCanPost === w
-                      ? 'border-indigo-400 bg-indigo-50 text-indigo-800 dark:bg-indigo-500/10 dark:text-indigo-200'
-                      : 'border-gray-200 text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300'
-                  }`}
-                >
-                  <span className="block font-medium">
-                    {t(`boardSet.post.${w}`)}
-                  </span>
-                  <span className="block text-xs opacity-70">
-                    {t(`boardSet.postHint.${w}`)}
-                  </span>
-                </button>
-              ))}
+            </FormField>
+            <FormField label={t('boardSet.description')} id="bf-desc">
+              <Textarea
+                value={f.description || ''}
+                maxLength={300}
+                rows={2}
+                onChange={(e) => set('description', e.target.value)}
+                className="resize-none"
+              />
+            </FormField>
+            <Fieldset legend={t('boardSet.color')}>
+              <div className="flex flex-wrap gap-1">
+                {BOARD_COLORS.map((c, i) => {
+                  const on = f.color === c;
+                  const name = t(
+                    `boardSet.colorName.${COLOR_NAMES[i] ?? 'blue'}`
+                  );
+                  return (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => set('color', c)}
+                      aria-label={name}
+                      aria-pressed={on}
+                      title={name}
+                      className="flex h-10 w-10 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <span
+                        aria-hidden
+                        className={`flex h-7 w-7 items-center justify-center rounded-full text-white ring-offset-2 ring-offset-background ${
+                          on ? 'ring-2 ring-foreground' : ''
+                        }`}
+                        style={{ background: c }}
+                      >
+                        {on && (
+                          <TickCircle
+                            size={16}
+                            color="currentColor"
+                            variant="Bold"
+                          />
+                        )}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </Fieldset>
+            <div className="space-y-3">
+              <RadioCards
+                name="bf-visibility"
+                legend={t('boardSet.whoCanSee')}
+                value={f.visibility}
+                onChange={(v) => {
+                  set('visibility', v);
+                  if (v === 'PUBLIC')
+                    setErrors((x) => ({ ...x, invite: undefined }));
+                }}
+                options={(['PUBLIC', 'PRIVATE'] as const).map((v) => ({
+                  value: v,
+                  title: t(`boardSet.vis.${v}`),
+                  hint: t(`boardSet.visHint.${v}`),
+                  icon:
+                    v === 'PRIVATE' ? (
+                      <Lock size={14} color="currentColor" aria-hidden />
+                    ) : (
+                      <Global size={14} color="currentColor" aria-hidden />
+                    )
+                }))}
+              />
+              {f.visibility === 'PRIVATE' && (
+                <>
+                  <InvitePicker
+                    departmentIds={f.departmentIds}
+                    userIds={f.userIds}
+                    onChange={(departmentIds, userIds) => {
+                      setF((x) => ({ ...x, departmentIds, userIds }));
+                      if (departmentIds.length + userIds.length > 0)
+                        setErrors((x) => ({ ...x, invite: undefined }));
+                    }}
+                  />
+                  {errors.invite && (
+                    <p
+                      role="alert"
+                      className="flex items-center gap-1.5 text-xs font-medium text-danger-text"
+                    >
+                      <Danger size={14} color="currentColor" aria-hidden />
+                      {errors.invite}
+                    </p>
+                  )}
+                </>
+              )}
             </div>
-          </div>
-          <div className="divide-y divide-gray-100 dark:divide-gray-800">
-            {row(
-              'bf-active',
-              t('boardSet.shown'),
-              t('boardSet.shownHint'),
-              f.active,
-              (v) => set('active', v)
-            )}
-            {row(
-              'bf-comments',
-              t('boardSet.comments'),
-              t('boardSet.commentsHint'),
-              f.allowComments,
-              (v) => set('allowComments', v)
-            )}
-            {row(
-              'bf-reactions',
-              t('boardSet.reactions'),
-              t('boardSet.reactionsHint'),
-              f.allowReactions,
-              (v) => set('allowReactions', v)
-            )}
-          </div>
-        </form>
-        <DialogFooter className="border-t border-gray-100 px-6 py-4 dark:border-gray-800">
+            <RadioCards
+              name="bf-post"
+              legend={t('boardSet.whoCanPost')}
+              value={f.whoCanPost}
+              onChange={(w) => set('whoCanPost', w)}
+              options={(['MANAGERS', 'EVERYONE'] as const).map((w) => ({
+                value: w,
+                title: t(`boardSet.post.${w}`),
+                hint: t(`boardSet.postHint.${w}`)
+              }))}
+            />
+            <div className="divide-y divide-border border-t border-border">
+              {row(
+                'bf-active',
+                t('boardSet.shown'),
+                t('boardSet.shownHint'),
+                f.active,
+                (v) => set('active', v)
+              )}
+              {row(
+                'bf-comments',
+                t('boardSet.comments'),
+                t('boardSet.commentsHint'),
+                f.allowComments,
+                (v) => set('allowComments', v)
+              )}
+              {row(
+                'bf-reactions',
+                t('boardSet.reactions'),
+                t('boardSet.reactionsHint'),
+                f.allowReactions,
+                (v) => set('allowReactions', v)
+              )}
+            </div>
+          </form>
+        </DialogBody>
+        <DialogFooter>
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             onClick={() => onOpenChange(false)}
             disabled={saving}
           >
             {t('boardSet.cancel')}
           </Button>
-          <Button
-            type="submit"
-            form="board-form"
-            disabled={saving}
-            className="bg-indigo-600 hover:bg-indigo-700"
-          >
+          <Button type="submit" form="board-form" loading={saving}>
             {board ? t('boardSet.save') : t('boardSet.add')}
           </Button>
         </DialogFooter>
@@ -581,47 +688,50 @@ function DeleteDialog({
 
   return (
     <Dialog open={!!board} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent size="sm">
         <DialogHeader>
           <DialogTitle>
             {t('boardSet.deleteTitle', { name: board?.name ?? '' })}
           </DialogTitle>
+          {posts === 0 && (
+            <DialogDescription>{t('boardSet.deleteEmpty')}</DialogDescription>
+          )}
         </DialogHeader>
-        {posts === 0 ? (
-          <p className="text-sm text-gray-600 dark:text-gray-300">
-            {t('boardSet.deleteEmpty')}
-          </p>
-        ) : others.length === 0 ? (
-          <p className="text-sm text-red-600">
-            {t('boardSet.deleteLast', { n: posts })}
-          </p>
-        ) : (
-          <div className="space-y-2">
-            <p className="text-sm text-gray-600 dark:text-gray-300">
-              {t('boardSet.deleteMove', { n: posts })}
-            </p>
-            <select
-              value={moveTo}
-              onChange={(e) => setMoveTo(Number(e.target.value))}
-              aria-label={t('boardSet.moveTo')}
-              className="h-10 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm dark:border-gray-700 dark:bg-gray-900"
-            >
-              {others.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-          </div>
+        {posts > 0 && (
+          <DialogBody className="pb-4">
+            {others.length === 0 ? (
+              <p
+                role="alert"
+                className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger-text"
+              >
+                {t('boardSet.deleteLast', { n: posts })}
+              </p>
+            ) : (
+              <FormField label={t('boardSet.deleteMove', { n: posts })}>
+                <NativeSelect
+                  value={moveTo}
+                  onChange={(e) => setMoveTo(Number(e.target.value))}
+                  aria-label={t('boardSet.moveTo')}
+                >
+                  {others.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </FormField>
+            )}
+          </DialogBody>
         )}
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={busy}>
+          <Button variant="secondary" onClick={onClose} disabled={busy}>
             {t('boardSet.cancel')}
           </Button>
           <Button
+            variant="danger"
             onClick={go}
-            disabled={busy || (posts > 0 && others.length === 0)}
-            className="bg-red-600 hover:bg-red-700"
+            loading={busy}
+            disabled={posts > 0 && others.length === 0}
           >
             {t('boardSet.delete')}
           </Button>

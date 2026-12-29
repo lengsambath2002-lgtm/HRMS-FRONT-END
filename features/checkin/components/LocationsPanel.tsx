@@ -2,8 +2,6 @@
 import { confirmAction } from '@/components/ui/confirm';
 import React, { useEffect, useState } from 'react';
 import {
-  Button,
-  Chip,
   Input,
   Modal,
   ModalBody,
@@ -14,7 +12,13 @@ import {
   Switch
 } from '@nextui-org/react';
 import toast from 'react-hot-toast';
-import { Edit2, Gps, Location, Maximize4, Trash } from 'iconsax-react';
+import { Add, Edit2, Gps, Location, Maximize4, Trash } from 'iconsax-react';
+import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
+import { Badge } from '@/components/ui/badge';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Card } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
 import { errorMessage } from '@/features/employees/api/management';
 import {
   currentPosition,
@@ -47,7 +51,7 @@ export function LocationsGrid({
         {[0, 1, 2].map((i) => (
           <div
             key={i}
-            className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-gray-800 dark:bg-gray-900"
+            className="overflow-hidden rounded-2xl border border-border bg-background"
           >
             <Skeleton className="h-36 w-full rounded-none" />
             <div className="space-y-2 p-4">
@@ -61,25 +65,17 @@ export function LocationsGrid({
     );
   if (!locations.length)
     return (
-      <div className="flex flex-col items-center gap-3 py-16 text-center">
-        <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-500 dark:bg-rose-500/15">
-          <Location size={24} variant="Bold" color="currentColor" />
-        </span>
-        <p className="font-medium text-slate-800 dark:text-gray-100">
-          {t('ckin.noLocations')}
-        </p>
-        <p className="max-w-sm text-sm text-slate-500 dark:text-gray-400">
-          {t('ckin.noLocationsHint')}
-        </p>
-        <Button
-          size="sm"
-          color="primary"
-          className="bg-indigo-600"
-          onPress={() => onEdit('new')}
-        >
-          {t('ckin.addLocation')}
-        </Button>
-      </div>
+      <EmptyState
+        icon={<Location size={40} color="currentColor" />}
+        title={t('ckin.noLocations')}
+        hint={t('ckin.noLocationsHint')}
+        action={
+          <Button onClick={() => onEdit('new')}>
+            <Add size={18} color="currentColor" />
+            {t('ckin.addLocation')}
+          </Button>
+        }
+      />
     );
 
   const toggle = async (l: WorkLocation, active: boolean) => {
@@ -105,85 +101,84 @@ export function LocationsGrid({
   };
 
   return (
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+    <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
       {locations.map((l) => (
-        <div
-          key={l.id}
-          className={`overflow-hidden rounded-2xl border bg-white dark:bg-gray-900 ${
-            l.active
-              ? 'border-slate-200 dark:border-gray-800'
-              : 'border-dashed border-slate-300 opacity-70 dark:border-gray-700'
-          }`}
-        >
-          <div className="relative h-36 overflow-hidden bg-slate-100 dark:bg-gray-800">
-            <iframe
-              title={l.name}
-              src={mapEmbedUrl(l.lat, l.lng, l.radius)}
-              className="pointer-events-none h-[200%] w-[200%] origin-top-left scale-50 border-0"
-              loading="lazy"
-            />
-            <Chip
-              size="sm"
-              className="absolute left-2 top-2 bg-white/95 text-slate-700 shadow-sm"
-            >
-              {t('ckin.rangeChip', { n: l.radius })}
-            </Chip>
-          </div>
-          <div className="space-y-3 p-4">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="truncate font-semibold text-slate-900 dark:text-white">
-                  {l.name}
-                </p>
-                <p className="truncate text-xs text-slate-500 dark:text-gray-400">
-                  {l.address || `${l.lat.toFixed(5)}, ${l.lng.toFixed(5)}`}
-                </p>
-              </div>
-              <Switch
-                size="sm"
-                color="success"
-                isSelected={l.active}
-                onValueChange={(v) => toggle(l, v)}
-                aria-label={t('ckin.active')}
-              />
-            </div>
-            <div className="flex items-center gap-1 border-t border-slate-100 pt-3 dark:border-gray-800">
-              <Button
-                size="sm"
-                variant="light"
-                startContent={<Edit2 size={14} color="currentColor" />}
-                onPress={() => onEdit(l)}
-              >
-                {t('ckin.edit')}
-              </Button>
-              {qrOn && l.active && (
-                <Button
-                  size="sm"
-                  variant="light"
-                  startContent={<Maximize4 size={14} color="currentColor" />}
-                  onPress={() =>
-                    window.open(`/checkin-display?l=${l.id}`, '_blank')
-                  }
-                >
-                  {t('ckin.qrScreen')}
-                </Button>
+        <li key={l.id} className="min-w-0">
+          <Card
+            className={cn(
+              'flex h-full flex-col overflow-hidden',
+              !l.active && 'border-dashed border-input'
+            )}
+          >
+            <div
+              className={cn(
+                'relative h-36 overflow-hidden bg-gray-100 dark:bg-white/5',
+                !l.active && 'opacity-60'
               )}
-              <Button
-                size="sm"
-                variant="light"
-                color="danger"
-                isIconOnly
-                className="ml-auto"
-                aria-label={t('ckin.delete')}
-                onPress={() => remove(l)}
-              >
-                <Trash size={16} color="currentColor" />
-              </Button>
+            >
+              <iframe
+                title={t('setxCk.mapOf', { name: l.name })}
+                src={mapEmbedUrl(l.lat, l.lng, l.radius)}
+                className="pointer-events-none h-[200%] w-[200%] origin-top-left scale-50 border-0"
+                loading="lazy"
+                tabIndex={-1}
+              />
+              <span className="absolute left-2 top-2 rounded-full border border-border bg-background px-2.5 py-0.5 text-xs font-medium text-foreground shadow-sm">
+                {t('ckin.rangeChip', { n: l.radius })}
+              </span>
             </div>
-          </div>
-        </div>
+            <div className="flex flex-1 flex-col gap-3 p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="break-words text-sm font-semibold text-foreground">
+                    {l.name}
+                  </p>
+                  <p className="break-words text-xs text-muted-foreground">
+                    {l.address || `${l.lat.toFixed(5)}, ${l.lng.toFixed(5)}`}
+                  </p>
+                  {!l.active && (
+                    <Badge tone="neutral" className="mt-2">
+                      {t('setxCk.off')}
+                    </Badge>
+                  )}
+                </div>
+                <Switch
+                  size="sm"
+                  color="success"
+                  isSelected={l.active}
+                  onValueChange={(v) => toggle(l, v)}
+                  aria-label={`${t('ckin.active')}: ${l.name}`}
+                />
+              </div>
+              <div className="mt-auto flex flex-wrap items-center gap-1 border-t border-border pt-3">
+                <Button variant="ghost" onClick={() => onEdit(l)}>
+                  <Edit2 size={18} color="currentColor" />
+                  {t('ckin.edit')}
+                </Button>
+                {qrOn && l.active && (
+                  <Button
+                    variant="ghost"
+                    onClick={() =>
+                      window.open(`/checkin-display?l=${l.id}`, '_blank')
+                    }
+                  >
+                    <Maximize4 size={18} color="currentColor" />
+                    {t('ckin.qrScreen')}
+                  </Button>
+                )}
+                <IconButton
+                  variant="danger"
+                  className="ml-auto"
+                  label={t('setxCk.deleteLocation', { name: l.name })}
+                  icon={<Trash size={18} color="currentColor" />}
+                  onClick={() => remove(l)}
+                />
+              </div>
+            </div>
+          </Card>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
 
@@ -271,6 +266,7 @@ export function LocationDialog({
       onOpenChange={(o) => !o && onClose()}
       size="2xl"
       scrollBehavior="inside"
+      placement="auto"
     >
       <ModalContent>
         <ModalHeader>
@@ -279,6 +275,7 @@ export function LocationDialog({
         <ModalBody className="gap-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <Input
+              labelPlacement="outside"
               label={t('ckin.locationName')}
               placeholder={t('ckin.locationNameHint')}
               value={name}
@@ -287,6 +284,8 @@ export function LocationDialog({
               variant="bordered"
             />
             <Input
+              labelPlacement="outside"
+              placeholder=" "
               label={t('ckin.address')}
               value={address}
               onValueChange={setAddress}
@@ -294,29 +293,25 @@ export function LocationDialog({
             />
           </div>
 
-          <div className="rounded-xl border border-slate-200 p-3 dark:border-gray-800">
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                size="sm"
-                color="primary"
-                variant="flat"
-                startContent={
-                  !locating && <Gps size={16} color="currentColor" />
-                }
-                isLoading={locating}
-                onPress={locate}
-              >
+          <div className="rounded-2xl border border-border p-4">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <Button variant="secondary" loading={locating} onClick={locate}>
+                {!locating && <Gps size={18} color="currentColor" />}
                 {t('ckin.useMyLocation')}
               </Button>
-              <span className="text-xs text-slate-500 dark:text-gray-400">
+              <span
+                className="text-xs text-muted-foreground"
+                aria-live="polite"
+              >
                 {accuracy != null
                   ? t('ckin.accuracy', { n: accuracy })
                   : t('ckin.useMyLocationHint')}
               </span>
             </div>
-            <div className="mt-3 grid grid-cols-2 gap-3">
+            <div className="mt-4 grid grid-cols-2 gap-3">
               <Input
-                size="sm"
+                labelPlacement="outside"
+                placeholder=" "
                 label={t('ckin.lat')}
                 value={lat}
                 onValueChange={setLat}
@@ -324,7 +319,8 @@ export function LocationDialog({
                 inputMode="decimal"
               />
               <Input
-                size="sm"
+                labelPlacement="outside"
+                placeholder=" "
                 label={t('ckin.lng')}
                 value={lng}
                 onValueChange={setLng}
@@ -346,9 +342,8 @@ export function LocationDialog({
               getValue={() => t('ckin.meters', { n: radius })}
               className="w-full"
             />
-            <div className="mt-2 flex items-center gap-2">
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
               <Input
-                size="sm"
                 type="number"
                 className="w-32"
                 variant="bordered"
@@ -357,38 +352,40 @@ export function LocationDialog({
                 onValueChange={(v) =>
                   setRadius(Math.max(0, Math.round(Number(v) || 0)))
                 }
-                endContent={<span className="text-xs text-slate-400">m</span>}
+                endContent={
+                  <span className="text-xs text-muted-foreground">
+                    {t('setxCk.metersUnit')}
+                  </span>
+                }
               />
-              <span className="text-xs text-slate-500 dark:text-gray-400">
+              <span className="min-w-0 flex-1 text-xs text-muted-foreground">
                 {t('ckin.rangeHint')}
               </span>
             </div>
           </div>
 
-          <div className="h-56 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-gray-800 dark:bg-gray-800/60">
+          <div className="h-56 overflow-hidden rounded-2xl border border-border bg-gray-50 dark:bg-white/5">
             {hasPoint ? (
               <iframe
-                title="map"
+                title={t('setxCk.mapPreview')}
                 src={mapEmbedUrl(nLat, nLng, radius)}
                 className="h-full w-full border-0"
               />
             ) : (
-              <div className="flex h-full items-center justify-center text-sm text-slate-400">
+              <div className="flex h-full items-center justify-center px-4 text-center text-sm text-muted-foreground">
                 {t('ckin.mapEmpty')}
               </div>
             )}
           </div>
         </ModalBody>
         <ModalFooter>
-          <Button variant="light" onPress={onClose}>
+          <Button variant="secondary" onClick={onClose}>
             {t('ckin.cancel')}
           </Button>
           <Button
-            color="primary"
-            className="bg-indigo-600"
-            isLoading={saving}
-            isDisabled={!name.trim() || !hasPoint}
-            onPress={save}
+            loading={saving}
+            disabled={!name.trim() || !hasPoint}
+            onClick={save}
           >
             {t('ckin.save')}
           </Button>

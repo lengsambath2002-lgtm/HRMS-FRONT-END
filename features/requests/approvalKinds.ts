@@ -1,46 +1,28 @@
 /**
- * The kinds of request decided on the Approvals page: its page, the menu that allows it, its name
- * and where its waiting count comes from. Shared by the page, the side menu and the phone tab bar.
+ * The tabs of the Approve page: its page, the menu that allows it, its name and where its waiting count comes
+ * from. Shared by the page, the side menu and the phone tab bar. Leave, overtime and HR's forms are all
+ * requests (one tab, filtered by kind inside).
  */
 import type { ApprovalCounts } from '@/features/requests/hooks/useApprovalCounts';
 
-export type ApprovalKind =
-  | 'leave'
-  | 'overtime'
-  | 'forms'
-  | 'profile'
-  | 'signup';
+export type ApprovalKind = 'requests' | 'profile' | 'signup';
 
 export const APPROVAL_KINDS: {
   key: ApprovalKind;
   path: string;
   menu: string;
-  /** other menus that also open it (request forms: anyone who approves leave or overtime) */
+  /** other menus that also open it (requests: anyone who approves leave or overtime) */
   alsoMenus?: string[];
   label: string;
   count: keyof ApprovalCounts;
 }[] = [
   {
-    key: 'leave',
-    path: '/admin/leavems',
-    menu: 'leavems',
-    label: 'nav.leave',
-    count: 'leavems'
-  },
-  {
-    key: 'overtime',
-    path: '/admin/otms',
-    menu: 'otms',
-    label: 'nav.overtime',
-    count: 'otms'
-  },
-  {
-    key: 'forms',
+    key: 'requests',
     path: '/admin/requests',
     menu: 'leavems',
     alsoMenus: ['otms'],
-    label: 'forms.tab',
-    count: 'forms'
+    label: 'req.tab',
+    count: 'requests'
   },
   {
     key: 'profile',

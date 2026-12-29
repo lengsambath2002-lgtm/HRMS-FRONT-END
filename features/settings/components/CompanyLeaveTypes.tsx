@@ -2,8 +2,6 @@
 import { confirmAction } from '@/components/ui/confirm';
 import React, { useEffect, useState } from 'react';
 import {
-  Button,
-  Chip,
   Input,
   Modal,
   ModalBody,
@@ -25,6 +23,10 @@ import {
 } from '@/features/employees/api/management';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { PanelSkeleton } from '@/components/ui/skeletons';
+import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
+import { Badge } from '@/components/ui/badge';
+import { ErrorState } from '@/components/ui/error-state';
 
 type Draft = {
   id?: string;
@@ -128,113 +130,109 @@ export default function CompanyLeaveTypes() {
     }
   };
 
-  if (error) return <p className="text-sm text-red-500">{error}</p>;
+  if (error && !rows) return <ErrorState message={error} onRetry={load} />;
   if (!rows) return <PanelSkeleton rows={4} />;
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-gray-500">{t('ltypes.hint')}</p>
+        <p className="min-w-0 flex-1 text-sm text-muted-foreground">
+          {t('ltypes.hint')}
+        </p>
         <Button
-          size="sm"
-          color="primary"
-          className="bg-indigo-600"
-          startContent={<Add size={16} color="currentColor" />}
-          onPress={() =>
+          type="button"
+          onClick={() =>
             setDraft({ custom: true, name: '', description: '', days: '0' })
           }
         >
+          <Add size={18} color="currentColor" aria-hidden />
           {t('ltypes.add')}
         </Button>
       </div>
 
-      {rows.map((row) => (
-        <div
-          key={row.id}
-          className="flex flex-wrap items-center gap-4 rounded-xl border px-4 py-3 dark:border-gray-700"
-        >
-          <Switch
-            color="success"
-            size="sm"
-            isSelected={row.enabled}
-            isDisabled={busy === row.id}
-            onValueChange={(on) => toggle(row, on)}
-            aria-label={t('ltypes.offer', { name: row.name })}
-          />
-          <div className="min-w-[220px] flex-1">
-            <div
-              className={`flex items-center gap-2 font-semibold ${
-                row.enabled ? '' : 'text-gray-400'
-              }`}
-            >
-              {row.name}
-              {row.custom ? (
-                <Chip size="sm" variant="flat" color="secondary">
-                  {t('ltypes.custom')}
-                </Chip>
-              ) : (
-                <Chip size="sm" variant="flat">
-                  {t('ltypes.standard')}
-                </Chip>
+      <ul className="divide-y divide-border rounded-2xl border border-border">
+        {rows.map((row) => (
+          <li
+            key={row.id}
+            className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3"
+          >
+            <Switch
+              color="success"
+              isSelected={row.enabled}
+              isDisabled={busy === row.id}
+              onValueChange={(on) => toggle(row, on)}
+              aria-label={t('ltypes.offer', { name: row.name })}
+            />
+            <div className="min-w-0 flex-1 basis-48">
+              <div
+                className={`flex flex-wrap items-center gap-2 text-sm font-semibold ${
+                  row.enabled ? 'text-foreground' : 'text-muted-foreground'
+                }`}
+              >
+                <span className="break-words">{row.name}</span>
+                {row.custom ? (
+                  <Badge tone="brand">{t('ltypes.custom')}</Badge>
+                ) : (
+                  <Badge tone="neutral">{t('ltypes.standard')}</Badge>
+                )}
+              </div>
+              {row.description && (
+                <p className="text-xs text-muted-foreground">
+                  {row.description}
+                </p>
               )}
             </div>
-            {row.description && (
-              <p className="text-xs text-gray-500">{row.description}</p>
-            )}
-          </div>
-          <div className="w-28 text-right">
-            <p
-              className={`text-lg font-semibold tabular-nums ${
-                row.enabled
-                  ? 'text-gray-900 dark:text-gray-100'
-                  : 'text-gray-400'
-              }`}
-            >
-              {row.defaultBalanceDay}
-            </p>
-            <p className="text-xs text-gray-500">{t('ltypes.daysPerYear')}</p>
-          </div>
-          <div className="flex gap-1">
-            <Button
-              size="sm"
-              variant="light"
-              isIconOnly
-              aria-label={t('ltypes.edit')}
-              onPress={() =>
-                setDraft({
-                  id: row.id,
-                  custom: !!row.custom,
-                  name: row.name,
-                  description: row.description || '',
-                  days: String(row.defaultBalanceDay ?? 0)
-                })
-              }
-            >
-              <Edit2 size={16} color="currentColor" />
-            </Button>
-            {row.custom && (
-              <Button
-                size="sm"
-                variant="light"
-                color="danger"
-                isIconOnly
-                aria-label={t('ltypes.delete')}
-                isDisabled={busy === row.id}
-                onPress={() => remove(row)}
+            <div className="min-w-[5rem] text-right">
+              <p
+                className={`text-lg font-semibold tabular-nums ${
+                  row.enabled ? 'text-foreground' : 'text-muted-foreground'
+                }`}
               >
-                <Trash size={16} color="currentColor" />
-              </Button>
-            )}
-          </div>
-        </div>
-      ))}
+                {row.defaultBalanceDay}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {t('ltypes.daysPerYear')}
+              </p>
+            </div>
+            <div className="flex gap-1">
+              <IconButton
+                label={`${t('ltypes.edit')}: ${row.name}`}
+                icon={<Edit2 size={18} color="currentColor" />}
+                onClick={() =>
+                  setDraft({
+                    id: row.id,
+                    custom: !!row.custom,
+                    name: row.name,
+                    description: row.description || '',
+                    days: String(row.defaultBalanceDay ?? 0)
+                  })
+                }
+              />
+              {row.custom && (
+                <IconButton
+                  label={`${t('ltypes.delete')}: ${row.name}`}
+                  variant="danger"
+                  icon={<Trash size={18} color="currentColor" />}
+                  disabled={busy === row.id}
+                  onClick={() => remove(row)}
+                />
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
 
-      <Modal isOpen={!!draft} onOpenChange={(o) => !o && setDraft(null)}>
+      <Modal
+        isOpen={!!draft}
+        onOpenChange={(o) => !o && setDraft(null)}
+        placement="auto"
+        scrollBehavior="inside"
+      >
         <ModalContent>
           <ModalHeader>
             {draft?.id ? t('ltypes.editTitle') : t('ltypes.add')}
           </ModalHeader>
-          <ModalBody className="gap-3">
+          <ModalBody className="gap-4">
             <Input
               label={t('ltypes.name')}
               placeholder={t('ltypes.namePlaceholder')}
@@ -246,6 +244,7 @@ export default function CompanyLeaveTypes() {
               }
               isRequired
               variant="bordered"
+              labelPlacement="outside"
             />
             <Textarea
               label={t('ltypes.description')}
@@ -256,6 +255,7 @@ export default function CompanyLeaveTypes() {
               isDisabled={!draft?.custom}
               minRows={2}
               variant="bordered"
+              labelPlacement="outside"
             />
             <Input
               type="number"
@@ -267,18 +267,22 @@ export default function CompanyLeaveTypes() {
               min={0}
               max={366}
               variant="bordered"
+              labelPlacement="outside"
             />
           </ModalBody>
           <ModalFooter>
-            <Button variant="light" onPress={() => setDraft(null)}>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setDraft(null)}
+            >
               {t('ltypes.cancel')}
             </Button>
             <Button
-              color="primary"
-              className="bg-indigo-600"
-              isLoading={saving}
-              isDisabled={!draft?.name.trim() || !daysValid}
-              onPress={save}
+              type="button"
+              loading={saving}
+              disabled={!draft?.name.trim() || !daysValid}
+              onClick={save}
             >
               {t('ltypes.save')}
             </Button>

@@ -1,6 +1,6 @@
-// Request forms HR builds (allowance, sport, trip, attendance correction, ...) and the requests sent with them.
-// Forms: everyone reads the active ones; HR (settings.manage) manages them. Requests: the sender, its
-// approvers (in order) and HR.
+// Request forms HR builds in Settings: leave, overtime and attendance correction (built in) and HR's own forms
+// (allowance, sport, trip, ...). Everyone reads the active ones; HR (settings.manage) manages them.
+// The requests sent with them: features/requests/api/requests.ts.
 import ihttps from '@/lib/api/ihttp';
 
 const auth = () => ({
@@ -21,27 +21,47 @@ export const FIELD_TYPES = [
 ] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
 
+/** A choice of a SELECT field: HR fields have plain strings, built-in (system) fields {value, label}. */
+export type FieldOption = string | { value: string; label: string };
+
 export type FormField = {
   key: string;
   label: string;
   type: FieldType;
   required?: boolean;
-  options?: string[];
+  options?: FieldOption[];
   currency?: 'USD' | 'KHR';
   help?: string;
-  /** attendance correction: date, checkIn, checkOut (only the label can change) */
+  /** a built-in form's own field (leave type, dates, ...): only its label and hint can change */
+  system?: boolean;
   fixed?: boolean;
 };
 
-export type FormKind = 'CUSTOM' | 'ATTENDANCE_CORRECTION';
+export const optionValue = (o: FieldOption) =>
+  typeof o === 'string' ? o : String(o.value);
+export const optionLabel = (o: FieldOption) =>
+  typeof o === 'string' ? o : o.label;
+
+/** LEAVE, OVERTIME and ATTENDANCE_CORRECTION are built in (one per company); CUSTOM = HR's own forms. */
+export type FormKind =
+  | 'LEAVE'
+  | 'OVERTIME'
+  | 'ATTENDANCE_CORRECTION'
+  | 'CUSTOM';
+
+export type WorkflowType = 'LEAVE' | 'OVERTIME' | 'ATTENDANCE' | 'HR_REQUEST';
 
 export type RequestForm = {
   id: number;
+  docId?: string;
   name: string;
   description?: string | null;
   icon?: string | null;
   color?: string | null;
   kind: FormKind;
+  /** built in: cannot be deleted, its system fields cannot be removed or retyped */
+  isSystem?: boolean;
+  workflowType?: WorkflowType;
   active: boolean;
   sortOrder: number;
   fields: FormField[];
@@ -49,54 +69,6 @@ export type RequestForm = {
 };
 
 export type FormValues = Record<string, any>;
-
-export type FormRequestStatus =
-  | 'PENDING'
-  | 'IN_APPROVAL'
-  | 'APPROVED'
-  | 'REJECTED'
-  | 'CANCELLED';
-
-export type FormRequest = {
-  id: number;
-  formId: number | null;
-  formName: string;
-  formKind: FormKind;
-  formColor?: string | null;
-  fields: FormField[];
-  values: FormValues;
-  user: {
-    id: number;
-    fullName: string;
-    loginId: string;
-    department?: string | null;
-    position?: string | null;
-  };
-  status: FormRequestStatus;
-  submittedAt: string;
-  decidedAt?: string | null;
-  decidedBy?: string | null;
-  decisionNote?: string | null;
-  appliedNote?: string | null;
-  steps: {
-    level: number;
-    name: string;
-    loginId: string;
-    decision?: 'APPROVED' | 'REJECTED' | null;
-    comment?: string | null;
-    decidedAt?: string | null;
-  }[];
-  mine: boolean;
-  canDecide: boolean;
-  canCancel: boolean;
-};
-
-export type ReviewStatus =
-  | 'OPEN'
-  | 'APPROVED'
-  | 'REJECTED'
-  | 'CANCELLED'
-  | 'ALL';
 
 // ---------------------------------------------------------------- forms
 
@@ -127,60 +99,3 @@ export const reorderForms = (ids: number[]) =>
     { ids },
     auth()
   );
-
-// ---------------------------------------------------------------- requests
-
-export const sendRequest = (formId: number, values: FormValues) =>
-  ihttps.post<{ payload: FormRequest }>(
-    'v1/requests',
-    { docId: `form:${formId}`, values },
-    auth()
-  );
-
-export const getMyFormRequests = () =>
-  ihttps.get<{ payload: FormRequest[] }>('v1/requests/mine', {
-    ...auth(),
-    params: { docId: 'forms' }
-  });
-
-export const cancelFormRequest = (id: number) =>
-  ihttps.post<{ payload: FormRequest }>(
-    `v1/requests/${id}/cancel?docId=forms`,
-    null,
-    auth()
-  );
-
-export const getFormRequestsToReview = (
-  status: ReviewStatus,
-  formId?: number | null
-) =>
-  ihttps.get<{ payload: FormRequest[] }>('v1/approvals', {
-    ...auth(),
-    params: { docId: formId ? `form:${formId}` : 'forms', status }
-  });
-
-export const getFormRequest = (id: number) =>
-  ihttps.get<{ payload: FormRequest }>(`v1/requests/${id}`, {
-    ...auth(),
-    params: { docId: 'forms' }
-  });
-
-export const decideFormRequest = (
-  id: number,
-  decision: 'APPROVED' | 'REJECTED',
-  comment?: string
-) =>
-  ihttps.post<{ payload: FormRequest }>(
-    `v1/approvals/${id}/decide`,
-    { docId: 'forms', decision, comment },
-    auth()
-  );
-
-export const decideFormRequests = (
-  ids: number[],
-  decision: 'APPROVED' | 'REJECTED',
-  comment?: string
-) =>
-  ihttps.post<{
-    payload: { ok: number; failed: { id: number; error: string }[] };
-  }>('v1/approvals/decide', { docId: 'forms', ids, decision, comment }, auth());

@@ -1,21 +1,17 @@
 'use client';
-import { tx } from '@/lib/i18n/tableKm';
 import React, { useEffect, useState } from 'react';
 import {
   Modal,
   ModalContent,
+  ModalHeader,
   ModalBody,
   ModalFooter,
-  Button,
-  Table,
-  TableHeader,
-  TableColumn,
-  TableBody,
-  TableRow,
-  TableCell
+  Button
 } from '@nextui-org/react';
+import { ArrowDown2, ArrowUp2, CloseCircle, UserAdd } from 'iconsax-react';
 import { Skeleton } from '@/components/ui/skeleton';
-import Image from 'next/image';
+import { IconButton } from '@/components/ui/icon-button';
+import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { toast } from 'react-hot-toast';
 import {
   UpdateEmplModal,
@@ -27,7 +23,6 @@ import {
   getUserWithManager
 } from '@/features/employees/api/userManage';
 import { ListManagerModal } from '@/features/org/components/ManagerModal';
-import { Loader2 } from 'lucide-react';
 
 interface ApprovalModalProps {
   isOpen: boolean;
@@ -46,6 +41,7 @@ export default function ApprovalModal({
   mode,
   onSuccess
 }: ApprovalModalProps) {
+  const { t } = useI18n();
   const [selectedManagers, setSelectedManagers] = useState<User[]>([]);
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
   const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
@@ -172,19 +168,21 @@ export default function ApprovalModal({
           setSelectedManagers([]);
         }
       } catch (error: any) {
-        toast.error(error?.message || 'Failed to fetch managers');
+        toast.error(error?.message || t('empxOrgset.managersLoadFailed'));
         setSelectedManagers([]);
       } finally {
         setIsFetchingManagers(false);
       }
     };
     fetchManagers();
+    // t only picks the toast text; a language change must not refetch
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, userIdList, mode]);
 
   // Save managers to API
   const handleSave = async () => {
     if (!userIdList || userIdList.size === 0) {
-      toast.error('No user selected');
+      toast.error(t('empxOrgset.noUserSelected'));
       return;
     }
 
@@ -199,7 +197,7 @@ export default function ApprovalModal({
     );
 
     if (selfAssigned) {
-      toast.error('Admin could not allowed to choose for his/her self.');
+      toast.error(t('empxOrgset.notSelf'));
       return;
     }
 
@@ -213,12 +211,12 @@ export default function ApprovalModal({
       if (mode === 'assign') {
         const response = await assignManagers(loginIds, managersPayload);
         toast.success(
-          response?.data?.message || 'Manager assigned successfully'
+          response?.data?.message || t('empxOrgset.managersAssigned')
         );
       } else {
         const response1 = await updateAssignManagers(loginIds, managersPayload);
         toast.success(
-          response1?.data?.message || 'Manager updated successfully'
+          response1?.data?.message || t('empxOrgset.managersUpdated')
         );
       }
       closeModal();
@@ -227,7 +225,7 @@ export default function ApprovalModal({
         onSuccess();
       }
     } catch (e: any) {
-      toast.error(e?.message || 'Update failed');
+      toast.error(e?.message || t('empxOrgset.managersSaveFailed'));
     } finally {
       setIsLoading(false);
     }
@@ -240,136 +238,128 @@ export default function ApprovalModal({
 
   return (
     <>
-      <Modal isOpen={isOpen} onClose={closeModal} size="2xl">
+      <Modal
+        isOpen={isOpen}
+        onClose={closeModal}
+        size="2xl"
+        placement="auto"
+        scrollBehavior="inside"
+      >
         <ModalContent>
-          <>
-            <div className="flex items-center justify-start p-5 text-lg font-semibold">
-              {mode === 'assign'
-                ? 'Assign Line Manager'
-                : 'Update Line Manager'}
+          <ModalHeader className="text-lg font-semibold">
+            {mode === 'assign'
+              ? t('empxOrgset.assignTitle')
+              : t('empxOrgset.updateTitle')}
+          </ModalHeader>
+          <ModalBody>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <h3 className="text-sm font-semibold text-foreground">
+                  {t('empxOrgset.approversInOrder')}
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  {t('empxOrgset.approversHint')}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  variant="light"
+                  color="danger"
+                  className="h-10 sm:h-9"
+                  isDisabled={selectedManagers.length === 0}
+                  onPress={removeAll}
+                >
+                  {t('empxOrgset.clearAll')}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="flat"
+                  color="primary"
+                  className="h-10 sm:h-9"
+                  startContent={<UserAdd size={16} color="currentColor" />}
+                  onPress={() => setIsAssignModalOpen(true)}
+                >
+                  {t('empxOrgset.selectManagers')}
+                </Button>
+              </div>
             </div>
-            <ModalBody className="py-0">
-              <Table
-                aria-label={tx('Selected managers')}
-                className="custom-scroll sticky-header-table overflow-auto rounded-2xl border border-gray-300 shadow-sm"
-              >
-                <TableHeader>
-                  <TableColumn>#</TableColumn>
-                  <TableColumn>{tx('Name')}</TableColumn>
-                  <TableColumn>
-                    <div className="flex items-center justify-between">
-                      Actions
-                      <div className="flex items-center gap-2">
-                        <Button
-                          size="sm"
-                          variant="light"
-                          className="text-red-600"
-                          onClick={removeAll}
-                        >
-                          {tx('Clear All')}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="light"
-                          onClick={() => setIsAssignModalOpen(true)}
-                        >
-                          {tx('Select Manager')}
-                        </Button>
-                      </div>
-                    </div>
-                  </TableColumn>
-                </TableHeader>
 
-                <TableBody>
-                  {isFetchingManagers ? (
-                    // manager rows while the current list loads
-                    [0, 1].map((i) => (
-                      <TableRow key={`loading-${i}`} aria-busy="true">
-                        <TableCell>
-                          <Skeleton className="h-4 w-6" />
-                        </TableCell>
-                        <TableCell>
-                          <Skeleton className="h-4 w-40" />
-                        </TableCell>
-                        <TableCell>
-                          <Skeleton className="h-8 w-28 rounded-lg" />
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  ) : selectedManagers.length === 0 ? (
-                    <TableRow>
-                      <TableCell className="text-center text-gray-500">
-                        {tx('No managers assigned')}
-                      </TableCell>
-                      <TableCell>-</TableCell>
-                      <TableCell>-</TableCell>
-                    </TableRow>
-                  ) : (
-                    selectedManagers.map((manager: User, idx: number) => (
-                      <TableRow
-                        key={manager.loginId ?? idx}
-                        className="cursor-pointer"
-                      >
-                        <TableCell>{idx + 1}</TableCell>
-                        <TableCell>{manager.name ?? '-'}</TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-1">
-                            <Button
-                              size="sm"
-                              variant="flat"
-                              onClick={() => moveUp(idx)}
-                              isDisabled={idx === 0}
-                            >
-                              ▲
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="flat"
-                              onClick={() => moveDown(idx)}
-                              isDisabled={idx === selectedManagers.length - 1}
-                            >
-                              ▼
-                            </Button>
-                            <Button
-                              size="sm"
-                              color="danger"
-                              variant="flat"
-                              onClick={() => removeAt(idx)}
-                              className="h-8 w-8"
-                            >
-                              ✕
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </ModalBody>
+            {isFetchingManagers ? (
+              <ul className="space-y-2" aria-busy="true">
+                {[0, 1].map((i) => (
+                  <li
+                    key={i}
+                    className="flex items-center gap-3 rounded-2xl border border-border p-3"
+                  >
+                    <Skeleton className="h-7 w-7 rounded-full" />
+                    <Skeleton className="h-4 w-40" />
+                  </li>
+                ))}
+              </ul>
+            ) : selectedManagers.length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
+                {t('empxOrgset.noManagers')}
+              </p>
+            ) : (
+              <ol
+                className="space-y-2"
+                aria-label={t('empxOrgset.approversInOrder')}
+              >
+                {selectedManagers.map((manager: User, idx: number) => {
+                  const name = manager.name || manager.loginId || '—';
+                  return (
+                    <li
+                      key={manager.loginId ?? idx}
+                      className="flex items-center gap-3 rounded-2xl border border-border bg-background py-1 pl-3 pr-1"
+                    >
+                      <span className="flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full bg-primary-soft px-1 text-xs font-semibold tabular-nums text-primary-text">
+                        {idx + 1}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block break-words text-sm font-medium text-foreground">
+                          {name}
+                        </span>
+                        <span className="block text-xs text-muted-foreground">
+                          {t('empxOrgset.levelN', { n: idx + 1 })}
+                          {manager.loginId ? ` · ${manager.loginId}` : ''}
+                        </span>
+                      </span>
+                      <span className="flex shrink-0">
+                        <IconButton
+                          label={t('empxOrgset.moveUp', { name })}
+                          icon={<ArrowUp2 size={18} color="currentColor" />}
+                          disabled={idx === 0}
+                          onClick={() => moveUp(idx)}
+                        />
+                        <IconButton
+                          label={t('empxOrgset.moveDown', { name })}
+                          icon={<ArrowDown2 size={18} color="currentColor" />}
+                          disabled={idx === selectedManagers.length - 1}
+                          onClick={() => moveDown(idx)}
+                        />
+                        <IconButton
+                          label={t('empxOrgset.removeName', { name })}
+                          variant="danger"
+                          icon={<CloseCircle size={18} color="currentColor" />}
+                          onClick={() => removeAt(idx)}
+                        />
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </ModalBody>
 
-            <ModalFooter>
-              <Button
-                variant="bordered"
-                onPress={closeModal}
-                className="h-8 rounded-lg border"
-              >
-                {tx('Close')}
-              </Button>
-              <Button
-                color="primary"
-                onClick={handleSave}
-                className="h-8 rounded-lg bg-[#596AF4] text-white"
-                // isLoading={isLoading}
-              >
-                {isLoading ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  'Save'
-                )}
-              </Button>
-            </ModalFooter>
-          </>
+          <ModalFooter>
+            <Button variant="bordered" onPress={closeModal}>
+              {t('org.close')}
+            </Button>
+            <Button color="primary" isLoading={isLoading} onPress={handleSave}>
+              {t('org.save')}
+            </Button>
+          </ModalFooter>
         </ModalContent>
       </Modal>
 

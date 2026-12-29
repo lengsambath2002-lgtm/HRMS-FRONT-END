@@ -1,63 +1,9 @@
 import ihttps from '@/lib/api/ihttp';
 import toast from 'react-hot-toast';
 import debounce from 'lodash.debounce';
-import { errorMessage } from '@/features/employees/api/management';
 export const showToast = debounce((message) => {
   toast.error(message);
 }, 100);
-
-export const leaveManagementList = async (request: any) => {
-  try {
-    let query = `v1/approvals?docId=leave&startDate=${request.startDate}&endDate=${request.endDate}&page=${request.pageable.page}&size=${request.pageable.size}&sortDirection=${request.pageable.sort}`;
-    if (request.dvsn_CD) {
-      query += `&dvsn_CD=${request.dvsn_CD}`;
-    }
-    const response = await ihttps.get(query);
-    return response;
-  } catch (error) {
-    // showToast(`API is error: ${error}`);
-    // console.log('Error', error);
-    return error;
-  }
-};
-
-/** HR deletes a leave request (with its history and attachment). Throws on failure. */
-export const deleteLeaveAsHr = (leaveId: number | string) =>
-  ihttps.delete(`admin/leave-requests/${leaveId}`);
-
-export const upDateStatusLeave = async (
-  leaveStatus: string,
-  leaveId: number[]
-) => {
-  try {
-    const response = await ihttps.post(`v1/approvals/decide`, {
-      docId: 'leave',
-      ids: leaveId,
-      decision: leaveStatus
-    });
-    return response.data;
-  } catch (error) {
-    console.log('error', error);
-    throw error;
-  }
-};
-
-//update leave status new api
-export const upDateNewStatusLeave = async (
-  status: string,
-  leaveId: number | number[]
-) => {
-  try {
-    const response = await ihttps.post(`v1/approvals/decide`, {
-      docId: 'leave',
-      ids: (Array.isArray(leaveId) ? leaveId : [leaveId]).map(Number),
-      decision: status
-    });
-    return response.data;
-  } catch (error) {
-    throw error;
-  }
-};
 
 // Update annual leave balance for multiple users using the correct API endpoint
 export const updateAnnualLeaveBalanceMultiple = async (request: {

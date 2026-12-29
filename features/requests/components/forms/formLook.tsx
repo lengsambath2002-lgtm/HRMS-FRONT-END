@@ -54,6 +54,21 @@ export const FORM_COLORS = [
   '#475569'
 ];
 
+/** Names of FORM_COLORS, same order (forms.color.<name>), so a colour is announced by name, not hex. */
+export const FORM_COLOR_NAMES = [
+  'indigo',
+  'blue',
+  'cyan',
+  'green',
+  'lime',
+  'amber',
+  'orange',
+  'red',
+  'pink',
+  'violet',
+  'gray'
+] as const;
+
 /** The form's icon on a soft tile of its colour. */
 export function FormIcon({
   icon,
@@ -68,7 +83,7 @@ export function FormIcon({
   const c = color || '#4F46E5';
   return (
     <span
-      className="flex shrink-0 items-center justify-center rounded-xl"
+      className="flex shrink-0 items-center justify-center rounded-lg"
       style={{ width: size, height: size, background: `${c}1A`, color: c }}
       aria-hidden
     >

@@ -1,19 +1,26 @@
 import React, { useState } from 'react';
+import Link from 'next/link';
+import { ArrowLeft2, ArrowRight2 } from 'iconsax-react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
-import {
-  Popover,
-  PopoverTrigger,
-  PopoverContent
-} from '@/components/ui/popover';
-import { useRouter } from 'next/navigation';
+import { IconButton } from '@/components/ui/icon-button';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { KM_MONTHS } from '@/lib/i18n/tableKm';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/utils';
 
-// Helper function to pluralize 'time' based on count
-const pluralize = (count: number, singular: string, plural: string) =>
-  count === 1 ? singular : plural;
+/**
+ * Dashboard balance card (annual / special / sick leave, or overtime for a month).
+ * The whole card opens its list through a stretched link on the title; the year / month
+ * steppers and the "See attendance" link sit above that overlay (relative z-10), so no
+ * button is nested inside another clickable element.
+ */
+
+// the title link covers the card; keyboard focus draws the ring around the whole card
+const STRETCHED =
+  'rounded-sm after:absolute after:inset-0 after:rounded-2xl after:content-[""] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-offset-2 focus-visible:after:ring-offset-background';
+const KPI_LABEL = 'text-xs font-medium text-muted-foreground';
+const KPI_VALUE =
+  'text-2xl font-bold tabular-nums text-foreground [overflow-wrap:anywhere]';
 
 const AttendanceCard = ({
   title,
@@ -21,44 +28,35 @@ const AttendanceCard = ({
   entitlement,
   remaining,
   takenValue,
-  icon,
-  since,
-  policiesContent,
   currentMonth: propCurrentMonth,
   onMonthChange,
   year,
   onYearChange,
   attendancePenalty,
   penaltyMode = 1,
-  loading = false
+  loading = false,
+  className
 }: any) => {
-  const router = useRouter();
   const { t, lang } = useI18n();
   // while the numbers load: a placeholder of the same height instead of a misleading 0
   const num = (node: React.ReactNode, width = 'w-20') =>
-    loading ? <Skeleton className={`my-1 h-5 ${width}`} /> : node;
+    loading ? <Skeleton className={`my-1 h-7 ${width}`} /> : node;
   const [currentMonth, setCurrentMonth] = useState(
     propCurrentMonth || new Date()
   );
   const [currentYear, setCurrentYear] = useState(
     year ?? new Date().getFullYear()
   );
-  // Parent `year` is shared across carousel cards; prefer it so all slides stay in sync.
+  // Parent `year` is shared across the leave cards; prefer it so all cards stay in sync.
   const displayYear = year ?? currentYear;
   // Use provided handlers if available, otherwise use local state
   const month = propCurrentMonth || currentMonth;
   const updateMonth = onMonthChange || setCurrentMonth;
 
-  // Month navigation functions
-  const goToPreviousMonth = (e: React.MouseEvent) => {
-    e.stopPropagation();
+  const goToPreviousMonth = () =>
     updateMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1));
-  };
-
-  const goToNextMonth = (e: React.MouseEvent) => {
-    e.stopPropagation();
+  const goToNextMonth = () =>
     updateMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1));
-  };
 
   const getMonthYearString = () => {
     if (lang === 'km')
@@ -66,33 +64,20 @@ const AttendanceCard = ({
     return month.toLocaleString('en-US', { month: 'long', year: 'numeric' });
   };
 
-  // This function now it hold
-  const detailSummary = () => {
-    if (type === 'total') {
-      router.push('/summary/attendance');
-    } else if (
-      type === 'annual_leave' ||
-      type === 'special_leave' ||
-      type === 'sick_leave'
-    ) {
-      router.push('/requests');
-    } else if (type === 'total_overtime') {
-      router.push('/requests?type=overtime');
-    } else {
-      router.push('/summary/attendance');
-    }
-  };
+  // where the card leads (same targets as before)
+  const href =
+    type === 'annual_leave' || type === 'special_leave' || type === 'sick_leave'
+      ? '/requests?doc=leave'
+      : type === 'total_overtime'
+      ? '/requests?doc=overtime'
+      : '/summary/attendance';
 
-  // === Year navigation functions ===
-  const handlePrevYear = (e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handlePrevYear = () => {
     const newYear = displayYear - 1;
     setCurrentYear(newYear);
     onYearChange?.(newYear);
   };
-
-  const handleNextYear = (e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleNextYear = () => {
     const newYear = displayYear + 1;
     setCurrentYear(newYear);
     onYearChange?.(newYear);
@@ -111,176 +96,175 @@ const AttendanceCard = ({
       name: leaveName || ''
     });
   };
-  // Only show the new design for leave types
+
+  const stepper = (
+    label: string,
+    prevLabel: string,
+    nextLabel: string,
+    onPrev: () => void,
+    onNext: () => void,
+    labelWidth = 'min-w-24'
+  ) => (
+    <div className="relative z-10 -mr-2 -mt-1 ml-auto flex shrink-0 items-center">
+      <IconButton
+        label={prevLabel}
+        onClick={onPrev}
+        icon={<ArrowLeft2 size={18} color="currentColor" />}
+      />
+      <span
+        className={cn(
+          'whitespace-nowrap px-1 text-center text-xs font-medium tabular-nums text-secondary-fg',
+          labelWidth
+        )}
+      >
+        {label}
+      </span>
+      <IconButton
+        label={nextLabel}
+        onClick={onNext}
+        icon={<ArrowRight2 size={18} color="currentColor" />}
+      />
+    </div>
+  );
+
   const isLeaveType = ['annual_leave', 'special_leave', 'sick_leave'].includes(
     type
   );
 
   if (isLeaveType) {
     return (
-      <Card
-        className="cursor-pointer rounded-xl border-0 bg-white/80 shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition-shadow hover:bg-white hover:shadow-md dark:border dark:bg-transparent"
-        onClick={detailSummary}
-      >
-        <CardHeader className="pb-1.5 pt-4">
-          <div className="flex items-center justify-between">
-            <CardTitle className="text-lg font-medium text-gray-800 dark:text-gray-100">
+      <Card interactive className={cn('flex h-full flex-col', className)}>
+        <CardHeader className="items-center">
+          <CardTitle className="min-w-0 flex-1">
+            <Link href={href} className={STRETCHED}>
               {title}
-            </CardTitle>
-            {/* Year navigation */}
-            <div className="flex items-center justify-end">
-              <button
-                onClick={handlePrevYear}
-                aria-label={t('a11y.prevYear')}
-                className="-m-1 rounded-full p-2 hover:bg-gray-200 dark:hover:bg-gray-700"
-              >
-                <ChevronLeft className="h-5 w-5 text-gray-600 dark:text-gray-400" />
-              </button>
-              <span className="w-24 text-center text-xs font-medium text-gray-500 dark:text-gray-400">
-                {displayYear}
-              </span>
-              <button
-                onClick={handleNextYear}
-                aria-label={t('a11y.nextYear')}
-                className="-m-1 rounded-full p-2 hover:bg-gray-200 dark:hover:bg-gray-700"
-              >
-                <ChevronRight className="h-5 w-5 text-gray-600 dark:text-gray-400" />
-              </button>
-            </div>
-          </div>
+            </Link>
+          </CardTitle>
+          {stepper(
+            String(displayYear),
+            t('a11y.prevYear'),
+            t('a11y.nextYear'),
+            handlePrevYear,
+            handleNextYear,
+            'min-w-10'
+          )}
         </CardHeader>
-        <CardContent className="space-y-3 pb-4">
-          <div className="flex items-end justify-between gap-4 px-5">
-            <div className="space-y-0.5">
-              <p className="text-xs font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500">
-                {t('sumc.total')}
-              </p>
+        <CardContent className="flex flex-1 flex-col gap-3 pt-3 sm:pt-3">
+          <div className="grid grid-cols-2 gap-4">
+            <div className="min-w-0">
+              <p className={KPI_LABEL}>{t('sumc.total')}</p>
               {num(
-                <p className="text-lg font-semibold tabular-nums text-[#596AF4] dark:text-[#7B8CF7]">
-                  {entitlement ?? 0} {t('sumc.days')}
+                <p className={KPI_VALUE}>
+                  {entitlement ?? 0}{' '}
+                  <span className="text-sm font-medium text-muted-foreground">
+                    {t('sumc.days')}
+                  </span>
                 </p>
               )}
             </div>
-            <div className="space-y-0.5 text-right">
-              <p className="text-[11px] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500">
-                {t('sumc.remaining')}
-              </p>
+            <div className="min-w-0 text-right">
+              <p className={KPI_LABEL}>{t('sumc.remaining')}</p>
               <div className="flex justify-end">
                 {num(
-                  <p className="text-lg font-semibold tabular-nums text-[#596AF4] dark:text-[#7B8CF7]">
-                    {remaining ?? 0} {t('sumc.days')}
+                  <p className={cn(KPI_VALUE, 'text-primary-text')}>
+                    {remaining ?? 0}{' '}
+                    <span className="text-sm font-medium text-muted-foreground">
+                      {t('sumc.days')}
+                    </span>
                   </p>
                 )}
               </div>
             </div>
           </div>
-          <div className="h-px bg-gray-200 dark:bg-gray-700" />
-          {loading ? (
-            <Skeleton className="h-3.5 w-3/4" />
-          ) : (
-            <p className="text-xs text-gray-600 dark:text-gray-400">
-              {getLeaveSummaryText(
-                displayYear,
-                takenValue,
-                lang === 'km' ? title : title.toLowerCase()
-              )}
-            </p>
-          )}
-          {/* only when there is one, and say where it comes from */}
-          {/* Deduct: already taken off Remaining. Warn: counted, the balance is not reduced. */}
-          {!!attendancePenalty &&
-            attendancePenalty > 0 &&
-            (penaltyMode === 2 ? (
-              <p
-                className="text-xs text-red-600 dark:text-red-400"
-                title={t('sumc.penaltyHint')}
-              >
-                {t(
-                  attendancePenalty === 1 ? 'sumc.penaltyOne' : 'sumc.penalty',
-                  { n: attendancePenalty }
+          <div className="mt-auto space-y-2 border-t border-border pt-3">
+            {loading ? (
+              <Skeleton className="h-4 w-3/4" />
+            ) : (
+              <p className="text-sm text-secondary-fg">
+                {getLeaveSummaryText(
+                  displayYear,
+                  takenValue,
+                  lang === 'km' ? title : title.toLowerCase()
                 )}
               </p>
-            ) : (
-              <p
-                className="text-xs text-amber-600 dark:text-amber-400"
-                title={t('sumc.penaltyWarnHint')}
-              >
-                {t(
-                  attendancePenalty === 1
-                    ? 'sumc.penaltyWarnOne'
-                    : 'sumc.penaltyWarn',
-                  { n: attendancePenalty }
-                )}{' '}
-                {/* where the late and missed check-ins are listed */}
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    router.push('/summary/attendance');
-                  }}
-                  className="font-medium underline underline-offset-2"
+            )}
+            {/* only when there is one, and say where it comes from */}
+            {/* Deduct: already taken off Remaining. Warn: counted, the balance is not reduced. */}
+            {/* late / missed check-ins count against annual leave only: say it once, on that card */}
+            {type === 'annual_leave' &&
+              !!attendancePenalty &&
+              attendancePenalty > 0 &&
+              (penaltyMode === 2 ? (
+                <p
+                  className="text-xs font-medium text-danger-text"
+                  title={t('sumc.penaltyHint')}
                 >
-                  {t('sumc.penaltySee')}
-                </button>
-              </p>
-            ))}
+                  {t(
+                    attendancePenalty === 1
+                      ? 'sumc.penaltyOne'
+                      : 'sumc.penalty',
+                    { n: attendancePenalty }
+                  )}
+                </p>
+              ) : (
+                <p
+                  className="text-xs text-warning-text"
+                  title={t('sumc.penaltyWarnHint')}
+                >
+                  {t(
+                    attendancePenalty === 1
+                      ? 'sumc.penaltyWarnOne'
+                      : 'sumc.penaltyWarn',
+                    { n: attendancePenalty }
+                  )}{' '}
+                  {/* where the late and missed check-ins are listed */}
+                  <Link
+                    href="/summary/attendance"
+                    className="relative z-10 inline-block rounded-sm py-1 font-semibold underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {t('sumc.penaltySee')}
+                  </Link>
+                </p>
+              ))}
+          </div>
         </CardContent>
       </Card>
     );
   }
 
   return (
-    <Card className="" onClick={detailSummary}>
-      <CardHeader className="pb-1.5 pt-4">
-        <div className="flex items-center justify-between">
-          <CardTitle className="text-lg font-medium text-gray-800 dark:text-gray-100">
+    <Card interactive className={cn('flex h-full flex-col', className)}>
+      <CardHeader className="flex-wrap items-center gap-y-1">
+        <CardTitle className="min-w-0 flex-1 basis-28">
+          <Link href={href} className={STRETCHED}>
             {title}
-          </CardTitle>
-          {type === 'total_overtime' && (
-            <div className="flex items-center gap-2">
-              <button
-                onClick={goToPreviousMonth}
-                className="-m-1 rounded-full p-2 hover:bg-gray-200 dark:hover:bg-gray-700"
-                title={t('cal.prev')}
-                aria-label={t('cal.prev')}
-              >
-                <ChevronLeft className="h-5 w-5 text-gray-600 dark:text-gray-400" />
-              </button>
-              <span className="w-24 text-center text-xs font-medium text-gray-500 dark:text-gray-400">
-                {getMonthYearString()}
-              </span>
-              <button
-                onClick={goToNextMonth}
-                className="-m-1 rounded-full p-2 hover:bg-gray-200 dark:hover:bg-gray-700"
-                title={t('cal.next')}
-                aria-label={t('cal.next')}
-              >
-                <ChevronRight className="h-5 w-5 text-gray-600 dark:text-gray-400" />
-              </button>
-            </div>
+          </Link>
+        </CardTitle>
+        {type === 'total_overtime' &&
+          stepper(
+            getMonthYearString(),
+            t('cal.prev'),
+            t('cal.next'),
+            goToPreviousMonth,
+            goToNextMonth
           )}
-        </div>
       </CardHeader>
-      <CardContent className="space-y-3 pb-4">
-        <div className="flex items-end justify-between gap-4 px-1 sm:px-5">
-          <div className="shrink-0 space-y-0.5">
-            <p className="whitespace-nowrap text-xs font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500">
-              {t('sumc.hoursAccumulated')}
-            </p>
+      <CardContent className="flex flex-1 flex-col gap-3 pt-3 sm:pt-3">
+        <div className="grid grid-cols-2 gap-4">
+          <div className="min-w-0">
+            <p className={KPI_LABEL}>{t('sumc.hoursAccumulated')}</p>
             {num(
-              <p className="whitespace-nowrap text-base font-semibold tabular-nums text-[#596AF4] dark:text-[#7B8CF7] sm:text-lg">
+              <p className={KPI_VALUE}>
                 {t('sumc.h', { h: entitlement ?? 0 })}
               </p>
             )}
           </div>
-          <div className="min-w-0 space-y-0.5 text-right">
-            <p className="text-xs font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500">
-              {t('sumc.remaining')}
-            </p>
+          <div className="min-w-0 text-right">
+            <p className={KPI_LABEL}>{t('sumc.remaining')}</p>
             {/* a duration such as "12 h 30 min" may wrap on a phone instead of running off the card */}
             <div className="flex justify-end">
               {num(
-                <p className="text-base font-semibold tabular-nums leading-tight text-[#596AF4] dark:text-[#7B8CF7] sm:text-lg">
+                <p className={cn(KPI_VALUE, 'text-primary-text')}>
                   {remaining ?? 0}
                 </p>,
                 'w-12'
@@ -288,23 +272,24 @@ const AttendanceCard = ({
             </div>
           </div>
         </div>
-        <div className="h-px bg-gray-200 dark:bg-gray-700" />
-        {loading ? (
-          <Skeleton className="h-3.5 w-1/3" />
-        ) : (
-          takenValue !== undefined && (
-            <p className="text-xs text-gray-600 dark:text-gray-400">
-              {t('sumc.used')}{' '}
-              <span className="font-bold text-amber-600 dark:text-amber-400">
-                {takenValue ?? 0}
-              </span>
-              {/* a duration ("2 h 30 min") needs no "times" after it */}
-              {typeof takenValue === 'number'
-                ? ` ${t(takenValue === 1 ? 'sumc.time' : 'sumc.times')}`
-                : ''}
-            </p>
-          )
-        )}
+        <div className="mt-auto border-t border-border pt-3">
+          {loading ? (
+            <Skeleton className="h-4 w-1/3" />
+          ) : (
+            takenValue !== undefined && (
+              <p className="text-sm text-secondary-fg">
+                {t('sumc.used')}{' '}
+                <span className="font-semibold tabular-nums text-foreground">
+                  {takenValue ?? 0}
+                </span>
+                {/* a duration ("2 h 30 min") needs no "times" after it */}
+                {typeof takenValue === 'number'
+                  ? ` ${t(takenValue === 1 ? 'sumc.time' : 'sumc.times')}`
+                  : ''}
+              </p>
+            )
+          )}
+        </div>
       </CardContent>
     </Card>
   );

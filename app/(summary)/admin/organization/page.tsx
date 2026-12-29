@@ -1,9 +1,10 @@
 'use client';
 import React, { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Tab, Tabs } from '@nextui-org/react';
 import { Hierarchy2 } from 'iconsax-react';
 import PageHeader from '@/components/management/PageHeader';
+import PageShell from '@/components/layout/PageShell';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { getMyAccess } from '@/features/employees/api/management';
 import OrgOverview from '@/features/org/components/OrgOverview';
 import OrgChart from '@/features/org/components/OrgChart';
@@ -85,39 +86,39 @@ function Organization() {
   };
 
   return (
-    <div className="h-full overflow-y-auto px-5 py-5">
+    <PageShell width="full">
       <PageHeader
-        icon={<Hierarchy2 size="24" variant="Bold" color="#596AF4" />}
+        icon={<Hierarchy2 size="22" variant="Bold" color="currentColor" />}
         title={t('org.title')}
         subtitle={t('org.subtitle')}
       />
-      {/* phones: the tab row scrolls sideways; the fade on the right shows there is more */}
-      <div className="relative mb-4">
-        <Tabs
-          selectedKey={tab}
-          onSelectionChange={(k) => go(String(k))}
-          variant="underlined"
-          color="primary"
-          classNames={{
-            base: 'w-full',
-            tabList: 'gap-5 overflow-x-auto pr-8 md:pr-0'
-          }}
-        >
+      {/* page tabs: underline, scrolls sideways on phones (arrow keys move between tabs) */}
+      <Tabs value={tab} onValueChange={(k) => go(String(k))}>
+        <TabsList variant="underline" aria-label={t('empxOrg.views')}>
           {TABS.map((key) => (
-            <Tab key={key} title={t(`org.tab.${key}`)} />
+            <TabsTrigger key={key} value={key}>
+              {t(`org.tab.${key}`)}
+            </TabsTrigger>
           ))}
-        </Tabs>
-        <div className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-background to-transparent md:hidden" />
-      </div>
-      {tab === 'overview' && <OrgOverview goTo={go} />}
-      {tab === 'chart' && (
-        <OrgChart
-          canEdit={can('departments.manage')}
-          canMovePeople={can('employees.manage')}
-        />
-      )}
-      {tab === 'table' && <OrgTable />}
-      {tab === 'reporting' && <ReportingView />}
-    </div>
+        </TabsList>
+        <TabsContent value="overview">
+          {tab === 'overview' && <OrgOverview goTo={go} />}
+        </TabsContent>
+        <TabsContent value="chart">
+          {tab === 'chart' && (
+            <OrgChart
+              canEdit={can('departments.manage')}
+              canMovePeople={can('employees.manage')}
+            />
+          )}
+        </TabsContent>
+        <TabsContent value="table">
+          {tab === 'table' && <OrgTable />}
+        </TabsContent>
+        <TabsContent value="reporting">
+          {tab === 'reporting' && <ReportingView />}
+        </TabsContent>
+      </Tabs>
+    </PageShell>
   );
 }

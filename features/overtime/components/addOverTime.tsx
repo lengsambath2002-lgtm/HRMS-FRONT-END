@@ -2,29 +2,29 @@
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import React, { useEffect, useRef, useState } from 'react';
 import { getApprover } from '@/features/requests/api/managerapproved';
-import { addOverTime } from '@/features/overtime/api/overTime';
+import { sendRequest } from '@/features/requests/api/requests';
 import { getHolidays } from '@/features/leave/api/leave';
 import { Textarea } from '@/components/ui/textarea';
-import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
+import { Card } from '@/components/ui/card';
+import { Banner } from '@/components/ui/banner';
+import { FormField, Fieldset } from '@/components/ui/form-field';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
-  DialogFooter,
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
-import TimePicker from '@/components/ui/time-picker';
-import { Spinner } from '@nextui-org/react';
-import { MessageDialog } from '@/components/ui/message-dialog';
-import { DatePickerInput } from '@/components/datecustom/DatePickerInput';
+import TimePicker, { TimePickerTrigger } from '@/components/ui/time-picker';
 import {
   Popover,
   PopoverTrigger,
   PopoverContent
 } from '@/components/ui/popover';
-import { Note, InfoCircle } from 'iconsax-react';
+import { Clock, InfoCircle } from 'iconsax-react';
 import {
   Select,
   SelectContent,
@@ -32,8 +32,10 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select';
-import { getAssetPath } from '@/lib/utils';
-import Image from 'next/image';
+import ApproverList from '@/features/requests/components/ApproverList';
+import RequestFooter from '@/features/requests/components/RequestFooter';
+import RequestDatePicker from '@/features/requests/components/RequestDatePicker';
+
 /** Values of an earlier (cancelled or rejected) request, to send it again. */
 export type OvertimePrefill = {
   overtimeDate?: string;
@@ -54,7 +56,6 @@ const AddOverTime = ({
   prefill?: OvertimePrefill | null;
 }) => {
   const { t } = useI18n();
-  const [currentDate, setCurrentDate] = useState('');
   const [OTselectedDate, setSelectedDate] = useState<Date | undefined>(
     undefined
   );
@@ -77,15 +78,8 @@ const AddOverTime = ({
   const [endTimePickerOpen, setEndTimePickerOpen] = useState(false);
   const startTimeRef = useRef<HTMLDivElement>(null);
   const endTimeRef = useRef<HTMLDivElement>(null);
-  const startTimeTriggerRef = useRef<HTMLDivElement>(null);
-  const endTimeTriggerRef = useRef<HTMLDivElement>(null);
-
-  // Message dialog state
-  const [messageDialogOpen, setMessageDialogOpen] = useState(false);
-  const [messageDialogType, setMessageDialogType] = useState<
-    'success' | 'error'
-  >('success');
-  const [messageDialogText, setMessageDialogText] = useState('');
+  const startTimeTriggerRef = useRef<HTMLButtonElement>(null);
+  const endTimeTriggerRef = useRef<HTMLButtonElement>(null);
 
   // Get approved manager
   useEffect(() => {
@@ -93,7 +87,7 @@ const AddOverTime = ({
       try {
         const response = await getApprover('OVERTIME');
         const payload = response.data.payload;
-        const referrenceId = payload.referrerLoginId.loginId;
+        const referrenceId = payload?.referrerLoginId?.loginId ?? '';
         const mappedManagers = payload?.managers?.map((manager: any) => ({
           managerId: manager.managerId,
           managerName: manager.managerName,
@@ -161,18 +155,6 @@ const AddOverTime = ({
   }, [OTselectedDate]);
 
   const closeModal = () => setIsOpen(false);
-  //const currentDate = new Date().toISOString().split('T')[0];
-
-  useEffect(() => {
-    // Create a new Date object
-    const now = new Date();
-
-    // Format the date to YYYY-MM-DD
-    const formattedDate = now.toISOString().split('T')[0];
-
-    // Set the formatted date in state
-    setCurrentDate(formattedDate);
-  }, []);
 
   // Click anywhere to close time picker dropdowns
   useEffect(() => {
@@ -423,500 +405,262 @@ const AddOverTime = ({
       return; // Stop submission if validation fails
     }
 
+    // The Overtime form's values (POST /v1/requests docId "overtime"); times as HH:mm
+    const hhmm = (h: any, m: any) =>
+      `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
     const requestBody = {
-      requestDate: currentDate,
       overtimeDate: formatDate(OTselectedDate),
       reason: textValue,
       overTimeType: selectedValue,
       approverLoginId: selectedApprovers,
       referrerLoginIds: referancedata,
-      start_time: {
-        hour: startHour,
-        minute: startMin
-      },
-      end_time: {
-        hour: endHour,
-        minute: endMin
-      }
+      startTime: hhmm(startHour, startMin),
+      endTime: hhmm(endHour, endMin)
     };
     setLoading(true);
     try {
-      const response = await addOverTime(requestBody);
+      await sendRequest('overtime', requestBody);
       setIsOpen(false);
       // setIsReload(true);
       setIsReload((prev) => !prev);
-      toast.success('Overtime request submitted successfully.');
+      toast.success(t('req.overtimeSent'));
     } catch (error: any) {
       setIsReload(false);
-      const message = error.data.message;
-      setMessageDialogType('error');
-      setMessageDialogText(
-        message || 'An error occurred while submitting the overtime request.'
-      );
-      setMessageDialogOpen(true);
+      const message = error?.data?.message || error?.response?.data?.message;
+      toast.error(message || t('rf.otFailed'));
     } finally {
       setLoading(false);
     }
   };
 
-  const closeMessageDialog = () => {
-    setMessageDialogOpen(false);
-  };
+  // hours and minutes between start and end (0 when the range is not valid)
+  const hoursMinutes = (() => {
+    if (!startTime || !endTime) return t('rf.otHoursMinutes', { h: 0, m: 0 });
+    const [startHour, startMin] = startTime.split(':').map(Number);
+    const [endHour, endMin] = endTime.split(':').map(Number);
+    const startDate = new Date();
+    startDate.setHours(startHour, startMin, 0, 0);
+    const endDate = new Date();
+    endDate.setHours(endHour, endMin, 0, 0);
+    // Invalid range: end before start → show 0, consistent with duration "0.00"
+    if (endDate <= startDate) return t('rf.otHoursMinutes', { h: 0, m: 0 });
+    const diffMinutes = (endDate.getTime() - startDate.getTime()) / (1000 * 60);
+    return t('rf.otHoursMinutes', {
+      h: Math.floor(diffMinutes / 60),
+      m: Math.floor(diffMinutes % 60)
+    });
+  })();
 
   return (
-    <>
-      {/* Main Overtime Request Dialog */}
-      <Dialog open={isOpen} onOpenChange={closeModal} modal={true}>
-        <DialogContent className="max-h-[90vh] w-[calc(100vw-1.5rem)] max-w-lg overflow-y-auto rounded-xl p-0 shadow-xl dark:bg-[#1c1c1e]/90 sm:w-full md:w-auto md:max-w-2xl">
-          {/* Header */}
-          {/* <DialogHeader className="w-full rounded-t-lg bg-[#F4F4F5] py-[16px] text-[16px] dark:bg-[#222222]">
-            <div className="flex items-center justify-center">
-              <DialogTitle className="text-center text-[16px]">
-                {t('rf.requestOvertime')}
-              </DialogTitle>
-            </div>
-          </DialogHeader> */}
-          <div className="flex items-center gap-2 px-4 py-5">
-            <DialogTitle className="text-[18px]">
-              {t('rf.requestOvertime')}
-            </DialogTitle>
-
+    <Dialog open={isOpen} onOpenChange={closeModal} modal={true}>
+      <DialogContent size="md">
+        <DialogHeader>
+          <div className="flex items-center gap-1">
+            <DialogTitle>{t('rf.requestOvertime')}</DialogTitle>
             <Popover open={isShowDuration} onOpenChange={setIsShowDuration}>
-              {/* hover with a mouse, tap on a touch screen. Pointer events, not mouse events: a tap
-                  also fires a fake mouseenter, which opened the hint just before the tap closed it. */}
-              <PopoverTrigger
-                asChild
-                onPointerEnter={(e) =>
-                  e.pointerType === 'mouse' && setIsShowDuration(true)
-                }
-                onPointerLeave={(e) =>
-                  e.pointerType === 'mouse' && setIsShowDuration(false)
-                }
-              >
-                <button
-                  type="button"
-                  aria-label={t('rf.otDayHint')}
-                  className="rounded-full p-0.5 text-gray-400 hover:text-[#596AF4]"
-                >
-                  <InfoCircle size="20" />
-                </button>
+              <PopoverTrigger asChild>
+                <IconButton
+                  label={t('rf.otDayInfo')}
+                  tooltip={false}
+                  icon={<InfoCircle size={20} color="currentColor" />}
+                  className="text-muted-foreground"
+                />
               </PopoverTrigger>
-
               <PopoverContent
                 side="bottom"
                 align="start"
                 sideOffset={6}
-                alignOffset={-8}
                 collisionPadding={12}
-                onPointerEnter={(e) =>
-                  e.pointerType === 'mouse' && setIsShowDuration(true)
-                }
-                onPointerLeave={(e) =>
-                  e.pointerType === 'mouse' && setIsShowDuration(false)
-                }
-                className="relative w-fit max-w-[280px] rounded-lg border bg-white px-3 py-2 text-sm shadow-md"
+                className="w-fit max-w-[280px] rounded-2xl border border-border bg-background px-3 py-2 text-sm text-foreground shadow-lg dark:bg-gray-900"
               >
-                <div className="absolute -top-1.5 left-4 h-3 w-3 rotate-45 border-l border-t bg-white" />
-                <span className="dark:bg-background dark:text-white">
-                  {t('rf.otDayHint')}
-                </span>
+                {t('rf.otDayHint')}
               </PopoverContent>
             </Popover>
           </div>
+        </DialogHeader>
 
-          {/* Body */}
-          <div className="space-y-4 px-4">
-            {/* Overtime Type Section */}
-            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-0">
-              <label className="min-w-[100px] text-sm font-medium text-black dark:text-white sm:pt-2 sm:font-normal">
-                {t('rf.overtimeType')}
-              </label>
-              <div className="flex-1">
-                <Select
-                  value={selectedValue}
-                  onValueChange={(value) => setSelectedValue(value)}
+        <DialogBody className="space-y-4 py-4">
+          {noApprover && <Banner tone="warning">{t('rf.noApproverOt')}</Banner>}
+
+          {/* Overtime type (follows the date, can be changed) */}
+          <Select
+            value={selectedValue}
+            onValueChange={(value) => setSelectedValue(value)}
+          >
+            <FormField label={t('rf.overtimeType')}>
+              <SelectTrigger className="min-w-[170px]">
+                <SelectValue placeholder={t('rf.selectOvertimeType')} />
+              </SelectTrigger>
+            </FormField>
+            <SelectContent position="popper" side="bottom" sideOffset={6}>
+              {dayOptions.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          {/* Date */}
+          <FormField
+            label={t('rf.selectDate')}
+            required
+            error={validationErrors.overtimeDate}
+          >
+            <RequestDatePicker
+              value={OTselectedDate}
+              onValueChange={handleDateChange}
+            />
+          </FormField>
+
+          {/* Start and end time */}
+          <Fieldset
+            legend={
+              <>
+                {t('rf.selectTime')}
+                <span className="text-danger-text" aria-hidden>
+                  {' '}
+                  *
+                </span>
+              </>
+            }
+          >
+            <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
+              <div
+                ref={startTimeRef}
+                className="relative min-w-[8.5rem] flex-1"
+              >
+                <FormField
+                  label={t('rf.startTime')}
+                  error={validationErrors.startTime}
                 >
-                  <SelectTrigger className="w-full rounded-lg border border-gray-200 focus:ring-0">
-                    <SelectValue placeholder={t('rf.selectOvertimeType')} />
-                  </SelectTrigger>
-                  <SelectContent
-                    position="popper"
-                    side="bottom"
-                    sideOffset={6}
-                    avoidCollisions={false}
-                    className="z-[9999] rounded-xl bg-white shadow-xl dark:border dark:bg-background dark:text-white"
-                  >
-                    {dayOptions.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            {/* Date Section */}
-            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-0">
-              <label className="min-w-[100px] text-sm font-medium text-black dark:text-white sm:pt-2 sm:font-normal">
-                {t('rf.selectDate')} <span className="text-red-500">*</span>
-              </label>
-              <div className="flex-1">
-                {/* <DatePickerDemo
-                  value={OTselectedDate}
-                  onValueChange={handleDateChange}
-                  renderTrigger={(date) => (
-                    <div
-                      className={`flex w-full cursor-pointer items-center gap-4 rounded-[8px] border px-[10px] py-1.5 text-sm hover:bg-[#F4F4F5] ${
-                        validationErrors.overtimeDate
-                          ? 'border-red-500 bg-red-50'
-                          : 'bg-white dark:bg-background'
-                      }`}
-                    >
-                      <img
-                        src="/svg/calendaricon2.svg"
-                        alt="custom calendar"
-                        className="h-4 w-4 dark:invert"
-                      />
-                      <span className="text-sm text-gray-500 dark:text-white">
-                        {date ? format(date, 'MMM d, yyyy') : t('rf.pickDate')}
-                      </span>
-                    </div>
-                  )}
-                /> */}
-                <DatePickerInput
-                  value={OTselectedDate}
-                  onValueChange={handleDateChange}
-                  className="w-full"
+                  <TimePickerTrigger
+                    ref={startTimeTriggerRef}
+                    value={startTime}
+                    open={startTimePickerOpen}
+                    placeholder={t('rf.pickTime')}
+                    onClick={() => {
+                      setStartTimePickerOpen(!startTimePickerOpen);
+                      setEndTimePickerOpen(false);
+                    }}
+                  />
+                </FormField>
+                <TimePicker
+                  value={startTime}
+                  onChange={(time) => handleTimeChange(time, 'start')}
+                  isOpen={startTimePickerOpen}
+                  onClose={() => setStartTimePickerOpen(false)}
+                  triggerRef={startTimeTriggerRef}
+                  placement="bottom"
                 />
-                {validationErrors.overtimeDate && (
-                  <div className="mt-2">
-                    <p className="text-sm text-red-500">
-                      {validationErrors.overtimeDate}
-                    </p>
-                  </div>
-                )}
+              </div>
+              <span
+                aria-hidden
+                className="pb-2.5 text-sm text-muted-foreground"
+              >
+                {t('rf.to')}
+              </span>
+              <div ref={endTimeRef} className="relative min-w-[8.5rem] flex-1">
+                <FormField
+                  label={t('rf.endTime')}
+                  error={validationErrors.endTime}
+                >
+                  <TimePickerTrigger
+                    ref={endTimeTriggerRef}
+                    value={endTime}
+                    open={endTimePickerOpen}
+                    placeholder={t('rf.pickTime')}
+                    onClick={() => {
+                      setEndTimePickerOpen(!endTimePickerOpen);
+                      setStartTimePickerOpen(false);
+                    }}
+                  />
+                </FormField>
+                <TimePicker
+                  value={endTime}
+                  onChange={(time) => handleTimeChange(time, 'end')}
+                  isOpen={endTimePickerOpen}
+                  onClose={() => setEndTimePickerOpen(false)}
+                  triggerRef={endTimeTriggerRef}
+                  placement="bottom"
+                />
               </div>
             </div>
+          </Fieldset>
 
-            {/* Select Time Section */}
-            <div className="mb-2 flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-0">
-              <label className="min-w-[100px] text-sm font-medium text-black dark:text-white sm:pt-2 sm:font-normal">
-                {t('rf.selectTime')} <span className="text-red-500">*</span>
-              </label>
-              <div className="flex-1">
-                <div className="flex items-center justify-start gap-1">
-                  {/* Start time */}
-                  <div ref={startTimeRef} className="relative">
-                    <div
-                      ref={startTimeTriggerRef}
-                      className={`flex w-[128px] cursor-pointer items-center justify-between rounded-[8px] border px-[9px] sm:w-[140px] ${
-                        validationErrors.startTime
-                          ? 'border-red-500 bg-red-50'
-                          : 'dark:bg-background'
-                      }`}
-                      onClick={() => {
-                        setStartTimePickerOpen(!startTimePickerOpen);
-                        setEndTimePickerOpen(false);
-                      }}
-                    >
-                      <div className="cursor-pointer">
-                        <Image
-                          src={getAssetPath('/svg/timeicon.svg')}
-                          alt="clock icon"
-                          width={26}
-                          height={26}
-                          className="dark:invert"
-                        />
-                      </div>
-
-                      <span className="min-w-0 flex-1 py-1.5 text-end text-sm text-gray-500 dark:text-white">
-                        {startTime || t('rf.pickTime')}
-                      </span>
-                    </div>
-                    <TimePicker
-                      value={startTime}
-                      onChange={(time) => handleTimeChange(time, 'start')}
-                      isOpen={startTimePickerOpen}
-                      onClose={() => setStartTimePickerOpen(false)}
-                      triggerRef={startTimeTriggerRef}
-                      placement="bottom"
-                    />
-                  </div>
-
-                  <p className="px-2 text-sm text-black dark:text-white">to</p>
-
-                  {/* End time */}
-                  <div ref={endTimeRef} className="relative">
-                    <div
-                      ref={endTimeTriggerRef}
-                      className={`flex w-[128px] cursor-pointer items-center justify-between rounded-[8px] border px-[9px] dark:bg-background sm:w-[140px] ${
-                        validationErrors.endTime
-                          ? 'border-red-500 bg-red-50'
-                          : 'dark:bg-background'
-                      }`}
-                      onClick={() => {
-                        setEndTimePickerOpen(!endTimePickerOpen);
-                        setStartTimePickerOpen(false);
-                      }}
-                    >
-                      <div className="cursor-pointer">
-                        <Image
-                          src={getAssetPath('/svg/timeicon.svg')}
-                          alt="clock icon"
-                          width={26}
-                          height={26}
-                          className="dark:invert"
-                        />
-                      </div>
-
-                      <span className="min-w-0 flex-1 py-1.5 text-end text-sm text-gray-500 dark:text-white">
-                        {endTime || t('rf.pickTime')}
-                      </span>
-                    </div>
-                    <TimePicker
-                      value={endTime}
-                      onChange={(time) => handleTimeChange(time, 'end')}
-                      isOpen={endTimePickerOpen}
-                      onClose={() => setEndTimePickerOpen(false)}
-                      triggerRef={endTimeTriggerRef}
-                      placement="bottom"
-                    />
-                  </div>
-                </div>
-                {/* Show validation errors for time fields */}
-                {(validationErrors.startTime || validationErrors.endTime) && (
-                  <div className="mt-2">
-                    {validationErrors.startTime && (
-                      <p className="text-sm text-red-500">
-                        {validationErrors.startTime}
-                      </p>
-                    )}
-                    {validationErrors.endTime && (
-                      <p className="text-sm text-red-500">
-                        {validationErrors.endTime}
-                      </p>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Duration Section */}
-            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-0">
-              <label className="min-w-[100px] text-sm font-medium text-black dark:text-white sm:pt-2 sm:font-normal">
+          {/* Computed: duration and approvers (read only) */}
+          <Card tone="soft" className="space-y-4 p-4">
+            <div>
+              <p className="text-sm font-medium text-foreground">
                 {t('rf.duration')}
-              </label>
-              <div className="mb-1 flex-1">
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                  <div className="flex w-[140px] cursor-default items-center justify-between truncate rounded-lg border px-[10px] py-1.5 dark:bg-background">
-                    <Image
-                      src={getAssetPath('/svg/timeicon.svg')}
-                      alt="svg"
-                      width={16}
-                      height={16}
-                      className="dark:invert"
-                    />
-                    {/* in working days (1 h = 0.125 day); the hours are shown next to it */}
-                    <span className="text-sm text-gray-500 dark:text-white">
-                      {t('rf.otDays', { n: duration })}
-                    </span>
-                  </div>
-
-                  {/* <div className="text-center">
-                    <span className="block text-sm text-black text-opacity-70 dark:text-white">
-                      0.125 for 1h if you work 8h/day
-                    </span>
-                  </div> */}
-                  {/* show OT Duration UI in hours and minutes eg. 8hours 0minute*/}
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm text-black dark:text-white">
-                      {startTime && endTime
-                        ? (() => {
-                            const [startHour, startMin] = startTime
-                              .split(':')
-                              .map(Number);
-                            const [endHour, endMin] = endTime
-                              .split(':')
-                              .map(Number);
-
-                            const startDate = new Date();
-                            startDate.setHours(startHour, startMin, 0, 0);
-
-                            const endDate = new Date();
-                            endDate.setHours(endHour, endMin, 0, 0);
-
-                            // Invalid range: end before start → show 0, consistent with duration "0.00"
-                            if (endDate <= startDate) {
-                              return t('rf.otHoursMinutes', { h: 0, m: 0 });
-                            }
-
-                            const diffMs =
-                              endDate.getTime() - startDate.getTime();
-                            const diffMinutes = diffMs / (1000 * 60);
-                            const hours = Math.floor(diffMinutes / 60);
-                            const minutes = Math.floor(diffMinutes % 60);
-
-                            return t('rf.otHoursMinutes', {
-                              h: hours,
-                              m: minutes
-                            });
-                          })()
-                        : t('rf.otHoursMinutes', { h: 0, m: 0 })}
-                    </p>
-                  </div>
-                </div>
-              </div>
+              </p>
+              {/* in working days (1 h = 0.125 day), with the hours next to it */}
+              <p
+                aria-live="polite"
+                className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm tabular-nums text-secondary-fg"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Clock
+                    size={16}
+                    color="currentColor"
+                    aria-hidden
+                    className="shrink-0 text-muted-foreground"
+                  />
+                  {t('rf.otDays', { n: duration })}
+                </span>
+                <span className="text-muted-foreground">{hoursMinutes}</span>
+              </p>
             </div>
-
-            {/* Approver Section */}
-            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-0">
-              <label className="min-w-[100px] text-sm font-medium text-black dark:text-white sm:pt-2 sm:font-normal">
+            <div>
+              <p
+                id="ot-approvers"
+                className="mb-1.5 text-sm font-medium text-foreground"
+              >
                 {t('rf.approver')}
-              </label>
-              <div className="flex-1">
-                <div className="relative rounded-lg border dark:bg-background">
-                  <div className="flex w-full items-center justify-between rounded-[8px] py-1.5 text-sm text-black dark:bg-background dark:text-white">
-                    <div className="flex flex-1 flex-wrap items-center gap-1">
-                      {selectedApprovers.length > 0 ? (
-                        <>
-                          {selectedApprovers.map((approverId, index) => {
-                            const approver = approvedata.find(
-                              (a: any) => a.loginId === approverId
-                            );
-                            return (
-                              <div
-                                key={approverId}
-                                className="flex items-center gap-1 rounded-md px-2 py-1 text-xs dark:text-white"
-                              >
-                                <span>
-                                  {index + 1}. {approver?.managerName}
-                                </span>
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                  }}
-                                  className="ml-1 rounded-full p-0.5 hover:bg-gray-300"
-                                ></button>
-                              </div>
-                            );
-                          })}
-                        </>
-                      ) : (
-                        <div className="flex items-center gap-3 px-3">
-                          <span>No approver</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-                {validationErrors.approver && (
-                  <div className="mt-2">
-                    <p className="text-sm text-red-500">
-                      {validationErrors.approver}
-                    </p>
-                  </div>
+              </p>
+              <ApproverList
+                labelledBy="ot-approvers"
+                names={selectedApprovers.map(
+                  (id) =>
+                    approvedata.find((a: any) => a.loginId === id)?.managerName
                 )}
-              </div>
-            </div>
-
-            {/* Reason Section */}
-            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-0">
-              <label className="min-w-[100px] text-sm font-medium text-black dark:text-white sm:pt-2 sm:font-normal">
-                {t('rf.reason')} <span className="text-red-500">*</span>
-              </label>
-              <div className="flex-1">
-                <Textarea
-                  placeholder={t('rf.reasonOtPh')}
-                  value={textValue}
-                  onChange={handleTextChange}
-                  className={`flex-0 min-h-[80px] resize-y border border focus-visible:ring-0 focus-visible:ring-gray-200 dark:border dark:bg-background ${
-                    validationErrors.reason
-                      ? 'border-red-500 bg-red-50'
-                      : 'dark:border'
-                  }`}
-                  maxLength={180}
-                  required
-                />
-                <div className="flex justify-between">
-                  {validationErrors.reason && (
-                    <p className="text-sm text-red-500">
-                      {validationErrors.reason}
-                    </p>
-                  )}
-                  {/* <label className="ml-auto text-sm text-black dark:text-white">
-                    {textValue.length} / 180
-                  </label> */}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Footer */}
-          {/* <DialogFooter className="flex justify-end space-x-4 px-4">
-            <Button
-              onClick={closeModal}
-              className="rounded-[8px] border border-[#E4E4E7] bg-transparent px-4 py-2 text-black hover:bg-[#E4E4E7] focus:bg-[#E4E4E7] dark:text-white"
-            >
-              {t('rf.cancel')}
-            </Button>
-            <Button
-              onClick={handleAddSubmit}
-              disabled={loading}
-              className="hover:bg-primary-dark rounded-[8px] border border-[#E4E4E7] text-white hover:bg-[#E4E4E7] focus:bg-[#E4E4E7] disabled:cursor-not-allowed disabled:opacity-50 dark:text-black"
-            >
-              {loading ? t('rf.submitting') : t('rf.applyOvertime')}
-            </Button>
-          </DialogFooter> */}
-          {noApprover && (
-            <div className="mx-4 mb-1 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
-              {t('rf.noApproverOt')}
-            </div>
-          )}
-          <div className="sticky bottom-0 z-10 flex items-center justify-end gap-2 px-4 py-5 backdrop-blur-md dark:bg-background">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={closeModal}
-              className="h-8 rounded-lg"
-            >
-              {t('rf.cancel')}
-            </Button>
-            <Button
-              onClick={handleAddSubmit}
-              disabled={loading || noApprover}
-              className="
-                h-8
-                rounded-lg
-                bg-[#596AF4]
-                px-4
-                text-white
-                hover:bg-[#4956d4]
-                disabled:opacity-50
-                dark:text-white
-              "
-            >
-              {loading ? (
-                <div
-                  className="h-5 w-5 animate-spin rounded-full border-b-2 border-blue-600"
-                  aria-hidden
-                />
-              ) : (
-                t('rf.applyOvertime')
+              />
+              {validationErrors.approver && (
+                <p
+                  role="alert"
+                  className="mt-1 text-xs font-medium text-danger-text"
+                >
+                  {validationErrors.approver}
+                </p>
               )}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+            </div>
+          </Card>
 
-      {/* Message Dialog for Success/Error */}
-      <MessageDialog
-        isOpen={messageDialogOpen}
-        onClose={closeMessageDialog}
-        type={messageDialogType}
-        message={messageDialogText}
-      />
-    </>
+          {/* Reason */}
+          <FormField
+            label={t('rf.reason')}
+            required
+            error={validationErrors.reason}
+          >
+            <Textarea
+              placeholder={t('rf.reasonOtPh')}
+              value={textValue}
+              onChange={handleTextChange}
+              className="min-h-[80px] resize-y"
+              maxLength={180}
+            />
+          </FormField>
+        </DialogBody>
+
+        <RequestFooter
+          onCancel={closeModal}
+          onSubmit={handleAddSubmit}
+          submitLabel={t('rf.applyOvertime')}
+          loading={loading}
+          disabled={noApprover}
+        />
+      </DialogContent>
+    </Dialog>
   );
 };
 

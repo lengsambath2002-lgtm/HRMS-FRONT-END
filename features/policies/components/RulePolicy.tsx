@@ -1,6 +1,8 @@
 'use client';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Button, Input, Textarea } from '@nextui-org/react';
+import { Input, Textarea } from '@nextui-org/react';
+import { Button } from '@/components/ui/button';
+import { ErrorState } from '@/components/ui/error-state';
 import toast from 'react-hot-toast';
 import { NotificationBing } from 'iconsax-react';
 import { errorMessage } from '@/features/employees/api/management';
@@ -71,6 +73,8 @@ export default function RulePolicy({ area }: { area: RuleArea }) {
   const [ctx, setCtx] = useState<PolicyContext>({});
   const [saving, setSaving] = useState(false);
   const [reminding, setReminding] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   const apply = (r: CompanyRules) => {
     setRules(r);
@@ -83,14 +87,19 @@ export default function RulePolicy({ area }: { area: RuleArea }) {
   };
   useEffect(() => {
     // the rules and the settings this section quotes, in one call
+    setLoadError(null);
     getRulesWithContext()
       .then((res) => {
         apply(res.data.payload);
         setCtx(policyContextOf(res.data.payload.context, area));
       })
-      .catch((e) => toast.error(errorMessage(e)));
+      .catch((e) => {
+        const msg = errorMessage(e);
+        setLoadError(msg);
+        toast.error(msg);
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [area]);
+  }, [area, attempt]);
 
   const draft = useMemo(() => {
     const r: Record<string, any> = { ...(rules?.[area] || {}) };
@@ -102,12 +111,19 @@ export default function RulePolicy({ area }: { area: RuleArea }) {
     return r;
   }, [rules, area, values, notes]);
 
+  if (!rules && loadError)
+    return (
+      <ErrorState
+        message={loadError}
+        onRetry={() => setAttempt((n) => n + 1)}
+      />
+    );
   // while loading: the fields on the left, the policy text on the right
   if (!rules)
     return (
       <div className="grid gap-5 xl:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
         <FormSkeleton fields={4} />
-        <div className="space-y-4 rounded-2xl border border-gray-100 bg-white p-6 dark:border-gray-800 dark:bg-gray-900">
+        <div className="space-y-4 rounded-2xl border border-border bg-background p-6">
           <Skeleton className="h-6 w-1/2" />
           <SkeletonLines lines={8} />
         </div>
@@ -167,21 +183,18 @@ export default function RulePolicy({ area }: { area: RuleArea }) {
   return (
     <div className="grid gap-5 xl:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
       <div className="space-y-4">
-        <p className="text-sm text-gray-500">{t(`rp.intro.${area}`)}</p>
+        <p className="text-sm text-muted-foreground">{t(`rp.intro.${area}`)}</p>
         {FIELDS[area].map((f) => {
           const lim = rules.limits[`${area}.${f.key}`];
           // the rates only matter while late / missed check-ins are counted
           if (f.penalty && values.penaltyMode === '0') return null;
           if (f.unit === 'mode')
             return (
-              <div
-                key={f.key}
-                className="rounded-xl border border-gray-100 p-3 dark:border-gray-800"
-              >
-                <p className="text-sm font-medium text-gray-800 dark:text-gray-100">
+              <div key={f.key} className="rounded-2xl border border-border p-4">
+                <p className="text-sm font-medium text-foreground">
                   {t(`rp.field.${f.key}`)}
                 </p>
-                <p className="mb-2 text-xs text-gray-500">
+                <p className="mb-2 text-xs text-muted-foreground">
                   {t(`rp.fieldHint.${f.key}`)}
                 </p>
                 <div
@@ -192,13 +205,13 @@ export default function RulePolicy({ area }: { area: RuleArea }) {
                   {PENALTY_MODES.map((m) => (
                     <label
                       key={m}
-                      className="flex cursor-pointer items-start gap-2 rounded-lg p-1.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-900"
+                      className="flex min-h-10 cursor-pointer items-start gap-3 rounded-lg p-2 text-sm transition-colors duration-150 hover:bg-gray-50 has-[:checked]:bg-primary-soft dark:hover:bg-white/5"
                     >
                       <input
                         type="radio"
                         name={f.key}
                         value={m}
-                        className="mt-1"
+                        className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
                         checked={values[f.key] === m}
                         disabled={!canEdit}
                         onChange={() =>
@@ -206,10 +219,10 @@ export default function RulePolicy({ area }: { area: RuleArea }) {
                         }
                       />
                       <span>
-                        <span className="font-medium text-gray-800 dark:text-gray-100">
+                        <span className="font-medium text-foreground">
                           {t(`rp.penaltyMode.${m}`)}
                         </span>
-                        <span className="block text-xs text-gray-500">
+                        <span className="block text-xs text-muted-foreground">
                           {t(`rp.penaltyModeHint.${m}`)}
                         </span>
                       </span>
@@ -217,26 +230,22 @@ export default function RulePolicy({ area }: { area: RuleArea }) {
                   ))}
                 </div>
                 {values[f.key] === '2' && (
-                  <p className="mt-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-200">
+                  <p className="mt-2 rounded-lg bg-warning-soft p-2 text-xs text-warning-text">
                     {t('rp.penaltyDeductCaution')}
                   </p>
                 )}
               </div>
             );
           return (
-            <div
-              key={f.key}
-              className="rounded-xl border border-gray-100 p-3 dark:border-gray-800"
-            >
-              <p className="text-sm font-medium text-gray-800 dark:text-gray-100">
+            <div key={f.key} className="rounded-2xl border border-border p-4">
+              <p className="text-sm font-medium text-foreground">
                 {t(`rp.field.${f.key}`)}
               </p>
-              <p className="mb-2 text-xs text-gray-500">
+              <p className="mb-2 text-xs text-muted-foreground">
                 {t(`rp.fieldHint.${f.key}`)}
               </p>
               <Input
                 type="number"
-                size="sm"
                 variant="bordered"
                 aria-label={t(`rp.field.${f.key}`)}
                 value={values[f.key] ?? ''}
@@ -246,7 +255,7 @@ export default function RulePolicy({ area }: { area: RuleArea }) {
                 step={f.unit === 'hours' ? 0.5 : f.unit === 'days' ? 0.25 : 1}
                 isDisabled={!canEdit}
                 endContent={
-                  <span className="text-xs text-gray-400">
+                  <span className="text-xs text-muted-foreground">
                     {t(`rp.unit.${f.unit}`)}
                   </span>
                 }
@@ -261,21 +270,23 @@ export default function RulePolicy({ area }: { area: RuleArea }) {
                 }
               />
               {f.key === 'remindCheckOutMinutes' && canEdit && (
-                <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3 dark:border-gray-800">
+                <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
                   <Button
-                    size="sm"
-                    variant="flat"
-                    isLoading={reminding}
-                    startContent={
-                      !reminding && (
-                        <NotificationBing size={16} color="currentColor" />
-                      )
-                    }
-                    onPress={remindNow}
+                    type="button"
+                    variant="secondary"
+                    loading={reminding}
+                    onClick={remindNow}
                   >
+                    {!reminding && (
+                      <NotificationBing
+                        size={18}
+                        color="currentColor"
+                        aria-hidden
+                      />
+                    )}
                     {t('rp.remindNow')}
                   </Button>
-                  <span className="text-xs text-gray-500">
+                  <span className="text-xs text-muted-foreground">
                     {t('rp.remindNowHint')}
                   </span>
                 </div>
@@ -290,28 +301,28 @@ export default function RulePolicy({ area }: { area: RuleArea }) {
           onValueChange={setNotes}
           minRows={4}
           variant="bordered"
+          labelPlacement="outside"
           isDisabled={!canEdit}
           description={t('rp.notesHint')}
         />
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {canEdit && (
             <Button
-              color="primary"
-              className="bg-indigo-600"
-              isLoading={saving}
-              isDisabled={!dirty}
-              onPress={save}
+              type="button"
+              loading={saving}
+              disabled={!dirty}
+              onClick={save}
             >
               {t('rp.save')}
             </Button>
           )}
         </div>
         {area === 'overtime' && (
-          <p className="text-xs text-gray-500">{t('rp.lawFixed')}</p>
+          <p className="text-xs text-muted-foreground">{t('rp.lawFixed')}</p>
         )}
       </div>
-      <div className="min-w-0 rounded-2xl bg-gray-50 p-4 dark:bg-gray-950">
-        <p className="mb-3 text-center text-xs uppercase tracking-wide text-gray-400">
+      <div className="min-w-0 rounded-2xl bg-gray-50 p-4 dark:bg-white/5">
+        <p className="mb-3 text-center text-xs font-medium text-muted-foreground">
           {t('pol.preview')}
         </p>
         <PolicyDocument

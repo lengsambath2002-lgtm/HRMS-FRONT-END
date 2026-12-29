@@ -1,7 +1,6 @@
 'use client';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Input } from '@nextui-org/react';
-import { ArrowDown2, ArrowRight2, SearchNormal1 } from 'iconsax-react';
+import { ArrowDown2, ArrowRight2 } from 'iconsax-react';
 import toast from 'react-hot-toast';
 import { errorMessage } from '@/features/employees/api/management';
 import {
@@ -14,6 +13,10 @@ import {
 import { EmptyState, PersonAvatar } from '@/features/org/components/common';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { PanelSkeleton } from '@/components/ui/skeletons';
+import { IconButton } from '@/components/ui/icon-button';
+import { SearchBox } from '@/components/lists/RequestFilters';
+
+const PANEL = 'rounded-2xl border border-border bg-background p-4 sm:p-5';
 
 type PersonDetail = {
   person: Person;
@@ -42,8 +45,10 @@ export default function ReportingView() {
         setOpen(new Set(list.filter((n) => n.reports.length).map((n) => n.id)));
       })
       .catch((e) =>
-        toast.error(errorMessage(e, 'Could not load reporting lines.'))
+        toast.error(errorMessage(e, t('empxOrg.loadReportingFailed')))
       );
+    // load once; the language only changes the error text
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -85,46 +90,45 @@ export default function ReportingView() {
 
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
-      <section className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="font-semibold text-gray-800 dark:text-white">
+      <section className={PANEL}>
+        <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <h3 className="text-base font-semibold text-foreground">
               {t('org.tab.reporting')}
             </h3>
-            <p className="text-xs text-gray-500">{t('org.reportingHint')}</p>
+            <p className="text-sm text-muted-foreground">
+              {t('org.reportingHint')}
+            </p>
           </div>
-          <div className="w-64">
-            <Input
-              size="sm"
-              placeholder={t('org.findPerson')}
-              value={q}
-              onValueChange={setQ}
-              isClearable
-              onClear={() => setQ('')}
-              startContent={<SearchNormal1 size="14" color="#9CA3AF" />}
-            />
-          </div>
+          <SearchBox
+            value={q}
+            onChange={setQ}
+            placeholder={t('org.findPerson')}
+            className="sm:w-64 sm:shrink-0"
+          />
         </div>
         {managers.length === 0 && loose.length === 0 ? (
           <EmptyState title={t('org.noOneYet')} />
         ) : (
           <>
-            {managers.map((n) => (
-              <Node
-                key={n.id}
-                node={n}
-                depth={0}
-                open={open}
-                setOpen={setOpen}
-                match={match}
-                selected={selected}
-                onSelect={setSelected}
-              />
-            ))}
+            <ul role="list" aria-label={t('org.tab.reporting')}>
+              {managers.map((n) => (
+                <Node
+                  key={n.id}
+                  node={n}
+                  depth={0}
+                  open={open}
+                  setOpen={setOpen}
+                  match={match}
+                  selected={selected}
+                  onSelect={setSelected}
+                />
+              ))}
+            </ul>
             {loose.length > 0 &&
               (!match || loose.some((n) => match.has(n.id))) && (
-                <div className="mt-4 border-t border-gray-100 pt-3 dark:border-gray-800">
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-amber-600">
+                <div className="mt-4 border-t border-border pt-3">
+                  <p className="mb-2 text-xs font-semibold uppercase text-warning-text">
                     {t('org.noApproverYet', { n: loose.length })}
                   </p>
                   <div className="flex flex-wrap gap-2">
@@ -135,12 +139,17 @@ export default function ReportingView() {
                           type="button"
                           key={n.id}
                           onClick={() => setSelected(n.id)}
-                          className="flex items-center gap-2 rounded-full border border-gray-100 py-1 pl-1 pr-3 text-sm hover:border-[#596AF4] dark:border-gray-800"
+                          aria-current={selected === n.id ? 'true' : undefined}
+                          className={`flex min-h-10 items-center gap-2 rounded-full border py-1 pl-1 pr-3 text-sm text-foreground transition-colors duration-150 hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
+                            selected === n.id
+                              ? 'border-primary bg-primary-soft font-medium text-primary-text'
+                              : 'border-border'
+                          }`}
                         >
                           <PersonAvatar
                             name={n.name}
                             photo={n.photo}
-                            size={22}
+                            size={28}
                           />
                           {n.name}
                         </button>
@@ -152,7 +161,10 @@ export default function ReportingView() {
         )}
       </section>
 
-      <section className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+      <section
+        className={`${PANEL} xl:sticky xl:top-0 xl:self-start`}
+        aria-live="polite"
+      >
         {!detail ? (
           <EmptyState
             title={t('org.pickPerson')}
@@ -167,21 +179,21 @@ export default function ReportingView() {
                 size={44}
               />
               <div className="min-w-0">
-                <p className="truncate font-semibold text-gray-800 dark:text-white">
+                <p className="break-words font-semibold text-foreground">
                   {detail.person.name}
                 </p>
-                <p className="truncate text-xs text-gray-500">
+                <p className="break-words text-sm text-muted-foreground">
                   {[detail.person.position, detail.person.unitPath]
                     .filter(Boolean)
                     .join(' · ')}
                 </p>
               </div>
             </div>
-            <p className="mt-5 text-xs font-semibold uppercase tracking-wide text-gray-500">
+            <h4 className="mt-5 text-xs font-semibold uppercase text-muted-foreground">
               {t('org.reportsTo')}
-            </p>
+            </h4>
             {detail.managers.length === 0 ? (
-              <p className="mt-1 text-sm text-amber-600">{t('org.noOne')}</p>
+              <p className="mt-1 text-sm text-warning-text">{t('org.noOne')}</p>
             ) : (
               <ol className="mt-2 space-y-1">
                 {detail.managers.map((m, i) => (
@@ -190,13 +202,13 @@ export default function ReportingView() {
                     className="flex items-center gap-2"
                     style={{ paddingLeft: i * 12 }}
                   >
-                    <span className="text-xs text-gray-400">
-                      {i === 0 ? 'L1' : `L${i + 1}`}
+                    <span className="min-w-6 text-xs font-medium tabular-nums text-muted-foreground">
+                      {t('empxOrg.levelN', { n: i + 1 })}
                     </span>
                     <PersonAvatar name={m.name} photo={m.photo} size={24} />
                     <button
                       type="button"
-                      className="truncate text-sm hover:text-[#596AF4]"
+                      className="min-h-10 min-w-0 break-words rounded-lg px-1 text-left text-sm text-foreground hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       onClick={() => setSelected(m.id)}
                     >
                       {m.name}
@@ -205,27 +217,29 @@ export default function ReportingView() {
                 ))}
               </ol>
             )}
-            <p className="mt-5 text-xs font-semibold uppercase tracking-wide text-gray-500">
+            <h4 className="mt-5 text-xs font-semibold uppercase text-muted-foreground">
               {t('org.directReports', { n: detail.directReports.length })}
               {detail.indirectReportCount > 0 && (
-                <span className="font-normal normal-case text-gray-400">
+                <span className="font-normal normal-case">
                   {' '}
                   · {t('org.moreBelow', { n: detail.indirectReportCount })}
                 </span>
               )}
-            </p>
+            </h4>
             <div className="mt-2 space-y-1">
               {detail.directReports.map((r) => (
                 <button
                   type="button"
                   key={r.id}
                   onClick={() => setSelected(r.id)}
-                  className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-gray-50 dark:hover:bg-gray-800"
+                  className="flex min-h-10 w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors duration-150 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/5"
                 >
-                  <PersonAvatar name={r.name} photo={r.photo} size={26} />
+                  <PersonAvatar name={r.name} photo={r.photo} size={28} />
                   <span className="min-w-0">
-                    <span className="block truncate text-sm">{r.name}</span>
-                    <span className="block truncate text-[11px] text-gray-500">
+                    <span className="block break-words text-sm text-foreground">
+                      {r.name}
+                    </span>
+                    <span className="block break-words text-xs text-muted-foreground">
                       {r.position || r.unitName}
                     </span>
                   </span>
@@ -256,69 +270,92 @@ function Node({
   selected: number | null;
   onSelect: (id: number) => void;
 }) {
+  const { t } = useI18n();
   if (match && !match.has(node.id)) return null;
   const isOpen = match ? true : open.has(node.id);
   const total = count(node);
+  const isSelected = selected === node.id;
+  const hasKids = node.reports.length > 0;
   return (
-    <div>
+    <li>
       <div
-        className={`flex cursor-pointer items-center gap-2 rounded-lg py-1.5 pr-2 ${
-          selected === node.id
-            ? 'bg-[#E5F2FF] dark:bg-gray-800'
-            : 'hover:bg-gray-50 dark:hover:bg-gray-800/60'
+        className={`relative flex items-center gap-1.5 rounded-lg py-1 pr-2 transition-colors duration-150 ${
+          isSelected
+            ? 'bg-primary-soft'
+            : 'hover:bg-gray-50 dark:hover:bg-white/5'
         }`}
-        style={{ paddingLeft: 4 + depth * 22 }}
-        onClick={() => onSelect(node.id)}
+        style={{ paddingLeft: 4 + depth * 20 }}
       >
+        {hasKids ? (
+          <IconButton
+            size="sm"
+            tooltip={false}
+            label={t(isOpen ? 'empxOrg.collapse' : 'empxOrg.expand', {
+              name: node.name
+            })}
+            aria-expanded={isOpen}
+            className="relative z-10 shrink-0"
+            onClick={() =>
+              setOpen((s) => {
+                const n = new Set(s);
+                n.has(node.id) ? n.delete(node.id) : n.add(node.id);
+                return n;
+              })
+            }
+            icon={
+              isOpen ? (
+                <ArrowDown2 size="14" color="currentColor" />
+              ) : (
+                <ArrowRight2 size="14" color="currentColor" />
+              )
+            }
+          />
+        ) : (
+          <span aria-hidden className="h-8 w-8 shrink-0" />
+        )}
+        <PersonAvatar name={node.name} photo={node.photo} size={28} />
+        {/* the whole row selects (stretched button); the expand button sits above it */}
         <button
           type="button"
-          className={`flex h-5 w-5 items-center justify-center rounded hover:bg-gray-200 ${
-            node.reports.length ? '' : 'invisible'
-          }`}
-          onClick={(e) => {
-            e.stopPropagation();
-            setOpen((s) => {
-              const n = new Set(s);
-              n.has(node.id) ? n.delete(node.id) : n.add(node.id);
-              return n;
-            });
-          }}
-          aria-label="Toggle"
+          onClick={() => onSelect(node.id)}
+          aria-current={isSelected ? 'true' : undefined}
+          className="min-h-10 min-w-0 flex-1 rounded-lg text-left after:absolute after:inset-0 after:rounded-lg after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
         >
-          {isOpen ? (
-            <ArrowDown2 size="12" color="#6B7280" />
-          ) : (
-            <ArrowRight2 size="12" color="#6B7280" />
-          )}
-        </button>
-        <PersonAvatar name={node.name} photo={node.photo} size={28} />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium text-gray-800 dark:text-gray-100">
+          <span
+            className={`block break-words text-sm ${
+              isSelected
+                ? 'font-semibold text-primary-text'
+                : 'font-medium text-foreground'
+            }`}
+          >
             {node.name}
-          </p>
-          <p className="truncate text-[11px] text-gray-500">
+          </span>
+          <span className="block break-words text-xs text-muted-foreground">
             {[node.position, node.unitName].filter(Boolean).join(' · ')}
-          </p>
-        </div>
+          </span>
+        </button>
         {total > 0 && (
-          <span className="rounded-full bg-[#E5F2FF] px-2 text-[11px] font-medium text-[#3B4BD8]">
+          <span className="shrink-0 rounded-full bg-primary-soft px-2 text-xs font-medium tabular-nums text-primary-text">
             {total}
           </span>
         )}
       </div>
-      {isOpen &&
-        node.reports.map((r) => (
-          <Node
-            key={r.id}
-            node={r}
-            depth={depth + 1}
-            open={open}
-            setOpen={setOpen}
-            match={match}
-            selected={selected}
-            onSelect={onSelect}
-          />
-        ))}
-    </div>
+      {isOpen && hasKids && (
+        <ul role="list">
+          {node.reports.map((r) => (
+            <Node
+              key={r.id}
+              node={r}
+              depth={depth + 1}
+              open={open}
+              setOpen={setOpen}
+              match={match}
+              selected={selected}
+              onSelect={onSelect}
+            />
+          ))}
+        </ul>
+      )}
+    </li>
   );
 }

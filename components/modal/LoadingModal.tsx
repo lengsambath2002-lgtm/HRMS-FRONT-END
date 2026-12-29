@@ -8,6 +8,11 @@ import {
   Spinner
 } from '@nextui-org/react';
 
+/**
+ * @deprecated Full-screen blurred overlay without a message. New code shows a skeleton
+ * (components/ui/skeletons) or <Spinner />, and errors with <ErrorState />. Kept for
+ * ProtectedRoute until its owner moves off it. Same props as before.
+ */
 const LoadingModal = ({ isOpen, onClose }: { isOpen: any; onClose: any }) => {
   return (
     <>

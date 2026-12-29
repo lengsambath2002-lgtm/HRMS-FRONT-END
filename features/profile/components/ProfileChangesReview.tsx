@@ -4,6 +4,21 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { UserEdit } from 'iconsax-react';
 import PageHeader from '@/components/management/PageHeader';
+import PageShell from '@/components/layout/PageShell';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog';
+import { FormField } from '@/components/ui/form-field';
+import { Textarea } from '@/components/ui/textarea';
+import { statusTone } from '@/lib/ui/status';
 import ResponsiveList, { Column } from '@/components/lists/ResponsiveList';
 import { FilterChips } from '@/components/lists/ListControls';
 import {
@@ -35,14 +50,21 @@ export default function ProfileChangesReview({
   const [rejecting, setRejecting] = useState<ProfileChange | null>(null);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
+  // shown in the list (with Retry) instead of an empty list
+  const [error, setError] = useState<string | null>(null);
+  // the reason was left empty on Reject
+  const [reasonError, setReasonError] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const r: any = await listProfileChanges(filter === 'ALL' ? '' : filter);
       setRows(r.data.payload || []);
     } catch (e) {
-      toast.error(t('list.loadFailed', { msg: errorMessage(e) }));
+      const msg = t('list.loadFailed', { msg: errorMessage(e) });
+      setError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -85,12 +107,16 @@ export default function ProfileChangesReview({
 
   const reject = async () => {
     if (!rejecting) return;
-    if (!reason.trim()) return toast.error(t('pc.reasonNeeded'));
+    if (!reason.trim()) {
+      setReasonError(true);
+      return toast.error(t('pc.reasonNeeded'));
+    }
     setBusy(true);
     try {
       await rejectProfileChange(rejecting.id, reason.trim());
       toast.success(t('pc.rejected'));
       setRejecting(null);
+      setReasonError(false);
       setReason('');
       refreshBadges();
       load();
@@ -109,8 +135,10 @@ export default function ProfileChangesReview({
         phone: 'title',
         cell: (c) => (
           <div className="min-w-0">
-            <div className="truncate font-medium">{c.employee?.name}</div>
-            <div className="truncate text-xs text-gray-500">
+            <div className="font-medium text-foreground">
+              {c.employee?.name}
+            </div>
+            <div className="line-clamp-1 text-xs text-muted-foreground">
               {[c.employee?.department, c.employee?.position]
                 .filter((x) => x && x !== '-')
                 .join(' · ')}
@@ -123,19 +151,16 @@ export default function ProfileChangesReview({
         header: t('my.status'),
         phone: 'aside',
         cell: (c) => (
-          <span
-            className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-              c.status === 'PENDING'
-                ? 'bg-amber-50 text-amber-700'
-                : c.status === 'APPROVED'
-                ? 'bg-green-50 text-green-700'
-                : c.status === 'REJECTED'
-                ? 'bg-red-50 text-red-700'
-                : 'bg-gray-100 text-gray-500'
-            }`}
+          // waiting for HR = the same tone as a waiting request everywhere else
+          <Badge
+            tone={statusTone(
+              'request',
+              c.status === 'PENDING' ? 'WAITING' : c.status
+            )}
+            nowrap
           >
             {t(`profile.s.${c.status}`)}
-          </span>
+          </Badge>
         )
       },
       {
@@ -150,10 +175,13 @@ export default function ProfileChangesReview({
         phone: 'line',
         cell: (c) => (
           <span className="break-words">
-            <span className="text-gray-400 line-through">
+            <span className="text-muted-foreground line-through">
               {show(c.field, c.oldValue)}
             </span>{' '}
-            → <b>{show(c.field, c.newValue)}</b>
+            <span aria-hidden>→</span>{' '}
+            <b className="font-semibold text-foreground">
+              {show(c.field, c.newValue)}
+            </b>
           </span>
         )
       },
@@ -170,53 +198,64 @@ export default function ProfileChangesReview({
         key: 'when',
         header: t('pc.sent'),
         phone: 'line',
+        className: 'whitespace-nowrap tabular-nums text-muted-foreground',
         cell: (c) => fmtDay(c.createdAt?.slice(0, 10), lang)
       }
     ],
     [t, lang, show]
   );
 
+  const closeReject = () => {
+    setRejecting(null);
+    setReasonError(false);
+  };
+
   return (
-    <div className="h-full overflow-y-auto px-4 py-5 sm:px-5">
+    <PageShell width="full">
       <PageHeader
-        icon={<UserEdit size={22} color="#596AF4" variant="Bold" />}
+        icon={<UserEdit size={22} color="currentColor" variant="Bold" />}
         title={title ?? t('nav.profilechanges')}
         subtitle={t('pc.subtitle')}
       />
       {above}
-      <div className="mb-3">
-        <FilterChips
-          label={t('my.status')}
-          value={filter}
-          onChange={setFilter}
-          options={(['PENDING', 'APPROVED', 'REJECTED', 'ALL'] as Filter[]).map(
-            (k) => ({
-              key: k,
-              label: k === 'ALL' ? t('list.all') : t(`profile.s.${k}`),
-              count: k === filter && !loading ? rows.length : undefined
-            })
-          )}
-        />
-      </div>
+      <FilterChips
+        label={t('my.status')}
+        value={filter}
+        onChange={setFilter}
+        options={(['PENDING', 'APPROVED', 'REJECTED', 'ALL'] as Filter[]).map(
+          (k) => ({
+            key: k,
+            label: k === 'ALL' ? t('list.all') : t(`profile.s.${k}`),
+            count: k === filter && !loading ? rows.length : undefined
+          })
+        )}
+      />
       <ResponsiveList
         rows={rows}
         columns={columns}
         rowKey={(c) => c.id}
         loading={loading}
+        error={error}
+        onRetry={load}
         empty={filter === 'PENDING' ? t('pc.nonePending') : t('pc.none')}
+        emptyIcon={<UserEdit size={40} color="currentColor" />}
         actions={[
           {
             label: t('pc.approve'),
             show: (c) => c.status === 'PENDING',
+            inline: 'solid',
             onPress: approve,
             ariaLabel: (c) => `${t('pc.approve')}: ${c.employee?.name}`
           },
           {
-            label: t('pc.reject'),
+            // opens a dialog for the reason: the ellipsis says a step follows
+            label: t('pc.rejectEllipsis'),
             danger: true,
             show: (c) => c.status === 'PENDING',
+            inline: 'outline',
             onPress: (c) => {
               setReason('');
+              setReasonError(false);
               setRejecting(c);
             },
             ariaLabel: (c) => `${t('pc.reject')}: ${c.employee?.name}`
@@ -224,49 +263,57 @@ export default function ProfileChangesReview({
         ]}
       />
 
-      {rejecting && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center"
-          role="dialog"
-          aria-modal="true"
-          aria-label={t('pc.reject')}
-        >
-          <div className="w-full max-w-md rounded-t-2xl bg-white p-5 shadow-xl dark:bg-gray-900 sm:rounded-2xl">
-            <h2 className="text-base font-semibold text-gray-900 dark:text-white">
-              {t('pc.rejectTitle', { name: rejecting.employee?.name || '' })}
-            </h2>
-            <p className="mb-3 text-xs text-gray-500">
-              {t(`profile.f.${rejecting.field}`)}:{' '}
-              {show(rejecting.field, rejecting.newValue)}
-            </p>
-            <textarea
-              autoFocus
-              value={reason}
-              maxLength={300}
-              onChange={(e) => setReason(e.target.value)}
-              placeholder={t('pc.reasonPh')}
-              className="h-24 w-full rounded-xl border border-gray-200 p-3 text-sm focus:border-indigo-400 focus:outline-none dark:border-gray-700 dark:bg-gray-900"
-            />
-            <div className="mt-4 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setRejecting(null)}
-                className="rounded-xl border border-gray-200 px-4 py-2 text-sm dark:border-gray-700"
-              >
-                {t('common.cancel')}
-              </button>
-              <button
-                type="button"
-                disabled={busy || !reason.trim()}
-                onClick={reject}
-                className="rounded-xl bg-red-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
-              >
-                {t('pc.reject')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+      <Dialog open={!!rejecting} onOpenChange={(o) => !o && closeReject()}>
+        <DialogContent size="sm">
+          {rejecting && (
+            <>
+              <DialogHeader>
+                <DialogTitle>
+                  {t('pc.rejectTitle', {
+                    name: rejecting.employee?.name || ''
+                  })}
+                </DialogTitle>
+                <DialogDescription>
+                  {t(`profile.f.${rejecting.field}`)}:{' '}
+                  {show(rejecting.field, rejecting.newValue)}
+                </DialogDescription>
+              </DialogHeader>
+              <DialogBody>
+                <FormField
+                  label={t('pc.reasonLabel')}
+                  required
+                  help={t('pc.reasonPh')}
+                  error={reasonError ? t('pc.reasonNeeded') : undefined}
+                >
+                  <Textarea
+                    autoFocus
+                    rows={4}
+                    value={reason}
+                    maxLength={300}
+                    onChange={(e) => {
+                      setReason(e.target.value);
+                      if (e.target.value.trim()) setReasonError(false);
+                    }}
+                  />
+                </FormField>
+              </DialogBody>
+              <DialogFooter>
+                <Button variant="secondary" onClick={closeReject}>
+                  {t('common.cancel')}
+                </Button>
+                <Button
+                  variant="danger"
+                  loading={busy}
+                  disabled={busy}
+                  onClick={reject}
+                >
+                  {t('pc.reject')}
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+    </PageShell>
   );
 }

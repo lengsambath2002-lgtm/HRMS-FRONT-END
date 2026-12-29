@@ -18,13 +18,20 @@ export function SearchBox({
   const { t } = useI18n();
   return (
     <Input
-      size="sm"
       variant="bordered"
       isClearable
       aria-label={t('ops.search')}
       placeholder={t('ops.search')}
-      startContent={<SearchNormal1 size={14} color="#9CA3AF" />}
-      className="w-60"
+      startContent={
+        <SearchNormal1
+          size={16}
+          color="currentColor"
+          className="shrink-0 text-gray-400"
+          aria-hidden
+        />
+      }
+      type="search"
+      className="w-full sm:w-60"
       value={value}
       onValueChange={onChange}
       onClear={() => onChange('')}
@@ -60,11 +67,10 @@ export function UnitFilter({
   const { t } = useI18n();
   return (
     <Select
-      size="sm"
       variant="bordered"
       aria-label={t('ops.unit')}
       placeholder={t('ops.allUnits')}
-      className="w-56"
+      className="w-full sm:w-56"
       selectedKeys={value ? new Set([value]) : new Set()}
       onSelectionChange={(k) => onChange(String(Array.from(k)[0] ?? ''))}
       items={[{ code: '', name: t('ops.allUnits'), type: '' } as any, ...units]}
@@ -96,10 +102,9 @@ export function YearSelect({
   const { t } = useI18n();
   return (
     <Select
-      size="sm"
       variant="bordered"
       aria-label={t('ops.year')}
-      className="w-28"
+      className="w-[calc(50%-0.25rem)] sm:w-28"
       selectedKeys={new Set([String(value)])}
       onSelectionChange={(k) => {
         const v = Array.from(k)[0];
@@ -125,10 +130,9 @@ export function MonthSelect({
     formatDate(new Date(2024, m - 1, 1), lang, { month: 'long' });
   return (
     <Select
-      size="sm"
       variant="bordered"
       aria-label={t('ops.month')}
-      className="w-36"
+      className="w-[calc(50%-0.25rem)] sm:w-36"
       selectedKeys={new Set([String(value)])}
       onSelectionChange={(k) => {
         const v = Array.from(k)[0];

@@ -1,6 +1,9 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { CloseCircle, People, SearchNormal1, Profile } from 'iconsax-react';
+import { CloseCircle, People, Profile } from 'iconsax-react';
+import { SearchBox } from '@/components/lists/RequestFilters';
+import { Spinner } from '@/components/ui/skeletons';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { InvitePeople, getInvitePeople } from '@/features/board/api/board';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 
@@ -78,106 +81,111 @@ export default function InvitePicker({
     );
 
   const chip =
-    'inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300';
+    'inline-flex max-w-full items-center gap-1 rounded-full bg-primary-soft py-0.5 pl-2.5 pr-0.5 text-xs font-medium text-primary-text';
+  const removeBtn =
+    'relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring after:absolute after:-inset-1.5 after:content-[""]';
+  const row =
+    'flex min-h-10 cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 text-sm text-foreground hover:bg-gray-50 dark:hover:bg-white/5';
+  const box = 'h-4 w-4 shrink-0 cursor-pointer accent-primary';
 
   return (
-    <div className="space-y-2 rounded-xl border border-gray-200 p-3 dark:border-gray-700">
-      <p className="text-sm font-medium text-gray-800 dark:text-gray-200">
+    <div className="space-y-3 rounded-2xl border border-border p-3 sm:p-4">
+      <p className="text-sm font-medium text-foreground">
         {t('boardSet.invite')}
       </p>
       {departmentIds.length + userIds.length === 0 ? (
-        <p className="text-xs text-amber-600">{t('boardSet.inviteNone')}</p>
+        <p className="text-xs font-medium text-warning-text">
+          {t('boardSet.inviteNone')}
+        </p>
       ) : (
-        <div className="flex flex-wrap gap-1.5">
+        <ul className="flex flex-wrap gap-1.5">
           {departmentIds.map((id) => (
-            <span key={`d${id}`} className={chip}>
-              <People size={12} color="currentColor" />
-              {deptName(id)}
+            <li key={`d${id}`} className={chip}>
+              <People size={12} color="currentColor" aria-hidden />
+              <span className="truncate">{deptName(id)}</span>
               <button
                 type="button"
                 onClick={() => toggleDept(id)}
-                aria-label={t('board.form.remove')}
+                aria-label={t('boardx.removeName', { name: deptName(id) })}
+                className={removeBtn}
               >
-                <CloseCircle size={13} color="currentColor" />
+                <CloseCircle size={14} color="currentColor" aria-hidden />
               </button>
-            </span>
+            </li>
           ))}
           {userIds.map((id) => (
-            <span key={`u${id}`} className={chip}>
-              <Profile size={12} color="currentColor" />
-              {userName(id)}
+            <li key={`u${id}`} className={chip}>
+              <Profile size={12} color="currentColor" aria-hidden />
+              <span className="truncate">{userName(id)}</span>
               <button
                 type="button"
                 onClick={() => toggleUser(id)}
-                aria-label={t('board.form.remove')}
+                aria-label={t('boardx.removeName', { name: userName(id) })}
+                className={removeBtn}
               >
-                <CloseCircle size={13} color="currentColor" />
+                <CloseCircle size={14} color="currentColor" aria-hidden />
               </button>
-            </span>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
 
-      <div className="flex gap-1 rounded-lg bg-gray-100 p-0.5 text-xs font-medium dark:bg-gray-800">
-        {(['departments', 'users'] as const).map((k) => (
-          <button
-            key={k}
-            type="button"
-            onClick={() => setTab(k)}
-            aria-pressed={tab === k}
-            className={`flex-1 rounded-md px-2 py-1.5 ${
-              tab === k
-                ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-900 dark:text-white'
-                : 'text-gray-500'
-            }`}
-          >
-            {t(`boardSet.inviteTab.${k}`)}
-          </button>
-        ))}
-      </div>
-      <label className="flex h-9 items-center gap-2 rounded-lg border border-gray-200 px-2.5 text-sm dark:border-gray-700">
-        <SearchNormal1 size={14} color="#9CA3AF" />
-        <input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder={t('boardSet.inviteSearch')}
-          aria-label={t('boardSet.inviteSearch')}
-          className="h-full flex-1 bg-transparent outline-none"
-        />
-      </label>
-      <ul className="max-h-44 overflow-y-auto">
+      <Tabs
+        value={tab}
+        onValueChange={(v) => setTab(v as 'departments' | 'users')}
+      >
+        <TabsList
+          variant="segmented"
+          aria-label={t('boardx.inviteFrom')}
+          className="flex w-full"
+        >
+          {(['departments', 'users'] as const).map((k) => (
+            <TabsTrigger key={k} value={k} className="flex-1">
+              {t(`boardSet.inviteTab.${k}`)}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+      <SearchBox
+        value={q}
+        onChange={setQ}
+        placeholder={t('boardSet.inviteSearch')}
+      />
+      <ul className="custom-scroll max-h-48 overflow-y-auto">
         {!data ? (
-          <li className="px-2 py-2 text-xs text-gray-400">…</li>
+          <li className="flex justify-center py-3">
+            <Spinner size="sm" />
+          </li>
         ) : tab === 'departments' ? (
           shownDepts.map((d) => (
             <li key={d.id}>
               <label
-                className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-800"
-                style={{ paddingLeft: 8 + (needle ? 0 : d.depth * 14) }}
+                className={row}
+                style={{ paddingLeft: 8 + (needle ? 0 : d.depth * 16) }}
               >
                 <input
                   type="checkbox"
                   checked={departmentIds.includes(d.id)}
                   onChange={() => toggleDept(d.id)}
-                  className="accent-indigo-600"
+                  className={box}
                 />
-                {d.name}
+                <span className="min-w-0 break-words">{d.name}</span>
               </label>
             </li>
           ))
         ) : (
           shownUsers.map((u) => (
             <li key={u.id}>
-              <label className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-800">
+              <label className={row}>
                 <input
                   type="checkbox"
                   checked={userIds.includes(u.id)}
                   onChange={() => toggleUser(u.id)}
-                  className="accent-indigo-600"
+                  className={box}
                 />
-                <span className="truncate">{u.name}</span>
+                <span className="min-w-0 truncate">{u.name}</span>
                 {u.department && (
-                  <span className="ml-auto truncate pl-2 text-xs text-gray-400">
+                  <span className="ml-auto min-w-0 truncate pl-2 text-xs text-muted-foreground">
                     {u.department}
                   </span>
                 )}
@@ -187,12 +195,14 @@ export default function InvitePicker({
         )}
         {data &&
           (tab === 'departments' ? shownDepts : shownUsers).length === 0 && (
-            <li className="px-2 py-2 text-xs text-gray-400">
+            <li className="px-2 py-3 text-sm text-muted-foreground">
               {t('boardSet.inviteEmpty')}
             </li>
           )}
       </ul>
-      <p className="text-[11px] text-gray-400">{t('boardSet.inviteHint')}</p>
+      <p className="text-xs text-muted-foreground">
+        {t('boardSet.inviteHint')}
+      </p>
     </div>
   );
 }

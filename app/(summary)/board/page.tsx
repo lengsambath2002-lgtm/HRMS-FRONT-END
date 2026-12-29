@@ -9,19 +9,36 @@ import {
 } from 'react';
 import { useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
-import { Button } from '@nextui-org/react';
+import {
+  Dropdown,
+  DropdownItem,
+  DropdownMenu,
+  DropdownTrigger
+} from '@nextui-org/react';
 import {
   Add,
+  Bookmark,
   Edit2,
   Eye,
+  EyeSlash,
   Lock,
   MessageText1,
+  More,
   Notepad2,
-  SearchNormal1,
   Setting2,
+  TickCircle,
   Trash
 } from 'iconsax-react';
 import PageHeader from '@/components/management/PageHeader';
+import PageShell from '@/components/layout/PageShell';
+import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
+import { Badge, UnreadDot } from '@/components/ui/badge';
+import { Banner } from '@/components/ui/banner';
+import { EmptyState } from '@/components/ui/empty-state';
+import { ErrorState } from '@/components/ui/error-state';
+import { NativeSelect } from '@/components/ui/select';
+import { SearchBox } from '@/components/lists/RequestFilters';
 import { Skeleton } from '@/components/ui/skeleton';
 import { confirmAction } from '@/components/ui/confirm';
 import {
@@ -42,6 +59,7 @@ import BoardSettings, {
 } from '@/features/board/components/BoardSettings';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogHeader,
   DialogTitle
@@ -76,6 +94,8 @@ function BoardView() {
   const [canPost, setCanPost] = useState(false);
   const [employees, setEmployees] = useState(0);
   const [loading, setLoading] = useState(true);
+  // the first page could not be loaded: shown in place of the posts, with Retry
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>('ALL');
   const [search, setSearch] = useState('');
   // the search sent to the server, a moment after typing stops
@@ -127,9 +147,13 @@ function BoardView() {
         setCanManage(!!p?.canManage);
         setCanPost(!!p?.canPost);
         setEmployees(p?.employees || 0);
+        setLoadError(null);
       } catch (e) {
-        if (ask === asking.current)
-          toast.error(errorMessage(e, t('board.loadFailed')));
+        if (ask === asking.current) {
+          const msg = errorMessage(e, t('board.loadFailed'));
+          if (next === 0) setLoadError(msg);
+          else toast.error(msg);
+        }
       } finally {
         if (ask === asking.current) {
           setLoading(false);
@@ -229,8 +253,8 @@ function BoardView() {
 
   const views: { key: Filter; label: string; dot?: string }[] = [
     { key: 'ALL', label: t('board.all') },
-    { key: 'UNREAD', label: t('board.unread'), dot: '#596AF4' },
-    { key: 'CONFIRM', label: t('board.must.view'), dot: '#E11D48' },
+    { key: 'UNREAD', label: t('board.unread'), dot: 'bg-primary' },
+    { key: 'CONFIRM', label: t('board.must.view'), dot: 'bg-rose-600' },
     { key: 'MINE', label: t('board.mine') },
     ...(counts.DRAFTS > 0
       ? [{ key: 'DRAFTS' as Filter, label: t('board.drafts') }]
@@ -249,10 +273,12 @@ function BoardView() {
       toast.error(errorMessage(e, t('board.loadFailed')));
     }
   };
+
+  /** One line of the side list: a toggle (aria-pressed) with a dot, the label and its count. */
   const item = (
     key: Filter,
     label: string,
-    dot: string | undefined,
+    dot: React.ReactNode,
     extra?: React.ReactNode
   ) => (
     <button
@@ -260,174 +286,231 @@ function BoardView() {
       type="button"
       onClick={() => setFilter(key)}
       aria-pressed={filter === key}
-      className={`flex shrink-0 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm xl:w-full ${
+      className={`flex min-h-10 min-w-0 shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring xl:w-full xl:flex-1 ${
         filter === key
-          ? 'bg-indigo-50 font-semibold text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300'
-          : 'text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-800'
+          ? 'bg-primary-soft font-semibold text-primary-text'
+          : 'text-secondary-fg hover:bg-gray-100 hover:text-foreground dark:hover:bg-white/5'
       }`}
     >
-      <span
-        className="h-2 w-2 shrink-0 rounded-full"
-        style={{ background: dot || 'transparent' }}
-      />
-      <span className="truncate">{label}</span>
+      {dot}
+      <span className="min-w-0 break-words">{label}</span>
       {extra}
-      <span className="ml-auto pl-2 text-xs text-gray-400">
+      <span className="ml-auto pl-2 text-xs tabular-nums text-muted-foreground">
         {counts[String(key)] || 0}
       </span>
     </button>
   );
+  const viewDot = (cls?: string) => (
+    <span
+      aria-hidden
+      className={`h-2 w-2 shrink-0 rounded-full ${cls || 'bg-transparent'}`}
+    />
+  );
+
+  const openPost = (p: BoardPost) =>
+    p.isDraft ? setForm({ open: true, post: p }) : setOpenId(p.id);
+
+  // phones and tablets: what the xl side list offers per board, in a "⋯" menu next to the board picker
+  const phoneMenu: { key: string; label: string }[] = [
+    ...(current
+      ? [
+          {
+            key: 'pin',
+            label: `${
+              current.pinned ? t('board.pin.unpin') : t('board.pin.pin')
+            } ${current.name}`
+          }
+        ]
+      : []),
+    ...(canManage && current
+      ? [{ key: 'edit', label: `${t('boardSet.edit')} ${current.name}` }]
+      : []),
+    ...(canManage ? [{ key: 'add', label: t('boardSet.add') }] : [])
+  ];
+
+  /** Hover-only on computers with a mouse; always visible on touch screens and smaller widths. */
+  const hoverReveal =
+    'opacity-100 transition-opacity [@media(hover:hover)_and_(min-width:1280px)]:opacity-0 focus-within:opacity-100';
 
   return (
-    <div className="h-full overflow-y-auto px-5 py-5">
+    <PageShell width="full">
       <PageHeader
-        icon={<Notepad2 size="24" variant="Bold" color="#596AF4" />}
+        icon={<Notepad2 size={22} variant="Bold" color="currentColor" />}
         title={t('board.pageTitle')}
         subtitle={t('board.pageSubtitle')}
         actions={
-          <div className="flex items-center gap-2">
-            {counts.UNREAD > 0 && (
-              <Button size="sm" variant="bordered" onPress={markAll}>
-                {t('board.markAllRead')}
-              </Button>
-            )}
-            {canPost && (
-              <Button
-                size="sm"
-                color="primary"
-                className="bg-indigo-600"
-                startContent={<Add size={18} color="currentColor" />}
-                onPress={() => setForm({ open: true, post: null })}
-              >
-                {t('board.newPost')}
-              </Button>
-            )}
-          </div>
+          counts.UNREAD > 0 || canPost ? (
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {counts.UNREAD > 0 && (
+                <Button variant="secondary" onClick={markAll}>
+                  <TickCircle size={18} color="currentColor" aria-hidden />
+                  {t('board.markAllRead')}
+                </Button>
+              )}
+              {canPost && (
+                <Button onClick={() => setForm({ open: true, post: null })}>
+                  <Add size={18} color="currentColor" aria-hidden />
+                  {t('board.newPost')}
+                </Button>
+              )}
+            </div>
+          ) : undefined
         }
       />
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[240px_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[248px_minmax(0,1fr)] xl:gap-6">
         {/* filters */}
         <aside className="min-w-0">
-          <section className="rounded-2xl border border-gray-100 bg-white p-3 dark:border-gray-800 dark:bg-gray-900">
+          <section className="rounded-2xl border border-border bg-background p-2 sm:p-3">
             {/* phones: two per row, so no filter is cut off; wider screens: one row, or a column on xl */}
-            <div className="grid grid-cols-2 gap-1 sm:flex sm:overflow-x-auto xl:flex-col">
-              {views.map((v) => item(v.key, v.label, v.dot))}
-              <div className="hidden shrink-0 items-center gap-1 px-2.5 pb-1 xl:flex xl:pt-3">
-                <p className="hidden text-[11px] font-semibold uppercase tracking-wide text-gray-400 xl:block">
+            <div
+              role="group"
+              aria-label={t('boardx.lists')}
+              className="no-scrollbar grid grid-cols-2 gap-1 sm:flex sm:overflow-x-auto xl:flex-col"
+            >
+              {views.map((v) => item(v.key, v.label, viewDot(v.dot)))}
+            </div>
+
+            {/* xl: the boards as a list, with pin and (HR) edit on each */}
+            <div className="hidden xl:block">
+              <div className="mt-3 flex min-h-10 items-center gap-1 border-t border-border px-3 pt-3">
+                <p className="text-xs font-semibold uppercase text-muted-foreground">
                   {t('board.boards')}
                 </p>
                 {canManage && (
-                  <button
-                    type="button"
+                  <IconButton
+                    size="sm"
+                    label={t('boardSet.add')}
                     onClick={() => setBoardForm({ open: true, board: null })}
-                    aria-label={t('boardSet.add')}
-                    title={t('boardSet.add')}
-                    className="flex items-center gap-1 rounded-md p-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 xl:ml-auto"
-                  >
-                    <Add size={16} color="currentColor" />
-                    <span className="xl:hidden">{t('boardSet.add')}</span>
-                  </button>
+                    icon={<Add size={18} color="currentColor" />}
+                    className="ml-auto text-primary-text"
+                  />
                 )}
               </div>
-              {sideBoards.map((b) => (
-                <div
-                  key={b.id}
-                  className="group/b relative hidden shrink-0 xl:block"
-                >
-                  {item(
-                    b.id,
-                    b.name,
-                    b.color,
-                    <>
-                      {b.pinned && (
-                        <span
-                          className="text-[11px] leading-none"
-                          aria-label={t('board.pin.pinned')}
-                          title={t('board.pin.pinned')}
-                        >
-                          📌
-                        </span>
-                      )}
-                      {b.visibility === 'PRIVATE' && (
-                        <Lock
-                          size={12}
-                          color="#9CA3AF"
-                          aria-label={t('boardSet.vis.PRIVATE')}
+              <ul className="mt-1 space-y-0.5">
+                {sideBoards.map((b) => (
+                  <li key={b.id} className="group/b flex items-center gap-0.5">
+                    {item(
+                      b.id,
+                      b.name,
+                      <span
+                        aria-hidden
+                        className="h-2 w-2 shrink-0 rounded-full"
+                        style={{ background: b.color }}
+                      />,
+                      <>
+                        {b.pinned && (
+                          <span className="flex shrink-0 text-warning-text">
+                            <Bookmark
+                              size={14}
+                              color="currentColor"
+                              variant="Bold"
+                              aria-hidden
+                            />
+                            <span className="sr-only">
+                              {t('board.pin.pinned')}
+                            </span>
+                          </span>
+                        )}
+                        {b.visibility === 'PRIVATE' && (
+                          <span className="flex shrink-0 text-muted-foreground">
+                            <Lock size={14} color="currentColor" aria-hidden />
+                            <span className="sr-only">
+                              {t('boardSet.vis.PRIVATE')}
+                            </span>
+                          </span>
+                        )}
+                        {!b.active && (
+                          <Badge tone="neutral" className="px-2">
+                            {t('board.hidden')}
+                          </Badge>
+                        )}
+                      </>
+                    )}
+                    <span
+                      className={`flex shrink-0 [@media(hover:hover)_and_(min-width:1280px)]:group-hover/b:opacity-100 ${hoverReveal}`}
+                    >
+                      <IconButton
+                        size="sm"
+                        pressed={b.pinned}
+                        label={`${
+                          b.pinned ? t('board.pin.unpin') : t('board.pin.pin')
+                        } ${b.name}`}
+                        onClick={() => togglePin(b)}
+                        icon={
+                          <Bookmark
+                            size={16}
+                            color="currentColor"
+                            variant={b.pinned ? 'Bold' : 'Linear'}
+                          />
+                        }
+                      />
+                      {canManage && (
+                        <IconButton
+                          size="sm"
+                          label={`${t('boardSet.edit')} ${b.name}`}
+                          onClick={() => setBoardForm({ open: true, board: b })}
+                          icon={<Edit2 size={16} color="currentColor" />}
                         />
                       )}
-                      {!b.active && (
-                        <span className="rounded bg-gray-100 px-1 text-[10px] font-medium text-gray-500 dark:bg-gray-800">
-                          {t('board.hidden')}
-                        </span>
-                      )}
-                    </>
-                  )}
-                  <span className="absolute right-1 top-1/2 hidden -translate-y-1/2 gap-0.5 rounded-md bg-white p-0.5 shadow-sm focus-within:flex group-hover/b:flex dark:bg-gray-800">
-                    <button
-                      type="button"
-                      onClick={() => togglePin(b)}
-                      aria-label={`${
-                        b.pinned ? t('board.pin.unpin') : t('board.pin.pin')
-                      } ${b.name}`}
-                      title={
-                        b.pinned ? t('board.pin.unpin') : t('board.pin.pin')
-                      }
-                      className={`rounded p-1 text-[12px] leading-none hover:bg-gray-100 dark:hover:bg-gray-700 ${
-                        b.pinned ? '' : 'opacity-50 grayscale'
-                      }`}
-                    >
-                      📌
-                    </button>
-                    {canManage && (
-                      <button
-                        type="button"
-                        onClick={() => setBoardForm({ open: true, board: b })}
-                        aria-label={`${t('boardSet.edit')} ${b.name}`}
-                        title={t('boardSet.edit')}
-                        className="rounded p-1 text-gray-500 hover:bg-gray-100 hover:text-indigo-600 dark:hover:bg-gray-700"
-                      >
-                        <Edit2 size={13} color="currentColor" />
-                      </button>
-                    )}
-                  </span>
-                </div>
-              ))}
+                    </span>
+                  </li>
+                ))}
+              </ul>
               {!loading && boards.length === 0 && (
-                <p className="hidden px-2.5 py-1.5 text-xs text-gray-400 xl:block">
+                <p className="px-3 py-2 text-xs text-muted-foreground">
                   {t('board.noBoards')}
                 </p>
               )}
             </div>
-            {/* phones and tablets: boards in a list to choose from */}
-            {boards.length > 0 && (
+
+            {/* phones and tablets: boards in a list to choose from, plus a ⋯ menu */}
+            {(boards.length > 0 || canManage) && (
               <div className="mt-2 flex items-center gap-2 xl:hidden">
-                <select
-                  value={typeof filter === 'number' ? filter : ''}
-                  onChange={(e) =>
-                    setFilter(e.target.value ? Number(e.target.value) : 'ALL')
-                  }
-                  aria-label={t('board.boards')}
-                  className="h-10 min-w-0 flex-1 rounded-xl border border-gray-200 bg-white px-3 text-sm dark:border-gray-700 dark:bg-gray-900"
-                >
-                  <option value="">{t('board.allBoards')}</option>
-                  {sideBoards.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.pinned ? '📌 ' : ''}
-                      {b.name} ({counts[b.id] || 0})
-                    </option>
-                  ))}
-                </select>
-                {canManage && (
-                  <button
-                    type="button"
-                    onClick={() => setBoardForm({ open: true, board: null })}
-                    aria-label={t('boardSet.add')}
-                    title={t('boardSet.add')}
-                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-gray-200 text-indigo-600 dark:border-gray-700"
+                {boards.length > 0 && (
+                  <NativeSelect
+                    value={typeof filter === 'number' ? filter : ''}
+                    onChange={(e) =>
+                      setFilter(e.target.value ? Number(e.target.value) : 'ALL')
+                    }
+                    aria-label={t('board.boards')}
+                    wrapperClassName="min-w-0 flex-1"
                   >
-                    <Add size={18} color="currentColor" />
-                  </button>
+                    <option value="">{t('board.allBoards')}</option>
+                    {sideBoards.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.pinned ? '📌 ' : ''}
+                        {b.name} ({counts[b.id] || 0})
+                      </option>
+                    ))}
+                  </NativeSelect>
+                )}
+                {phoneMenu.length > 0 && (
+                  <Dropdown placement="bottom-end">
+                    <DropdownTrigger>
+                      <button
+                        type="button"
+                        aria-label={t('boardx.boardMenu')}
+                        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-input bg-background text-secondary-fg hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/5"
+                      >
+                        <More size={18} color="currentColor" aria-hidden />
+                      </button>
+                    </DropdownTrigger>
+                    <DropdownMenu
+                      aria-label={t('boardx.boardMenu')}
+                      onAction={(k) => {
+                        if (k === 'pin' && current) togglePin(current);
+                        if (k === 'edit' && current)
+                          setBoardForm({ open: true, board: current });
+                        if (k === 'add')
+                          setBoardForm({ open: true, board: null });
+                      }}
+                    >
+                      {phoneMenu.map((m) => (
+                        <DropdownItem key={m.key}>{m.label}</DropdownItem>
+                      ))}
+                    </DropdownMenu>
+                  </Dropdown>
                 )}
               </div>
             )}
@@ -435,9 +518,9 @@ function BoardView() {
               <button
                 type="button"
                 onClick={() => setManaging(true)}
-                className="mt-2 flex w-full items-center gap-2 border-t border-gray-100 px-2.5 pt-3 text-xs font-medium text-indigo-600 hover:underline dark:border-gray-800"
+                className="mt-2 flex min-h-10 w-full items-center gap-2 rounded-lg border-t border-border px-3 pt-2 text-sm font-medium text-primary-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <Setting2 size={14} color="currentColor" />
+                <Setting2 size={16} color="currentColor" aria-hidden />
                 {t('board.manageBoards')}
               </button>
             )}
@@ -447,240 +530,264 @@ function BoardView() {
         {/* posts */}
         <section className="min-w-0 space-y-3">
           {counts.CONFIRM > 0 && filter !== 'CONFIRM' && (
-            <button
-              type="button"
-              onClick={() => setFilter('CONFIRM')}
-              className="flex w-full items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-left text-sm text-rose-800 hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200"
-            >
-              <span className="text-base" aria-hidden>
-                📌
-              </span>
-              <span className="flex-1 font-medium">
-                {counts.CONFIRM === 1
+            <Banner
+              tone="must"
+              title={
+                counts.CONFIRM === 1
                   ? t('board.must.bannerOne')
-                  : t('board.must.banner', { n: counts.CONFIRM })}
-              </span>
-              <span className="text-xs font-semibold underline">
-                {t('board.must.show')}
-              </span>
-            </button>
+                  : t('board.must.banner', { n: counts.CONFIRM })
+              }
+              action={
+                <Button
+                  variant="must"
+                  size="sm"
+                  onClick={() => setFilter('CONFIRM')}
+                >
+                  {t('board.must.show')}
+                </Button>
+              }
+            />
           )}
           {current?.description && (
-            <p className="rounded-xl bg-gray-50 px-4 py-2.5 text-sm text-gray-600 dark:bg-gray-800/60 dark:text-gray-300">
+            <p className="rounded-2xl bg-gray-50 px-4 py-3 text-sm text-secondary-fg dark:bg-white/5">
               {current.description}
             </p>
           )}
-          <label className="flex h-10 items-center gap-2 rounded-xl border border-gray-100 bg-white px-3 text-sm focus-within:border-indigo-300 dark:border-gray-800 dark:bg-gray-900">
-            <SearchNormal1 size={16} color="#9CA3AF" />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t('board.search')}
-              aria-label={t('board.search')}
-              className="h-full flex-1 bg-transparent outline-none"
-            />
-          </label>
+          <SearchBox
+            value={search}
+            onChange={setSearch}
+            placeholder={t('board.search')}
+            label={t('board.search')}
+          />
 
           {loading ? (
             Array.from({ length: 3 }, (_, i) => (
               <div
                 key={i}
-                className="space-y-3 rounded-2xl border border-gray-100 bg-white p-5 dark:border-gray-800 dark:bg-gray-900"
+                className="space-y-3 rounded-2xl border border-border bg-background p-4 sm:p-5"
               >
                 <Skeleton className="h-4 w-24" />
                 <Skeleton className="h-5 w-2/3" />
                 <Skeleton className="h-4 w-full" />
               </div>
             ))
+          ) : loadError && shown.length === 0 ? (
+            <ErrorState message={loadError} onRetry={load} />
           ) : shown.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-gray-200 bg-white py-16 text-center dark:border-gray-800 dark:bg-gray-900">
-              <Notepad2 size={36} color="#9CA3AF" />
-              <p className="text-sm text-gray-500">
-                {boards.length === 0
+            <EmptyState
+              icon={<Notepad2 size={40} color="currentColor" />}
+              title={
+                boards.length === 0
                   ? canManage
                     ? t('board.noBoardsHr')
                     : t('board.noBoards')
                   : query.trim()
                   ? t('board.noMatch')
-                  : t('board.empty')}
-              </p>
-              {boards.length === 0 && canManage && (
-                <Button
-                  size="sm"
-                  color="primary"
-                  className="mt-1 bg-indigo-600"
-                  startContent={<Add size={16} color="currentColor" />}
-                  onPress={() => setBoardForm({ open: true, board: null })}
-                >
-                  {t('board.addFirst')}
-                </Button>
-              )}
-            </div>
+                  : t('board.empty')
+              }
+              action={
+                boards.length === 0 && canManage ? (
+                  <Button
+                    onClick={() => setBoardForm({ open: true, board: null })}
+                  >
+                    <Add size={18} color="currentColor" aria-hidden />
+                    {t('board.addFirst')}
+                  </Button>
+                ) : undefined
+              }
+              className="bg-background"
+            />
           ) : (
-            shown.map((p) => (
-              <article
-                key={p.id}
-                role="button"
-                tabIndex={0}
-                onClick={() =>
-                  p.isDraft ? setForm({ open: true, post: p }) : setOpenId(p.id)
-                }
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter')
-                    p.isDraft
-                      ? setForm({ open: true, post: p })
-                      : setOpenId(p.id);
-                }}
-                className={`group cursor-pointer rounded-2xl border bg-white p-5 transition hover:shadow-sm dark:bg-gray-900 ${
-                  p.isPinned
-                    ? 'border-amber-200 dark:border-amber-500/30'
-                    : 'border-gray-100 dark:border-gray-800'
-                } ${p.isActive ? '' : 'opacity-60'}`}
-              >
-                <div className="flex gap-4">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
-                      {typeof filter !== 'number' && (
-                        <BoardChip name={p.boardName} color={p.boardColor} />
-                      )}
-                      {p.mustRead && (
-                        <span
-                          className={`rounded px-1.5 py-0.5 font-semibold ${
-                            p.acked
-                              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
-                              : 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300'
-                          }`}
+            shown.map((p) => {
+              const total = p.audience ?? employees;
+              return (
+                <article
+                  key={p.id}
+                  className={`group relative rounded-2xl border bg-background p-4 transition-shadow hover:shadow-sm sm:p-5 ${
+                    p.isPinned
+                      ? 'border-amber-300 dark:border-amber-500/40'
+                      : 'border-border'
+                  } ${p.isActive ? '' : 'opacity-70'}`}
+                >
+                  <div className="flex gap-4">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                        {typeof filter !== 'number' && (
+                          <BoardChip name={p.boardName} color={p.boardColor} />
+                        )}
+                        {p.mustRead &&
+                          (p.acked ? (
+                            <Badge
+                              tone="success"
+                              icon={
+                                <TickCircle size={12} color="currentColor" />
+                              }
+                            >
+                              {t('board.must.confirmedChip')}
+                            </Badge>
+                          ) : (
+                            <Badge tone="must">{t('board.must.chip')}</Badge>
+                          ))}
+                        {p.isPinned && (
+                          <Badge
+                            tone="warning"
+                            icon={
+                              <Bookmark
+                                size={12}
+                                color="currentColor"
+                                variant="Bold"
+                              />
+                            }
+                          >
+                            {t('board.pinned')}
+                          </Badge>
+                        )}
+                        {!p.isActive && (
+                          <Badge
+                            tone="neutral"
+                            icon={<EyeSlash size={12} color="currentColor" />}
+                          >
+                            {t('board.hidden')}
+                          </Badge>
+                        )}
+                        {p.isDraft && (
+                          <Badge tone="warning">{t('board.draft')}</Badge>
+                        )}
+                        {p.isPrivate && (
+                          <Badge
+                            tone="neutral"
+                            icon={<Lock size={12} color="currentColor" />}
+                          >
+                            {t('board.form.private')}
+                          </Badge>
+                        )}
+                        {!p.read && (
+                          <span className="inline-flex items-center gap-1.5 font-semibold text-primary-text">
+                            <UnreadDot />
+                            {t('board.new')}
+                          </span>
+                        )}
+                        <span className="ml-auto">
+                          {p.createdBy} ·{' '}
+                          {formatDateTime(new Date(p.createdAt), lang)}
+                        </span>
+                      </div>
+                      <h2
+                        className={`mt-2 break-words text-base text-foreground ${
+                          p.read ? 'font-semibold' : 'font-bold'
+                        }`}
+                      >
+                        {/* the title opens the post; its overlay makes the whole card clickable */}
+                        <button
+                          type="button"
+                          onClick={() => openPost(p)}
+                          className="rounded text-left after:absolute after:inset-0 after:rounded-2xl after:content-[''] hover:underline focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-offset-2 focus-visible:after:ring-offset-background"
                         >
-                          {p.acked
-                            ? `✓ ${t('board.must.confirmedChip')}`
-                            : t('board.must.chip')}
-                        </span>
-                      )}
-                      {p.isPinned && (
-                        <span className="font-medium text-amber-600">
-                          📌 {t('board.pinned')}
-                        </span>
-                      )}
-                      {!p.isActive && (
-                        <span className="rounded bg-gray-100 px-1.5 py-0.5 font-medium dark:bg-gray-800">
-                          {t('board.hidden')}
-                        </span>
-                      )}
-                      {p.isDraft && (
-                        <span className="rounded bg-amber-50 px-1.5 py-0.5 font-semibold text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
-                          {t('board.draft')}
-                        </span>
-                      )}
-                      {p.isPrivate && (
-                        <span className="flex items-center gap-1 rounded bg-gray-100 px-1.5 py-0.5 font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">
-                          🔒 {t('board.form.private')}
-                        </span>
-                      )}
-                      {!p.read && (
-                        <span className="flex items-center gap-1 font-semibold text-indigo-600">
-                          <span className="h-1.5 w-1.5 rounded-full bg-indigo-600" />
-                          {t('board.new')}
-                        </span>
-                      )}
-                      <span className="ml-auto">
-                        {p.createdBy} ·{' '}
-                        {formatDateTime(new Date(p.createdAt), lang)}
-                      </span>
+                          {p.title}
+                        </button>
+                      </h2>
+                      <p className="mt-1 line-clamp-3 whitespace-pre-line break-words text-sm text-secondary-fg">
+                        {p.text ?? p.content}
+                      </p>
                     </div>
-                    <h2
-                      className={`mt-2 text-base leading-snug text-gray-900 dark:text-gray-100 ${
-                        p.read ? 'font-semibold' : 'font-bold'
-                      }`}
-                    >
-                      {p.title}
-                    </h2>
-                    <p className="mt-1 line-clamp-3 whitespace-pre-line break-words text-sm text-gray-600 dark:text-gray-300">
-                      {p.text ?? p.content}
-                    </p>
+                    {p.attachmentsImageUrl?.[0] && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={p.attachmentsImageUrl[0]}
+                        alt=""
+                        className="hidden h-24 w-32 shrink-0 rounded-lg object-cover sm:block"
+                      />
+                    )}
                   </div>
-                  {p.attachmentsImageUrl?.[0] && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={p.attachmentsImageUrl[0]}
-                      alt=""
-                      className="hidden h-24 w-32 shrink-0 rounded-lg object-cover sm:block"
-                    />
-                  )}
-                </div>
 
-                <div className="mt-4 flex flex-wrap items-center gap-3">
-                  <ReactionBar
-                    postId={p.id}
-                    reactions={p.reactions}
-                    mine={p.myReactions}
-                    disabled={!p.isActive || !p.allowReactions}
-                    onChange={(reactions, myReactions) =>
-                      patch(p.id, { reactions, myReactions })
-                    }
-                  />
-                  <span className="flex items-center gap-1 text-xs text-gray-500">
-                    <MessageText1 size={15} color="currentColor" />
-                    {p.commentCount}
-                  </span>
-                  {canManage && (
-                    <span
-                      className="flex items-center gap-1 text-xs text-gray-500"
-                      title={t('board.seenBy', {
-                        n: p.readCount,
-                        total: p.audience ?? employees
-                      })}
-                    >
-                      <Eye size={15} color="currentColor" />
-                      {p.readCount}/{p.audience ?? employees}
+                  <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+                    <ReactionBar
+                      postId={p.id}
+                      reactions={p.reactions}
+                      mine={p.myReactions}
+                      disabled={!p.isActive || !p.allowReactions}
+                      onChange={(reactions, myReactions) =>
+                        patch(p.id, { reactions, myReactions })
+                      }
+                    />
+                    <span className="flex items-center gap-1 text-xs tabular-nums text-muted-foreground">
+                      <MessageText1
+                        size={16}
+                        color="currentColor"
+                        aria-hidden
+                      />
+                      <span aria-hidden>{p.commentCount}</span>
+                      <span className="sr-only">
+                        {t('boardx.commentsN', { n: p.commentCount })}
+                      </span>
                     </span>
-                  )}
-                  {canManage && p.mustRead && (
-                    <span
-                      className="flex items-center gap-1 text-xs font-medium text-rose-600"
-                      title={t('board.must.confirmations', {
-                        n: p.ackCount,
-                        total: p.audience ?? employees
-                      })}
-                    >
-                      ✓ {p.ackCount}/{p.audience ?? employees}
-                    </span>
-                  )}
-                  {p.canEdit && (
-                    <span
-                      className="ml-auto flex gap-1 opacity-0 transition focus-within:opacity-100 group-hover:opacity-100"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setForm({ open: true, post: p })}
-                        aria-label={t('board.edit')}
-                        title={t('board.edit')}
-                        className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 hover:text-indigo-600 dark:hover:bg-gray-800"
+                    {canManage && (
+                      <span
+                        className="flex items-center gap-1 text-xs tabular-nums text-muted-foreground"
+                        title={t('board.seenBy', { n: p.readCount, total })}
                       >
-                        <Edit2 size={16} color="currentColor" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => remove(p)}
-                        aria-label={t('board.delete')}
-                        title={t('board.delete')}
-                        className="rounded-lg p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10"
+                        <Eye size={16} color="currentColor" aria-hidden />
+                        <span aria-hidden>
+                          {p.readCount}/{total}
+                        </span>
+                        <span className="sr-only">
+                          {t('board.seenBy', { n: p.readCount, total })}
+                        </span>
+                      </span>
+                    )}
+                    {canManage && p.mustRead && (
+                      <span
+                        className="flex items-center gap-1 text-xs font-medium tabular-nums text-must-text"
+                        title={t('board.must.confirmations', {
+                          n: p.ackCount,
+                          total
+                        })}
                       >
-                        <Trash size={16} color="currentColor" />
-                      </button>
-                    </span>
-                  )}
-                </div>
-              </article>
-            ))
+                        <TickCircle
+                          size={16}
+                          color="currentColor"
+                          aria-hidden
+                        />
+                        <span aria-hidden>
+                          {p.ackCount}/{total}
+                        </span>
+                        <span className="sr-only">
+                          {t('board.must.confirmations', {
+                            n: p.ackCount,
+                            total
+                          })}
+                        </span>
+                      </span>
+                    )}
+                    {p.canEdit && (
+                      // above the card's overlay; hover-only only with a mouse on wide screens
+                      <span
+                        className={`relative z-10 ml-auto flex gap-1 [@media(hover:hover)_and_(min-width:1280px)]:group-hover:opacity-100 ${hoverReveal}`}
+                      >
+                        <IconButton
+                          label={`${t('board.edit')}: ${p.title}`}
+                          onClick={() => setForm({ open: true, post: p })}
+                          icon={<Edit2 size={18} color="currentColor" />}
+                        />
+                        <IconButton
+                          variant="danger"
+                          label={`${t('board.delete')}: ${p.title}`}
+                          onClick={() => remove(p)}
+                          icon={<Trash size={18} color="currentColor" />}
+                        />
+                      </span>
+                    )}
+                  </div>
+                </article>
+              );
+            })
           )}
           {!loading && hasMore && (
             <div className="flex justify-center pt-1">
               <Button
-                size="sm"
-                variant="bordered"
-                isLoading={more}
-                onPress={() => fetchPage(page + 1)}
+                variant="secondary"
+                loading={more}
+                onClick={() => fetchPage(page + 1)}
               >
                 {t('board.loadMore')}
               </Button>
@@ -705,11 +812,13 @@ function BoardView() {
       />
 
       <Dialog open={managing} onOpenChange={setManaging}>
-        <DialogContent className="max-h-[88vh] overflow-y-auto p-6 sm:max-w-3xl">
+        <DialogContent size="lg">
           <DialogHeader>
             <DialogTitle>{t('board.manageBoards')}</DialogTitle>
           </DialogHeader>
-          <BoardSettings onChanged={load} />
+          <DialogBody className="pb-5">
+            <BoardSettings onChanged={load} />
+          </DialogBody>
         </DialogContent>
       </Dialog>
 
@@ -722,6 +831,6 @@ function BoardView() {
         onOpenChange={(open) => setForm((f) => ({ ...f, open }))}
         onSaved={load}
       />
-    </div>
+    </PageShell>
   );
 }

@@ -137,7 +137,7 @@ route(
   { open: true }
 );
 route('GET', '/v1/setup/status', () => ({
-  needsSetup: false,
+  setupRequired: false, // same field as the real GET /v1/setup/status
   completed: true,
   steps: []
 }));

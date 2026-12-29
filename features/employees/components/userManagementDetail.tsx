@@ -1,24 +1,17 @@
 'use client';
-import { tx } from '@/lib/i18n/tableKm';
 import { confirmAction } from '@/components/ui/confirm';
 import Image from 'next/image';
-import { Button } from '@nextui-org/react';
 import { DetailSkeleton } from '@/components/ui/skeletons';
 import React, { useEffect, useState } from 'react';
 import { listUserMoreDetail } from '@/features/employees/api/userManage';
 import { errorMessage as apiErrorMessage } from '@/features/employees/api/management';
 import toast from 'react-hot-toast';
 import debounce from 'lodash.debounce';
-import { Profile2User } from 'iconsax-react';
-import { Card } from '@/components/ui/card';
-import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableHead,
-  TableRow,
-  TableCell
-} from '@/components/ui/table';
+import { CalendarRemove, Edit2, Key, TickCircle } from 'iconsax-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
+import PageHeader from '@/components/management/PageHeader';
 import UpdateUserDialog from '@/features/employees/components/update-user-info';
 import { findAllDepartment } from '@/features/org/api/department';
 import { getAllContract } from '@/features/employees/api/contract';
@@ -31,16 +24,28 @@ import {
 import { useRouter } from 'next/navigation';
 import { listAllUsers } from '@/features/employees/api/listsAllUsers';
 import { showToast } from '@/features/leave/api/leaveManage';
-import Link from 'next/link';
-import { ChevronRightIcon } from '@radix-ui/react-icons';
-import BreadCrumb from '@/components/breadcrumb';
-import { Separator } from '@/components/ui/separator';
-import { getAssetPath } from '@/lib/utils';
 import { refreshUmsPendingCount } from '@/lib/deviceRefresh';
-import { PencilIcon } from 'lucide-react';
-import no_data from '@/public/no_data.svg';
+import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { formatDate as formatDateIn } from '@/lib/i18n/tableKm';
+
+/** One field of the account detail: label above, value below (wraps, never cut off). */
+function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
+  const empty =
+    value === null ||
+    value === undefined ||
+    (typeof value === 'string' && !value.trim());
+  return (
+    <div className="min-w-0">
+      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dd className="mt-0.5 break-words text-sm font-medium text-foreground">
+        {empty ? '—' : value}
+      </dd>
+    </div>
+  );
+}
 
 export default function UserManagementDetail({ param: { id, userType } }: any) {
+  const { t, lang } = useI18n();
   const [userInfo, setUserInfo] = useState<any>({});
   const [leaveBalance, setLeaveBalance] = useState<any>({});
   const [loading, setLoading] = useState(true);
@@ -50,11 +55,10 @@ export default function UserManagementDetail({ param: { id, userType } }: any) {
   const [allManagers, setAllManagers] = useState([]); // Store fetched managers
   // Static role
   const roleAssign = ['USER', 'MANAGER_ADMIN'];
-  const roleLabels: Record<string, string> = {
-    HR_ADMIN: 'HR',
-    USER: 'User',
-    MANAGER_ADMIN: 'Manager'
-  };
+  const roleLabel = (role: string) =>
+    ['HR_ADMIN', 'USER', 'MANAGER_ADMIN'].includes(role)
+      ? t(`empxPeople.role.${role}`)
+      : role;
   const [contracts, setcontracts] = useState<any>({}); // Store fetched contracts
   const [userTypes, setUserType] = useState(userType || 'user_approval');
   const router = useRouter();
@@ -68,7 +72,7 @@ export default function UserManagementDetail({ param: { id, userType } }: any) {
         ? message
         : message?.response?.data?.message ||
           message?.message ||
-          'An error occurred';
+          t('empxPeople.detail.genericError');
     toast.error(errorMessage);
   }, 100);
 
@@ -289,7 +293,7 @@ export default function UserManagementDetail({ param: { id, userType } }: any) {
       try {
         await userApprovalInfo();
       } catch (error) {
-        showToast(`Error fetching user approval info: ${error}`);
+        showToast(t('empxPeople.detail.loadFailed'));
         // console.error(error);
       } finally {
         setLoading(false);
@@ -300,7 +304,7 @@ export default function UserManagementDetail({ param: { id, userType } }: any) {
       try {
         await newUserInfo();
       } catch (error) {
-        showToast(`Error fetching new user info: ${error}`);
+        showToast(t('empxPeople.detail.loadFailed'));
         // console.error(error);
       } finally {
         setLoading(false);
@@ -363,20 +367,6 @@ export default function UserManagementDetail({ param: { id, userType } }: any) {
     }
   };
 
-  // const handleApproveUser = async () => {
-  //   try {
-  //     const response = await approveUser(globalUserId);
-  //     // console.log('response', response);
-  //     if (response.status === 200) {
-  //       showSuccessToast('User approved successfully');
-  //       setTimeout(() => {
-  //         router.push('/admin/ums');
-  //       }, 2000); // 2-second delay
-  //     }
-  //   } catch (error) {
-  //     showErrorToast(error);
-  //   }
-  // };
   const handleApproveUser = async () => {
     try {
       const userData = {
@@ -398,7 +388,7 @@ export default function UserManagementDetail({ param: { id, userType } }: any) {
       };
       const response = await approveSignupRequest(userData);
       if (response.status === 200) {
-        showSuccessToast('User approved successfully');
+        showSuccessToast(t('empxPeople.detail.approved'));
         notifyTemporaryPassword(response.data?.payload, userInfo.fullName);
         // Refresh UMS pending count after approval
         refreshUmsPendingCount();
@@ -407,56 +397,28 @@ export default function UserManagementDetail({ param: { id, userType } }: any) {
         }, 2000); // 2-second delay
       }
     } catch (error: any) {
-      showErrorToast(apiErrorMessage(error, 'Failed to approve user'));
+      showErrorToast(
+        apiErrorMessage(error, t('empxPeople.detail.approveFailed'))
+      );
     }
   };
 
-  interface InfoRowProps {
-    label: string;
-    value: string | React.ReactNode;
-  }
-
-  const InfoRow = ({ label, value }: InfoRowProps) => {
-    return (
-      <div className="mb-6">
-        <p className="font-regular mb-1 text-sm text-gray-500">{label}</p>
-        <p className="text-black-200 font-regular max-w-[250px] truncate">
-          {String(value).trim() ? value : <>&nbsp;</>}
-        </p>
-      </div>
-    );
-  };
-
-  // Converts date to mm/dd/yyyy format
+  // Converts a date to the app language ("12 Jan 2026" / Khmer month names)
   function formatDate(date: any) {
-    // Handle null, undefined, or empty values
-    if (!date || date === null || date === undefined || date === '') {
-      return '';
-    }
-
-    if (!(date instanceof Date)) {
-      date = new Date(date); // Convert to Date object if it's not already
-    }
-
-    // Check if the date is valid (not Invalid Date)
-    if (isNaN(date.getTime())) {
-      return '';
-    }
-
-    return date.toLocaleDateString('en-US', {
-      month: '2-digit',
-      day: '2-digit',
+    if (!date) return '';
+    const d = date instanceof Date ? date : new Date(date);
+    if (isNaN(d.getTime())) return '';
+    return formatDateIn(d, lang, {
+      day: 'numeric',
+      month: 'short',
       year: 'numeric'
     });
   }
 
-  // Initialize user role key and value (using the static roleLabels defined above)
-
-  // Map user role key and value
   const listAllRole =
     userInfo.roles?.map((role: string) => ({
       key: role,
-      label: roleLabels[role] || role
+      label: roleLabel(role)
     })) || [];
 
   // Handle Update button click
@@ -482,9 +444,9 @@ export default function UserManagementDetail({ param: { id, userType } }: any) {
     if (!userInfo?.userId) return;
     if (
       !(await confirmAction(
-        `Issue a new temporary password for ${
-          userInfo.fullName || userInfo.userId
-        }? Their current password will stop working.`
+        t('empxPeople.detail.resetConfirm', {
+          name: userInfo.fullName || userInfo.userId
+        })
       ))
     ) {
       return;
@@ -495,7 +457,7 @@ export default function UserManagementDetail({ param: { id, userType } }: any) {
       notifyTemporaryPassword(res.data?.payload, userInfo.fullName);
     } catch (error: any) {
       toast.error(
-        error?.response?.data?.message || 'Failed to reset the password'
+        error?.response?.data?.message || t('empxPeople.detail.resetFailed')
       );
     } finally {
       setIsResettingPassword(false);
@@ -507,427 +469,309 @@ export default function UserManagementDetail({ param: { id, userType } }: any) {
     handleApproveUser();
   };
 
-  const getOrdinal = (n: number) => {
-    const ordinals = [
-      'Second',
-      'Third',
-      'Fourth',
-      'Fifth',
-      'Sixth',
-      'Seventh',
-      'Eighth',
-      'Ninth',
-      'Tenth'
-    ];
-    return ordinals[n] || `${n + 1}th`;
-  };
   // Accounts live in Employee Management → Accounts; /admin/ums/profile does not exist
   const accountsLink = '/admin/employees?tab=accounts';
-  const breadcrumbItems = [{ title: 'Profile', link: accountsLink }];
+  const companyName = (() => {
+    try {
+      return (
+        JSON.parse(localStorage.getItem('access') || '{}')?.companyName || ''
+      );
+    } catch {
+      return '';
+    }
+  })();
+  const back = { href: accountsLink, label: t('empxPeople.detail.back') };
+
+  if (loading)
+    return (
+      <>
+        <PageHeader title={t('empxPeople.detail.title')} back={back} />
+        <DetailSkeleton lines={8} />
+      </>
+    );
+
+  const exceptions: any[] = Array.isArray(userInfo.attExceptions)
+    ? userInfo.attExceptions
+    : [];
+
   return (
     <>
-      {loading ? (
-        <DetailSkeleton lines={8} />
-      ) : (
-        <div className="">
-          {/* Header */}
-          <div className="flex items-center justify-between space-y-2">
-            <h2 className="text-center">
-              <span className="gradient-text mr-2">
-                <span className="flex items-center gap-2 text-[#596AF4] ">
-                  <BreadCrumb
-                    root={{ title: 'User Management', link: accountsLink }}
-                    items={breadcrumbItems}
-                  />
-                </span>
-              </span>
-            </h2>
+      <PageHeader
+        title={userInfo.fullName || t('empxPeople.detail.title')}
+        subtitle={
+          [companyName, userInfo.department?.name]
+            .filter(Boolean)
+            .join(' · ') || undefined
+        }
+        back={back}
+        actions={
+          <div className="flex flex-col gap-2 sm:flex-row">
+            {userTypes === 'user_approval' ? (
+              <>
+                <Button
+                  onClick={handleUpdateClick}
+                  className="w-full sm:w-auto"
+                >
+                  <Edit2 size={18} color="currentColor" aria-hidden />
+                  {t('empxPeople.detail.update')}
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={handleResetPasswordClick}
+                  loading={isResettingPassword}
+                  className="w-full sm:w-auto"
+                >
+                  {!isResettingPassword && (
+                    <Key size={18} color="currentColor" aria-hidden />
+                  )}
+                  {isResettingPassword
+                    ? t('empxPeople.detail.resetting')
+                    : t('empxPeople.detail.resetPassword')}
+                </Button>
+              </>
+            ) : (
+              <Button onClick={handleApproveClick} className="w-full sm:w-auto">
+                <TickCircle size={18} color="currentColor" aria-hidden />
+                {t('empxPeople.detail.approve')}
+              </Button>
+            )}
           </div>
+        }
+      />
 
-          <div className="flex items-center justify-between">
-            {/* <h1 className="text-black-200 text-2xl font-bold text-[#596AF4] sm:text-3xl">
-              Profile
-            </h1> */}
-            {/* <div className="flex space-x-2">
-              {userTypes === 'user_approval' ? (
-                <></>
-              ) : (
-                <>
-                  <button
-                    className="flex items-center space-x-2 rounded-lg bg-green-500 px-4 py-2 text-white"
-                    onClick={handleApproveClick}
-                  >
-                    <span>{tx('Approve')}</span>
-                    <Image
-                      src="/tick.svg"
-                      alt="approve"
-                      className="h-5 w-5"
-                      width={20}
-                      height={20}
-                    />
-                  </button>
-                </>
+      <UpdateUserDialog
+        isOpen={isDialogOpen}
+        onClose={() => setIsDialogOpen(false)}
+        userInfo={userInfo}
+        leaveBalance={leaveBalance}
+        departments={departments}
+        managers={manager}
+        allManagers={allManagers}
+        allRole={roleAssign}
+        allContract={contracts}
+        onSuccess={refreshUserData}
+        userType={userType}
+      />
+
+      <div className="mx-auto w-full max-w-4xl space-y-4 sm:space-y-6">
+        {/* Who: photo, name, company, department */}
+        <Card className="p-4 sm:p-5">
+          <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+            <Image
+              alt={t('empxPeople.detail.photoAlt', {
+                name: userInfo.fullName || ''
+              })}
+              className="h-20 w-20 shrink-0 rounded-full object-cover sm:h-24 sm:w-24"
+              width={96}
+              height={96}
+              src={userInfo.profilePhoto || '/default_profile.png'}
+              style={{ objectFit: 'cover' }}
+              unoptimized={!!userInfo.profilePhoto}
+            />
+            <div className="min-w-0">
+              <h2 className="break-words text-lg font-semibold text-foreground">
+                {userInfo.fullName}
+              </h2>
+              {companyName && (
+                <p className="break-words text-sm text-muted-foreground">
+                  {companyName}
+                </p>
               )}
+              {userInfo.department?.name && (
+                <p className="break-words text-sm text-muted-foreground">
+                  {userInfo.department.name}
+                </p>
+              )}
+            </div>
+          </div>
+        </Card>
 
-              <UpdateUserDialog
-                isOpen={isDialogOpen}
-                onClose={() => setIsDialogOpen(false)}
-                userInfo={userInfo}
-                leaveBalance={leaveBalance}
-                departments={departments}
-                managers={manager}
-                allManagers={allManagers}
-                allRole={roleAssign}
-                allContract={contracts}
-                onSuccess={refreshUserData}
-                userType={userType}
+        {/* Profile */}
+        <Card>
+          <CardHeader>
+            <CardTitle>{t('empxPeople.detail.profile')}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <dl className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+              <InfoRow
+                label={t('empxPeople.detail.fullName')}
+                value={userInfo.fullName}
               />
-            </div> */}
-          </div>
-          <div className="mx-auto flex w-[60%] items-start justify-between rounded-lg border p-6 shadow-[0px_0px_10px_0px_rgba(0,0,0,0.1)]">
-            <div className="flex items-center space-x-4">
-              {userInfo.profilePhoto ? (
-                // <Image
-                //   alt="User Profile"
-                //   className="h-24 w-24 rounded-full object-cover"
-                //   src={userInfo.profilePhoto}
-                //   style={{ objectFit: 'cover' }}
-                // />
-                <Image
-                  alt="User Profile"
-                  className="h-24 w-24  rounded-full"
-                  width={192} // same as w-24
-                  height={192} // same as h-24
-                  src={userInfo.profilePhoto}
-                  style={{ objectFit: 'cover' }}
-                  unoptimized
+              <InfoRow
+                label={t('empxPeople.detail.email')}
+                value={userInfo.email}
+              />
+              <InfoRow
+                label={t('empxPeople.detail.phone')}
+                value={userInfo.phone}
+              />
+              <InfoRow
+                label={t('empxPeople.detail.role')}
+                value={
+                  listAllRole
+                    ?.map((role: { key: string; label: string }) => role.label)
+                    .join(', ') || t('empxPeople.detail.noRoles')
+                }
+              />
+              <InfoRow
+                label={t('empxPeople.detail.hired')}
+                value={formatDate(userInfo.hiredDate)}
+              />
+              <InfoRow
+                label={t('empxPeople.detail.position')}
+                value={userInfo.position}
+              />
+              <InfoRow
+                label={t('empxPeople.detail.department')}
+                value={userInfo.department?.name}
+              />
+              <div className="min-w-0">
+                <InfoRow
+                  label={
+                    manager.length > 1
+                      ? t('empxPeople.detail.managerN', { n: 1 })
+                      : t('empxPeople.detail.manager')
+                  }
+                  value={manager[0]?.managerName || ''}
                 />
-              ) : (
-                // <img
-                //   className="h-24 w-24 rounded-full object-cover"
-                //   alt="Default Profile"
-                //   src="/default_profile.png"
-                // />
-                <Image
-                  className="h-24 w-24 rounded-full object-cover"
-                  alt="Default Profile"
-                  src="/default_profile.png"
-                  width={96} // same as w-24
-                  height={96} // same as h-24
-                />
-              )}
-              <div>
-                <h2 className="text-lg font-semibold">{userInfo.fullName}</h2>
-                <p className="text-sm text-gray-500">
-                  {(() => {
-                    try {
-                      return (
-                        JSON.parse(localStorage.getItem('access') || '{}')
-                          ?.companyName || ''
-                      );
-                    } catch {
-                      return '';
-                    }
-                  })()}
-                </p>
-                <p className="text-sm text-gray-500">
-                  {userInfo.department?.name}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center justify-between">
-              {/* <h1 className="text-black-200 text-2xl font-bold text-[#596AF4] sm:text-3xl">
-              Profile
-            </h1> */}
-              <div className="flex space-x-2">
-                {userTypes === 'user_approval' ? (
-                  <button
-                    className="flex h-8 items-center space-x-2 rounded-lg bg-blue-500 px-3 py-2 text-white dark:bg-white dark:text-black"
-                    onClick={handleUpdateClick}
+                {manager.length > 1 && (
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="mt-1 h-auto px-0 py-1"
+                    aria-expanded={isExpanded}
+                    onClick={() => setIsExpanded(!isExpanded)}
                   >
-                    <span className="text-sm">{tx('Update')}</span>
-                  </button>
-                ) : (
-                  <></>
+                    {isExpanded
+                      ? t('empxPeople.detail.hideManagers')
+                      : t('empxPeople.detail.showManagers', {
+                          n: manager.length - 1
+                        })}
+                  </Button>
                 )}
-                {userTypes === 'user_approval' ? (
-                  <button
-                    className="flex h-8 items-center space-x-2 rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-700 disabled:opacity-50 dark:text-white"
-                    onClick={handleResetPasswordClick}
-                    disabled={isResettingPassword}
-                  >
-                    {isResettingPassword ? 'Resetting...' : 'Reset password'}
-                  </button>
-                ) : (
-                  <>
-                    <button
-                      className="flex items-center space-x-2 rounded-lg bg-green-500 px-4 py-2 text-white"
-                      onClick={handleApproveClick}
-                    >
-                      <span>{tx('Approve')}</span>
-                      <Image
-                        src={getAssetPath('/tick.svg')}
-                        alt="approve"
-                        className="h-5 w-5"
-                        width={20}
-                        height={20}
-                      />
-                    </button>
-                  </>
-                )}
-
-                <UpdateUserDialog
-                  isOpen={isDialogOpen}
-                  onClose={() => setIsDialogOpen(false)}
-                  userInfo={userInfo}
-                  leaveBalance={leaveBalance}
-                  departments={departments}
-                  managers={manager}
-                  allManagers={allManagers}
-                  allRole={roleAssign}
-                  allContract={contracts}
-                  onSuccess={refreshUserData}
-                  userType={userType}
-                />
               </div>
-            </div>
-          </div>
-
-          {/* User Information & Additional Information */}
-          <div className="mx-auto mt-1 w-[60%] gap-6">
-            {/* User Information Card */}
-            <Card className="rounded-lg p-8 shadow-lg dark:border">
-              <div className="grid grid-cols-1 gap-x-8 md:grid-cols-3">
-                <div>
-                  <InfoRow label={tx('Full Name')} value={userInfo.fullName} />
-                  <InfoRow label={tx('Email Address')} value={userInfo.email} />
-                  <InfoRow label={tx('Phone Number')} value={userInfo.phone} />
-                  <InfoRow
-                    key="roles"
-                    label={tx('Role')}
-                    value={
-                      listAllRole
-                        ?.map(
-                          (role: { key: string; label: string }) => role.label
-                        )
-                        .join(', ') || 'No roles'
-                    }
-                  />
-                  <InfoRow
-                    label={tx('Date hired/started')}
-                    value={formatDate(userInfo.hiredDate) || ''}
-                  />
-                </div>
-                <div>
-                  <InfoRow label={tx('Position')} value={userInfo.position} />
-                  <InfoRow
-                    label={tx('Department')}
-                    value={userInfo.department?.name}
-                  />
-                  <InfoRow
-                    label={manager.length > 1 ? 'First Manager' : 'Manager'}
-                    value={
-                      <>
-                        {manager[0]?.managerName || ''}
-                        {manager.length > 1 && (
-                          <Button
-                            size="sm"
-                            color="default"
-                            className="h-8 min-w-5 bg-white text-black dark:bg-background dark:text-white"
-                            onClick={() => setIsExpanded(!isExpanded)}
-                          >
-                            {isExpanded
-                              ? `-${manager.length - 1}`
-                              : `+ ${manager.length - 1}`}
-                          </Button>
-                        )}
-                      </>
-                    }
-                  />
-                  {/* Expanded list of additional managers */}
-                  {isExpanded &&
-                    manager
-                      .slice(1)
-                      .map((manager, index) => (
-                        <InfoRow
-                          key={manager.managerId}
-                          label={`${getOrdinal(index)} Manager`}
-                          value={manager.managerName || ''}
-                        />
-                      ))}
-                  {/* <InfoRow
-                    label={tx('Second Manager')}
-                    value={manager[1]?.managerName || ''}
-                  /> */}
-                  {/* {manager.map((m, index) => (
+              {isExpanded &&
+                manager
+                  .slice(1)
+                  .map((m, index) => (
                     <InfoRow
-                      key={m.managerId}
-                      label={`${getOrdinal(index)} Manager`}
+                      key={m.managerId ?? index}
+                      label={t('empxPeople.detail.managerN', { n: index + 2 })}
                       value={m.managerName || ''}
                     />
-                  ))} */}
-                  <InfoRow
-                    label={tx('Annual Leave available')}
-                    value={leaveBalance?.annual_leave_available || ''}
-                  />
-                </div>
-                <div>
-                  <InfoRow
-                    label={tx('Korean Name')}
-                    value={userInfo.koreanName || ''}
-                  />
-                  <InfoRow
-                    label={tx('Khmer Name')}
-                    value={userInfo.khmerName || ''}
-                  />
-                  <InfoRow label={tx('Gender')} value={userInfo.gender || ''} />
-                  <InfoRow
-                    label={tx('Date of birth')}
-                    value={formatDate(userInfo.dateOfBirth) || ''}
-                  />
-                </div>
-              </div>
+                  ))}
+              <InfoRow
+                label={t('empxPeople.detail.annualLeft')}
+                value={
+                  leaveBalance?.annual_leave_available
+                    ? String(leaveBalance.annual_leave_available)
+                    : ''
+                }
+              />
+              <InfoRow
+                label={t('empxPeople.detail.koreanName')}
+                value={userInfo.koreanName || ''}
+              />
+              <InfoRow
+                label={t('empxPeople.detail.khmerName')}
+                value={userInfo.khmerName || ''}
+              />
+              <InfoRow
+                label={t('empxPeople.detail.gender')}
+                value={userInfo.gender || ''}
+              />
+              <InfoRow
+                label={t('empxPeople.detail.dateOfBirth')}
+                value={formatDate(userInfo.dateOfBirth)}
+              />
+            </dl>
+          </CardContent>
+        </Card>
 
-              <div className="mb-8 flex items-center gap-3">
-                <h2 className="whitespace-nowrap text-2xl font-medium">
-                  {tx('Additional Information')}
-                </h2>
-                <Separator className="flex-1" />
-              </div>
-              <div className="grid grid-cols-1 gap-x-8 md:grid-cols-12">
-                <div className="md:col-span-4">
-                  <InfoRow
-                    label={tx('Contract')}
-                    value={userInfo.contract?.name || ''}
-                  />
-                  <InfoRow
-                    label={tx('Internal/Company ID')}
-                    value={userInfo?.internalId || ''}
-                  />
-                  <InfoRow
-                    label={tx('Work Hour')}
-                    value={
-                      userInfo?.default_work_hour
-                        ? `${userInfo.default_work_hour.startWorkTime}-${userInfo.default_work_hour.endWorkTime}`
-                        : ''
-                    }
-                  />
-                  <InfoRow label={tx('Education')} value={userInfo.edu || ''} />
-                  <InfoRow
-                    label={tx('Topik Level')}
-                    value={userInfo?.topikLevel || ''}
-                  />
-                </div>
-                <div className="md:col-span-8">
-                  {/* Attendance Exception Subsection */}
-                  <div className="mb-6">
-                    {/* <div className="mb-4 flex items-center gap-2">
-                      <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                        {tx('Attendance Exception')}
-                      </h3>
-                    </div> */}
+        {/* Additional information */}
+        <Card>
+          <CardHeader>
+            <CardTitle>{t('empxPeople.detail.additional')}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <dl className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+              <InfoRow
+                label={t('empxPeople.detail.contract')}
+                value={userInfo.contract?.name || ''}
+              />
+              <InfoRow
+                label={t('empxPeople.detail.internalId')}
+                value={userInfo?.internalId || ''}
+              />
+              <InfoRow
+                label={t('empxPeople.detail.workHour')}
+                value={
+                  userInfo?.default_work_hour?.startWorkTime
+                    ? `${userInfo.default_work_hour.startWorkTime}–${userInfo.default_work_hour.endWorkTime}`
+                    : ''
+                }
+              />
+              <InfoRow
+                label={t('empxPeople.detail.education')}
+                value={userInfo.edu || ''}
+              />
+              <InfoRow
+                label={t('empxPeople.detail.topik')}
+                value={userInfo?.topikLevel || ''}
+              />
+            </dl>
 
-                    {Array.isArray(userInfo.attExceptions) &&
-                    userInfo.attExceptions.length > 0 ? (
-                      <div className="custom-scroll max-h-64 pr-2 ">
-                        <Table className="relative text-sm">
-                          <TableHeader>
-                            <TableRow>
-                              <TableHead className="text-xs tracking-wide">
-                                {tx('Start Date')}
-                              </TableHead>
-                              <TableHead className="text-xs tracking-wide">
-                                {tx('End Date')}
-                              </TableHead>
-                              <TableHead className="text-xs tracking-wide">
-                                {tx('Attendance Exception Reason')}
-                              </TableHead>
-                            </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                            {userInfo.attExceptions.map(
-                              (ex: any, idx: number) => (
-                                <TableRow key={ex.id ?? idx}>
-                                  <TableCell className="text-sm font-medium text-gray-900 dark:text-white">
-                                    {formatDate(ex.startDate) || ''}
-                                  </TableCell>
-                                  <TableCell className="text-sm font-medium text-gray-900 dark:text-white">
-                                    {formatDate(ex.endDate) || ''}
-                                  </TableCell>
-                                  <TableCell className="text-sm font-medium text-gray-900 dark:text-white">
-                                    {ex.reason || ''}
-                                  </TableCell>
-                                </TableRow>
-                              )
-                            )}
-                          </TableBody>
-                        </Table>
+            <section aria-labelledby="ums-exceptions" className="space-y-3">
+              <h3
+                id="ums-exceptions"
+                className="text-sm font-semibold text-foreground"
+              >
+                {t('empxPeople.detail.exceptions')}
+              </h3>
+              {exceptions.length === 0 ? (
+                <EmptyState
+                  compact
+                  icon={<CalendarRemove size={32} color="currentColor" />}
+                  title={t('empxPeople.detail.noExceptions')}
+                  className="rounded-2xl border border-border"
+                />
+              ) : (
+                <ul className="divide-y divide-border rounded-2xl border border-border">
+                  {exceptions.map((ex: any, idx: number) => (
+                    <li
+                      key={ex.id ?? idx}
+                      className="grid grid-cols-1 gap-1 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)] sm:gap-4"
+                    >
+                      <div>
+                        <span className="text-xs text-muted-foreground sm:sr-only">
+                          {t('empxPeople.detail.start')}:{' '}
+                        </span>
+                        <span className="text-sm tabular-nums text-foreground">
+                          {formatDate(ex.startDate) || '—'}
+                        </span>
                       </div>
-                    ) : (
-                      <div className="max-h-50 overflow-y-auto rounded-lg border border-gray-200 bg-gray-50 pr-2 shadow-sm dark:bg-background">
-                        <Table className="relative text-sm">
-                          <TableHeader>
-                            <TableRow>
-                              <TableHead className="text-xs uppercase tracking-wide">
-                                {tx('Start Date')}
-                              </TableHead>
-                              <TableHead className="text-xs uppercase tracking-wide">
-                                {tx('End Date')}
-                              </TableHead>
-                              <TableHead className="text-xs uppercase tracking-wide">
-                                {tx('Attendance Exception Reason')}
-                              </TableHead>
-                            </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                            <TableRow>
-                              <TableCell colSpan={3} className="p-0 align-top">
-                                <div className="flex min-h-[180px] flex-col items-center justify-center gap-2 p-6">
-                                  <Image
-                                    src={no_data}
-                                    alt="No attendance exceptions"
-                                    width={100}
-                                    height={100}
-                                  />
-                                  <p className="text-sm text-gray-500">
-                                    {tx('No attendance exceptions found')}
-                                  </p>
-                                </div>
-                              </TableCell>
-                            </TableRow>
-                          </TableBody>
-                        </Table>
+                      <div>
+                        <span className="text-xs text-muted-foreground sm:sr-only">
+                          {t('empxPeople.detail.end')}:{' '}
+                        </span>
+                        <span className="text-sm tabular-nums text-foreground">
+                          {formatDate(ex.endDate) || '—'}
+                        </span>
                       </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </Card>
-
-            {/* Additional Information Card */}
-          </div>
-          {/* Profile Section */}
-
-          {/* Leave Balances */}
-          {/* <div className="mt-6 rounded-lg border p-6 shadow-lg">
-            <h3 className="mb-4 text-lg font-semibold">{tx('Leave Balances')}</h3>
-            <div className="grid grid-cols-2 gap-6">
-              <p className="text-black-200 font-regular">
-                Annual Leave Available: {leaveBalance?.annual_leave_available}
-              </p>
-              <p className="text-black-200 font-regular">
-                Sick Leave: {leaveBalance?.sick_leave_available}
-              </p>
-              <p className="text-black-200 font-regular">
-                Maternity Leave: {leaveBalance?.maternity_leave_available}
-              </p>
-              <p className="text-black-200 font-regular">
-                Special Leave: {leaveBalance?.special_leave_available}
-              </p>
-            </div>
-          </div> */}
-        </div>
-      )}
+                      <div className="break-words text-sm text-secondary-fg">
+                        <span className="text-xs text-muted-foreground sm:sr-only">
+                          {t('empxPeople.detail.reason')}:{' '}
+                        </span>
+                        {ex.reason || '—'}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </CardContent>
+        </Card>
+      </div>
     </>
   );
 }

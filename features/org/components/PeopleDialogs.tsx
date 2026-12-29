@@ -58,12 +58,20 @@ function WhenAndWhy({
 function ReportsTo({ unit }: { unit: OrgUnit }) {
   const { t } = useI18n();
   return unit.head ? (
-    <p className="flex items-center gap-1.5 text-xs text-gray-500">
-      <Crown1 size={13} color="#F59E0B" variant="Bold" />
+    <p className="flex items-center gap-1.5 text-xs font-normal text-muted-foreground">
+      <Crown1
+        size={14}
+        color="currentColor"
+        variant="Bold"
+        className="shrink-0 text-amber-500"
+        aria-hidden
+      />
       {t('org.pm.reportTo', { name: unit.head.name })}
     </p>
   ) : (
-    <p className="text-xs text-amber-600">{t('org.pm.noHead')}</p>
+    <p className="text-xs font-normal text-warning-text">
+      {t('org.pm.noHead')}
+    </p>
   );
 }
 
@@ -153,21 +161,27 @@ export function AddPeopleDialog({
       onDone();
       onClose();
     } catch (e) {
-      toast.error(errorMessage(e, 'Could not add.'));
+      toast.error(errorMessage(e, t('empxOrgset.addFailed')));
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <Modal isOpen={!!unit} onClose={onClose} size="2xl" scrollBehavior="inside">
+    <Modal
+      isOpen={!!unit}
+      onClose={onClose}
+      size="2xl"
+      placement="auto"
+      scrollBehavior="inside"
+    >
       <ModalContent>
         {unit && (
           <>
             <ModalHeader className="flex items-start gap-3">
               <UnitTypeIcon type={unit.type} size={20} boxed />
               <div className="min-w-0">
-                <p className="truncate">
+                <p className="break-words">
                   {t('org.pm.addTitle', { unit: unit.name })}
                 </p>
                 <ReportsTo unit={unit} />
@@ -178,34 +192,50 @@ export function AddPeopleDialog({
                 autoFocus
                 size="sm"
                 placeholder={t('org.pm.searchPeople')}
+                aria-label={t('org.pm.searchPeople')}
+                type="search"
                 value={query}
                 onValueChange={setQuery}
                 isClearable
                 onClear={() => setQuery('')}
-                startContent={<SearchNormal1 size={14} color="#9CA3AF" />}
+                startContent={
+                  <SearchNormal1
+                    size={16}
+                    color="currentColor"
+                    className="text-muted-foreground"
+                    aria-hidden
+                  />
+                }
               />
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex gap-1 rounded-lg bg-gray-100 p-1 dark:bg-gray-800">
+                <div
+                  role="group"
+                  aria-label={t('org.table.show')}
+                  className="flex flex-wrap gap-1 rounded-lg bg-gray-100 p-1 dark:bg-white/5"
+                >
                   {(['all', 'none', 'other'] as Filter[]).map((f) => (
                     <button
                       key={f}
                       type="button"
+                      aria-pressed={filter === f}
                       onClick={() => setFilter(f)}
-                      className={`rounded-md px-3 py-1 text-xs font-medium transition ${
+                      className={`min-h-10 rounded-md px-3 py-1 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8 ${
                         filter === f
-                          ? 'bg-white text-indigo-700 shadow-sm dark:bg-gray-900'
-                          : 'text-gray-500 hover:text-gray-800'
+                          ? 'bg-background text-primary-text shadow-sm'
+                          : 'text-secondary-fg hover:text-foreground'
                       }`}
                     >
                       {t(`org.pm.filter_${f}`)}{' '}
-                      <span className="text-gray-400">{counts[f]}</span>
+                      <span className="tabular-nums text-muted-foreground">
+                        {counts[f]}
+                      </span>
                     </button>
                   ))}
                 </div>
                 {selectable.length > 0 && (
                   <button
                     type="button"
-                    className="text-xs font-medium text-indigo-600 hover:underline"
+                    className="min-h-10 rounded-lg px-2 text-sm font-medium text-primary-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     onClick={() =>
                       setPicked((s) => {
                         const n = new Set(s);
@@ -223,9 +253,9 @@ export function AddPeopleDialog({
                 )}
               </div>
 
-              <div className="max-h-[340px] min-h-[200px] overflow-y-auto rounded-xl border border-gray-100 dark:border-gray-800">
+              <div className="max-h-[340px] min-h-[200px] overflow-y-auto rounded-2xl border border-border">
                 {shown.length === 0 ? (
-                  <p className="py-10 text-center text-sm text-gray-400">
+                  <p className="py-10 text-center text-sm text-muted-foreground">
                     {t('org.noMatch')}
                   </p>
                 ) : (
@@ -235,11 +265,11 @@ export function AddPeopleDialog({
                     return (
                       <label
                         key={p.id}
-                        className={`flex items-center gap-3 border-b border-gray-50 px-3 py-2.5 last:border-0 dark:border-gray-800 ${
+                        className={`flex items-center gap-3 border-b border-border px-3 py-2.5 last:border-0 ${
                           here
-                            ? 'cursor-default opacity-60'
-                            : 'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/60'
-                        } ${on ? 'bg-indigo-50/60 dark:bg-indigo-500/10' : ''}`}
+                            ? 'cursor-default bg-gray-50 dark:bg-white/5'
+                            : 'cursor-pointer hover:bg-gray-50 dark:hover:bg-white/5'
+                        } ${on ? 'bg-primary-soft' : ''}`}
                       >
                         <Checkbox
                           size="sm"
@@ -250,26 +280,32 @@ export function AddPeopleDialog({
                         />
                         <PersonAvatar name={p.name} photo={p.photo} size={32} />
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium text-gray-800 dark:text-gray-100">
+                          <p className="break-words text-sm font-medium text-foreground">
                             {p.name}
                           </p>
-                          <p className="truncate text-[11px] text-gray-500">
+                          <p className="break-words text-xs text-muted-foreground">
                             {p.position || p.loginId}
                           </p>
+                          {/* phones: the unit under the name, so long names wrap instead of being cut */}
+                          {!here && p.unitId && (
+                            <p className="break-words text-xs text-muted-foreground sm:hidden">
+                              {p.unitPath || p.unitName}
+                            </p>
+                          )}
                         </div>
                         {here ? (
-                          <span className="rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-semibold text-green-700">
+                          <span className="shrink-0 rounded-full bg-success-soft px-2 py-0.5 text-xs font-semibold text-success-text">
                             {t('org.pm.alreadyHere')}
                           </span>
                         ) : p.unitId ? (
                           <span
-                            className="max-w-[160px] truncate rounded-full bg-gray-100 px-2 py-0.5 text-[11px] text-gray-600 dark:bg-gray-800"
+                            className="hidden max-w-[40%] break-words rounded-2xl bg-neutral-soft px-2 py-0.5 text-right text-xs text-neutral-text sm:inline"
                             title={p.unitPath || p.unitName || ''}
                           >
                             {p.unitName}
                           </span>
                         ) : (
-                          <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
+                          <span className="shrink-0 rounded-full bg-warning-soft px-2 py-0.5 text-xs font-semibold text-warning-text">
                             {t('org.notInUnit')}
                           </span>
                         )}
@@ -286,7 +322,10 @@ export function AddPeopleDialog({
               />
             </ModalBody>
             <ModalFooter className="items-center">
-              <p className="mr-auto text-xs text-gray-500">
+              <p
+                className="mr-auto text-sm text-muted-foreground"
+                aria-live="polite"
+              >
                 {picked.size > 0
                   ? t('org.pm.selected', { n: picked.size })
                   : t('org.pm.pickHint')}
@@ -296,7 +335,6 @@ export function AddPeopleDialog({
               </Button>
               <Button
                 color="primary"
-                className="bg-indigo-600"
                 isDisabled={!picked.size}
                 isLoading={saving}
                 onPress={save}
@@ -393,7 +431,7 @@ export function MoveToUnitDialog({
       onDone();
       onClose();
     } catch (e) {
-      toast.error(errorMessage(e, 'Could not move.'));
+      toast.error(errorMessage(e, t('empxOrgset.moveFailed')));
     } finally {
       setSaving(false);
     }
@@ -404,27 +442,25 @@ export function MoveToUnitDialog({
       isOpen={!!personIds && moving.length > 0}
       onClose={onClose}
       size="xl"
+      placement="auto"
       scrollBehavior="inside"
     >
       <ModalContent>
         <ModalHeader className="flex items-center gap-3">
           <div className="flex -space-x-2">
             {moving.slice(0, 3).map((p) => (
-              <span
-                key={p.id}
-                className="rounded-full ring-2 ring-white dark:ring-gray-900"
-              >
+              <span key={p.id} className="rounded-full ring-2 ring-background">
                 <PersonAvatar name={p.name} photo={p.photo} size={32} />
               </span>
             ))}
           </div>
           <div className="min-w-0">
-            <p className="truncate">
+            <p className="break-words">
               {single
                 ? t('org.pm.moveOne', { name: single.name })
                 : t('org.pm.moveMany', { n: moving.length })}
             </p>
-            <p className="truncate text-xs font-normal text-gray-500">
+            <p className="break-words text-xs font-normal text-muted-foreground">
               {single
                 ? t('org.pm.now', {
                     unit: single.unitName || t('org.notInUnit')
@@ -440,15 +476,24 @@ export function MoveToUnitDialog({
             autoFocus
             size="sm"
             placeholder={t('org.pm.searchUnits')}
+            aria-label={t('org.pm.searchUnits')}
+            type="search"
             value={query}
             onValueChange={setQuery}
             isClearable
             onClear={() => setQuery('')}
-            startContent={<SearchNormal1 size={14} color="#9CA3AF" />}
+            startContent={
+              <SearchNormal1
+                size={16}
+                color="currentColor"
+                className="text-muted-foreground"
+                aria-hidden
+              />
+            }
           />
-          <div className="max-h-[320px] min-h-[200px] overflow-y-auto rounded-xl border border-gray-100 p-1 dark:border-gray-800">
+          <div className="max-h-[320px] min-h-[200px] overflow-y-auto rounded-2xl border border-border p-1">
             {shown.length === 0 ? (
-              <p className="py-10 text-center text-sm text-gray-400">
+              <p className="py-10 text-center text-sm text-muted-foreground">
                 {t('org.noMatch')}
               </p>
             ) : (
@@ -462,25 +507,28 @@ export function MoveToUnitDialog({
                     key={unit.id}
                     type="button"
                     disabled={isCurrent}
+                    aria-pressed={on}
                     onClick={() => setTarget(unit.id)}
-                    className={`flex w-full items-center gap-2 rounded-lg py-2 pr-3 text-left text-sm transition ${
+                    className={`flex min-h-10 w-full items-center gap-2 rounded-lg py-2 pr-3 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
                       on
-                        ? 'bg-indigo-600 text-white'
+                        ? 'bg-primary text-primary-foreground'
                         : isCurrent
-                        ? 'cursor-default opacity-50'
-                        : 'hover:bg-gray-50 dark:hover:bg-gray-800/60'
+                        ? 'cursor-default bg-gray-50 text-muted-foreground dark:bg-white/5'
+                        : 'text-foreground hover:bg-gray-50 dark:hover:bg-white/5'
                     }`}
                     style={{ paddingLeft: 8 + (q ? 0 : depth * 18) }}
                   >
                     <UnitTypeIcon type={unit.type} size={13} boxed />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">
+                      <span className="block break-words font-medium">
                         {unit.name}
                       </span>
                       {q && unit.path && unit.path !== unit.name && (
                         <span
-                          className={`block truncate text-[11px] ${
-                            on ? 'text-indigo-100' : 'text-gray-400'
+                          className={`block break-words text-xs ${
+                            on
+                              ? 'text-primary-foreground'
+                              : 'text-muted-foreground'
                           }`}
                         >
                           {unit.path}
@@ -488,13 +536,20 @@ export function MoveToUnitDialog({
                       )}
                     </span>
                     {isCurrent && (
-                      <span className="text-[11px] font-semibold uppercase">
+                      <span className="shrink-0 text-xs font-semibold uppercase">
                         {t('org.pm.current')}
                       </span>
                     )}
-                    {on && <TickCircle size={18} color="#fff" variant="Bold" />}
+                    {on && (
+                      <TickCircle
+                        size={18}
+                        color="currentColor"
+                        variant="Bold"
+                        aria-hidden
+                      />
+                    )}
                     {!on && !isCurrent && (
-                      <span className="text-[11px] text-gray-400">
+                      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
                         {unit.memberCount}
                       </span>
                     )}
@@ -505,10 +560,15 @@ export function MoveToUnitDialog({
           </div>
 
           {chosen && (
-            <div className="flex items-center gap-3 rounded-xl bg-indigo-50 px-4 py-3 dark:bg-indigo-500/10">
-              <ArrowRight size={18} color="#4F46E5" />
+            <div className="flex items-center gap-3 rounded-2xl bg-primary-soft px-4 py-3">
+              <ArrowRight
+                size={18}
+                color="currentColor"
+                className="shrink-0 text-primary-text"
+                aria-hidden
+              />
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-indigo-900 dark:text-indigo-200">
+                <p className="break-words text-sm font-semibold text-primary-text">
                   {chosen.path || chosen.name}
                 </p>
                 <ReportsTo unit={chosen} />
@@ -528,7 +588,6 @@ export function MoveToUnitDialog({
           </Button>
           <Button
             color="primary"
-            className="bg-indigo-600"
             isDisabled={!chosen}
             isLoading={saving}
             onPress={save}

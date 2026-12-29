@@ -137,7 +137,14 @@ const accounts = () =>
       failedCount: 5,
       lastLoginAt: dateTime(-3, 8, 52)
     },
-    'piseth.ros': { hasPassword: false }
+    'piseth.ros': { hasPassword: false },
+    // imported people without a login yet
+    'chheang.ratha': { hasPassword: false, lastLoginAt: null },
+    'sovannarith.chanmony': { hasPassword: false, lastLoginAt: null },
+    'dalin.keo': { hasPassword: false, lastLoginAt: null },
+    'vuthy.san': { hasPassword: false, lastLoginAt: null },
+    'sreypov.lim': { hasPassword: false, lastLoginAt: null },
+    'makara.chea': { hasPassword: false, lastLoginAt: null }
   }));
 const account = (loginId: string): Account =>
   accounts()[loginId.toLowerCase()] || {};
@@ -429,6 +436,7 @@ function employeeView(p: Person, viewer?: Person) {
 /** The user-management row shape (allUser, detail). */
 function umsUser(p: Person) {
   const mgr = personById(p.managerId ?? -1);
+  const mgr2 = personById(p.manager2Id ?? -1);
   const extra = p as any;
   return {
     id: p.id,
@@ -464,16 +472,18 @@ function umsUser(p: Person) {
       userId: p.id,
       userName: p.fullName,
       loginId: p.loginId,
-      managers: mgr
-        ? [
-            {
-              managerId: mgr.id,
-              managerName: mgr.fullName,
-              loginId: mgr.loginId,
-              level: 1
-            }
-          ]
-        : []
+      managers: [mgr, mgr2]
+        .map((m, i) =>
+          m
+            ? {
+                managerId: m.id,
+                managerName: m.fullName,
+                loginId: m.loginId,
+                level: i + 1
+              }
+            : null
+        )
+        .filter(Boolean)
     },
     updatedBy: 'hr.admin',
     updatedAd: (p as any).updatedAt || `${p.hiredDate}T09:00:00`,
@@ -579,8 +589,10 @@ function addPerson(
     loginId: fields.loginId,
     fullName: fields.fullName,
     email:
-      fields.email ||
-      `${fields.loginId.replace(/[^a-z0-9.]/gi, '')}@example.com`,
+      fields.email === ''
+        ? ''
+        : fields.email ||
+          `${fields.loginId.replace(/[^a-z0-9.]/gi, '')}@example.com`,
     phone: fields.phone || '',
     gender: (fields.gender as any) || 'MALE',
     position: fields.position || 'Staff',
@@ -683,11 +695,19 @@ route('POST', '/admin/employees', ({ body, userId }) => {
   if (loginIdTaken(id)) return fail(409, `The ID ${id} is already used.`);
   if (!String(body?.fullName || '').trim())
     return fail(400, 'Full name is required.');
+  // like the server: createLogin false adds the person without a login (email optional)
+  const withLogin = body?.createLogin !== false;
+  const email = String(body?.email || '').trim();
+  if (withLogin && !email)
+    return fail(
+      400,
+      'Email is required (the temporary password is sent there).'
+    );
   const p = addPerson(
     {
       loginId: id,
       fullName: String(body.fullName).trim(),
-      email: body.email,
+      email,
       phone: body.phone,
       position: body.position,
       employeeNo: body.employeeNo,
@@ -699,8 +719,16 @@ route('POST', '/admin/employees', ({ body, userId }) => {
     },
     userId
   );
+  if (!withLogin) {
+    setAccount(p.loginId, { hasPassword: false, mustChangePassword: false });
+    p.demo = false;
+    savePeople();
+  }
   return ok(
-    { ...employeeView(p, me(userId)), login: tempPassword(p.loginId) },
+    {
+      ...employeeView(p, me(userId)),
+      login: withLogin ? tempPassword(p.loginId) : null
+    },
     'Employee added.'
   );
 });
@@ -708,6 +736,11 @@ route('POST', '/admin/employees', ({ body, userId }) => {
 route('PUT', '/admin/employees/:id', ({ params, body, userId }) => {
   const p = personById(params.id);
   if (!p) return fail(404, 'Employee not found.');
+  if (body && 'email' in body && !String(body.email ?? '').trim())
+    return fail(
+      400,
+      'Email is required (the temporary password is sent there).'
+    );
   if (
     body?.roleId &&
     lastHr(p) &&
@@ -900,12 +933,25 @@ const assignManagers = ({ params, body }: any) => {
       ? first?.managerId ?? first?.id ?? first?.userId
       : first
   );
-  const mgr = personById(mgrId) || personByLogin(first?.loginId ?? first);
+  const mgr = list.length
+    ? personById(mgrId) ||
+      personByLogin(first?.managerLoginId ?? first?.loginId ?? first)
+    : undefined;
+  const second = list.find((x: any) => Number(x?.level) === 2);
+  const mgr2 = second ? personByLogin(second.managerLoginId) : undefined;
   String(params.loginIds)
     .split(',')
     .forEach((id: string) => {
       const p = personByLogin(id);
-      if (p && mgr && mgr.id !== p.id) p.managerId = mgr.id;
+      if (!p) return;
+      // an empty list removes every approver (like the server)
+      if (!list.length) {
+        p.managerId = null;
+        p.manager2Id = null;
+        return;
+      }
+      if (mgr && mgr.id !== p.id) p.managerId = mgr.id;
+      p.manager2Id = mgr2 && mgr2.id !== p.id ? mgr2.id : null;
     });
   savePeople();
   return ok(null, 'Managers assigned.');

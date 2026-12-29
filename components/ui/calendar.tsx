@@ -142,7 +142,7 @@ function Calendar({
               type="button"
               onClick={onCancel}
               className={cn(
-                'rounded-lg border border-[#E4E4E7] px-2.5 py-1.5 text-[12px] text-black hover:bg-[#F4F4F5] dark:bg-background dark:text-white'
+                'rounded-lg border border-border px-2.5 py-1.5 text-xs text-foreground hover:bg-gray-100 dark:bg-background dark:hover:bg-white/5'
               )}
             >
               Cancel
@@ -151,7 +151,7 @@ function Calendar({
               type="button"
               onClick={onOk}
               className={cn(
-                'rounded-lg border border-[#E4E4E7] bg-black px-2.5 py-1.5 text-[12px] text-white'
+                'rounded-lg border border-primary bg-primary px-2.5 py-1.5 text-xs text-primary-foreground'
               )}
             >
               OK

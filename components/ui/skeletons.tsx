@@ -11,15 +11,60 @@
  * - <FormSkeleton>      label + field pairs (dialogs and set-up forms)
  * - <DetailSkeleton>    a person or request: header with photo, then label/value lines
  * - <PageSkeleton>      a whole page by kind; <RouteSkeleton> picks the kind from the address
+ * - <Spinner>           inline waiting (role=status); busy buttons use <Button loading>
  */
 import React from 'react';
 import { usePathname } from 'next/navigation';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { cn } from '@/lib/utils';
+import { CARD_CLASSES } from '@/components/ui/card';
 
-const CARD =
-  'rounded-2xl border border-gray-100 bg-white dark:border-gray-800 dark:bg-gray-900';
+const CARD = CARD_CLASSES;
+
+/**
+ * Spinner for inline waiting (not for a whole list or page: use the skeletons). role="status"
+ * with the sr-only text t('list.loading') (or `label`). Inside a Button use `loading` instead.
+ *   <Spinner />   <Spinner size="lg" label={t('x.saving')} />
+ */
+export function Spinner({
+  size = 'md',
+  label,
+  className
+}: {
+  size?: 'sm' | 'md' | 'lg';
+  label?: string;
+  className?: string;
+}) {
+  const { t } = useI18n();
+  const px = size === 'sm' ? 'h-4 w-4' : size === 'lg' ? 'h-8 w-8' : 'h-5 w-5';
+  return (
+    <span role="status" className={cn('inline-flex text-primary', className)}>
+      <svg
+        aria-hidden
+        viewBox="0 0 24 24"
+        fill="none"
+        className={cn(px, 'animate-spin motion-reduce:animate-none')}
+      >
+        <circle
+          cx="12"
+          cy="12"
+          r="9"
+          stroke="currentColor"
+          strokeOpacity="0.2"
+          strokeWidth="3"
+        />
+        <path
+          d="M21 12a9 9 0 0 0-9-9"
+          stroke="currentColor"
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+      </svg>
+      <span className="sr-only">{label ?? t('list.loading')}</span>
+    </span>
+  );
+}
 
 /** Wrapper: tells screen readers something is loading; the shapes themselves are hidden from them. */
 export function Loading({
@@ -80,10 +125,7 @@ export function ListSkeleton({
     <Loading className={className}>
       <ul className="space-y-2 md:hidden">
         {Array.from({ length: rows }).map((_, i) => (
-          <li
-            key={i}
-            className="rounded-xl border border-gray-100 bg-white p-3 shadow-sm dark:border-gray-800 dark:bg-gray-900"
-          >
+          <li key={i} className={cn(CARD, 'p-4')}>
             <div className="flex items-start justify-between gap-3">
               <Skeleton className="h-4 w-1/2" />
               <Skeleton className="h-5 w-16 rounded-full" />
@@ -98,7 +140,7 @@ export function ListSkeleton({
         ))}
       </ul>
       <div className={cn('hidden overflow-hidden md:block', !bare && CARD)}>
-        <div className="flex gap-6 border-b border-gray-100 bg-gray-50/80 px-4 py-3.5 dark:border-gray-800 dark:bg-gray-800/40">
+        <div className="flex gap-6 border-b border-border bg-gray-50 px-4 py-3.5 dark:bg-white/5">
           {Array.from({ length: columns }).map((_, c) => (
             <Skeleton key={c} className="h-3 flex-1" />
           ))}
@@ -106,7 +148,7 @@ export function ListSkeleton({
         {Array.from({ length: rows }).map((_, r) => (
           <div
             key={r}
-            className="flex items-center gap-6 border-b border-gray-50 px-4 py-4 last:border-0 dark:border-gray-800"
+            className="flex items-center gap-6 border-b border-border px-4 py-4 last:border-0"
           >
             {Array.from({ length: columns }).map((_, c) => (
               <Skeleton
@@ -262,40 +304,98 @@ export function DetailSkeleton({
   );
 }
 
-/** The Summary (home) page: today's check-in card, the leave and overtime cards, a list card. */
-function HomeSkeleton() {
+/**
+ * After a few seconds of loading, a quiet line says the page is still coming, so a slow first load
+ * (for example a platform admin's Summary) reads as deliberate rather than stuck.
+ */
+export function SlowLoadingHint({ after = 4000 }: { after?: number }) {
+  const { t } = useI18n();
+  const [show, setShow] = React.useState(false);
+  React.useEffect(() => {
+    const id = window.setTimeout(() => setShow(true), after);
+    return () => window.clearTimeout(id);
+  }, [after]);
+  if (!show) return null;
   return (
-    <Loading className="space-y-4">
-      <div className={cn(CARD, 'p-5')}>
-        <Skeleton className="h-3 w-16" />
-        <Skeleton className="mt-2 h-6 w-48" />
-        <div className="mt-4 grid grid-cols-2 gap-3">
-          <Skeleton className="h-20 rounded-xl" />
-          <Skeleton className="h-20 rounded-xl" />
+    <p
+      aria-live="polite"
+      className="flex items-center justify-center gap-2 py-2 text-sm text-muted-foreground motion-safe:animate-in motion-safe:fade-in"
+    >
+      <Spinner size="sm" label={t('list.slow')} />
+      <span aria-hidden>{t('list.slow')}</span>
+    </p>
+  );
+}
+
+/**
+ * The Summary (home) page, laid out like the real page so nothing jumps when it arrives:
+ * today (2/3) + overtime (1/3), the leave balances row, then the calendar and board panels.
+ */
+function HomeSkeleton() {
+  const statCard = (key: React.Key, className?: string) => (
+    <div key={key} className={cn(CARD, 'space-y-3 p-5', className)}>
+      <div className="flex items-center justify-between gap-3">
+        <Skeleton className="h-5 w-28" />
+        <Skeleton className="h-5 w-24" />
+      </div>
+      <div className="flex items-end justify-between">
+        <div className="space-y-2">
+          <Skeleton className="h-3 w-12" />
+          <Skeleton className="h-7 w-16" />
+        </div>
+        <div className="space-y-2">
+          <Skeleton className="ml-auto h-3 w-14" />
+          <Skeleton className="h-7 w-16" />
         </div>
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        {[0, 1].map((i) => (
-          <div key={i} className={cn(CARD, 'space-y-3 p-5')}>
+      <Skeleton className="h-4 w-3/4" />
+    </div>
+  );
+  return (
+    <div className="mx-auto max-w-7xl space-y-6">
+      <Loading className="space-y-6">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-6">
+          <div className={cn(CARD, 'p-5 lg:col-span-2')}>
             <div className="flex items-center justify-between">
-              <Skeleton className="h-6 w-40" />
-              <Skeleton className="h-5 w-28" />
+              <div className="space-y-2">
+                <Skeleton className="h-3 w-14" />
+                <Skeleton className="h-6 w-44" />
+              </div>
+              <Skeleton className="h-6 w-20 rounded-full" />
             </div>
-            <Skeleton className="h-3 w-20" />
-            <Skeleton className="h-8 w-28" />
-            <Skeleton className="h-px w-full" />
-            <Skeleton className="h-4 w-3/4" />
+            <div className="mt-4 grid grid-cols-3 gap-3">
+              <Skeleton className="h-16 rounded-xl" />
+              <Skeleton className="h-16 rounded-xl" />
+              <Skeleton className="h-16 rounded-xl" />
+            </div>
           </div>
-        ))}
-      </div>
-      <div className={cn(CARD, 'p-5')}>
-        <Skeleton className="h-5 w-56" />
-        <Skeleton className="mt-4 h-10 w-40 rounded-xl" />
-        <div className="mt-4">
-          <PanelSkeleton rows={3} bare />
+          {statCard('ot')}
         </div>
-      </div>
-    </Loading>
+        <div>
+          <Skeleton className="mb-3 h-4 w-28" />
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-6">
+            {statCard(0)}
+            {statCard(1, 'hidden lg:block')}
+            {statCard(2, 'hidden lg:block')}
+          </div>
+        </div>
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
+          <div className={cn(CARD, 'p-5')}>
+            <Skeleton className="h-5 w-40" />
+            <div className="mt-4">
+              <PanelSkeleton rows={3} bare />
+            </div>
+          </div>
+          <div className={cn(CARD, 'hidden p-5 lg:block')}>
+            <Skeleton className="h-5 w-32" />
+            <div className="mt-4">
+              <PanelSkeleton rows={3} bare />
+            </div>
+          </div>
+        </div>
+      </Loading>
+      <SlowLoadingHint />
+    </div>
   );
 }
 
@@ -318,9 +418,7 @@ function SettingsSkeleton() {
   const section = (rows: number) => (
     <div className="mt-6">
       <Skeleton className="mb-3 ml-1 h-4 w-24" />
-      <div
-        className={cn(CARD, 'divide-y divide-gray-100 dark:divide-gray-800')}
-      >
+      <div className={cn(CARD, 'divide-y divide-border')}>
         {Array.from({ length: rows }).map((_, i) => (
           <div
             key={i}
@@ -423,7 +521,7 @@ export function pageKindOf(pathname: string): PageKind {
   )
     return 'auth';
   if (p === '/profile' || p.startsWith('/admin/ums/')) return 'detail';
-  // a single item: /summary/leave/12, /admin/leavems/5/7, ...
+  // a single item: /admin/ums/12, ...
   if (/^\/(summary|admin)\/[^/]+\/[^/]+/.test(p)) return 'detail';
   return 'list';
 }

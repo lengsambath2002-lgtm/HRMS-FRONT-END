@@ -46,7 +46,7 @@ function inline(text: string, key = 'i'): React.ReactNode[] {
     const k = `${key}-${i++}`;
     if (m[2])
       out.push(
-        <strong key={k} className="font-semibold text-gray-900 dark:text-white">
+        <strong key={k} className="font-semibold text-foreground">
           {inline(m[2], k)}
         </strong>
       );
@@ -55,7 +55,7 @@ function inline(text: string, key = 'i'): React.ReactNode[] {
       out.push(
         <code
           key={k}
-          className="rounded bg-gray-100 px-1 py-0.5 text-[0.9em] dark:bg-gray-800"
+          className="rounded bg-gray-100 px-1 py-0.5 font-mono text-sm dark:bg-white/10"
         >
           {m[5]}
         </code>
@@ -69,7 +69,7 @@ function inline(text: string, key = 'i'): React.ReactNode[] {
             href={m[7]}
             target={m[7].startsWith('/') ? undefined : '_blank'}
             rel="noreferrer"
-            className="text-indigo-600 underline underline-offset-2"
+            className="text-primary-text underline underline-offset-2"
           >
             {m[6]}
           </a>
@@ -111,10 +111,10 @@ export default function PolicyMarkdown({ source }: { source: string }) {
       const id = slug(h[2].replace(/[*_`]/g, ''), used);
       const cls =
         level === 1
-          ? 'mt-8 mb-3 text-xl font-bold text-gray-900 dark:text-white'
+          ? 'mt-8 mb-3 text-xl font-bold text-foreground'
           : level === 2
-          ? 'mt-6 mb-2 text-lg font-semibold text-gray-900 dark:text-white'
-          : 'mt-5 mb-2 text-base font-semibold text-gray-800 dark:text-gray-100';
+          ? 'mt-6 mb-2 text-lg font-semibold text-foreground'
+          : 'mt-5 mb-2 text-base font-semibold text-foreground';
       const Tag = `h${level + 1}` as unknown as keyof JSX.IntrinsicElements;
       blocks.push(
         <Tag key={k++} id={id} className={`${cls} scroll-mt-24`}>
@@ -125,9 +125,7 @@ export default function PolicyMarkdown({ source }: { source: string }) {
       continue;
     }
     if (/^(-{3,}|\*{3,})$/.test(t)) {
-      blocks.push(
-        <hr key={k++} className="my-6 border-gray-200 dark:border-gray-700" />
-      );
+      blocks.push(<hr key={k++} className="my-6 border-border" />);
       i++;
       continue;
     }
@@ -138,7 +136,7 @@ export default function PolicyMarkdown({ source }: { source: string }) {
       blocks.push(
         <div
           key={k++}
-          className="my-4 rounded-r-lg border-l-4 border-indigo-400 bg-indigo-50/60 px-4 py-3 text-gray-700 dark:bg-indigo-500/10 dark:text-gray-200"
+          className="my-4 rounded-r-lg border-l-4 border-primary bg-primary-soft px-4 py-3 text-secondary-fg"
         >
           {body.map((b, j) => (
             <p key={j}>{inline(b)}</p>
@@ -160,15 +158,15 @@ export default function PolicyMarkdown({ source }: { source: string }) {
       blocks.push(
         <div
           key={k++}
-          className="my-4 overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700"
+          className="my-4 overflow-x-auto rounded-lg border border-border"
         >
           <table className="w-full text-sm">
-            <thead className="bg-gray-50 text-left dark:bg-gray-800">
+            <thead className="bg-gray-50 text-left dark:bg-white/5">
               <tr>
                 {head.map((c, j) => (
                   <th
                     key={j}
-                    className="px-3 py-2 font-semibold text-gray-700 dark:text-gray-200"
+                    className="px-3 py-2 font-semibold text-secondary-fg"
                   >
                     {inline(c)}
                   </th>
@@ -177,15 +175,9 @@ export default function PolicyMarkdown({ source }: { source: string }) {
             </thead>
             <tbody>
               {rows.map((r, ri) => (
-                <tr
-                  key={ri}
-                  className="border-t border-gray-100 dark:border-gray-800"
-                >
+                <tr key={ri} className="border-t border-border">
                   {head.map((_, j) => (
-                    <td
-                      key={j}
-                      className="px-3 py-2 text-gray-700 dark:text-gray-300"
-                    >
+                    <td key={j} className="px-3 py-2 text-secondary-fg">
                       {inline(r[j] || '')}
                     </td>
                   ))}
@@ -212,7 +204,7 @@ export default function PolicyMarkdown({ source }: { source: string }) {
       blocks.push(
         <L
           key={k++}
-          className={`my-3 space-y-1.5 pl-6 text-gray-700 dark:text-gray-300 ${
+          className={`my-3 space-y-1.5 pl-6 text-secondary-fg ${
             ordered ? 'list-decimal' : 'list-disc'
           }`}
         >
@@ -235,7 +227,7 @@ export default function PolicyMarkdown({ source }: { source: string }) {
       para.push(lines[i++].trim());
     }
     blocks.push(
-      <p key={k++} className="my-3 leading-7 text-gray-700 dark:text-gray-300">
+      <p key={k++} className="my-3 leading-7 text-secondary-fg">
         {para.map((p, j) => (
           <React.Fragment key={j}>
             {j > 0 && <br />}
@@ -245,5 +237,5 @@ export default function PolicyMarkdown({ source }: { source: string }) {
       </p>
     );
   }
-  return <div className="text-[15px]">{blocks}</div>;
+  return <div className="text-sm sm:text-base">{blocks}</div>;
 }

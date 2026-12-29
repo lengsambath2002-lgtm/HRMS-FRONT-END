@@ -1,8 +1,17 @@
+'use client';
+/**
+ * BreadCrumb: where this page sits ("Team attendance › Sok Dara"). Same props as before.
+ *
+ *   <BreadCrumb items={[{ title: t('nav.attms'), link: '/admin/attms' }, { title: name, link: '' }]} />
+ *
+ * A <nav> with an ordered list; the last item is the current page (aria-current, not a link).
+ * PageHeader takes the same items through its `breadcrumbs` prop.
+ */
 import { cn } from '@/lib/utils';
-import { ChevronRightIcon } from '@radix-ui/react-icons';
+import { ArrowRight2 } from 'iconsax-react';
 import Link from 'next/link';
-import { title } from 'process';
 import React from 'react';
+import { useI18n } from '@/lib/i18n/LanguageProvider';
 
 type BreadCrumbType = {
   title: string;
@@ -12,9 +21,15 @@ type BreadCrumbType = {
 type BreadCrumbPropsType = {
   root?: BreadCrumbType;
   items: BreadCrumbType[];
+  className?: string;
 };
 
-export default function BreadCrumb({ root, items }: BreadCrumbPropsType) {
+export default function BreadCrumb({
+  root,
+  items,
+  className
+}: BreadCrumbPropsType) {
+  const { t } = useI18n();
   const getLink = (title: string, defaultLink: string) => {
     // If the defaultLink contains query parameters, use it as-is
     if (defaultLink.includes('?')) {
@@ -25,42 +40,49 @@ export default function BreadCrumb({ root, items }: BreadCrumbPropsType) {
       return '/admin/attms';
     }
     if (title === 'Leave Management') {
-      return '/admin/leavems';
+      return '/admin/requests?doc=leave';
     }
     return defaultLink;
   };
+  const all = [...(root ? [root] : []), ...(items ?? [])];
 
   return (
-    <div className="mb-4 flex items-center space-x-1 text-sm text-muted-foreground">
-      {root && (
-        <>
-          <Link
-            href={getLink(root.title, root.link)}
-            className="overflow-hidden text-ellipsis whitespace-nowrap"
-          >
-            {root.title}
-          </Link>
-          {items && items.length > 0 && (
-            <ChevronRightIcon className="h-4 w-4" />
-          )}
-        </>
-      )}
-      {items?.map((item: BreadCrumbType, index: number) => (
-        <React.Fragment key={item.title}>
-          {index > 0 && <ChevronRightIcon className="h-4 w-4" />}
-          <Link
-            href={getLink(item.title, item.link)}
-            className={cn(
-              'font-medium',
-              index === items.length - 1
-                ? 'pointer-events-none text-blue-600 text-foreground'
-                : 'text-muted-foreground'
-            )}
-          >
-            {item.title}
-          </Link>
-        </React.Fragment>
-      ))}
-    </div>
+    <nav aria-label={t('ui.breadcrumb')} className={cn('mb-4', className)}>
+      <ol className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
+        {all.map((item, index) => {
+          const current = index === all.length - 1;
+          return (
+            <li
+              key={`${item.title}-${index}`}
+              className="flex min-w-0 items-center gap-1"
+            >
+              {index > 0 && (
+                <ArrowRight2
+                  size={14}
+                  color="currentColor"
+                  aria-hidden
+                  className="shrink-0"
+                />
+              )}
+              {current ? (
+                <span
+                  aria-current="page"
+                  className="break-words font-medium text-foreground"
+                >
+                  {item.title}
+                </span>
+              ) : (
+                <Link
+                  href={getLink(item.title, item.link)}
+                  className="break-words rounded py-1 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {item.title}
+                </Link>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
   );
 }

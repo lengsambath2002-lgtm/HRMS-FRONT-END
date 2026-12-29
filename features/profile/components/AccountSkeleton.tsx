@@ -5,7 +5,7 @@ export function ProfileCardSkeleton() {
   return (
     <div
       aria-hidden
-      className="flex items-center gap-4 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900"
+      className="flex items-center gap-4 rounded-2xl border border-border bg-background p-4"
     >
       <Skeleton className="h-14 w-14 flex-shrink-0 rounded-full" />
       <div className="min-w-0 flex-1 space-y-2">

@@ -4,6 +4,10 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ListSkeleton } from '@/components/ui/skeletons';
 import PageHeader from '@/components/management/PageHeader';
+import PageShell from '@/components/layout/PageShell';
+import { Card } from '@/components/ui/card';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { MyAccess, useMyAccess } from '@/hooks/useNavAccess';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 
@@ -12,13 +16,27 @@ export type OpsTab = {
   icon: React.ComponentType<any>;
   /** permission(s) that open the tab; any one is enough (HR always can) */
   permission: string | string[];
-  color: string;
+  /** @deprecated no longer shown (tab icons use the theme colour); kept so old callers compile */
+  color?: string;
 };
 
+/** True when the signed-in role opens at least one of these tabs (HR admins open them all). */
+export function canOpenAnyTab(
+  tabs: Pick<OpsTab, 'permission'>[],
+  access: Pick<MyAccess, 'baseRole' | 'permissions'> | null | undefined
+) {
+  if (!access) return false;
+  if (access.baseRole === 'HR_ADMIN') return true;
+  return tabs.some((tab) =>
+    [tab.permission].flat().some((p) => access.permissions.includes(p))
+  );
+}
+
 /**
- * Layout of the HR operations (leave, overtime, attendance): tabs, a toolbar row and the content. Tabs
- * follow the signed-in role's permissions. Standalone the tab is kept in ?tab=; embedded in Settings
- * (which owns ?tab=) it is kept in ?sub= and shown as a compact tab row.
+ * Layout of the HR operations (leave, overtime, attendance): level-2 underline tabs, a toolbar row
+ * and the content (docs/UI_REVIEW.md §4.5). Tabs follow the signed-in role's permissions; tabs the
+ * role can't use are hidden, never shown disabled. Standalone the tab is kept in ?tab=; embedded
+ * in Settings (which owns ?tab=) it is kept in ?sub=.
  */
 export default function OpsShell({
   icon,
@@ -71,160 +89,62 @@ export default function OpsShell({
   };
   const view = access && tab ? render(tab, { ...access, can, go }) : null;
 
-  if (embedded) {
-    // while loading: the tab row, then a list
-    if (!access)
-      return (
-        <div>
-          <div className="-mx-4 -mt-4 mb-4 flex gap-4 overflow-hidden border-b border-gray-100 px-3 py-3.5 dark:border-gray-800 sm:-mx-6 sm:-mt-5 sm:px-5">
-            {[0, 1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-5 w-24 flex-shrink-0" />
-            ))}
-          </div>
-          <ListSkeleton rows={4} />
-        </div>
-      );
-    if (!allowed.length)
-      return (
-        <p className="p-8 text-center text-gray-500">
-          {t('settings.noAccess')}
-        </p>
-      );
-    return (
-      <div>
-        <div
-          ref={(el) =>
-            el
-              ?.querySelector<HTMLElement>('[aria-selected="true"]')
-              ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-          }
-          className="-mx-4 -mt-4 mb-4 flex gap-1 overflow-x-auto border-b border-gray-100 px-3 dark:border-gray-800 sm:-mx-6 sm:-mt-5 sm:px-5"
-          role="tablist"
-        >
-          {allowed.map(({ key, icon: Icon, color }) => {
-            const on = key === tab;
-            return (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={on}
-                title={t(`${i18nPrefix}.hint.${key}`)}
-                onClick={() => go(key)}
-                className={`-mb-px flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm transition ${
-                  on
-                    ? 'border-indigo-600 font-semibold text-gray-900 dark:text-white'
-                    : 'border-transparent text-gray-500 hover:text-gray-800 dark:hover:text-gray-200'
-                }`}
-              >
-                <Icon
-                  size={18}
-                  color={on ? color : 'currentColor'}
-                  variant={on ? 'Bold' : 'Linear'}
-                />
-                {t(`${i18nPrefix}.tab.${key}`)}
-              </button>
-            );
-          })}
-        </div>
-        <div className="mb-3 flex min-h-[40px] flex-wrap items-center gap-2">
-          <p className="mr-auto text-sm text-gray-500">
-            {tab && t(`${i18nPrefix}.hint.${tab}`)}
-          </p>
-          {view?.toolbar}
-        </div>
-        {view?.content}
+  const loading = (
+    <div className="space-y-4">
+      <div className="flex gap-4 overflow-hidden border-b border-border pb-3">
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} className="h-5 w-24 flex-shrink-0" />
+        ))}
       </div>
-    );
+      <ListSkeleton rows={4} />
+    </div>
+  );
+
+  const noAccess = <EmptyState compact title={t('settings.noAccess')} />;
+
+  // Level-2 navigation: underline tabs; the hint of the open tab sits next to its toolbar.
+  const body = (
+    <Tabs value={tab} onValueChange={go}>
+      <TabsList variant="underline" aria-label={title}>
+        {allowed.map(({ key, icon: Icon }) => (
+          <TabsTrigger key={key} value={key} className="group gap-2">
+            <Icon
+              size={18}
+              color="currentColor"
+              variant={key === tab ? 'Bold' : 'Linear'}
+              aria-hidden
+            />
+            {t(`${i18nPrefix}.tab.${key}`)}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+      {tab && (
+        <TabsContent value={tab} className="space-y-3">
+          <div className="flex min-h-10 flex-wrap items-center gap-2">
+            <p className="mr-auto min-w-0 basis-full text-sm text-muted-foreground sm:basis-auto">
+              {t(`${i18nPrefix}.hint.${tab}`)}
+            </p>
+            {view?.toolbar}
+          </div>
+          <div className="min-w-0">{view?.content}</div>
+        </TabsContent>
+      )}
+    </Tabs>
+  );
+
+  if (embedded) {
+    if (!access) return loading;
+    if (!allowed.length) return noAccess;
+    return body;
   }
 
   return (
-    <div className="h-full overflow-y-auto px-5 py-5">
+    <PageShell width="full">
       <PageHeader icon={icon} title={title} subtitle={subtitle} />
-      {!access ? (
-        // the tab cards, then a list
-        <div>
-          <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {[0, 1, 2, 3].map((i) => (
-              <div
-                key={i}
-                className="flex items-start gap-3 rounded-2xl bg-white p-4 ring-1 ring-gray-100 dark:bg-gray-900 dark:ring-gray-800"
-              >
-                <Skeleton className="h-10 w-10 flex-shrink-0 rounded-xl" />
-                <div className="flex-1 space-y-2">
-                  <Skeleton className="h-4 w-1/2" />
-                  <Skeleton className="h-3 w-4/5" />
-                </div>
-              </div>
-            ))}
-          </div>
-          <ListSkeleton rows={5} />
-        </div>
-      ) : allowed.length === 0 ? (
-        <p className="rounded-2xl border border-gray-100 p-10 text-center text-gray-500 dark:border-gray-800">
-          {t('settings.noAccess')}
-        </p>
-      ) : (
-        <>
-          <div
-            className={`mb-4 grid gap-3 sm:grid-cols-2 ${
-              allowed.length >= 4
-                ? 'xl:grid-cols-4'
-                : allowed.length === 3
-                ? 'xl:grid-cols-3'
-                : 'xl:grid-cols-2'
-            }`}
-          >
-            {allowed.map(({ key, icon: Icon, color }) => {
-              const on = key === tab;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => go(key)}
-                  aria-current={on ? 'page' : undefined}
-                  className={`flex items-start gap-3 rounded-2xl bg-white p-4 text-left transition dark:bg-gray-900 ${
-                    on
-                      ? 'shadow-sm ring-2 ring-indigo-500'
-                      : 'ring-1 ring-gray-100 hover:ring-gray-200 dark:ring-gray-800'
-                  }`}
-                >
-                  <span
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
-                    style={{ background: `${color}14` }}
-                  >
-                    <Icon
-                      size={20}
-                      color={color}
-                      variant={on ? 'Bold' : 'Linear'}
-                    />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-sm font-semibold text-gray-800 dark:text-gray-100">
-                      {t(`${i18nPrefix}.tab.${key}`)}
-                    </span>
-                    <span className="block text-xs text-gray-500">
-                      {t(`${i18nPrefix}.hint.${key}`)}
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="mb-3 flex min-h-[52px] flex-wrap items-center gap-2 rounded-2xl border border-gray-100 bg-white px-3 py-2.5 dark:border-gray-800 dark:bg-gray-900">
-            <h2 className="mr-auto text-sm font-semibold text-gray-700 dark:text-gray-200">
-              {tab && t(`${i18nPrefix}.tab.${tab}`)}
-            </h2>
-            {view?.toolbar}
-          </div>
-
-          <div className="rounded-2xl border border-gray-100 bg-white p-3 dark:border-gray-800 dark:bg-gray-900">
-            {view?.content}
-          </div>
-        </>
-      )}
-    </div>
+      <Card className="p-4 sm:p-5">
+        {!access ? loading : allowed.length === 0 ? noAccess : body}
+      </Card>
+    </PageShell>
   );
 }
 

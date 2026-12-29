@@ -2,20 +2,27 @@
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import {
+  Bookmark,
   DocumentDownload,
   Eye,
+  EyeSlash,
   MessageText1,
   Send2,
   Trash
 } from 'iconsax-react';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
+import { Badge } from '@/components/ui/badge';
+import { Banner } from '@/components/ui/banner';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Skeleton } from '@/components/ui/skeleton';
 import { confirmAction } from '@/components/ui/confirm';
 import {
@@ -181,32 +188,38 @@ export default function PostDialog({
 
   return (
     <Dialog open={postId != null} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="flex max-h-[90vh] flex-col gap-0 p-0 sm:max-w-2xl">
-        <DialogHeader className="space-y-2 border-b border-gray-100 px-6 py-4 text-left dark:border-gray-800">
+      <DialogContent size="lg">
+        <DialogHeader className="space-y-2 border-b border-border pb-4">
           {post ? (
             <>
-              <div className="flex flex-wrap items-center gap-2 pr-6 text-xs text-gray-500">
+              <div className="flex flex-wrap items-center gap-2 pr-10">
                 <BoardChip name={post.boardName} color={post.boardColor} />
                 {post.mustRead && (
-                  <span className="rounded bg-rose-50 px-1.5 py-0.5 font-semibold text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">
-                    {t('board.must.chip')}
-                  </span>
+                  <Badge tone="must">{t('board.must.chip')}</Badge>
                 )}
                 {post.isPinned && (
-                  <span className="font-medium text-amber-600">
-                    📌 {t('board.pinned')}
-                  </span>
+                  <Badge
+                    tone="warning"
+                    icon={
+                      <Bookmark size={12} color="currentColor" variant="Bold" />
+                    }
+                  >
+                    {t('board.pinned')}
+                  </Badge>
                 )}
                 {!post.isActive && (
-                  <span className="rounded bg-gray-100 px-1.5 py-0.5 font-medium dark:bg-gray-800">
+                  <Badge
+                    tone="neutral"
+                    icon={<EyeSlash size={12} color="currentColor" />}
+                  >
                     {t('board.hidden')}
-                  </span>
+                  </Badge>
                 )}
               </div>
-              <DialogTitle className="pr-6 text-xl font-bold leading-snug">
+              <DialogTitle className="break-words text-xl font-bold">
                 {post.title}
               </DialogTitle>
-              <p className="text-xs text-gray-500">
+              <p className="text-sm text-muted-foreground">
                 {post.createdBy} · {when(post.createdAt)}
               </p>
             </>
@@ -221,7 +234,7 @@ export default function PostDialog({
           )}
         </DialogHeader>
 
-        <div className="custom-scroll flex-1 overflow-y-auto px-6 py-4">
+        <DialogBody className="custom-scroll py-4">
           {!post ? (
             <div className="space-y-2">
               <Skeleton className="h-4 w-full" />
@@ -229,39 +242,47 @@ export default function PostDialog({
               <Skeleton className="h-4 w-2/3" />
             </div>
           ) : (
-            <>
+            <div className="space-y-5">
               <BoardContent html={post.html ?? ''} />
 
               {post.attachmentsImageUrl?.length > 0 && (
-                <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {post.attachmentsImageUrl.map((u) => (
-                    <button
-                      key={u}
-                      type="button"
-                      onClick={() => setImage(u)}
-                      className="overflow-hidden rounded-lg border border-gray-100 dark:border-gray-800"
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={u}
-                        alt={fileName(u)}
-                        className="h-28 w-full object-cover transition hover:scale-105"
-                      />
-                    </button>
+                    <li key={u}>
+                      <button
+                        type="button"
+                        onClick={() => setImage(u)}
+                        aria-label={t('boardx.openPicture', {
+                          name: fileName(u)
+                        })}
+                        className="block w-full overflow-hidden rounded-lg border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={u}
+                          alt=""
+                          className="h-28 w-full object-cover transition-transform motion-safe:hover:scale-105"
+                        />
+                      </button>
+                    </li>
                   ))}
-                </div>
+                </ul>
               )}
               {post.attachmentsFileUrl?.length > 0 && (
-                <ul className="mt-4 space-y-1.5">
+                <ul className="space-y-1.5">
                   {post.attachmentsFileUrl.map((u) => (
                     <li key={u}>
                       <a
                         href={u}
                         target="_blank"
                         rel="noreferrer"
-                        className="flex items-center gap-2 rounded-lg border border-gray-100 px-3 py-2 text-sm text-indigo-600 hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-800"
+                        className="flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium text-primary-text hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/5"
                       >
-                        <DocumentDownload size={16} color="currentColor" />
+                        <DocumentDownload
+                          size={16}
+                          color="currentColor"
+                          aria-hidden
+                        />
                         <span className="truncate">{fileName(u)}</span>
                       </a>
                     </li>
@@ -270,82 +291,65 @@ export default function PostDialog({
               )}
 
               {post.mustRead && (
-                <div
-                  className={`mt-5 flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3 ${
-                    post.acked
-                      ? 'border-emerald-200 bg-emerald-50 dark:border-emerald-500/30 dark:bg-emerald-500/10'
-                      : 'border-rose-200 bg-rose-50 dark:border-rose-500/30 dark:bg-rose-500/10'
-                  }`}
+                <Banner
+                  tone={post.acked ? 'success' : 'must'}
+                  title={
+                    post.acked ? t('board.must.done') : t('board.must.title')
+                  }
+                  action={
+                    !post.acked && post.isActive ? (
+                      <Button
+                        type="button"
+                        variant="must"
+                        onClick={confirmRead}
+                        loading={acking}
+                      >
+                        {t('board.must.confirm')}
+                      </Button>
+                    ) : undefined
+                  }
                 >
-                  <div className="min-w-0 flex-1 text-sm">
-                    <p
-                      className={`font-semibold ${
-                        post.acked
-                          ? 'text-emerald-800 dark:text-emerald-200'
-                          : 'text-rose-800 dark:text-rose-200'
-                      }`}
-                    >
-                      {post.acked
-                        ? t('board.must.done')
-                        : t('board.must.title')}
-                    </p>
-                    <p className="text-xs text-gray-600 dark:text-gray-300">
-                      {post.acked
-                        ? t('board.must.doneHint')
-                        : t('board.must.hint')}
-                    </p>
-                  </div>
-                  {!post.acked && post.isActive && (
-                    <Button
-                      type="button"
-                      onClick={confirmRead}
-                      disabled={acking}
-                      className="h-9 bg-rose-600 hover:bg-rose-700"
-                    >
-                      {t('board.must.confirm')}
-                    </Button>
-                  )}
-                </div>
+                  {post.acked ? t('board.must.doneHint') : t('board.must.hint')}
+                </Banner>
               )}
 
-              <div className="mt-5">
-                <ReactionBar
-                  postId={post.id}
-                  reactions={post.reactions}
-                  mine={post.myReactions}
-                  disabled={!post.isActive || !post.allowReactions}
-                  onChange={(reactions, myReactions) => {
-                    setPost((p) => p && { ...p, reactions, myReactions });
-                    onChange(post.id, { reactions, myReactions });
-                  }}
-                />
-              </div>
+              <ReactionBar
+                postId={post.id}
+                reactions={post.reactions}
+                mine={post.myReactions}
+                disabled={!post.isActive || !post.allowReactions}
+                onChange={(reactions, myReactions) => {
+                  setPost((p) => p && { ...p, reactions, myReactions });
+                  onChange(post.id, { reactions, myReactions });
+                }}
+              />
 
               {/* comments, and for HR who has read it */}
-              <div className="mt-5 flex gap-4 border-b border-gray-100 text-sm dark:border-gray-800">
-                <TabButton
-                  on={tab === 'comments'}
-                  onClick={() => setTab('comments')}
-                  icon={<MessageText1 size={15} color="currentColor" />}
-                  label={`${t('board.comments')} (${comments.length})`}
-                />
-                {canManage && (
-                  <TabButton
-                    on={tab === 'readers'}
-                    onClick={() => setTab('readers')}
-                    icon={<Eye size={15} color="currentColor" />}
-                    label={t('board.seenBy', {
-                      n: post.readCount,
-                      total: post.audience ?? employees
-                    })}
-                  />
-                )}
-              </div>
-
-              {tab === 'comments' ? (
-                <div className="space-y-3 py-4">
+              <Tabs
+                value={tab}
+                onValueChange={(v) => setTab(v as 'comments' | 'readers')}
+              >
+                <TabsList variant="underline" aria-label={t('board.comments')}>
+                  <TabsTrigger value="comments">
+                    <MessageText1 size={16} color="currentColor" aria-hidden />
+                    {t('board.comments')}
+                    <span className="tabular-nums text-muted-foreground">
+                      ({comments.length})
+                    </span>
+                  </TabsTrigger>
+                  {canManage && (
+                    <TabsTrigger value="readers">
+                      <Eye size={16} color="currentColor" aria-hidden />
+                      {t('board.seenBy', {
+                        n: post.readCount,
+                        total: post.audience ?? employees
+                      })}
+                    </TabsTrigger>
+                  )}
+                </TabsList>
+                <TabsContent value="comments" className="space-y-3">
                   {comments.length === 0 && (
-                    <p className="text-sm text-gray-400">
+                    <p className="text-sm text-muted-foreground">
                       {post.allowComments
                         ? t('board.noComments')
                         : t('board.commentsOff')}
@@ -353,49 +357,57 @@ export default function PostDialog({
                   )}
                   {comments.map((c) => (
                     <div key={c.id} className="group flex gap-3">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-xs font-semibold text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">
+                      <span
+                        aria-hidden
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-semibold text-primary-text"
+                      >
                         {(c.name || '?').trim().charAt(0).toUpperCase()}
                       </span>
-                      <div className="min-w-0 flex-1 rounded-xl bg-gray-50 px-3 py-2 dark:bg-gray-800/60">
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-semibold">
+                      <div className="min-w-0 flex-1 rounded-2xl bg-gray-50 px-3 py-2 dark:bg-white/5">
+                        <div className="flex flex-wrap items-center gap-x-2">
+                          <span className="text-sm font-semibold text-foreground">
                             {c.name}
                           </span>
-                          <span className="text-[11px] text-gray-400">
+                          <span className="text-xs text-muted-foreground">
                             {when(c.createdAt)}
                           </span>
                           {c.canDelete && (
-                            <button
-                              type="button"
+                            // always visible on touch screens; on xl it appears on hover or focus
+                            <IconButton
+                              size="sm"
+                              variant="danger"
+                              label={t('board.deleteComment')}
                               onClick={() => remove(c)}
-                              aria-label={t('board.deleteComment')}
-                              title={t('board.deleteComment')}
-                              className="ml-auto rounded p-0.5 text-gray-400 opacity-0 transition hover:text-red-600 focus:opacity-100 group-hover:opacity-100"
-                            >
-                              <Trash size={14} color="currentColor" />
-                            </button>
+                              icon={<Trash size={16} color="currentColor" />}
+                              className="-my-1 ml-auto opacity-100 transition-opacity focus-visible:opacity-100 xl:opacity-0 xl:group-focus-within:opacity-100 xl:group-hover:opacity-100"
+                            />
                           )}
                         </div>
-                        <p className="whitespace-pre-line break-words text-sm text-gray-700 dark:text-gray-200">
+                        <p className="whitespace-pre-line break-words text-sm text-secondary-fg">
                           {c.content}
                         </p>
                       </div>
                     </div>
                   ))}
-                </div>
-              ) : (
-                <Readers
-                  readers={readers}
-                  when={when}
-                  onRemind={post.mustRead && post.isActive ? remind : undefined}
-                />
-              )}
-            </>
+                </TabsContent>
+                {canManage && (
+                  <TabsContent value="readers">
+                    <Readers
+                      readers={readers}
+                      when={when}
+                      onRemind={
+                        post.mustRead && post.isActive ? remind : undefined
+                      }
+                    />
+                  </TabsContent>
+                )}
+              </Tabs>
+            </div>
           )}
-        </div>
+        </DialogBody>
 
         {post?.isActive && post.allowComments && tab === 'comments' && (
-          <div className="flex items-end gap-2 border-t border-gray-100 px-6 py-3 dark:border-gray-800">
+          <div className="flex shrink-0 items-end gap-2 border-t border-border px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-6 sm:pb-3">
             <Textarea
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
@@ -406,16 +418,18 @@ export default function PostDialog({
               aria-label={t('board.writeComment')}
               rows={1}
               maxLength={2000}
-              className="min-h-[40px] resize-none rounded-lg"
+              className="min-h-10 resize-none"
             />
             <Button
               type="button"
+              size="icon"
               onClick={send}
-              disabled={sending || !draft.trim()}
-              className="h-10 shrink-0 bg-indigo-600 hover:bg-indigo-700"
+              loading={sending}
+              disabled={!draft.trim()}
+              className="shrink-0"
               aria-label={t('board.send')}
             >
-              <Send2 size={16} color="currentColor" />
+              {!sending && <Send2 size={18} color="currentColor" aria-hidden />}
             </Button>
           </div>
         )}
@@ -423,7 +437,11 @@ export default function PostDialog({
 
       {/* a picture at full size */}
       <Dialog open={!!image} onOpenChange={(o) => !o && setImage(null)}>
-        <DialogContent className="max-w-4xl bg-black/90 p-2">
+        <DialogContent
+          size="xl"
+          className="bg-gray-900 p-2 pt-12"
+          closeClassName="text-white hover:bg-white/10 hover:text-white"
+        >
           <DialogTitle className="sr-only">
             {image ? fileName(image) : ''}
           </DialogTitle>
@@ -432,39 +450,12 @@ export default function PostDialog({
             <img
               src={image}
               alt={fileName(image)}
-              className="max-h-[80vh] w-full object-contain"
+              className="max-h-[78dvh] w-full object-contain"
             />
           )}
         </DialogContent>
       </Dialog>
     </Dialog>
-  );
-}
-
-function TabButton({
-  on,
-  onClick,
-  icon,
-  label
-}: {
-  on: boolean;
-  onClick: () => void;
-  icon: React.ReactNode;
-  label: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`-mb-px flex items-center gap-1.5 border-b-2 px-1 pb-2 font-medium ${
-        on
-          ? 'border-indigo-600 text-indigo-600'
-          : 'border-transparent text-gray-500 hover:text-gray-700'
-      }`}
-    >
-      {icon}
-      {label}
-    </button>
   );
 }
 
@@ -480,7 +471,7 @@ function Readers({
   const { t } = useI18n();
   if (!readers)
     return (
-      <div className="space-y-2 py-4">
+      <div className="space-y-2">
         <Skeleton className="h-4 w-1/2" />
         <Skeleton className="h-4 w-1/3" />
       </div>
@@ -491,21 +482,29 @@ function Readers({
     time?: (p: BoardPerson) => string | undefined
   ) => (
     <div>
-      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
-        {title} ({list.length})
+      <h3 className="mb-2 text-sm font-semibold text-foreground">
+        {title}{' '}
+        <span className="tabular-nums text-muted-foreground">
+          ({list.length})
+        </span>
       </h3>
       {list.length === 0 ? (
-        <p className="text-sm text-gray-400">—</p>
+        <p className="text-sm text-muted-foreground">{t('boardx.nobody')}</p>
       ) : (
-        <ul className="space-y-1">
+        <ul className="space-y-1.5">
           {list.map((p) => (
-            <li key={p.userId} className="flex items-center gap-2 text-sm">
-              <span className="font-medium">{p.name}</span>
+            <li
+              key={p.userId}
+              className="flex flex-wrap items-center gap-x-2 text-sm"
+            >
+              <span className="font-medium text-foreground">{p.name}</span>
               {p.department && (
-                <span className="text-xs text-gray-400">{p.department}</span>
+                <span className="text-xs text-muted-foreground">
+                  {p.department}
+                </span>
               )}
               {time && (
-                <span className="ml-auto text-xs text-gray-400">
+                <span className="ml-auto text-xs tabular-nums text-muted-foreground">
                   {when(time(p))}
                 </span>
               )}
@@ -516,11 +515,11 @@ function Readers({
     </div>
   );
   return (
-    <div className="space-y-5 py-4">
+    <div className="space-y-5">
       {readers.mustRead && (
-        <div className="space-y-3 rounded-xl border border-rose-100 p-3 dark:border-rose-500/20">
+        <div className="space-y-3 rounded-2xl border border-rose-200 p-4 dark:border-rose-500/30">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-sm font-semibold text-gray-800 dark:text-gray-100">
+            <p className="text-sm font-semibold text-foreground">
               {t('board.must.confirmations', {
                 n: readers.confirmed?.length ?? 0,
                 total:
@@ -529,22 +528,24 @@ function Readers({
               })}
             </p>
             {readers.remindedAt && (
-              <span className="text-xs text-gray-400">
+              <span className="text-xs text-muted-foreground">
                 {t('board.must.lastReminder', {
                   when: when(readers.remindedAt)
                 })}
               </span>
             )}
             {onRemind && (readers.notConfirmed?.length ?? 0) > 0 && (
-              <button
+              <Button
                 type="button"
+                variant="must"
+                size="sm"
                 onClick={onRemind}
-                className="ml-auto rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700"
+                className="ml-auto"
               >
                 {t('board.must.remind', {
                   n: readers.notConfirmed?.length ?? 0
                 })}
-              </button>
+              </Button>
             )}
           </div>
           <div className="grid gap-5 sm:grid-cols-2">

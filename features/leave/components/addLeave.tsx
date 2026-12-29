@@ -1,23 +1,24 @@
 'use client';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { getHolidays, uploadFile } from '@/features/leave/api/leave';
 import {
-  addleave,
-  getHolidays,
-  leavesTypes,
-  uploadFile
-} from '@/features/leave/api/leave';
-import 'react-datepicker/dist/react-datepicker.css';
-import { Checkbox } from '@/components/ui/checkbox';
+  getActiveForms,
+  optionLabel,
+  optionValue
+} from '@/features/requests/api/forms';
+import { sendRequest } from '@/features/requests/api/requests';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
+import { Card } from '@/components/ui/card';
+import { Banner } from '@/components/ui/banner';
+import { FormField, Fieldset } from '@/components/ui/form-field';
 import React, { useEffect, useRef, useState } from 'react';
 import { getApprover } from '@/features/requests/api/managerapproved';
-import { ChevronDownIcon } from '@/components/tables/table/ChevronDownIcon';
-import { DatePickerDemo } from '@/components/datecustom/datepickerdemo';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
-  DialogFooter,
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog';
@@ -25,9 +26,6 @@ import { showToast } from '@/features/leave/api/leaveManage';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import { getSummary } from '@/features/summary/api/summary';
-import { Spinner } from '@nextui-org/react';
-import { MessageDialog } from '@/components/ui/message-dialog';
-import { X } from 'lucide-react';
 import {
   Select,
   SelectContent,
@@ -35,9 +33,11 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select';
-import { DatePickerInput } from '@/components/datecustom/DatePickerInput';
-import { getAssetPath } from '@/lib/utils';
-import Image from 'next/image';
+import { Clock, CloseCircle, DocumentUpload, TickCircle } from 'iconsax-react';
+import { cn } from '@/lib/utils';
+import ApproverList from '@/features/requests/components/ApproverList';
+import RequestFooter from '@/features/requests/components/RequestFooter';
+import RequestDatePicker from '@/features/requests/components/RequestDatePicker';
 import { errorMessage as apiErrorMessage } from '@/features/employees/api/management';
 
 /** Values of an earlier (cancelled or rejected) request, to send it again. */
@@ -63,7 +63,11 @@ const AddLeave = ({
 }) => {
   const { t } = useI18n();
   const [approvedata, setData] = useState<any>([]);
-  const [referancedata, setreference] = useState<any>('');
+  // people in copy (required for leave): HR's referrer by default, or any of my approvers
+  const [referrerOptions, setReferrerOptions] = useState<
+    { loginId: string; name: string }[]
+  >([]);
+  const [selectedReferrers, setSelectedReferrers] = useState<string[]>([]);
   const [loading, setLoading] = useState(false); // Track button loading state
   const [selectedStartDate, setSelectedStartDate] = useState<Date | undefined>(
     undefined
@@ -71,7 +75,6 @@ const AddLeave = ({
   const [selectedEndDate, setselectedEndDate] = useState<Date | undefined>(
     undefined
   );
-  const [approvedmanager, setapprovedmanager] = useState<any>([]);
   const [leaveType, setLeaveType] = useState<any[]>([]);
   const [leaveTypeVal, setleaveType] = useState('ANNUAL_LEAVE');
   const [selectedApprovers, setSelectedApprovers] = useState<string[]>([]);
@@ -107,14 +110,9 @@ const AddLeave = ({
     reason?: string;
     approver?: string;
     attachment?: string;
+    referrer?: string;
   }>({});
 
-  // Message dialog state
-  const [messageDialogOpen, setMessageDialogOpen] = useState(false);
-  const [messageDialogType, setMessageDialogType] = useState<
-    'success' | 'error'
-  >('success');
-  const [messageDialogText, setMessageDialogText] = useState('');
   const [publicHolidays, setPublicHolidays] = useState<string[]>([]);
   const [isLoadingHolidays, setIsLoadingHolidays] = useState(false);
 
@@ -162,11 +160,12 @@ const AddLeave = ({
         const payload = response.data.payload;
         // Add null checks for the payload structure
         if (!payload) {
-          showToast('No manager approver data available');
+          showToast(t('rf.noApproverData'));
           return;
         }
-        // Safely access referrerLoginId with null check
-        const referrenceId = payload.referrerLoginId.loginId || '';
+        // HR's referrer for this person (the one Spring put in copy), offered first and chosen by default
+        const ref = payload?.referrerLoginId;
+        const referrenceId: string = ref?.loginId || '';
         // Safely map managers with null check
         const mappedManagers =
           payload?.managers?.map((manager: any) => ({
@@ -180,12 +179,26 @@ const AddLeave = ({
           })) || [];
         const newPayload = [...(mappedManagers || [])];
         setData(newPayload);
-        setreference(referrenceId);
+        const options: { loginId: string; name: string }[] = [];
+        if (referrenceId)
+          options.push({
+            loginId: referrenceId,
+            name: ref?.fullName || ref?.name || referrenceId
+          });
+        mappedManagers.forEach((m: any) => {
+          if (m.loginId && !options.some((o) => o.loginId === m.loginId))
+            options.push({
+              loginId: m.loginId,
+              name: m.managerName || m.loginId
+            });
+        });
+        setReferrerOptions(options);
+        setSelectedReferrers(referrenceId ? [referrenceId] : []);
         const existingManagerIds = mappedManagers.map((m: any) => m.loginId);
         setSelectedApprovers(existingManagerIds);
         setNoApprover(existingManagerIds.length === 0);
       } catch (error) {
-        showToast(`Error fetching manager approver: ${apiErrorMessage(error)}`);
+        showToast(t('rf.approverLoadFailed', { msg: apiErrorMessage(error) }));
         // console.error('Error fetching manager approver:', error);
       } finally {
         setLoading(false);
@@ -195,24 +208,22 @@ const AddLeave = ({
     fetchManagerApprover();
   }, []);
 
+  /* ----- Leave types: the choices of the company's Leave form ----- */
   useEffect(() => {
-    if (approvedata && approvedata.length > 0) {
-      const loginIds = approvedata.map((data: any) => data.loginId);
-      setapprovedmanager(loginIds);
-    }
-  }, [approvedata]);
-
-  /* ----- List leave type ----- */
-  useEffect(() => {
-    const getLeaveType = async () => {
-      try {
-        const response = await leavesTypes();
-        setLeaveType(response.data.payload);
-      } catch (error) {
-        console.error('Error fetching leave types:', error);
-      }
-    };
-    getLeaveType();
+    getActiveForms()
+      .then((response) => {
+        const form = (response.data.payload ?? []).find(
+          (f) => f.kind === 'LEAVE'
+        );
+        const field = form?.fields.find((f) => f.key === 'leaveTypeId');
+        setLeaveType(
+          (field?.options ?? []).map((o) => ({
+            id: optionValue(o),
+            name: optionLabel(o)
+          }))
+        );
+      })
+      .catch((error) => console.error('Error fetching leave types:', error));
   }, []);
 
   // Click anywhere to closed select Leave Type dropdown
@@ -306,12 +317,17 @@ const AddLeave = ({
 
       return newSelection;
     });
+  };
 
-    // Update the referrer data when approver is selected
-    if (referancedata) {
-      // Keep the existing referrer data
-      setreference(referancedata);
-    }
+  const toggleReferrer = (loginId: string) => {
+    setSelectedReferrers((prev) => {
+      const next = prev.includes(loginId)
+        ? prev.filter((x) => x !== loginId)
+        : [...prev, loginId];
+      if (next.length && validationErrors.referrer)
+        setValidationErrors((e) => ({ ...e, referrer: undefined }));
+      return next;
+    });
   };
 
   const filteredApprovers = approvedata.filter((approver: any) =>
@@ -405,32 +421,30 @@ const AddLeave = ({
           error?.response?.data?.message ||
           error?.data?.message ||
           error?.message ||
-          'Failed to upload file';
-        setMessageDialogType('error');
-        setMessageDialogText(errorMessage);
-        setMessageDialogOpen(true);
+          t('rf.uploadFailed');
+        toast.error(errorMessage);
         setIsUploading(false);
         return; // Stop submission if file upload fails
       } finally {
         setIsUploading(false);
       }
     }
-    // Prepare leave request body with file ID/name
+    // The Leave form's values (POST /v1/requests docId "leave"); shifts as WorkShift 0 / 1
     const requestLeaveBody = {
       leaveTypeId: leaveTypeVal,
       startDate: formatDate(selectedStartDate),
       endDate: formatDate(selectedEndDate),
       reason: reasonValue,
-      startShift: selectedStartShift,
-      endShift: selectedEndShift,
+      startShift: selectedStartShift === 'EVENING' ? 1 : 0,
+      endShift: selectedEndShift === 'MORNING' ? 0 : 1,
       approverLoginId: selectedApprovers,
-      referrerLoginIds: referancedata,
+      referrerLoginIds: selectedReferrers.join(','),
       file: fileId || null // Send file ID/name or null if no file
     };
 
     setLoading(true);
     try {
-      const response = await addleave(requestLeaveBody);
+      await sendRequest('leave', requestLeaveBody);
       closeModal();
       // Reset file state
       setSelectedFile(null);
@@ -441,17 +455,15 @@ const AddLeave = ({
       setIsOpen(false);
       // setIsReload(true);
       setIsReload((prev) => !prev);
-      toast.success(response?.message);
+      toast.success(t('req.leaveSent'));
     } catch (error: any) {
       setIsReload(false);
       const errorMessage =
         error?.response?.data?.message ||
         error?.data?.message ||
         error?.message ||
-        'Failed to submit leave request';
-      setMessageDialogType('error');
-      setMessageDialogText(errorMessage);
-      setMessageDialogOpen(true);
+        t('rf.leaveFailed');
+      toast.error(errorMessage);
     } finally {
       setLoading(false);
     }
@@ -512,7 +524,7 @@ const AddLeave = ({
     );
 
     if (end < start) {
-      setDuration('Invalid date');
+      setDuration(t('rf.invalidDate'));
       return;
     }
 
@@ -534,7 +546,7 @@ const AddLeave = ({
       } else if (selectedStartShift === selectedEndShift) {
         total = 0.5;
       } else {
-        setDuration('Invalid date');
+        setDuration(t('rf.invalidDate'));
         return;
       }
 
@@ -554,7 +566,7 @@ const AddLeave = ({
     }
 
     if (workingDays === 0) {
-      setDuration('Invalid date');
+      setDuration(t('rf.invalidDate'));
       return;
     }
 
@@ -609,13 +621,18 @@ const AddLeave = ({
       end.setHours(0, 0, 0, 0);
 
       if (end < start) {
-        errors.endDate = 'End date must be after or equal to start date';
+        errors.endDate = t('rf.errEndAfterStart');
       }
     }
 
     // Check if reason is provided and not empty
     if (!reasonValue || reasonValue.trim().length === 0) {
       errors.reason = t('rf.errReason');
+    }
+
+    // Someone must be in copy (the server refuses a leave request without a referrer)
+    if (!selectedReferrers.length) {
+      errors.referrer = t('req.referrerRequired');
     }
 
     // Check if attachment is required (for SICK_LEAVE and SPECIAL_LEAVE)
@@ -631,483 +648,409 @@ const AddLeave = ({
     return Object.keys(errors).length === 0;
   };
 
-  const closeMessageDialog = () => {
-    setMessageDialogOpen(false);
-  };
+  const isFileType =
+    leaveTypeVal === 'SICK_LEAVE' || leaveTypeVal === 'SPECIAL_LEAVE';
+  const balance = leaveBalanceData[leaveTypeVal];
+
+  // duration text: a number of days, or a message ("Weekend not allowed", "Check the dates")
+  const durationText =
+    isLoadingHolidays && selectedStartDate && selectedEndDate
+      ? t('rf.calculating')
+      : typeof duration === 'number'
+      ? t(duration <= 1 ? 'rf.dayOffOne' : 'rf.daysOff', {
+          n: duration.toFixed(1)
+        })
+      : duration;
 
   return (
-    <>
-      {/* Main Leave Request Dialog */}
-      <Dialog open={isOpen} onOpenChange={closeModal} modal={true}>
-        <DialogContent className="max-h-[90vh] w-[calc(100vw-1.5rem)] max-w-lg overflow-y-auto rounded-xl p-0 shadow-xl dark:bg-[#1c1c1e]/90 sm:w-full md:w-auto md:max-w-2xl">
-          {/* Header */}
-          {/* <DialogHeader className="relative w-full rounded-t-lg bg-[#F4F4F5] py-[16px] text-[16px] dark:bg-[#222222]">
-            <div className="flex items-center justify-center">
-              <DialogTitle className="text-center text-[16px]">
-                {t('rf.requestLeave')}
-              </DialogTitle>
-            </div>
-          </DialogHeader> */}
-          <div className="flex items-center justify-start px-4 py-3">
-            <DialogTitle className="text-center text-[18px]">
-              {t('rf.requestLeave')}
-            </DialogTitle>
-          </div>
+    <Dialog open={isOpen} onOpenChange={closeModal} modal={true}>
+      <DialogContent size="md">
+        <DialogHeader>
+          <DialogTitle>{t('rf.requestLeave')}</DialogTitle>
+        </DialogHeader>
 
-          {/* Body */}
-          <div className="space-y-4 px-4">
-            {/* Leave Type Section */}
-            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-0">
-              <label className="min-w-[100px] text-sm font-medium text-black dark:text-white sm:pt-2 sm:font-normal">
-                {t('rf.leaveType')}
-              </label>
-              <div className="flex w-full flex-wrap gap-x-4 gap-y-2">
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                  <Select
-                    value={leaveTypeVal}
-                    onValueChange={(value) => {
-                      setleaveType(value);
+        <DialogBody className="space-y-4 py-4">
+          {noApprover && (
+            <Banner tone="warning">{t('rf.noApproverLeave')}</Banner>
+          )}
 
-                      if (value !== 'SICK_LEAVE' && value !== 'SPECIAL_LEAVE') {
-                        setValidationErrors((prev) => ({
-                          ...prev,
-                          attachment: undefined
-                        }));
-                      }
-                    }}
-                  >
-                    <SelectTrigger className="w-[170px] rounded-lg border border-gray-200 px-2 focus:ring-0">
-                      <SelectValue placeholder={t('rf.selectLeaveType')} />
-                    </SelectTrigger>
+          {/* Leave type + balance */}
+          <div>
+            <Select
+              value={leaveTypeVal}
+              onValueChange={(value) => {
+                setleaveType(value);
 
-                    <SelectContent
-                      position="popper"
-                      side="bottom"
-                      sideOffset={6}
-                      avoidCollisions={false}
-                      className="z-[9999] rounded-xl bg-white shadow-xl dark:border dark:bg-background dark:text-white"
-                    >
-                      {leaveType.map((type: any) => (
-                        <SelectItem key={type.id} value={type.id}>
-                          {type.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                {/* show used and remain leave balance */}
-                {leaveBalanceData[leaveTypeVal] && (
-                  <div className="flex items-center space-x-2">
-                    <span className="text-sm text-gray-500 dark:text-white">
-                      Used: {leaveBalanceData[leaveTypeVal].taken || 0}
-                    </span>
-                    <span className="text-sm text-gray-500 dark:text-white">
-                      Remaining: {leaveBalanceData[leaveTypeVal].available || 0}
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Start Date Section */}
-            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-0">
-              <label className="min-w-[100px] text-sm font-medium text-black dark:text-white sm:pt-2 sm:font-normal">
-                {t('rf.startDate')} <span className="text-red-500">*</span>
-              </label>
-              <div className="flex-1">
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                  {/* <DatePickerDemo
-                    value={selectedStartDate}
-                    onValueChange={handleStartDateChange}
-                    renderTrigger={(date) => (
-                      <div
-                        className={`flex w-[190px] cursor-pointer items-center justify-between rounded-[8px] border px-[10px] py-1.5 text-sm hover:bg-[#F4F4F5] ${validationErrors.startDate
-                            ? 'border-red-500 bg-red-50'
-                            : 'bg-white dark:bg-background'
-                          }`}
-                      >
-                        <img
-                          src="/svg/calendaricon2.svg"
-                          alt="custom calendar"
-                          className="h-4 w-4 dark:invert"
-                        />
-                        <span className="w-[120px] truncate text-sm text-gray-500 dark:text-white">
-                          {date ? format(date, 'MMM d, yyyy') : t('rf.pickDate')}
-                        </span>
-                      </div>
-                    )}
-                  /> */}
-                  <DatePickerInput
-                    value={selectedStartDate}
-                    onValueChange={handleStartDateChange}
-                  />
-                  <div className="flex items-center space-x-2">
-                    <Checkbox
-                      id="start-morning"
-                      checked={isMorningStartShiftChecked}
-                      onCheckedChange={() =>
-                        handleCheckboxStartShift('MORNING')
-                      }
-                      className="h-4 w-4 rounded-sm border-2 data-[state=checked]:border-primary"
-                    />
-                    <label
-                      htmlFor="start-morning"
-                      className="text-sm leading-none text-black peer-disabled:cursor-not-allowed peer-disabled:opacity-70 dark:text-white"
-                    >
-                      {t('rf.morning')}
-                    </label>
-                  </div>
-
-                  <div className="flex items-center space-x-2">
-                    <Checkbox
-                      id="start-afternoon"
-                      checked={isAfternoonChecked}
-                      onCheckedChange={() =>
-                        handleCheckboxStartShift('EVENING')
-                      }
-                      className="h-4 w-4 rounded-sm border-2 data-[state=checked]:border-primary"
-                    />
-                    <label
-                      htmlFor="start-afternoon"
-                      className="text-sm leading-none text-black peer-disabled:cursor-not-allowed peer-disabled:opacity-70 dark:text-white"
-                    >
-                      {t('rf.afternoon')}
-                    </label>
-                  </div>
-                </div>
-                {validationErrors.startDate && (
-                  <div className="mt-2">
-                    <p className="text-sm text-red-500">
-                      {validationErrors.startDate}
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* End Date Section */}
-            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-0">
-              <label className="min-w-[100px] text-sm font-medium text-black dark:text-white sm:pt-2 sm:font-normal">
-                {t('rf.endDate')} <span className="text-red-500">*</span>
-              </label>
-              <div className="flex-1">
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                  {/* <DatePickerDemo
-                    value={selectedEndDate}
-                    onValueChange={handleEndDateChange}
-                    renderTrigger={(date) => (
-                      <div
-                        className={`flex w-[190px] cursor-pointer items-center justify-between rounded-[8px] border px-[10px] py-1.5 text-sm hover:bg-[#F4F4F5] ${validationErrors.endDate
-                            ? 'border-red-500 bg-red-50'
-                            : 'bg-white dark:bg-background'
-                          }`}
-                      >
-                        <img
-                          src="/svg/calendaricon2.svg"
-                          alt="custom calendar"
-                          className="h-4 w-4 dark:invert"
-                        />
-                        <span className="w-[120px] truncate text-sm text-gray-500 dark:text-white">
-                          {date ? format(date, 'MMM d, yyyy') : t('rf.pickDate')}
-                        </span>
-                      </div>
-                    )}
-                  /> */}
-                  <DatePickerInput
-                    value={selectedEndDate}
-                    onValueChange={handleEndDateChange}
-                    minDate={selectedStartDate}
-                  />
-                  <div className="flex items-center space-x-2">
-                    <Checkbox
-                      id="end-morning"
-                      checked={isMorningEndChecked}
-                      onCheckedChange={() => handleCheckboxEndShift('MORNING')}
-                      className="h-4 w-4 rounded-sm border-2 data-[state=checked]:border-primary"
-                    />
-                    <label
-                      htmlFor="end-morning"
-                      className="text-sm leading-none text-black peer-disabled:cursor-not-allowed peer-disabled:opacity-70 dark:text-white"
-                    >
-                      {t('rf.morning')}
-                    </label>
-                  </div>
-
-                  <div className="flex items-center space-x-2">
-                    <Checkbox
-                      id="end-afternoon"
-                      checked={isAfternoonEndChecked}
-                      onCheckedChange={() => handleCheckboxEndShift('EVENING')}
-                      className="h-4 w-4 rounded-sm border-2 data-[state=checked]:border-primary"
-                    />
-                    <label
-                      htmlFor="end-afternoon"
-                      className="text-sm leading-none text-black peer-disabled:cursor-not-allowed peer-disabled:opacity-70 dark:text-white"
-                    >
-                      {t('rf.afternoon')}
-                    </label>
-                  </div>
-                </div>
-                {validationErrors.endDate && (
-                  <div className="mt-2">
-                    <p className="text-sm text-red-500">
-                      {validationErrors.endDate}
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Duration Section */}
-            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-0">
-              <label className="min-w-[100px] text-sm font-medium text-black dark:text-white sm:pt-2 sm:font-normal">
-                {t('rf.duration')}
-              </label>
-              <div className="flex-1">
-                <div className="flex max-w-[170px] cursor-default items-center justify-between rounded-lg border px-[10px] py-1.5 dark:bg-background">
-                  <Image
-                    src={getAssetPath('/svg/timeicon.svg')}
-                    alt="svg"
-                    width={16}
-                    height={16}
-                    className="dark:invert"
-                  />
-                  <span className="w-[120px] truncate text-sm text-gray-500 dark:text-white">
-                    {isLoadingHolidays &&
-                    selectedStartDate &&
-                    selectedEndDate ? (
-                      <span className="text-gray-400 dark:text-gray-500">
-                        {t('rf.calculating')}
-                      </span>
-                    ) : typeof duration === 'string' ? (
-                      <span className="text-black dark:text-white">
-                        {duration}
-                      </span>
-                    ) : (
-                      <>
-                        {typeof duration === 'number' ? (
-                          <>
-                            {duration.toFixed(1)}{' '}
-                            {duration < 1 || duration === 1 ? 'day' : 'days'}{' '}
-                            off
-                          </>
-                        ) : (
-                          <span className="text-black dark:text-white">
-                            {duration}
-                          </span>
-                        )}
-                      </>
-                    )}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Approver Section */}
-            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-0">
-              <label className="min-w-[100px] text-sm font-medium text-black dark:text-white sm:pt-2 sm:font-normal">
-                {t('rf.approver')}
-              </label>
-              <div className="flex-1">
-                <div className="relative rounded-lg border dark:bg-background">
-                  <div className="flex w-full items-center justify-between rounded-[8px] py-1.5 text-sm text-black dark:bg-background dark:text-black">
-                    <div className="flex flex-1 flex-wrap items-center gap-1">
-                      {selectedApprovers.length > 0 ? (
-                        <>
-                          {selectedApprovers.map((approverId, index) => {
-                            const approver = approvedata.find(
-                              (a: any) => a.loginId === approverId
-                            );
-                            return (
-                              <div
-                                key={approverId}
-                                className="flex items-center gap-1 rounded-md px-2 py-1 text-xs dark:text-white"
-                              >
-                                <span>
-                                  {index + 1}. {approver?.managerName}
-                                </span>
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                  }}
-                                  className="ml-1 rounded-full p-0.5 hover:bg-gray-300"
-                                ></button>
-                              </div>
-                            );
-                          })}
-                        </>
-                      ) : (
-                        <div className="flex items-center gap-3 px-3 text-black dark:text-white">
-                          <span>No approver</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-                {validationErrors.approver && (
-                  <div className="mt-2">
-                    <p className="text-sm text-red-500">
-                      {validationErrors.approver}
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Reason Section */}
-            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-0">
-              <label className="min-w-[100px] text-sm font-medium text-black dark:text-white sm:pt-2 sm:font-normal">
-                {t('rf.reason')} <span className="text-red-500">*</span>
-              </label>
-              <div className="mb-1 flex-1">
-                <Textarea
-                  placeholder={t('rf.reasonLeavePh')}
-                  value={reasonValue}
-                  onChange={handleTextChange}
-                  className={`min-h-[80px] resize-y focus-visible:ring-0 focus-visible:ring-gray-200 dark:bg-background ${
-                    validationErrors.reason ? 'border-red-500 bg-red-50' : ''
-                  }`}
-                  maxLength={180}
-                  required
-                />
-                <div className="flex justify-between">
-                  {validationErrors.reason && (
-                    <p className="text-sm text-red-500">
-                      {validationErrors.reason}
-                    </p>
+                if (value !== 'SICK_LEAVE' && value !== 'SPECIAL_LEAVE') {
+                  setValidationErrors((prev) => ({
+                    ...prev,
+                    attachment: undefined
+                  }));
+                }
+              }}
+            >
+              <FormField label={t('rf.leaveType')}>
+                <SelectTrigger className="min-w-[170px]">
+                  <SelectValue placeholder={t('rf.selectLeaveType')} />
+                </SelectTrigger>
+              </FormField>
+              <SelectContent position="popper" side="bottom" sideOffset={6}>
+                {leaveType.map((type: any) => (
+                  <SelectItem key={type.id} value={type.id}>
+                    {type.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {balance && (
+              // the balance of the chosen type, right under it: what is left matters most
+              <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums">
+                <span
+                  className={cn(
+                    'inline-flex items-center rounded-full px-2.5 py-0.5 font-semibold',
+                    (balance.available || 0) > 0
+                      ? 'bg-success-soft text-success-text'
+                      : 'bg-warning-soft text-warning-text'
                   )}
-                </div>
-              </div>
-            </div>
-
-            {/* File Upload Section - Only show for Sick Leave and Maternity Leave */}
-            {(leaveTypeVal === 'SICK_LEAVE' ||
-              leaveTypeVal === 'SPECIAL_LEAVE') && (
-              <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-0">
-                <label className="min-w-[100px] text-sm font-medium text-black dark:text-white sm:pt-2 sm:font-normal">
-                  {t('rf.attachment')} <span className="text-red-500">*</span>
-                </label>
-                <div className="flex-1 space-y-2">
-                  {!selectedFile && !uploadedFileId ? (
-                    <div className="flex items-center gap-2">
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        onChange={handleFileChange}
-                        className="hidden"
-                        id="file-upload"
-                        accept=".pdf,.xls,.xlsx,.doc,.docx,.jpg,.jpeg,.png"
-                        disabled={isUploading}
-                      />
-                      <label
-                        htmlFor="file-upload"
-                        className={`flex w-full cursor-pointer items-center gap-2 rounded-[8px] border px-[10px] py-2 text-sm text-black dark:bg-[#222222] dark:text-white ${
-                          validationErrors.attachment
-                            ? 'border-red-500 bg-red-50'
-                            : 'border-[#E4E4E7] dark:border'
-                        }`}
-                      >
-                        <span>📎</span>
-                        <span>Choose File</span>
-                      </label>
-                    </div>
-                  ) : (
-                    <label
-                      htmlFor="file-upload"
-                      className={`flex w-full cursor-pointer items-center gap-2 rounded-[8px] border px-[10px] py-2 text-sm text-black dark:bg-[#222222] dark:text-white ${
-                        validationErrors.attachment
-                          ? 'border-red-500 bg-red-50'
-                          : 'border-[#E4E4E7] dark:border'
-                      }`}
-                    >
-                      <span>📎</span>
-                      <div className="flex items-center gap-2">
-                        <span>
-                          {selectedFile?.name ||
-                            uploadedFileId ||
-                            t('rf.noFile')}
-                        </span>
-                      </div>
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        onChange={handleFileChange}
-                        className="hidden"
-                        id="file-upload"
-                        accept=".pdf,.xls,.xlsx,.doc,.docx,.jpg,.jpeg,.png"
-                        disabled={isUploading}
-                      />
-                      <button
-                        onClick={handleRemoveFile}
-                        type="button"
-                        disabled={isUploading || loading}
-                        className="rounded-full p-1 hover:bg-gray-200 disabled:opacity-50 dark:hover:bg-gray-700"
-                      >
-                        <X size={18} />
-                      </button>
-                    </label>
-                  )}
-                  {validationErrors.attachment && (
-                    <p className="text-sm text-red-500">
-                      {validationErrors.attachment}
-                    </p>
-                  )}
-                </div>
-              </div>
+                >
+                  {t('rq.balanceLeft', { n: balance.available || 0 })}
+                </span>
+                <span className="text-muted-foreground">
+                  {t('rq.balanceUsed', { n: balance.taken || 0 })}
+                </span>
+              </p>
             )}
           </div>
 
-          {noApprover && (
-            <div className="mx-4 mb-1 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
-              {t('rf.noApproverLeave')}
+          {/* Start and end: day + half */}
+          <div className="space-y-4 sm:grid sm:grid-cols-2 sm:gap-x-4 sm:space-y-0">
+            <div className="space-y-2">
+              <FormField
+                label={t('rf.startDate')}
+                required
+                error={validationErrors.startDate}
+              >
+                <RequestDatePicker
+                  value={selectedStartDate}
+                  onValueChange={handleStartDateChange}
+                />
+              </FormField>
+              <ShiftChoice
+                idPrefix="start"
+                label={`${t('rf.startDate')}: ${t('rf.halfDay')}`}
+                morning={isMorningStartShiftChecked}
+                afternoon={isAfternoonChecked}
+                onPick={handleCheckboxStartShift}
+              />
+            </div>
+            <div className="space-y-2">
+              <FormField
+                label={t('rf.endDate')}
+                required
+                error={validationErrors.endDate}
+              >
+                <RequestDatePicker
+                  value={selectedEndDate}
+                  onValueChange={handleEndDateChange}
+                  minDate={selectedStartDate}
+                />
+              </FormField>
+              <ShiftChoice
+                idPrefix="end"
+                label={`${t('rf.endDate')}: ${t('rf.halfDay')}`}
+                morning={isMorningEndChecked}
+                afternoon={isAfternoonEndChecked}
+                onPick={handleCheckboxEndShift}
+              />
+            </div>
+          </div>
+
+          {/* Computed: duration and approvers (read only) */}
+          <Card tone="soft" className="space-y-4 p-4">
+            <div>
+              <p className="text-sm font-medium text-foreground">
+                {t('rf.duration')}
+              </p>
+              <p
+                aria-live="polite"
+                className={cn(
+                  'mt-1 flex items-center gap-2 tabular-nums',
+                  typeof duration === 'number' && duration > 0
+                    ? 'text-base font-semibold text-foreground'
+                    : typeof duration === 'string' && !isLoadingHolidays
+                    ? 'text-sm font-medium text-warning-text' // "Weekend not allowed", "Check the dates"
+                    : 'text-sm text-secondary-fg'
+                )}
+              >
+                <Clock
+                  size={16}
+                  color="currentColor"
+                  aria-hidden
+                  className="shrink-0 text-muted-foreground"
+                />
+                {durationText}
+              </p>
+              {balance &&
+                typeof duration === 'number' &&
+                duration > (balance.available || 0) && (
+                  <p className="mt-2 rounded-lg bg-warning-soft px-3 py-2 text-xs font-medium text-warning-text">
+                    {t('rq.overBalance', { n: balance.available || 0 })}
+                  </p>
+                )}
+            </div>
+            <div>
+              <p
+                id="leave-approvers"
+                className="mb-1.5 text-sm font-medium text-foreground"
+              >
+                {t('rf.approver')}
+              </p>
+              <ApproverList
+                labelledBy="leave-approvers"
+                names={selectedApprovers.map(
+                  (id) =>
+                    approvedata.find((a: any) => a.loginId === id)?.managerName
+                )}
+              />
+              {validationErrors.approver && (
+                <p
+                  role="alert"
+                  className="mt-1 text-xs font-medium text-danger-text"
+                >
+                  {validationErrors.approver}
+                </p>
+              )}
+            </div>
+          </Card>
+
+          {/* People in copy (required) */}
+          <Fieldset
+            legend={
+              <>
+                {t('req.referrer')}
+                <span className="text-danger-text" aria-hidden>
+                  {' '}
+                  *
+                </span>
+              </>
+            }
+            error={validationErrors.referrer}
+          >
+            {referrerOptions.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                {t('req.noReferrer')}
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {referrerOptions.map((o) => {
+                  const on = selectedReferrers.includes(o.loginId);
+                  return (
+                    <button
+                      key={o.loginId}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => toggleReferrer(o.loginId)}
+                      className={cn(
+                        'inline-flex min-h-10 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+                        on
+                          ? 'border-primary bg-primary-soft text-primary-text'
+                          : 'border-border text-secondary-fg hover:bg-gray-50 dark:hover:bg-white/5'
+                      )}
+                    >
+                      {on && (
+                        <TickCircle
+                          size={16}
+                          color="currentColor"
+                          variant="Bold"
+                          aria-hidden
+                        />
+                      )}
+                      {o.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <p className="text-xs text-muted-foreground">
+              {t('req.referrerHint')}
+            </p>
+          </Fieldset>
+
+          {/* Reason */}
+          <FormField
+            label={t('rf.reason')}
+            required
+            error={validationErrors.reason}
+            help={t('rq.chars', { n: reasonValue.length, max: 180 })}
+          >
+            <Textarea
+              placeholder={t('rf.reasonLeavePh')}
+              value={reasonValue}
+              onChange={handleTextChange}
+              className="min-h-[80px] resize-y text-base sm:text-sm"
+              maxLength={180}
+            />
+          </FormField>
+
+          {/* Attachment: sick and special leave only */}
+          {isFileType && (
+            <div>
+              <p
+                id="leave-attachment"
+                className="mb-1.5 text-sm font-medium text-foreground"
+              >
+                {t('rf.attachment')}
+                <span className="text-danger-text" aria-hidden>
+                  {' '}
+                  *
+                </span>
+              </p>
+              <input
+                ref={fileInputRef}
+                type="file"
+                onChange={handleFileChange}
+                hidden
+                id="file-upload"
+                accept=".pdf,.xls,.xlsx,.doc,.docx,.jpg,.jpeg,.png"
+                disabled={isUploading}
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={isUploading}
+                  onClick={() => fileInputRef.current?.click()}
+                  aria-labelledby="leave-attachment leave-attachment-btn"
+                  aria-describedby="leave-attachment-help"
+                  aria-invalid={!!validationErrors.attachment}
+                  className={cn(
+                    'min-h-12 w-full border-2 border-dashed sm:w-auto',
+                    validationErrors.attachment && 'border-red-600'
+                  )}
+                >
+                  <DocumentUpload size={18} color="currentColor" aria-hidden />
+                  <span id="leave-attachment-btn">{t('rf.chooseFile')}</span>
+                </Button>
+                {(selectedFile || uploadedFileId) && (
+                  <span className="inline-flex min-w-0 items-center gap-1 rounded-lg bg-gray-50 py-0.5 pl-3 text-sm text-secondary-fg dark:bg-white/5">
+                    <span className="min-w-0 break-all">
+                      {selectedFile?.name || uploadedFileId || t('rf.noFile')}
+                    </span>
+                    <IconButton
+                      label={t('rf.removeFile')}
+                      variant="ghost"
+                      icon={<CloseCircle size={18} color="currentColor" />}
+                      onClick={handleRemoveFile}
+                      disabled={isUploading || loading}
+                    />
+                  </span>
+                )}
+              </div>
+              <p
+                id="leave-attachment-help"
+                className={cn(
+                  'mt-1 text-xs',
+                  validationErrors.attachment
+                    ? 'font-medium text-danger-text'
+                    : 'text-muted-foreground'
+                )}
+                role={validationErrors.attachment ? 'alert' : undefined}
+              >
+                {validationErrors.attachment || t('rf.attachmentHint')}
+              </p>
             </div>
           )}
-          {/* Footer */}
-          <div className="sticky bottom-0 z-10 flex items-center justify-end gap-2 px-4 py-4 backdrop-blur-md dark:bg-background">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={closeModal}
-              className="h-8 rounded-lg"
-            >
-              {t('rf.cancel')}
-            </Button>
-            <Button
-              onClick={handleAddLeaveSubmit}
-              disabled={loading || noApprover}
-              className="
-                h-8
-                rounded-lg
-                bg-[#596AF4]
-                px-4
-                text-white
-                hover:bg-[#4956d4]
-                disabled:opacity-50
-                dark:text-white
-              "
-            >
-              {loading ? (
-                <div
-                  className="h-5 w-5 animate-spin rounded-full border-b-2 border-blue-600"
-                  aria-hidden
-                />
-              ) : (
-                t('rf.applyLeave')
-              )}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+        </DialogBody>
 
-      {/* Message Dialog for Success/Error */}
-      <MessageDialog
-        isOpen={messageDialogOpen}
-        onClose={closeMessageDialog}
-        type={messageDialogType}
-        message={messageDialogText}
-      />
-    </>
+        <RequestFooter
+          onCancel={closeModal}
+          onSubmit={handleAddLeaveSubmit}
+          submitLabel={t('rf.applyLeave')}
+          loading={loading}
+          disabled={noApprover}
+        />
+      </DialogContent>
+    </Dialog>
   );
 };
+
+/**
+ * Morning / afternoon choice for one end of the leave: a two-option segmented radio group
+ * (one is always picked). Arrow keys move between the options, as in a native radio group.
+ */
+function ShiftChoice({
+  idPrefix,
+  label,
+  morning,
+  afternoon,
+  onPick
+}: {
+  idPrefix: string;
+  label: string;
+  morning: boolean;
+  afternoon: boolean;
+  onPick: (shift: 'MORNING' | 'EVENING') => void;
+}) {
+  const { t } = useI18n();
+  const options = [
+    ['MORNING', morning, t('rf.morning')],
+    ['EVENING', afternoon, t('rf.afternoon')]
+  ] as const;
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key))
+      return;
+    e.preventDefault();
+    const next = morning ? 'EVENING' : 'MORNING';
+    onPick(next);
+    const el = document.getElementById(
+      `${idPrefix}-${next === 'MORNING' ? 'morning' : 'afternoon'}`
+    );
+    el?.focus();
+  };
+  return (
+    <div
+      role="radiogroup"
+      aria-label={label}
+      onKeyDown={onKeyDown}
+      className="grid grid-cols-2 gap-1 rounded-lg border border-input bg-canvas p-1"
+    >
+      {options.map(([shift, checked, text]) => {
+        const id = `${idPrefix}-${
+          shift === 'MORNING' ? 'morning' : 'afternoon'
+        }`;
+        return (
+          <button
+            key={shift}
+            id={id}
+            type="button"
+            role="radio"
+            aria-checked={checked}
+            tabIndex={checked ? 0 : -1}
+            onClick={() => onPick(shift)}
+            className={cn(
+              'flex min-h-10 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium leading-snug transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              checked
+                ? 'bg-background text-primary-text shadow-sm ring-1 ring-primary/40'
+                : 'text-secondary-fg hover:bg-background/60 hover:text-foreground'
+            )}
+          >
+            <span
+              aria-hidden
+              className={cn(
+                'flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2',
+                checked
+                  ? 'border-primary'
+                  : 'border-gray-400 dark:border-gray-500'
+              )}
+            >
+              {checked && <span className="h-2 w-2 rounded-full bg-primary" />}
+            </span>
+            {text}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 export default AddLeave;

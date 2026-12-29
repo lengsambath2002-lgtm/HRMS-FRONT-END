@@ -1,12 +1,7 @@
 'use client';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button } from '@nextui-org/react';
-import {
-  DocumentDownload,
-  DocumentText,
-  Printer,
-  SearchNormal1
-} from 'iconsax-react';
+import { DocumentDownload, DocumentText, Printer } from 'iconsax-react';
 import toast from 'react-hot-toast';
 import { errorMessage } from '@/features/employees/api/management';
 import { ChartNode, data, orgChart } from '@/features/org/api/org';
@@ -22,6 +17,8 @@ import {
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { formatDate } from '@/lib/i18n/tableKm';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { SearchBox } from '@/components/lists/RequestFilters';
 
 type Chart = { company: { name: string }; units: ChartNode[] };
 type T = (key: string, vars?: Record<string, unknown>) => string;
@@ -326,44 +323,33 @@ export default function OrgTable() {
   const empty = !doc || doc.rows.length === 0;
 
   return (
-    <div className="rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
-      <div className="flex flex-wrap items-center gap-3 border-b border-gray-100 px-4 py-3 dark:border-gray-800">
-        <div
-          role="tablist"
-          aria-label={t('org.table.show')}
-          className="flex rounded-lg bg-gray-100 p-0.5 dark:bg-gray-800"
-        >
+    <Tabs
+      value={view}
+      onValueChange={(v) => setView(v as 'units' | 'people')}
+      className="rounded-2xl border border-border bg-background"
+    >
+      <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3">
+        <TabsList aria-label={t('org.table.show')}>
           {(['units', 'people'] as const).map((v) => (
-            <button
-              key={v}
-              type="button"
-              role="tab"
-              aria-selected={view === v}
-              onClick={() => setView(v)}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
-                view === v
-                  ? 'bg-white text-indigo-700 shadow-sm dark:bg-gray-900 dark:text-indigo-300'
-                  : 'text-gray-600 hover:text-gray-900 dark:text-gray-300'
-              }`}
-            >
-              {t(`org.table.${v}`)} ({counts[v]})
-            </button>
+            <TabsTrigger key={v} value={v}>
+              {t(`org.table.${v}`)}{' '}
+              <span className="tabular-nums text-muted-foreground">
+                ({counts[v]})
+              </span>
+            </TabsTrigger>
           ))}
-        </div>
-        <label className="flex h-9 min-w-[200px] flex-1 items-center gap-2 rounded-lg border border-gray-200 px-3 text-sm dark:border-gray-700 sm:max-w-sm">
-          <SearchNormal1 size={16} color="#9CA3AF" />
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder={t('org.table.search')}
-            aria-label={t('org.table.search')}
-            className="h-full flex-1 bg-transparent outline-none"
-          />
-        </label>
-        <div className="ml-auto flex flex-wrap gap-2">
+        </TabsList>
+        <SearchBox
+          value={q}
+          onChange={setQ}
+          placeholder={t('org.table.search')}
+          className="min-w-0 flex-1 basis-full sm:max-w-sm sm:basis-56"
+        />
+        <div className="flex w-full flex-wrap gap-2 sm:ml-auto sm:w-auto">
           <Button
             size="sm"
             variant="bordered"
+            className="h-10 flex-1 sm:h-9 sm:flex-none"
             startContent={<DocumentDownload size={16} color="currentColor" />}
             isDisabled={empty}
             onPress={() => run('excel')}
@@ -373,6 +359,7 @@ export default function OrgTable() {
           <Button
             size="sm"
             variant="bordered"
+            className="h-10 flex-1 sm:h-9 sm:flex-none"
             startContent={<DocumentText size={16} color="currentColor" />}
             isDisabled={empty}
             onPress={() => run('word')}
@@ -382,7 +369,7 @@ export default function OrgTable() {
           <Button
             size="sm"
             color="primary"
-            className="bg-indigo-600"
+            className="h-10 flex-1 sm:h-9 sm:flex-none"
             startContent={<Printer size={16} color="currentColor" />}
             isDisabled={empty}
             onPress={() => run('pdf')}
@@ -392,9 +379,9 @@ export default function OrgTable() {
         </div>
       </div>
 
-      <div
-        className="overflow-auto bg-gray-50 p-4 dark:bg-gray-950 sm:p-6"
-        style={{ maxHeight: 'calc(100vh - 300px)' }}
+      <TabsContent
+        value={view}
+        className="mt-0 overflow-auto rounded-b-2xl rounded-t-none bg-canvas p-4 sm:p-6 md:max-h-[calc(100vh-300px)]"
       >
         {!chart ? (
           <div className="space-y-2">
@@ -405,25 +392,134 @@ export default function OrgTable() {
         ) : counts.units === 0 ? (
           <EmptyState title={t('org.noUnits')} hint={t('org.chartEmptyHint')} />
         ) : empty ? (
-          <p className="p-8 text-center text-sm text-gray-500">
+          <p className="p-8 text-center text-sm text-muted-foreground">
             {t('org.table.noMatch')}
           </p>
         ) : (
-          // the page of a document
-          <article className="mx-auto min-w-[760px] max-w-6xl rounded-lg bg-white px-6 py-6 shadow-sm ring-1 ring-gray-200 dark:bg-gray-900 dark:ring-gray-800 sm:px-10">
-            <h2 className="text-center text-lg font-bold text-gray-900 dark:text-white">
-              {doc!.title}
-            </h2>
-            {doc!.subtitle && (
-              <p className="mb-5 mt-1 text-center text-sm text-gray-500">
-                {doc!.subtitle}
-              </p>
-            )}
-            <DocTableView doc={doc!} />
-          </article>
+          <>
+            {/* phones: the same rows as stacked cards (Excel / Word / PDF still use the document) */}
+            <div className="md:hidden">
+              <h2 className="text-base font-semibold text-foreground">
+                {doc!.title}
+              </h2>
+              {doc!.subtitle && (
+                <p className="mb-3 text-xs text-muted-foreground">
+                  {doc!.subtitle}
+                </p>
+              )}
+              <DocCardsView doc={doc!} />
+            </div>
+            {/* tablet and desktop: the page of a document */}
+            <article className="mx-auto hidden min-w-[760px] max-w-6xl rounded-2xl border border-border bg-background px-6 py-6 sm:px-10 md:block">
+              <h2 className="text-center text-lg font-bold text-foreground">
+                {doc!.title}
+              </h2>
+              {doc!.subtitle && (
+                <p className="mb-5 mt-1 text-center text-sm text-muted-foreground">
+                  {doc!.subtitle}
+                </p>
+              )}
+              <DocTableView doc={doc!} />
+            </article>
+          </>
         )}
-      </div>
-    </div>
+      </TabsContent>
+    </Tabs>
+  );
+}
+
+/**
+ * The document rows as cards (phones). Merged cells are spread back over the rows and columns
+ * they cover, so every card shows its unit / level values with the column names as labels.
+ */
+function DocCardsView({ doc }: { doc: DocTable }) {
+  const n = doc.header.length;
+  const grid: (DocCell | undefined)[][] = [];
+  const carry: ({ cell: DocCell; left: number } | undefined)[] = [];
+  for (const row of doc.rows) {
+    const out: (DocCell | undefined)[] = new Array(n);
+    let col = 0;
+    const fillCarry = () => {
+      while (col < n && carry[col] && carry[col]!.left > 0) {
+        out[col] = carry[col]!.cell;
+        carry[col]!.left--;
+        col++;
+      }
+    };
+    for (const c of row) {
+      fillCarry();
+      const span = Math.max(1, c.colSpan || 1);
+      for (let k = 0; k < span && col + k < n; k++) {
+        out[col + k] = c;
+        carry[col + k] =
+          (c.rowSpan || 1) > 1
+            ? { cell: c, left: (c.rowSpan || 1) - 1 }
+            : undefined;
+      }
+      col += span;
+    }
+    fillCarry();
+    grid.push(out);
+  }
+  return (
+    <>
+      <ol className="space-y-2">
+        {grid.map((cells, i) => {
+          const [no, ...rest] = cells;
+          return (
+            <li
+              key={i}
+              className="rounded-2xl border border-border bg-background p-4"
+            >
+              <dl className="grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-3 gap-y-1.5 text-sm">
+                {rest.map((c, j) => {
+                  const idx = j + 1;
+                  if (!c || (idx > 1 && cells[idx - 1] === c)) return null;
+                  if (!c.text && !c.note) return null;
+                  return (
+                    <React.Fragment key={idx}>
+                      <dt className="text-muted-foreground">
+                        {doc.header[idx]}
+                      </dt>
+                      <dd
+                        className={`min-w-0 break-words ${
+                          c.bold ? 'font-semibold' : ''
+                        } ${
+                          c.muted
+                            ? 'italic text-muted-foreground'
+                            : 'text-foreground'
+                        } ${c.align === 'right' ? 'tabular-nums' : ''}`}
+                      >
+                        {c.text}
+                        {c.note && (
+                          <span className="block text-xs font-normal not-italic text-muted-foreground">
+                            {c.note}
+                          </span>
+                        )}
+                      </dd>
+                    </React.Fragment>
+                  );
+                })}
+              </dl>
+              {no?.text && (
+                <span className="sr-only">
+                  {doc.header[0]} {no.text}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      {doc.footer && (
+        <p className="mt-3 flex justify-between gap-3 rounded-2xl bg-gray-100 px-4 py-3 text-sm font-semibold text-foreground dark:bg-white/5">
+          {doc.footer.map((c, j) => (
+            <span key={j} className={c.align === 'right' ? 'tabular-nums' : ''}>
+              {c.text}
+            </span>
+          ))}
+        </p>
+      )}
+    </>
   );
 }
 
@@ -442,19 +538,19 @@ function DocTableView({ doc }: { doc: DocTable }) {
           ? 'text-center'
           : ''
       } ${c.bold || footer ? 'font-semibold' : ''} ${
-        c.muted ? 'italic text-gray-500' : 'text-gray-800 dark:text-gray-200'
+        c.muted ? 'italic text-muted-foreground' : 'text-foreground'
       } ${footer ? 'bg-gray-100 dark:bg-gray-800' : ''}`}
     >
       {c.text}
       {c.note && (
-        <span className="block text-[11px] font-normal not-italic text-gray-500">
+        <span className="block text-xs font-normal not-italic text-muted-foreground">
           {c.note}
         </span>
       )}
     </td>
   );
   return (
-    <table className="w-full border-collapse text-[13px]">
+    <table className="w-full border-collapse text-sm">
       {doc.widths && (
         <colgroup>
           {doc.widths.map((w, i) => (

@@ -3,13 +3,17 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { Input, Button, Checkbox, useDisclosure } from '@nextui-org/react';
 import toast from 'react-hot-toast';
-import { Eye, EyeSlash, TickCircle } from 'iconsax-react';
+import { ArrowLeft } from 'iconsax-react';
+import CodeInput from '@/features/auth/components/CodeInput';
+import PasswordField from '@/features/auth/components/PasswordField';
 import TermsModal from '@/features/auth/components/TermsModal';
 import AuthShell, {
   AuthSection,
   AuthSteps,
+  AuthSuccess,
   PasswordRules,
   authInputClassNames,
+  authLinkClass,
   authPrimaryButton,
   passwordMeetsRules
 } from '@/features/auth/components/AuthShell';
@@ -122,6 +126,7 @@ const CompanySignupPage = () => {
     <>
       <AuthShell
         wide
+        backHref={step === 1 ? '/signup' : undefined}
         eyebrow={
           <AuthSteps
             current={step}
@@ -154,18 +159,8 @@ const CompanySignupPage = () => {
         footer={
           step !== 3 && (
             <>
-              <Link
-                href="/signup"
-                className="font-medium text-gray-600 hover:text-gray-900 dark:text-gray-300"
-              >
-                ← {t('common.back')}
-              </Link>
-              <span className="mx-3 text-gray-300">|</span>
               {t('signup.haveAccount')}{' '}
-              <Link
-                href="/signin"
-                className="font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300"
-              >
+              <Link href="/signin" className={authLinkClass}>
                 {t('common.signIn')}
               </Link>
             </>
@@ -242,62 +237,41 @@ const CompanySignupPage = () => {
               isInvalid={!!form.eml && !emailOk}
               errorMessage={t('common.emailInvalid')}
             />
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Input
-                {...field}
-                isRequired
-                label={t('signin.password')}
-                type={showPassword ? 'text' : 'password'}
-                autoComplete="new-password"
-                value={form.password}
-                onChange={setField('password')}
-                endContent={
-                  <button
-                    type="button"
-                    aria-label={
-                      showPassword
-                        ? t('common.hidePassword')
-                        : t('common.showPassword')
-                    }
-                    onClick={() => setShowPassword((v) => !v)}
-                  >
-                    {showPassword ? (
-                      <EyeSlash size="18" color="#9CA3AF" />
-                    ) : (
-                      <Eye size="18" color="#9CA3AF" />
-                    )}
-                  </button>
-                }
-              />
-              <Input
-                {...field}
-                isRequired
-                label={t('signin.confirmPassword')}
-                type={showPassword ? 'text' : 'password'}
-                autoComplete="new-password"
-                value={form.confirm}
-                onChange={setField('confirm')}
-                isInvalid={!!form.confirm && form.confirm !== form.password}
-                errorMessage={t('common.passwordsMismatch')}
-              />
-            </div>
-            {form.password && (
-              <div className="-mt-1">
-                <PasswordRules password={form.password} />
-              </div>
-            )}
+            <AuthSection>{t('signin.password')}</AuthSection>
+            <PasswordField
+              isRequired
+              label={t('signin.password')}
+              autoComplete="new-password"
+              value={form.password}
+              onChange={setField('password')}
+              visible={showPassword}
+              onVisibleChange={setShowPassword}
+            />
+            <PasswordRules password={form.password} />
+            <PasswordField
+              isRequired
+              noToggle
+              visible={showPassword}
+              label={t('signin.confirmPassword')}
+              autoComplete="new-password"
+              value={form.confirm}
+              onChange={setField('confirm')}
+              isInvalid={!!form.confirm && form.confirm !== form.password}
+              errorMessage={t('common.passwordsMismatch')}
+            />
             <Checkbox
               size="sm"
               isSelected={agreed}
               onValueChange={setAgreed}
               color="primary"
+              classNames={{ base: 'min-h-10' }}
             >
-              <span className="text-sm text-gray-600 dark:text-gray-300">
+              <span className="text-sm text-secondary-fg">
                 {t('common.agreeTo')}{' '}
                 <button
                   type="button"
                   onClick={terms.onOpen}
-                  className="font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+                  className={authLinkClass}
                 >
                   {t('common.terms')}
                 </button>
@@ -322,19 +296,12 @@ const CompanySignupPage = () => {
               submit();
             }}
           >
-            <Input
-              {...field}
+            <CodeInput
               autoFocus
               label={t('companySignup.verificationCode')}
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={6}
+              description={t('companySignup.codeHelp')}
               value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-              classNames={{
-                ...authInputClassNames,
-                input: 'font-mono text-lg tracking-[0.5em]'
-              }}
+              onChange={setCode}
             />
             <Button
               type="submit"
@@ -344,17 +311,18 @@ const CompanySignupPage = () => {
             >
               {t('companySignup.register')}
             </Button>
-            <div className="flex justify-between text-sm">
+            <div className="flex flex-wrap justify-between gap-2 text-sm">
               <button
                 type="button"
-                className="font-medium text-gray-600 hover:text-gray-900"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-sm font-medium text-secondary-fg hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 onClick={() => setStep(1)}
               >
+                <ArrowLeft size={16} color="currentColor" aria-hidden />
                 {t('companySignup.editDetails')}
               </button>
               <button
                 type="button"
-                className="font-medium text-indigo-600 hover:text-indigo-700 disabled:text-gray-400 dark:text-indigo-400 dark:hover:text-indigo-300"
+                className={`min-h-10 ${authLinkClass}`}
                 disabled={busy}
                 onClick={sendCode}
               >
@@ -365,22 +333,14 @@ const CompanySignupPage = () => {
         )}
 
         {step === 3 && result && (
-          <div className="flex flex-col gap-5">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50">
-              <TickCircle size="32" variant="Bold" color="#059669" />
-            </div>
-            <div className="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-5 dark:border-indigo-900 dark:bg-indigo-950/40">
-              <p className="text-xs font-medium text-indigo-700/80 dark:text-indigo-300">
-                {t('companySignup.yourCode')}
-              </p>
-              <p className="mt-1 font-mono text-2xl font-bold tracking-wider text-indigo-700 dark:text-indigo-300">
-                {result.companyCode}
-              </p>
-            </div>
+          <AuthSuccess
+            codeLabel={t('companySignup.yourCode')}
+            code={result.companyCode}
+          >
             <Button as={Link} href="/signin" className={authPrimaryButton}>
               {t('companySignup.goSignIn')}
             </Button>
-          </div>
+          </AuthSuccess>
         )}
       </AuthShell>
       <TermsModal isOpen={terms.isOpen} onOpenChange={terms.onOpenChange} />

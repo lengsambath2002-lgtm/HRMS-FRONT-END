@@ -55,6 +55,7 @@ e2e-report/
 
 # demo-mode dev server and test build folders
 /.next-mock/
+/.next-mock2/
 /.next-build/
 
 e2e-results-webview/

@@ -18,6 +18,7 @@ import {
   closestCenter,
   DndContext,
   DragEndEvent,
+  KeyboardSensor,
   PointerSensor,
   useSensor,
   useSensors
@@ -25,6 +26,7 @@ import {
 import {
   arrayMove,
   SortableContext,
+  sortableKeyboardCoordinates,
   useSortable,
   verticalListSortingStrategy
 } from '@dnd-kit/sortable';
@@ -54,6 +56,7 @@ import {
 import { EmptyState, UnitPicker } from '@/features/org/components/common';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { PanelSkeleton } from '@/components/ui/skeletons';
+import { IconButton } from '@/components/ui/icon-button';
 
 type Editing =
   | { kind: 'level'; item: JobLevel | null }
@@ -84,7 +87,7 @@ export default function JobCatalog({ canEdit }: { canEdit: boolean }) {
       setPositions(data<Position[]>(p) || []);
       setUnits(data<OrgTree>(tr)?.units || []);
     } catch (e) {
-      toast.error(errorMessage(e, 'Could not load jobs.'));
+      toast.error(errorMessage(e, t('empxOrgset.loadJobsFailed')));
     }
   };
 
@@ -93,7 +96,10 @@ export default function JobCatalog({ canEdit }: { canEdit: boolean }) {
   }, []);
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates
+    })
   );
   const onLevelDrag = async (e: DragEndEvent) => {
     if (!levels || !e.over || e.active.id === e.over.id) return;
@@ -113,7 +119,7 @@ export default function JobCatalog({ canEdit }: { canEdit: boolean }) {
     if (!(await confirmAction(t('org.deleteConfirm', { name: what })))) return;
     try {
       await fn();
-      toast.success('Deleted');
+      toast.success(t('empxOrgset.deleted'));
       load();
     } catch (e) {
       toast.error(errorMessage(e));
@@ -184,23 +190,20 @@ export default function JobCatalog({ canEdit }: { canEdit: boolean }) {
           {(['MANAGEMENT', 'INDIVIDUAL'] as const).map((track) => (
             <div key={track}>
               <div className="mb-2 flex items-center justify-between">
-                <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                <p className="text-xs font-semibold uppercase text-muted-foreground">
                   {track === 'MANAGEMENT'
                     ? t('org.mgmtTrack')
                     : t('org.icTrack')}
                 </p>
                 {canEdit && (
-                  <Button
-                    isIconOnly
-                    size="sm"
-                    variant="light"
-                    aria-label="Add grade"
-                    onPress={() =>
+                  <IconButton
+                    label={t('empxOrgset.addGrade')}
+                    className="text-primary-text"
+                    icon={<Add size="18" color="currentColor" />}
+                    onClick={() =>
                       setEditing({ kind: 'grade', item: null, track })
                     }
-                  >
-                    <Add size="16" color="#596AF4" />
-                  </Button>
+                  />
                 )}
               </div>
               <div className="space-y-1.5">
@@ -209,12 +212,12 @@ export default function JobCatalog({ canEdit }: { canEdit: boolean }) {
                   .map((g) => (
                     <div
                       key={g.id}
-                      className={`group flex items-center gap-2 rounded-lg border border-gray-100 px-3 py-2 dark:border-gray-800 ${
-                        g.active ? '' : 'opacity-50'
+                      className={`group flex items-center gap-2 rounded-lg border border-border px-3 py-1 ${
+                        g.active ? '' : 'bg-gray-50 dark:bg-white/5'
                       }`}
                     >
                       <span
-                        className={`rounded-md px-1.5 py-0.5 text-[11px] font-bold ${
+                        className={`rounded-full px-2 py-0.5 text-xs font-bold ${
                           track === 'MANAGEMENT'
                             ? 'bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300'
                             : 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300'
@@ -222,24 +225,30 @@ export default function JobCatalog({ canEdit }: { canEdit: boolean }) {
                       >
                         {g.code}
                       </span>
-                      <span className="min-w-0 flex-1 break-words text-sm">
+                      <span className="min-w-0 flex-1 break-words text-sm text-foreground">
                         {g.name}
+                        {!g.active && (
+                          <span className="ml-2 text-xs text-muted-foreground">
+                            {t('org.inactive')}
+                          </span>
+                        )}
                       </span>
                       {canEdit && (
-                        <span className="flex shrink-0 transition lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100">
+                        <span className="flex shrink-0 transition xl:opacity-0 xl:group-focus-within:opacity-100 xl:group-hover:opacity-100">
                           <IconBtn
                             onPress={() =>
                               setEditing({ kind: 'grade', item: g })
                             }
-                            icon={<Edit2 size="14" color="#596AF4" />}
-                            label="Edit"
+                            icon={<Edit2 size="18" color="currentColor" />}
+                            label={t('common.edit')}
                           />
                           <IconBtn
                             onPress={() =>
                               remove(() => deleteCareerGrade(g.id), g.name)
                             }
-                            icon={<Trash size="14" color="#DC2626" />}
-                            label="Delete"
+                            icon={<Trash size="18" color="currentColor" />}
+                            label={t('common.delete')}
+                            danger
                           />
                         </span>
                       )}
@@ -261,8 +270,8 @@ export default function JobCatalog({ canEdit }: { canEdit: boolean }) {
             o: totals.open
           })}
           action={
-            <div className="flex items-center gap-2">
-              <div className="w-64">
+            <div className="flex w-full flex-wrap items-end gap-2 sm:w-auto">
+              <div className="w-full sm:w-64">
                 <UnitPicker
                   units={units}
                   value={unitFilter}
@@ -286,88 +295,165 @@ export default function JobCatalog({ canEdit }: { canEdit: boolean }) {
               hint={t('org.noPositionsHint')}
             />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-gray-100 text-left text-xs text-gray-500 dark:border-gray-800">
-                    <th className="py-2 pr-3 font-medium">
-                      {t('org.colPosition')}
-                    </th>
-                    <th className="py-2 pr-3 font-medium">{t('org.unit')}</th>
-                    <th className="py-2 pr-3 font-medium">
-                      {t('org.colLevel')}
-                    </th>
-                    <th className="py-2 pr-3 font-medium">
-                      {t('org.colGrade')}
-                    </th>
-                    <th className="py-2 pr-3 font-medium">
-                      {t('org.colReportsTo')}
-                    </th>
-                    <th className="py-2 pr-3 font-medium">
-                      {t('org.colSeats')}
-                    </th>
-                    <th className="py-2" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {shownPositions.map((p) => (
-                    <tr
-                      key={p.id}
-                      className={`group border-b border-gray-50 dark:border-gray-800 ${
-                        p.active ? '' : 'opacity-50'
-                      }`}
-                    >
-                      <td className="py-2.5 pr-3">
-                        <p className="font-medium text-gray-800 dark:text-gray-100">
+            <>
+              <ul className="space-y-2 md:hidden">
+                {shownPositions.map((p) => (
+                  <li
+                    key={p.id}
+                    className={`rounded-2xl border border-border p-4 ${
+                      p.active ? '' : 'bg-gray-50 dark:bg-white/5'
+                    }`}
+                  >
+                    <div className="flex items-start gap-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="break-words font-medium text-foreground">
                           {p.title}
                         </p>
-                        <p className="text-[11px] text-gray-400">{p.code}</p>
-                      </td>
-                      <td
-                        className="py-2.5 pr-3 text-gray-600 dark:text-gray-300"
-                        title={p.unitPath || ''}
-                      >
-                        {p.unitName || (
-                          <span className="text-gray-400">{t('org.any')}</span>
-                        )}
-                      </td>
-                      <td className="py-2.5 pr-3 text-gray-600 dark:text-gray-300">
+                        <p className="text-xs text-muted-foreground">
+                          {p.code}
+                        </p>
+                      </div>
+                      {canEdit && (
+                        <span className="-mr-2 -mt-2 flex shrink-0">
+                          <IconBtn
+                            onPress={() =>
+                              setEditing({ kind: 'position', item: p })
+                            }
+                            icon={<Edit2 size="18" color="currentColor" />}
+                            label={t('common.edit')}
+                          />
+                          <IconBtn
+                            onPress={() =>
+                              remove(() => deletePosition(p.id), p.title)
+                            }
+                            icon={<Trash size="18" color="currentColor" />}
+                            label={t('common.delete')}
+                            danger
+                          />
+                        </span>
+                      )}
+                    </div>
+                    <dl className="mt-3 grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-3 gap-y-1.5 text-sm">
+                      <dt className="text-muted-foreground">{t('org.unit')}</dt>
+                      <dd className="break-words text-secondary-fg">
+                        {p.unitName || t('org.any')}
+                      </dd>
+                      <dt className="text-muted-foreground">
+                        {t('org.colLevel')}
+                      </dt>
+                      <dd className="text-secondary-fg">
                         {p.jobLevelName || '—'}
-                      </td>
-                      <td className="py-2.5 pr-3 text-gray-600 dark:text-gray-300">
+                      </dd>
+                      <dt className="text-muted-foreground">
+                        {t('org.colGrade')}
+                      </dt>
+                      <dd className="text-secondary-fg">
                         {p.careerGradeName || '—'}
-                      </td>
-                      <td className="py-2.5 pr-3 text-gray-600 dark:text-gray-300">
+                      </dd>
+                      <dt className="text-muted-foreground">
+                        {t('org.colReportsTo')}
+                      </dt>
+                      <dd className="break-words text-secondary-fg">
                         {p.reportsToTitle || '—'}
-                      </td>
-                      <td className="py-2.5 pr-3">
+                      </dd>
+                      <dt className="text-muted-foreground">
+                        {t('org.colSeats')}
+                      </dt>
+                      <dd>
                         <SeatBar filled={p.filled} total={p.headcount} />
-                      </td>
-                      <td className="py-2.5 text-right">
-                        {canEdit && (
-                          <span className="inline-flex shrink-0 transition lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100">
-                            <IconBtn
-                              onPress={() =>
-                                setEditing({ kind: 'position', item: p })
-                              }
-                              icon={<Edit2 size="14" color="#596AF4" />}
-                              label="Edit"
-                            />
-                            <IconBtn
-                              onPress={() =>
-                                remove(() => deletePosition(p.id), p.title)
-                              }
-                              icon={<Trash size="14" color="#DC2626" />}
-                              label="Delete"
-                            />
-                          </span>
-                        )}
-                      </td>
+                      </dd>
+                    </dl>
+                  </li>
+                ))}
+              </ul>
+              <div className="hidden overflow-x-auto md:block">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-border text-left text-xs text-muted-foreground">
+                      <th className="py-2 pr-3 font-medium">
+                        {t('org.colPosition')}
+                      </th>
+                      <th className="py-2 pr-3 font-medium">{t('org.unit')}</th>
+                      <th className="py-2 pr-3 font-medium">
+                        {t('org.colLevel')}
+                      </th>
+                      <th className="py-2 pr-3 font-medium">
+                        {t('org.colGrade')}
+                      </th>
+                      <th className="py-2 pr-3 font-medium">
+                        {t('org.colReportsTo')}
+                      </th>
+                      <th className="py-2 pr-3 font-medium">
+                        {t('org.colSeats')}
+                      </th>
+                      <th className="py-2" />
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {shownPositions.map((p) => (
+                      <tr
+                        key={p.id}
+                        className={`group border-b border-border last:border-0 ${
+                          p.active ? '' : 'bg-gray-50 dark:bg-white/5'
+                        }`}
+                      >
+                        <td className="py-2.5 pr-3">
+                          <p className="font-medium text-foreground">
+                            {p.title}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {p.code}
+                          </p>
+                        </td>
+                        <td
+                          className="py-2.5 pr-3 text-secondary-fg"
+                          title={p.unitPath || ''}
+                        >
+                          {p.unitName || (
+                            <span className="text-muted-foreground">
+                              {t('org.any')}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-2.5 pr-3 text-secondary-fg">
+                          {p.jobLevelName || '—'}
+                        </td>
+                        <td className="py-2.5 pr-3 text-secondary-fg">
+                          {p.careerGradeName || '—'}
+                        </td>
+                        <td className="py-2.5 pr-3 text-secondary-fg">
+                          {p.reportsToTitle || '—'}
+                        </td>
+                        <td className="py-2.5 pr-3">
+                          <SeatBar filled={p.filled} total={p.headcount} />
+                        </td>
+                        <td className="py-2.5 text-right">
+                          {canEdit && (
+                            <span className="inline-flex shrink-0 transition xl:opacity-0 xl:group-focus-within:opacity-100 xl:group-hover:opacity-100">
+                              <IconBtn
+                                onPress={() =>
+                                  setEditing({ kind: 'position', item: p })
+                                }
+                                icon={<Edit2 size="18" color="currentColor" />}
+                                label={t('common.edit')}
+                              />
+                              <IconBtn
+                                onPress={() =>
+                                  remove(() => deletePosition(p.id), p.title)
+                                }
+                                icon={<Trash size="18" color="currentColor" />}
+                                label={t('common.delete')}
+                                danger
+                              />
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </Card>
       </div>
@@ -411,49 +497,56 @@ function LevelRow({
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={`group mb-1.5 flex items-center gap-3 rounded-lg border border-gray-100 bg-white px-3 py-2 dark:border-gray-800 dark:bg-gray-900 ${
-        isDragging ? 'z-10 shadow-lg' : ''
-      } ${level.active ? '' : 'opacity-50'}`}
+      className={`group mb-1.5 flex items-center gap-3 rounded-lg border border-border px-3 py-1 ${
+        isDragging ? 'relative z-10 bg-background shadow-lg' : ''
+      } ${level.active ? 'bg-background' : 'bg-gray-50 dark:bg-white/5'}`}
     >
       {canEdit && (
-        <span
+        <button
+          type="button"
           {...attributes}
           {...listeners}
-          className="cursor-grab text-gray-300 active:cursor-grabbing"
-          aria-label="Drag to reorder"
+          className="-ml-2 flex h-10 w-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
+          aria-label={t('empxOrgset.dragReorder', { name: level.name })}
         >
-          <HambergerMenu size="16" color="#9CA3AF" />
-        </span>
+          <HambergerMenu size="18" color="currentColor" />
+        </button>
       )}
-      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gray-100 text-[11px] font-bold text-gray-600 dark:bg-gray-800">
+      <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-neutral-soft px-1 text-xs font-bold tabular-nums text-neutral-text">
         {index + 1}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block break-words text-sm font-medium">
+        <span className="block break-words text-sm font-medium text-foreground">
           {level.name}
+          {!level.active && (
+            <span className="ml-2 text-xs font-normal text-muted-foreground">
+              {t('org.inactive')}
+            </span>
+          )}
         </span>
         {level.managerial && (
-          <span className="mt-0.5 inline-block rounded-md bg-violet-50 px-1.5 py-0.5 text-[11px] text-violet-700 dark:bg-violet-500/15 dark:text-violet-300 sm:hidden">
+          <span className="mt-0.5 inline-block rounded-full bg-violet-50 px-2 py-0.5 text-xs text-violet-700 dark:bg-violet-500/15 dark:text-violet-300 sm:hidden">
             {t('org.manager')}
           </span>
         )}
       </span>
       {level.managerial && (
-        <span className="hidden shrink-0 rounded-md bg-violet-50 px-1.5 py-0.5 text-[11px] text-violet-700 dark:bg-violet-500/15 dark:text-violet-300 sm:inline">
+        <span className="hidden shrink-0 rounded-full bg-violet-50 px-2 py-0.5 text-xs text-violet-700 dark:bg-violet-500/15 dark:text-violet-300 sm:inline">
           {t('org.manager')}
         </span>
       )}
       {canEdit && (
-        <span className="flex shrink-0 transition lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100">
+        <span className="flex shrink-0 transition xl:opacity-0 xl:group-focus-within:opacity-100 xl:group-hover:opacity-100">
           <IconBtn
             onPress={onEdit}
-            icon={<Edit2 size="14" color="#596AF4" />}
-            label="Edit"
+            icon={<Edit2 size="18" color="currentColor" />}
+            label={t('common.edit')}
           />
           <IconBtn
             onPress={onDelete}
-            icon={<Trash size="14" color="#DC2626" />}
-            label="Delete"
+            icon={<Trash size="18" color="currentColor" />}
+            label={t('common.delete')}
+            danger
           />
         </span>
       )}
@@ -465,17 +558,20 @@ function SeatBar({ filled, total }: { filled: number; total: number }) {
   const pct = total ? Math.min(100, (filled / total) * 100) : 0;
   return (
     <div className="flex items-center gap-2">
-      <div className="h-1.5 w-16 overflow-hidden rounded-full bg-gray-100">
+      <div
+        className="h-1.5 w-16 overflow-hidden rounded-full bg-gray-100 dark:bg-white/10"
+        aria-hidden
+      >
         <div
           className={`h-full ${
-            filled >= total ? 'bg-green-500' : 'bg-amber-400'
+            filled >= total ? 'bg-success-text' : 'bg-warning-text'
           }`}
           style={{ width: `${pct}%` }}
         />
       </div>
       <span
-        className={`text-xs ${
-          filled < total ? 'text-amber-600' : 'text-gray-500'
+        className={`text-xs tabular-nums ${
+          filled < total ? 'text-warning-text' : 'text-muted-foreground'
         }`}
       >
         {filled}/{total}
@@ -496,13 +592,13 @@ function Card({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+    <section className="rounded-2xl border border-border bg-background p-4 sm:p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="font-semibold text-gray-800 dark:text-white">
-            {title}
-          </h3>
-          {subtitle && <p className="text-xs text-gray-500">{subtitle}</p>}
+          <h3 className="text-lg font-semibold text-foreground">{title}</h3>
+          {subtitle && (
+            <p className="text-sm text-muted-foreground">{subtitle}</p>
+          )}
         </div>
         {action}
       </div>
@@ -528,22 +624,20 @@ const AddButton = ({ onPress }: { onPress: () => void }) => {
 const IconBtn = ({
   onPress,
   icon,
-  label
+  label,
+  danger
 }: {
   onPress: () => void;
   icon: React.ReactNode;
   label: string;
+  danger?: boolean;
 }) => (
-  <Button
-    isIconOnly
-    size="sm"
-    variant="light"
-    aria-label={label}
-    onPress={onPress}
-    className="h-7 w-7 min-w-0"
-  >
-    {icon}
-  </Button>
+  <IconButton
+    label={label}
+    icon={icon}
+    variant={danger ? 'danger' : 'ghost'}
+    onClick={onPress}
+  />
 );
 
 function EditDialog({
@@ -627,11 +721,11 @@ function EditDialog({
           ...body,
           headcount: Number(body.headcount || 0)
         });
-      toast.success('Saved');
+      toast.success(t('empxOrgset.saved'));
       onSaved();
       onClose();
     } catch (e) {
-      toast.error(errorMessage(e, 'Could not save.'));
+      toast.error(errorMessage(e, t('empxOrgset.saveFailed')));
     } finally {
       setSaving(false);
     }
@@ -643,6 +737,7 @@ function EditDialog({
       isOpen
       onOpenChange={(o) => !o && onClose()}
       size={editing.kind === 'position' ? '2xl' : 'md'}
+      placement="auto"
       scrollBehavior="inside"
     >
       <ModalContent>
@@ -753,7 +848,7 @@ function EditDialog({
                   {otherPositions.map((p) => (
                     <SelectItem key={String(p.id)} textValue={p.title}>
                       {p.title}{' '}
-                      <span className="text-[11px] text-gray-400">
+                      <span className="text-xs text-muted-foreground">
                         {p.unitName}
                       </span>
                     </SelectItem>

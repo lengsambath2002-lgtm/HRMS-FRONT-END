@@ -10,15 +10,13 @@ const TABS: OpsTab[] = [
   {
     key: 'structure',
     icon: Hierarchy2,
-    permission: ['departments.manage', 'employees.manage'],
-    color: '#4F46E5'
+    permission: ['departments.manage', 'employees.manage']
   },
-  { key: 'jobs', icon: Briefcase, permission: 'jobs.manage', color: '#D97706' },
+  { key: 'jobs', icon: Briefcase, permission: 'jobs.manage' },
   {
     key: 'workflows',
     icon: TaskSquare,
-    permission: 'workflows.manage',
-    color: '#059669'
+    permission: 'workflows.manage'
   }
 ];
 

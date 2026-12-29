@@ -2,7 +2,6 @@
 import { confirmAction } from '@/components/ui/confirm';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Button,
   Checkbox,
   Input,
   Modal,
@@ -13,7 +12,7 @@ import {
   Textarea
 } from '@nextui-org/react';
 import toast from 'react-hot-toast';
-import { Edit2, SearchNormal1, Trash } from 'iconsax-react';
+import { CalendarRemove, SearchNormal1 } from 'iconsax-react';
 import { errorMessage } from '@/features/employees/api/management';
 import {
   addException,
@@ -25,8 +24,15 @@ import { SchedulePerson } from '@/features/schedule/api/schedules';
 import { PersonAvatar } from '@/features/org/components/common';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { ListSkeleton, PanelSkeleton } from '@/components/ui/skeletons';
+import ResponsiveList, { Column } from '@/components/lists/ResponsiveList';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import type { Tone } from '@/lib/ui/status';
+import { isoDay } from '@/lib/listFormat';
+import { appNow } from '@/features/attendance/dayStatus';
 
-const today = () => new Date().toISOString().slice(0, 10);
+// the company's date (UTC+7); toISOString() gave yesterday until 07:00 in Cambodia
+const today = () => isoDay(appNow());
 const fmt = (d: string) =>
   new Date(d + 'T00:00:00').toLocaleDateString(undefined, {
     day: 'numeric',
@@ -79,106 +85,89 @@ export function ExceptionsTable({
       toast.error(errorMessage(err));
     }
   };
-  const chip: Record<string, string> = {
-    now: 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
-    upcoming:
-      'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300',
-    past: 'bg-slate-100 dark:bg-gray-800 text-slate-500 dark:text-gray-400'
+  const tone: Record<string, Tone> = {
+    now: 'success',
+    upcoming: 'info',
+    past: 'neutral'
   };
+  const dates = (e: AttendanceException) =>
+    e.startDate === e.endDate
+      ? fmt(e.startDate)
+      : `${fmt(e.startDate)} – ${fmt(e.endDate)}`;
+  const columns: Column<AttendanceException>[] = [
+    {
+      key: 'person',
+      header: t('exc.person'),
+      phone: 'title',
+      cell: (e) => (
+        <div className="flex min-w-0 items-center gap-3">
+          <PersonAvatar name={e.name} photo={e.photo} size={32} />
+          <div className="min-w-0">
+            <p className="break-words font-medium text-foreground">{e.name}</p>
+            <p className="break-words text-xs font-normal text-muted-foreground">
+              {e.unitName || e.position || e.loginId}
+            </p>
+          </div>
+        </div>
+      )
+    },
+    {
+      key: 'dates',
+      header: t('exc.dates'),
+      cell: (e) => (
+        <div className="tabular-nums text-secondary-fg">
+          <span className="md:whitespace-nowrap">{dates(e)}</span>
+          <p className="text-xs text-muted-foreground">
+            {e.days === 1 ? t('exc.dayOne') : t('exc.days', { n: e.days })}
+          </p>
+        </div>
+      )
+    },
+    {
+      key: 'reason',
+      header: t('exc.reason'),
+      className: 'max-w-xs',
+      cell: (e) => (
+        <p className="line-clamp-2 break-words text-secondary-fg">{e.reason}</p>
+      )
+    },
+    {
+      key: 'status',
+      header: t('exc.status'),
+      phone: 'aside',
+      cell: (e) => (
+        <Badge tone={tone[when(e)]} nowrap>
+          {t(`exc.when.${when(e)}`)}
+        </Badge>
+      )
+    }
+  ];
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-slate-500 dark:text-gray-400">
-        {t('exc.hint')}
-      </p>
-      <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-gray-800">
-        <table className="w-full text-sm">
-          <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500 dark:bg-gray-800/60 dark:text-gray-400">
-            <tr>
-              <th className="px-4 py-2.5 font-medium">{t('exc.person')}</th>
-              <th className="px-4 py-2.5 font-medium">{t('exc.dates')}</th>
-              <th className="px-4 py-2.5 font-medium">{t('exc.reason')}</th>
-              <th className="px-4 py-2.5 font-medium">{t('exc.status')}</th>
-              <th className="w-24 px-4 py-2.5" />
-            </tr>
-          </thead>
-          <tbody>
-            {!shown.length ? (
-              <tr>
-                <td colSpan={5} className="py-12 text-center text-slate-400">
-                  {items.length ? t('exc.noMatch') : t('exc.empty')}
-                </td>
-              </tr>
-            ) : (
-              shown.map((e) => (
-                <tr
-                  key={e.id}
-                  className="border-t border-slate-100 dark:border-gray-800"
-                >
-                  <td className="px-4 py-2.5">
-                    <div className="flex items-center gap-2.5">
-                      <PersonAvatar name={e.name} photo={e.photo} size={30} />
-                      <div className="min-w-0">
-                        <p className="truncate font-medium text-slate-900 dark:text-white">
-                          {e.name}
-                        </p>
-                        <p className="truncate text-xs text-slate-500 dark:text-gray-400">
-                          {e.unitName || e.position || e.loginId}
-                        </p>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-2.5 text-slate-700 dark:text-gray-200">
-                    {e.startDate === e.endDate
-                      ? fmt(e.startDate)
-                      : `${fmt(e.startDate)} – ${fmt(e.endDate)}`}
-                    <p className="text-xs text-slate-500 dark:text-gray-400">
-                      {e.days === 1
-                        ? t('exc.dayOne')
-                        : t('exc.days', { n: e.days })}
-                    </p>
-                  </td>
-                  <td className="max-w-xs px-4 py-2.5 text-slate-700 dark:text-gray-200">
-                    <p className="line-clamp-2">{e.reason}</p>
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                        chip[when(e)]
-                      }`}
-                    >
-                      {t(`exc.when.${when(e)}`)}
-                    </span>
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <div className="flex justify-end gap-1">
-                      <Button
-                        size="sm"
-                        variant="light"
-                        isIconOnly
-                        aria-label={t('exc.edit')}
-                        onPress={() => onEdit(e)}
-                      >
-                        <Edit2 size={16} color="currentColor" />
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="light"
-                        color="danger"
-                        isIconOnly
-                        aria-label={t('exc.delete')}
-                        onPress={() => remove(e)}
-                      >
-                        <Trash size={16} color="currentColor" />
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+      <p className="text-sm text-muted-foreground">{t('exc.hint')}</p>
+      <ResponsiveList
+        rows={shown}
+        columns={columns}
+        rowKey={(e) => e.id}
+        empty={items.length ? t('exc.noMatch') : t('exc.empty')}
+        emptyIcon={
+          <CalendarRemove size={40} color="currentColor" variant="Linear" />
+        }
+        actions={[
+          {
+            label: t('exc.edit'),
+            ariaLabel: (e) => `${t('exc.edit')}: ${e.name}`,
+            onPress: onEdit
+          },
+          {
+            label: t('exc.delete'),
+            ariaLabel: (e) => `${t('exc.delete')}: ${e.name}`,
+            danger: true,
+            onPress: remove
+          }
+        ]}
+      />
     </div>
   );
 }
@@ -269,22 +258,26 @@ export function ExceptionDialog({
       isOpen={!!value}
       onOpenChange={(o) => !o && onClose()}
       size="lg"
+      placement="auto"
       scrollBehavior="inside"
     >
       <ModalContent>
-        <ModalHeader className="flex flex-col">
-          {editing ? t('exc.editTitle') : t('exc.add')}
+        <ModalHeader className="flex flex-col gap-1">
+          <span className="text-lg font-semibold">
+            {editing ? t('exc.editTitle') : t('exc.add')}
+          </span>
           {editing && (
-            <span className="text-sm font-normal text-slate-500 dark:text-gray-400">
+            <span className="text-sm font-normal text-muted-foreground">
               {editing.name}
             </span>
           )}
         </ModalHeader>
-        <ModalBody className="gap-3">
-          <div className="grid grid-cols-2 gap-3">
+        <ModalBody className="gap-4">
+          <div className="grid gap-4 sm:grid-cols-2">
             <Input
               type="date"
               label={t('exc.from')}
+              labelPlacement="outside"
               value={start}
               onValueChange={(v) => {
                 setStart(v);
@@ -295,6 +288,7 @@ export function ExceptionDialog({
             <Input
               type="date"
               label={t('exc.to')}
+              labelPlacement="outside"
               value={end}
               min={start}
               onValueChange={setEnd}
@@ -303,6 +297,7 @@ export function ExceptionDialog({
           </div>
           <Textarea
             label={t('exc.reason')}
+            labelPlacement="outside"
             placeholder={t('exc.reasonPlaceholder')}
             value={reason}
             onValueChange={setReason}
@@ -311,8 +306,8 @@ export function ExceptionDialog({
             maxLength={255}
           />
           {!editing && (
-            <div className="rounded-xl border border-slate-200 dark:border-gray-800">
-              <div className="flex items-center gap-2 border-b border-slate-100 px-3 py-2 dark:border-gray-800">
+            <div className="rounded-2xl border border-border">
+              <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
                 <Checkbox
                   size="sm"
                   isSelected={allPicked}
@@ -329,13 +324,18 @@ export function ExceptionDialog({
                   </span>
                 </Checkbox>
                 <Input
-                  size="sm"
-                  className="ml-auto w-48"
+                  variant="bordered"
+                  className="w-full sm:ml-auto sm:w-56"
+                  aria-label={t('exc.findPerson')}
                   placeholder={t('exc.findPerson')}
                   value={q}
                   onValueChange={setQ}
                   startContent={
-                    <SearchNormal1 size={14} color="currentColor" />
+                    <SearchNormal1
+                      size={16}
+                      color="currentColor"
+                      className="text-muted-foreground"
+                    />
                   }
                 />
               </div>
@@ -346,7 +346,7 @@ export function ExceptionDialog({
                   list.map((p) => (
                     <label
                       key={p.id}
-                      className="flex cursor-pointer items-center gap-2.5 px-3 py-1.5 hover:bg-slate-50"
+                      className="flex min-h-10 cursor-pointer items-center gap-3 px-3 py-1.5 hover:bg-gray-50 dark:hover:bg-white/5"
                     >
                       <Checkbox
                         size="sm"
@@ -361,10 +361,10 @@ export function ExceptionDialog({
                         }
                       />
                       <PersonAvatar name={p.name} photo={p.photo} size={26} />
-                      <span className="truncate text-sm text-slate-800 dark:text-gray-100">
+                      <span className="min-w-0 truncate text-sm text-foreground">
                         {p.name}
                       </span>
-                      <span className="ml-auto truncate text-xs text-slate-500 dark:text-gray-400">
+                      <span className="ml-auto min-w-0 truncate text-xs text-muted-foreground">
                         {p.unitName}
                       </span>
                     </label>
@@ -375,16 +375,10 @@ export function ExceptionDialog({
           )}
         </ModalBody>
         <ModalFooter>
-          <Button variant="light" onPress={onClose}>
+          <Button variant="secondary" onClick={onClose}>
             {t('exc.cancel')}
           </Button>
-          <Button
-            color="primary"
-            className="bg-indigo-600"
-            isLoading={saving}
-            isDisabled={!valid}
-            onPress={save}
-          >
+          <Button loading={saving} disabled={!valid} onClick={save}>
             {t('exc.save')}
           </Button>
         </ModalFooter>

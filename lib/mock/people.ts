@@ -40,6 +40,8 @@ export type Person = {
   roleId: number;
   /** Line manager (level-1 approver). */
   managerId: number | null;
+  /** Level-2 approver (optional). */
+  manager2Id?: number | null;
   hiredDate: string;
   dateOfBirth: string;
   employeeNo: string;
@@ -86,7 +88,9 @@ export const departments = () =>
     D(2, 'Engineering', 'ENG', null, 2),
     D(3, 'Sales & Marketing', 'SALES', null, 9),
     D(4, 'Finance', 'FIN', null, 12),
-    D(5, 'Mobile Team', 'ENG-MOBILE', 2, 6, 'TEAM')
+    D(5, 'Mobile Team', 'ENG-MOBILE', 2, 6, 'TEAM'),
+    D(6, 'Web Team', 'ENG-WEB', 2, 2, 'TEAM'),
+    D(7, 'Payroll Team', 'FIN-PAY', 4, 12, 'TEAM')
   ]);
 
 let n = 0;
@@ -260,6 +264,81 @@ export const people = () =>
         4,
         'USER',
         12
+      ),
+      // imported without an email or a login (HR adds the email, then creates the login)
+      /* 16 */ P(
+        'chheang.ratha',
+        'Chheang Ratha',
+        'MALE',
+        'Web Developer',
+        6,
+        'USER',
+        2,
+        {
+          email: '',
+          manager2Id: 13
+        }
+      ),
+      /* 17 */ P(
+        'sovannarith.chanmony',
+        'Sovannarith Chanmony Rattanakvisal',
+        'FEMALE',
+        'Senior UI/UX Designer',
+        6,
+        'USER',
+        2,
+        {
+          email: '',
+          khmerName: 'សុវណ្ណារិទ្ធ ចាន់មុន្នី រតនៈវិសាល',
+          manager2Id: 13
+        }
+      ),
+      /* 18 */ P(
+        'dalin.keo',
+        'Dalin Keo',
+        'FEMALE',
+        'Payroll Officer',
+        7,
+        'USER',
+        12,
+        {
+          email: ''
+        }
+      ),
+      /* 19 */ P(
+        'vuthy.san',
+        'Vuthy San',
+        'MALE',
+        'Mobile Developer',
+        5,
+        'USER',
+        6,
+        {
+          email: '',
+          manager2Id: 2
+        }
+      ),
+      /* 20 */ P(
+        'sreypov.lim',
+        'Sreypov Lim',
+        'FEMALE',
+        'Sales Associate',
+        3,
+        'USER',
+        9
+      ),
+      /* 21 */ P(
+        'makara.chea',
+        'Makara Chea',
+        'MALE',
+        'Web Developer',
+        6,
+        'USER',
+        2,
+        {
+          email: '',
+          activeStatus: 'N'
+        }
       )
     ];
   });

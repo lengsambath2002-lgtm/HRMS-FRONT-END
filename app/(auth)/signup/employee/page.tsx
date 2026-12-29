@@ -1,5 +1,12 @@
 'use client';
-import React, { Suspense, useEffect, useRef, useState } from 'react';
+import React, {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState
+} from 'react';
 import Link from 'next/link';
 import {
   Input,
@@ -13,11 +20,15 @@ import {
 import { useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { CloseCircle, TickCircle } from 'iconsax-react';
+import CodeInput from '@/features/auth/components/CodeInput';
 import TermsModal from '@/features/auth/components/TermsModal';
 import AuthShell, {
-  AuthSection,
+  AuthFormStep,
+  AuthSteps,
   authInputClassNames,
-  authPrimaryButton
+  authLinkClass,
+  authPrimaryButton,
+  authSecondaryButton
 } from '@/features/auth/components/AuthShell';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import {
@@ -86,34 +97,43 @@ function EmployeeSignup() {
   const [saving, setSaving] = useState(false);
   const terms = useDisclosure();
 
-  // --- company code, checked as it is typed
+  // --- company code, checked as it is typed (or at once with the Check button). Only the answer
+  // to the latest lookup is used.
+  const lookupSeq = useRef(0);
+  const runLookup = useCallback(
+    (code: string) => {
+      const seq = ++lookupSeq.current;
+      setCodeCheck({ state: 'checking' });
+      lookupCompanyCode(code)
+        .then((res) => {
+          if (seq !== lookupSeq.current) return;
+          setCompany(res.data.payload);
+          setCodeCheck({ state: 'ok' });
+        })
+        .catch((e) => {
+          if (seq !== lookupSeq.current) return;
+          setCompany(null);
+          setCodeCheck({
+            state: 'bad',
+            message: errorMessage(e, t('employeeSignup.unknownCode'))
+          });
+        });
+    },
+    [t]
+  );
   const debouncedCode = useDebounced(companyCode.trim(), 450);
   useEffect(() => {
     if (debouncedCode.length < 3) {
+      lookupSeq.current++;
       setCompany(null);
       setCodeCheck({ state: 'idle' });
       return;
     }
-    let live = true;
-    setCodeCheck({ state: 'checking' });
-    lookupCompanyCode(debouncedCode)
-      .then((res) => {
-        if (!live) return;
-        setCompany(res.data.payload);
-        setCodeCheck({ state: 'ok' });
-      })
-      .catch((e) => {
-        if (!live) return;
-        setCompany(null);
-        setCodeCheck({
-          state: 'bad',
-          message: errorMessage(e, t('employeeSignup.unknownCode'))
-        });
-      });
+    runLookup(debouncedCode);
     return () => {
-      live = false;
+      lookupSeq.current++;
     };
-  }, [debouncedCode, t]);
+  }, [debouncedCode, runLookup]);
 
   // a different company: department list and email proof no longer apply
   useEffect(() => {
@@ -259,183 +279,226 @@ function EmployeeSignup() {
   const field = { classNames: authInputClassNames };
   const status = (c: Check) =>
     c.state === 'checking' ? (
-      <Spinner size="sm" />
+      <Spinner size="sm" aria-label={t('employeeSignup.checking')} />
     ) : c.state === 'ok' ? (
-      <TickCircle size="20" variant="Bold" color="#059669" />
+      <TickCircle
+        size="20"
+        variant="Bold"
+        color="currentColor"
+        aria-hidden
+        className="shrink-0 text-success-text"
+      />
     ) : c.state === 'bad' ? (
-      <CloseCircle size="20" variant="Bold" color="#DC2626" />
+      <CloseCircle
+        size="20"
+        variant="Bold"
+        color="currentColor"
+        aria-hidden
+        className="shrink-0 text-danger-text"
+      />
     ) : null;
+
+  // the same elements on every render, so the resend countdown (a render a second) does not rebuild
+  // the department list while it is open
+  const departmentItems = useMemo(
+    () =>
+      (company?.departments || []).map((d) => (
+        <SelectItem key={d.code} value={d.code}>
+          {d.name}
+        </SelectItem>
+      )),
+    [company]
+  );
+
+  // progress: company code → verify email → details (4 = everything filled in)
+  const step = !company ? 1 : !emailVerified ? 2 : canSubmit || saving ? 4 : 3;
+  const missing = [
+    { ok: !!company, label: t('employeeSignup.missingCompany') },
+    { ok: !!form.flnm.trim(), label: t('employeeSignup.missingName') },
+    { ok: emailVerified, label: t('employeeSignup.missingEmail') },
+    { ok: idCheck.state === 'ok', label: t('employeeSignup.missingId') },
+    { ok: !!form.dvsn_CD, label: t('employeeSignup.missingDepartment') },
+    { ok: agreed, label: t('employeeSignup.missingTerms') }
+  ];
 
   return (
     <>
       <AuthShell
         wide
+        backHref="/signup"
+        eyebrow={
+          <AuthSteps
+            current={step}
+            steps={[
+              t('employeeSignup.stepCompany'),
+              t('employeeSignup.stepVerify'),
+              t('employeeSignup.stepDetails')
+            ]}
+          />
+        }
         title={t('signup.employeeTitle')}
         subtitle={t('employeeSignup.askCode')}
         footer={
           <>
-            <Link
-              href="/signup"
-              className="font-medium text-gray-600 hover:text-gray-900 dark:text-gray-300"
-            >
-              ← {t('common.back')}
-            </Link>
-            <span className="mx-3 text-gray-300">|</span>
             {t('signup.haveAccount')}{' '}
-            <Link
-              href="/signin"
-              className="font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300"
-            >
+            <Link href="/signin" className={authLinkClass}>
               {t('common.signIn')}
             </Link>
           </>
         }
       >
         <form
-          className="flex flex-col gap-4"
+          className="flex flex-col gap-8"
           onSubmit={(e) => {
             e.preventDefault();
             submit();
           }}
         >
-          {/* company */}
-          <AuthSection>{t('employeeSignup.company')}</AuthSection>
-          <Input
-            isRequired
-            label={t('employeeSignup.companyCode')}
-            placeholder={t('employeeSignup.codePlaceholder')}
-            value={companyCode}
-            onValueChange={(v) => setCompanyCode(v.toUpperCase())}
-            classNames={{
-              ...authInputClassNames,
-              input: `${authInputClassNames.input} font-mono tracking-wider`
-            }}
-            endContent={status(codeCheck)}
-            isInvalid={codeCheck.state === 'bad'}
-            errorMessage={codeCheck.message}
-            description={
-              company ? (
-                <span className="font-medium text-emerald-700 dark:text-emerald-300">
-                  {t('employeeSignup.codeFound', { company: company.name })}
-                </span>
-              ) : undefined
-            }
-          />
-
-          {/* person */}
-          <AuthSection>{t('employeeSignup.yourDetails')}</AuthSection>
-          <Input
-            {...field}
-            isRequired
-            label={t('employeeSignup.fullName')}
-            value={form.flnm}
-            onValueChange={setField('flnm')}
-            autoComplete="name"
-          />
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Input
-              {...field}
-              isRequired
-              label={t('employeeSignup.id')}
-              autoComplete="username"
-              value={form.userId}
-              onValueChange={setField('userId')}
-              endContent={status(idCheck)}
-              isInvalid={idCheck.state === 'bad'}
-              errorMessage={idCheck.message}
-              description={
-                idCheck.state === 'ok'
-                  ? t('employeeSignup.idAvailable')
-                  : t('employeeSignup.idHint')
-              }
-            />
-            <Input
-              {...field}
-              type="tel"
-              label={t('employeeSignup.phone')}
-              value={form.clph_NO}
-              onValueChange={setField('clph_NO')}
-              autoComplete="tel"
-            />
-          </div>
-
-          {/* email + code */}
-          <div className="flex items-start gap-2">
-            <Input
-              {...field}
-              isRequired
-              type="email"
-              label={t('employeeSignup.email')}
-              autoComplete="email"
-              value={form.eml}
-              onValueChange={setField('eml')}
-              isReadOnly={emailVerified}
-              isInvalid={!!form.eml && !emailOk}
-              errorMessage={t('common.emailInvalid')}
-              endContent={
-                emailVerified ? (
-                  <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-emerald-700">
-                    <TickCircle size="18" variant="Bold" color="#059669" />{' '}
-                    {t('employeeSignup.verified')}
-                  </span>
-                ) : null
-              }
-            />
-            {emailVerified ? (
-              <Button
-                type="button"
-                variant="light"
-                className="h-12 rounded-xl px-4 font-medium text-gray-600"
-                onPress={() => {
-                  setEmailToken('');
-                  setVerifiedEmail('');
+          {/* 1. company */}
+          <AuthFormStep
+            n={1}
+            done={!!company}
+            title={t('employeeSignup.stepCompany')}
+            hint={t('employeeSignup.companyHint')}
+          >
+            <div className="flex items-start gap-2">
+              <Input
+                isRequired
+                label={t('employeeSignup.companyCode')}
+                placeholder={t('employeeSignup.codePlaceholder')}
+                value={companyCode}
+                onValueChange={(v) => setCompanyCode(v.toUpperCase())}
+                classNames={{
+                  ...authInputClassNames,
+                  input: `${authInputClassNames.input} font-mono tracking-wider`
                 }}
-              >
-                {t('employeeSignup.changeEmail')}
-              </Button>
-            ) : (
+                endContent={status(codeCheck)}
+                isInvalid={codeCheck.state === 'bad'}
+                errorMessage={codeCheck.message}
+                className="min-w-0 flex-1"
+              />
               <Button
                 type="button"
-                className="h-12 shrink-0 rounded-xl bg-indigo-50 px-5 font-semibold text-indigo-700 hover:bg-indigo-100"
-                isLoading={sending}
-                isDisabled={!company || !emailOk || cooldown > 0}
-                onPress={sendCode}
+                className={authSecondaryButton}
+                isDisabled={
+                  companyCode.trim().length < 3 ||
+                  codeCheck.state === 'checking'
+                }
+                onPress={() => runLookup(companyCode.trim())}
               >
-                {cooldown > 0 && codeSentTo === email
-                  ? t('employeeSignup.resendIn', { n: cooldown })
-                  : codeSentTo === email
-                  ? t('employeeSignup.resend')
-                  : t('employeeSignup.sendCode')}
+                {t('employeeSignup.check')}
               </Button>
+            </div>
+            {company && (
+              <div
+                role="status"
+                className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-success-soft p-3 dark:border-emerald-500/30"
+              >
+                <span
+                  aria-hidden
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-background font-bold text-success-text"
+                >
+                  {company.name.trim().charAt(0).toUpperCase()}
+                </span>
+                <p className="min-w-0 text-sm font-semibold leading-6 text-success-text">
+                  {t('employeeSignup.codeFound', { company: company.name })}
+                </p>
+              </div>
             )}
-          </div>
-          {!emailVerified && codeSentTo && codeSentTo === email && (
-            <div className="rounded-xl border border-indigo-100 bg-indigo-50/60 p-3 dark:border-indigo-900 dark:bg-indigo-950/30">
-              <p className="mb-2 text-xs text-gray-600 dark:text-gray-300">
-                {t('employeeSignup.codeSent', { email })}
-              </p>
-              <div className="flex items-start gap-2">
-                <Input
+          </AuthFormStep>
+
+          {/* 2. name, email and its code */}
+          <AuthFormStep
+            n={2}
+            done={emailVerified}
+            title={t('employeeSignup.stepVerify')}
+            hint={t('employeeSignup.verifyHint')}
+          >
+            <Input
+              {...field}
+              isRequired
+              label={t('employeeSignup.fullName')}
+              value={form.flnm}
+              onValueChange={setField('flnm')}
+              autoComplete="name"
+            />
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
+              <Input
+                {...field}
+                isRequired
+                type="email"
+                label={t('employeeSignup.email')}
+                autoComplete="email"
+                value={form.eml}
+                onValueChange={setField('eml')}
+                isReadOnly={emailVerified}
+                isInvalid={!!form.eml && !emailOk}
+                errorMessage={t('common.emailInvalid')}
+                className="min-w-0 flex-1"
+                endContent={
+                  emailVerified ? (
+                    <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-success-text">
+                      <TickCircle
+                        size="18"
+                        variant="Bold"
+                        color="currentColor"
+                        aria-hidden
+                      />{' '}
+                      {t('employeeSignup.verified')}
+                    </span>
+                  ) : null
+                }
+              />
+              {emailVerified ? (
+                <Button
+                  type="button"
+                  variant="light"
+                  className={`${authSecondaryButton} w-full sm:w-auto`}
+                  onPress={() => {
+                    setEmailToken('');
+                    setVerifiedEmail('');
+                  }}
+                >
+                  {t('employeeSignup.changeEmail')}
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  className={`${authSecondaryButton} w-full sm:w-auto`}
+                  isLoading={sending}
+                  isDisabled={!company || !emailOk || cooldown > 0}
+                  onPress={sendCode}
+                >
+                  {/* codeSentTo is '' until a code is sent: never 'Resend' before that */}
+                  {cooldown > 0 && !!codeSentTo && codeSentTo === email
+                    ? t('employeeSignup.resendIn', { n: cooldown })
+                    : !!codeSentTo && codeSentTo === email
+                    ? t('employeeSignup.resend')
+                    : t('employeeSignup.sendCode')}
+                </Button>
+              )}
+            </div>
+            {!emailVerified && codeSentTo && codeSentTo === email && (
+              <div className="flex flex-col gap-4 rounded-2xl border border-indigo-100 bg-primary-soft p-4 dark:border-indigo-500/30">
+                <p
+                  aria-live="polite"
+                  className="text-sm leading-6 text-secondary-fg"
+                >
+                  {t('employeeSignup.codeSent', { email })}
+                </p>
+                <CodeInput
                   ref={otpRef}
-                  {...field}
                   label={t('employeeSignup.otp')}
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={6}
                   value={otp}
-                  onValueChange={(v) => {
-                    const digits = v.replace(/\D/g, '').slice(0, 6);
+                  onChange={(digits) => {
                     setOtp(digits);
                     if (digits.length === 6) verify(digits);
                   }}
-                  classNames={{
-                    ...authInputClassNames,
-                    input: `${authInputClassNames.input} font-mono tracking-[0.4em]`
-                  }}
+                  description={verifying ? t('signin.verifying') : undefined}
                 />
                 <Button
                   type="button"
-                  className="h-12 shrink-0 rounded-xl bg-indigo-600 px-5 font-semibold text-white"
+                  className={authPrimaryButton}
                   isLoading={verifying}
                   isDisabled={otp.length !== 6}
                   onPress={() => verify()}
@@ -443,78 +506,163 @@ function EmployeeSignup() {
                   {t('employeeSignup.verify')}
                 </Button>
               </div>
-            </div>
-          )}
-
-          {/* job */}
-          <AuthSection>{t('employeeSignup.job')}</AuthSection>
-          <Select
-            isRequired
-            isDisabled={!company}
-            label={t('employeeSignup.department')}
-            placeholder={
-              company ? undefined : t('employeeSignup.departmentFirst')
-            }
-            selectedKeys={form.dvsn_CD ? [form.dvsn_CD] : []}
-            onChange={(e) =>
-              setForm((prev) => ({ ...prev, dvsn_CD: e.target.value }))
-            }
-            classNames={{
-              trigger: authInputClassNames.inputWrapper,
-              label: authInputClassNames.label
-            }}
-          >
-            {(company?.departments || []).map((d) => (
-              <SelectItem key={d.code} value={d.code}>
-                {d.name}
-              </SelectItem>
-            ))}
-          </Select>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Input
-              {...field}
-              label={t('employeeSignup.position')}
-              value={form.jbcl_NM}
-              onValueChange={setField('jbcl_NM')}
-            />
-            <Input
-              {...field}
-              label={t('employeeSignup.employeeNo')}
-              value={form.emp_NO}
-              onValueChange={setField('emp_NO')}
-            />
-          </div>
-
-          <Checkbox
-            size="sm"
-            isSelected={agreed}
-            onValueChange={setAgreed}
-            color="primary"
-          >
-            <span className="text-sm text-gray-600 dark:text-gray-300">
-              {t('common.agreeTo')}{' '}
-              <button
-                type="button"
-                onClick={terms.onOpen}
-                className="font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+            )}
+            {emailVerified && (
+              <p
+                role="status"
+                className="flex items-center gap-2 rounded-xl bg-success-soft px-3 py-2.5 text-sm font-medium leading-6 text-success-text"
               >
-                {t('common.terms')}
-              </button>
-            </span>
-          </Checkbox>
-          <Button
-            type="submit"
-            className={`mt-1 ${authPrimaryButton}`}
-            isDisabled={!canSubmit}
-            isLoading={saving}
+                <TickCircle
+                  size="18"
+                  variant="Bold"
+                  color="currentColor"
+                  aria-hidden
+                  className="shrink-0"
+                />
+                <span className="min-w-0 break-words">
+                  {t('employeeSignup.verifiedNote', { email })}
+                </span>
+              </p>
+            )}
+          </AuthFormStep>
+
+          {/* 3. sign-in ID and job */}
+          <AuthFormStep
+            n={3}
+            done={step === 4}
+            title={t('employeeSignup.stepDetails')}
+            hint={t('employeeSignup.detailsHint')}
           >
-            {t('employeeSignup.sendRequest')}
-          </Button>
-          {!emailVerified && company && (
-            <p className="-mt-2 text-center text-xs text-gray-500">
-              {t('employeeSignup.verifyFirst')}
-            </p>
-          )}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Input
+                {...field}
+                isRequired
+                label={t('employeeSignup.id')}
+                autoComplete="username"
+                value={form.userId}
+                onValueChange={setField('userId')}
+                endContent={status(idCheck)}
+                isInvalid={idCheck.state === 'bad'}
+                errorMessage={idCheck.message}
+                description={
+                  idCheck.state === 'ok' ? (
+                    <span className="font-medium text-success-text">
+                      {t('employeeSignup.idAvailable')}
+                    </span>
+                  ) : (
+                    t('employeeSignup.idHint')
+                  )
+                }
+              />
+              <Input
+                {...field}
+                type="tel"
+                label={t('employeeSignup.phone')}
+                value={form.clph_NO}
+                onValueChange={setField('clph_NO')}
+                autoComplete="tel"
+              />
+            </div>
+            <Select
+              isRequired
+              isDisabled={!company}
+              label={t('employeeSignup.department')}
+              placeholder={
+                company ? undefined : t('employeeSignup.departmentFirst')
+              }
+              selectedKeys={form.dvsn_CD ? [form.dvsn_CD] : []}
+              onChange={(e) =>
+                setForm((prev) => ({ ...prev, dvsn_CD: e.target.value }))
+              }
+              // on phones, opening the list near the bottom scrolls the page: keep it open
+              popoverProps={{ shouldCloseOnScroll: false }}
+              classNames={{
+                trigger: authInputClassNames.inputWrapper,
+                label: authInputClassNames.label
+              }}
+            >
+              {departmentItems}
+            </Select>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Input
+                {...field}
+                label={t('employeeSignup.position')}
+                value={form.jbcl_NM}
+                onValueChange={setField('jbcl_NM')}
+              />
+              <Input
+                {...field}
+                label={t('employeeSignup.employeeNo')}
+                value={form.emp_NO}
+                onValueChange={setField('emp_NO')}
+              />
+            </div>
+          </AuthFormStep>
+
+          <div className="flex flex-col gap-4 border-t border-border pt-6">
+            <Checkbox
+              size="sm"
+              isSelected={agreed}
+              onValueChange={setAgreed}
+              color="primary"
+              classNames={{ base: 'min-h-10' }}
+            >
+              <span className="text-sm leading-6 text-secondary-fg">
+                {t('common.agreeTo')}{' '}
+                <button
+                  type="button"
+                  onClick={terms.onOpen}
+                  className={authLinkClass}
+                >
+                  {t('common.terms')}
+                </button>
+              </span>
+            </Checkbox>
+            <Button
+              type="submit"
+              className={authPrimaryButton}
+              isDisabled={!canSubmit}
+              isLoading={saving}
+            >
+              {t('employeeSignup.sendRequest')}
+            </Button>
+            {!canSubmit && !saving && (
+              <div className="rounded-xl bg-gray-50 p-3 dark:bg-white/[0.03]">
+                <p className="text-xs font-medium text-secondary-fg">
+                  {t('employeeSignup.missingTitle')}
+                </p>
+                <ul className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1.5 min-[400px]:grid-cols-2">
+                  {missing.map((m) => (
+                    <li
+                      key={m.label}
+                      className={`flex items-start gap-2 text-xs leading-5 ${
+                        m.ok ? 'text-success-text' : 'text-muted-foreground'
+                      }`}
+                    >
+                      <span
+                        aria-hidden
+                        className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
+                          m.ok
+                            ? 'bg-emerald-500 text-white'
+                            : 'border border-gray-300 dark:border-gray-600'
+                        }`}
+                      >
+                        {m.ok ? '✓' : ''}
+                      </span>
+                      <span>
+                        {m.ok && (
+                          <span className="sr-only">
+                            {t('companySignup.ruleOk')}:{' '}
+                          </span>
+                        )}
+                        {m.label}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
         </form>
       </AuthShell>
       <TermsModal isOpen={terms.isOpen} onOpenChange={terms.onOpenChange} />

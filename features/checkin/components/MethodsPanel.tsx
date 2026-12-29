@@ -2,7 +2,6 @@
 import { confirmAction } from '@/components/ui/confirm';
 import React, { useEffect, useState } from 'react';
 import {
-  Button,
   Input,
   Modal,
   ModalBody,
@@ -15,6 +14,11 @@ import {
 } from '@nextui-org/react';
 import toast from 'react-hot-toast';
 import { Copy, FingerScan, Key, Mobile, ScanBarcode } from 'iconsax-react';
+import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
+import { Badge } from '@/components/ui/badge';
+import { Banner } from '@/components/ui/banner';
+import { cn } from '@/lib/utils';
 import { errorMessage } from '@/features/employees/api/management';
 import {
   CheckInMethod,
@@ -31,25 +35,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Loading, PanelSkeleton } from '@/components/ui/skeletons';
 import MachineScan from '@/features/checkin/components/MachineScan';
 
-const METHOD_META: Record<
-  CheckInMethod,
-  { icon: any; color: string; bg: string }
-> = {
-  MOBILE: {
-    icon: Mobile,
-    color: '#4F46E5',
-    bg: 'bg-indigo-50 dark:bg-indigo-500/15'
-  },
-  QR: {
-    icon: ScanBarcode,
-    color: '#0891B2',
-    bg: 'bg-cyan-50 dark:bg-cyan-500/15'
-  },
-  MACHINE: {
-    icon: FingerScan,
-    color: '#D97706',
-    bg: 'bg-amber-50 dark:bg-amber-500/15'
-  }
+/** Icon tile per method (tone classes, no hex: docs/UI_REVIEW.md §3.1). */
+const METHOD_META: Record<CheckInMethod, { icon: any; tile: string }> = {
+  MOBILE: { icon: Mobile, tile: 'bg-primary-soft text-primary-text' },
+  QR: { icon: ScanBarcode, tile: 'bg-info-soft text-info-text' },
+  MACHINE: { icon: FingerScan, tile: 'bg-warning-soft text-warning-text' }
 };
 
 const copy = (text: string, done: string) => {
@@ -85,10 +75,10 @@ export function MethodsPanel({
           {[0, 1, 2].map((i) => (
             <div
               key={i}
-              className="rounded-2xl border border-slate-200 p-4 dark:border-gray-800"
+              className="rounded-2xl border border-border p-4 sm:p-5"
             >
               <div className="flex items-start justify-between gap-3">
-                <Skeleton className="h-10 w-10 rounded-xl" />
+                <Skeleton className="h-10 w-10 rounded-lg" />
                 <Skeleton className="h-5 w-10 rounded-full" />
               </div>
               <Skeleton className="mt-3 h-4 w-1/2" />
@@ -152,51 +142,69 @@ export function MethodsPanel({
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-3 md:grid-cols-3">
-        {(['MOBILE', 'QR', 'MACHINE'] as CheckInMethod[]).map((m) => {
-          const meta = METHOD_META[m];
-          const Icon = meta.icon;
-          const on = setup.methods.includes(m);
-          const needsLocation = m !== 'MACHINE' && on && activeLocations === 0;
-          return (
-            <div
-              key={m}
-              className={`rounded-2xl border p-4 transition ${
-                on
-                  ? 'border-indigo-200 bg-white shadow-sm dark:border-indigo-500/40 dark:bg-gray-900'
-                  : 'border-slate-200 bg-slate-50/60 dark:border-gray-800 dark:bg-gray-800/40'
-              }`}
-            >
-              <div className="flex items-start justify-between gap-3">
-                <span
-                  className={`flex h-10 w-10 items-center justify-center rounded-xl ${meta.bg}`}
-                >
-                  <Icon size={20} variant="Bold" color={meta.color} />
-                </span>
-                <Switch
-                  size="sm"
-                  color="success"
-                  isSelected={on}
-                  isDisabled={busy !== null}
-                  onValueChange={(v) => toggle(m, v)}
-                  aria-label={t(`ckin.method.${m}`)}
-                />
-              </div>
-              <p className="mt-3 font-semibold text-slate-900 dark:text-white">
-                {t(`ckin.method.${m}`)}
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-gray-400">
-                {t(`ckin.methodHint.${m}`)}
-              </p>
-              {needsLocation && (
-                <p className="mt-2 text-xs font-medium text-amber-600 dark:text-amber-300">
-                  {t('ckin.needsLocation')}
+      <section aria-labelledby="ckin-methods-title" className="space-y-3">
+        <h3
+          id="ckin-methods-title"
+          className="text-base font-semibold text-foreground sm:text-lg"
+        >
+          {t('setxCk.methodsTitle')}
+        </h3>
+        <div className="grid gap-3 md:grid-cols-3">
+          {(['MOBILE', 'QR', 'MACHINE'] as CheckInMethod[]).map((m) => {
+            const meta = METHOD_META[m];
+            const Icon = meta.icon;
+            const on = setup.methods.includes(m);
+            const needsLocation =
+              m !== 'MACHINE' && on && activeLocations === 0;
+            return (
+              <div
+                key={m}
+                className={cn(
+                  'flex flex-col rounded-2xl border p-4 transition-colors duration-150 sm:p-5',
+                  on
+                    ? 'border-primary/40 bg-background'
+                    : 'border-border bg-gray-50 dark:bg-white/5'
+                )}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <span
+                    className={cn(
+                      'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg',
+                      meta.tile
+                    )}
+                  >
+                    <Icon size={20} variant="Bold" color="currentColor" />
+                  </span>
+                  <Switch
+                    size="sm"
+                    color="success"
+                    isSelected={on}
+                    isDisabled={busy !== null}
+                    onValueChange={(v) => toggle(m, v)}
+                    aria-label={t(`ckin.method.${m}`)}
+                  />
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <p className="text-sm font-semibold text-foreground">
+                    {t(`ckin.method.${m}`)}
+                  </p>
+                  <Badge tone={on ? 'success' : 'neutral'} nowrap>
+                    {on ? t('setxCk.on') : t('setxCk.off')}
+                  </Badge>
+                </div>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {t(`ckin.methodHint.${m}`)}
                 </p>
-              )}
-            </div>
-          );
-        })}
-      </div>
+                {needsLocation && (
+                  <p className="mt-3 rounded-lg bg-warning-soft px-3 py-2 text-xs font-medium text-warning-text">
+                    {t('ckin.needsLocation')}
+                  </p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
 
       {locations}
       <MachineScan
@@ -268,13 +276,19 @@ export function MachineDialog({
 
   return (
     <>
-      <Modal isOpen={!!machine} onOpenChange={(o) => !o && onClose()}>
+      <Modal
+        isOpen={!!machine}
+        onOpenChange={(o) => !o && onClose()}
+        placement="auto"
+        scrollBehavior="inside"
+      >
         <ModalContent>
           <ModalHeader>
             {machine === 'new' ? t('ckin.addMachine') : t('ckin.editMachine')}
           </ModalHeader>
-          <ModalBody className="gap-3">
+          <ModalBody className="gap-4">
             <Input
+              labelPlacement="outside"
               label={t('ckin.machineName')}
               placeholder={t('ckin.machineNameHint')}
               value={name}
@@ -283,13 +297,16 @@ export function MachineDialog({
               variant="bordered"
             />
             <Input
+              labelPlacement="outside"
+              placeholder=" "
               label={t('ckin.serialNo')}
               value={serialNo}
               onValueChange={setSerialNo}
               variant="bordered"
             />
-            <div className="grid grid-cols-[1fr_110px] gap-3">
+            <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
               <Input
+                labelPlacement="outside"
                 label={t('ckin.scan.address')}
                 placeholder="192.168.1.20"
                 description={t('ckin.scan.addressHint')}
@@ -298,6 +315,8 @@ export function MachineDialog({
                 variant="bordered"
               />
               <Input
+                labelPlacement="outside"
+                placeholder=" "
                 label={t('ckin.scan.port')}
                 type="number"
                 min={1}
@@ -308,6 +327,8 @@ export function MachineDialog({
               />
             </div>
             <Select
+              labelPlacement="outside"
+              placeholder={t('ckin.noLocation')}
               label={t('ckin.scan.site')}
               variant="bordered"
               selectedKeys={locationId ? new Set([locationId]) : new Set()}
@@ -326,16 +347,10 @@ export function MachineDialog({
             </Select>
           </ModalBody>
           <ModalFooter>
-            <Button variant="light" onPress={onClose}>
+            <Button variant="secondary" onClick={onClose}>
               {t('ckin.cancel')}
             </Button>
-            <Button
-              color="primary"
-              className="bg-indigo-600"
-              isLoading={saving}
-              isDisabled={!name.trim()}
-              onPress={save}
-            >
+            <Button loading={saving} disabled={!name.trim()} onClick={save}>
               {t('ckin.save')}
             </Button>
           </ModalFooter>
@@ -365,44 +380,44 @@ function MachineKeyDialog({
       onOpenChange={(o) => !o && onClose()}
       size="2xl"
       isDismissable={false}
+      placement="auto"
+      scrollBehavior="inside"
     >
       <ModalContent>
         <ModalHeader className="flex items-center gap-2">
-          <Key size={20} color="#D97706" variant="Bold" />{' '}
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-warning-soft text-warning-text">
+            <Key size={20} color="currentColor" variant="Bold" />
+          </span>
           {t('ckin.keyTitle', { name: machine?.name || '' })}
         </ModalHeader>
         <ModalBody className="gap-4">
-          <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-500/15 dark:text-amber-200">
-            {t('ckin.keyOnce')}
-          </p>
+          <Banner tone="warning">{t('ckin.keyOnce')}</Banner>
           <Field label={t('ckin.key')} value={machine?.key || ''} />
           <Field label={t('ckin.endpoint')} value={url} />
           <div>
-            <div className="mb-1 flex items-center justify-between">
-              <p className="text-xs font-medium text-slate-500 dark:text-gray-400">
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <p className="text-xs font-medium text-secondary-fg">
                 {t('ckin.example')}
               </p>
               <Button
                 size="sm"
-                variant="light"
-                startContent={<Copy size={14} color="currentColor" />}
-                onPress={() => copy(example, t('ckin.copied'))}
+                variant="ghost"
+                onClick={() => copy(example, t('ckin.copied'))}
               >
+                <Copy size={16} color="currentColor" />
                 {t('ckin.copy')}
               </Button>
             </div>
-            <pre className="overflow-x-auto rounded-xl bg-slate-900 p-3 text-xs leading-relaxed text-slate-100">
+            <pre className="overflow-x-auto rounded-lg border border-border bg-gray-900 p-3 text-xs leading-relaxed text-gray-100">
               {example}
             </pre>
-            <p className="mt-2 text-xs text-slate-500 dark:text-gray-400">
+            <p className="mt-2 text-xs text-muted-foreground">
               {t('ckin.exampleHint')}
             </p>
           </div>
         </ModalBody>
         <ModalFooter>
-          <Button color="primary" className="bg-indigo-600" onPress={onClose}>
-            {t('ckin.keySaved')}
-          </Button>
+          <Button onClick={onClose}>{t('ckin.keySaved')}</Button>
         </ModalFooter>
       </ModalContent>
     </Modal>
@@ -413,22 +428,16 @@ function Field({ label, value }: { label: string; value: string }) {
   const { t } = useI18n();
   return (
     <div>
-      <p className="mb-1 text-xs font-medium text-slate-500 dark:text-gray-400">
-        {label}
-      </p>
-      <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 dark:border-gray-800 dark:bg-gray-800/60">
-        <code className="min-w-0 flex-1 break-all text-sm text-slate-800 dark:text-gray-100">
+      <p className="mb-1 text-xs font-medium text-secondary-fg">{label}</p>
+      <div className="flex items-center gap-2 rounded-lg border border-border bg-gray-50 py-1 pl-3 pr-1 dark:bg-white/5">
+        <code className="min-w-0 flex-1 break-all text-sm text-foreground">
           {value}
         </code>
-        <Button
-          size="sm"
-          variant="light"
-          isIconOnly
-          aria-label={t('ckin.copy')}
-          onPress={() => copy(value, t('ckin.copied'))}
-        >
-          <Copy size={16} color="currentColor" />
-        </Button>
+        <IconButton
+          label={`${t('ckin.copy')}: ${label}`}
+          icon={<Copy size={18} color="currentColor" />}
+          onClick={() => copy(value, t('ckin.copied'))}
+        />
       </div>
     </div>
   );

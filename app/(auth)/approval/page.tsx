@@ -32,14 +32,12 @@ const Approval = () => {
   const steps = [
     {
       icon: TickCircle,
-      color: '#059669',
-      bg: 'bg-emerald-50',
+      tone: 'bg-success-soft text-success-text',
       text: t('approval.sent')
     },
     {
       icon: Clock,
-      color: '#D97706',
-      bg: 'bg-amber-50',
+      tone: 'bg-warning-soft text-warning-text',
       text: t('approval.next')
     }
   ];
@@ -47,23 +45,25 @@ const Approval = () => {
   return (
     <AuthShell title={t('approval.title')}>
       <div className="flex flex-col gap-3">
-        {steps.map(({ icon: Icon, color, bg, text }) => (
-          <div
-            key={text}
-            className="flex items-start gap-3 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900"
-          >
-            <span
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${bg}`}
+        <ol className="flex flex-col gap-3">
+          {steps.map(({ icon: Icon, tone, text }) => (
+            <li
+              key={text}
+              className="flex items-start gap-3 rounded-2xl border border-border bg-background p-4"
             >
-              <Icon size="18" variant="Bold" color={color} />
-            </span>
-            <p className="text-sm leading-6 text-gray-600 dark:text-gray-300">
-              {text}
-            </p>
-          </div>
-        ))}
-        <p className="mt-1 flex items-center gap-2 text-xs text-gray-400">
-          <Sms size="14" color="currentColor" /> {t('approval.checkSpam')}
+              <span
+                aria-hidden
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${tone}`}
+              >
+                <Icon size="20" variant="Bold" color="currentColor" />
+              </span>
+              <p className="text-sm leading-6 text-secondary-fg">{text}</p>
+            </li>
+          ))}
+        </ol>
+        <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+          <Sms size="16" color="currentColor" aria-hidden />{' '}
+          {t('approval.checkSpam')}
         </p>
         <Button
           as={Link}

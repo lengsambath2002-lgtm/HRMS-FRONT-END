@@ -28,22 +28,45 @@ const oldPages = [
     permanent: false
   },
   // My leave / My overtime: the same lists are the tabs of My requests
-  { source: '/summary/leave', destination: '/requests', permanent: false },
+  {
+    source: '/summary/leave',
+    destination: '/requests?doc=leave',
+    permanent: false
+  },
   {
     source: '/summary/overtime',
-    destination: '/requests?type=overtime',
+    destination: '/requests?doc=overtime',
     permanent: false
   },
-  { source: '/admin/overtime', destination: '/admin/otms', permanent: false },
+  // leave / overtime approval pages: now the Approve inbox filtered by kind
+  {
+    source: '/admin/leavems',
+    destination: '/admin/requests?doc=leave',
+    permanent: false
+  },
+  {
+    source: '/admin/otms',
+    destination: '/admin/requests?doc=overtime',
+    permanent: false
+  },
+  {
+    source: '/admin/overtime',
+    destination: '/admin/requests?doc=overtime',
+    permanent: false
+  },
   {
     source: '/admin/editleavems',
-    destination: '/admin/leavems',
+    destination: '/admin/requests?doc=leave',
     permanent: false
   },
-  { source: '/admin/leave', destination: '/admin/leavems', permanent: false },
+  {
+    source: '/admin/leave',
+    destination: '/admin/requests?doc=leave',
+    permanent: false
+  },
   {
     source: '/admin/leave/:id',
-    destination: '/admin/leavems',
+    destination: '/admin/requests?doc=leave',
     permanent: false
   },
   {
@@ -87,7 +110,7 @@ const oldPages = [
   },
   {
     source: '/summary/leavems',
-    destination: '/admin/leavems',
+    destination: '/admin/requests?doc=leave',
     permanent: false
   },
   // the old check-in popup address

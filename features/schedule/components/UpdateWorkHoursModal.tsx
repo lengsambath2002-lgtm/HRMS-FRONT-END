@@ -1,5 +1,9 @@
 'use client';
-import { tx } from '@/lib/i18n/tableKm';
+/**
+ * HR admin: correct one attendance day (work hour set, check-in and check-out times).
+ * Form pattern (§4.3) in a NextUI Modal: placement auto (bottom sheet on phones), body scrolls,
+ * Cancel + Update in the footer. Behaviour and API calls are unchanged.
+ */
 import React, { useState, useEffect } from 'react';
 import {
   Modal,
@@ -7,11 +11,14 @@ import {
   ModalHeader,
   ModalBody,
   ModalFooter,
-  Button,
-  Input,
   Select,
   SelectItem
 } from '@nextui-org/react';
+import { Add } from 'iconsax-react';
+import { Button } from '@/components/ui/button';
+import { FormField } from '@/components/ui/form-field';
+import { TimePickerTrigger } from '@/components/ui/time-picker';
+import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { Skeleton } from '@/components/ui/skeleton';
 import { FormSkeleton } from '@/components/ui/skeletons';
 import { updateAttendanceWorkHours } from '@/features/attendance/api/attendances';
@@ -23,7 +30,6 @@ import {
 } from '@/features/employees/api/userManage';
 import TimePicker from '@/components/ui/time-picker';
 import TimePickerWithSeconds from '@/components/ui/time-picker-with-seconds';
-import { getAssetPath } from '@/lib/utils';
 
 interface HourSet {
   id: number;
@@ -58,6 +64,7 @@ export default function UpdateWorkHoursModal({
   attendanceData,
   onSuccess
 }: UpdateWorkHoursModalProps) {
+  const { t } = useI18n();
   const [hourSets, setHourSets] = useState<HourSet[]>([]);
   const [selectedHourSet, setSelectedHourSet] = useState<string>('');
   const [customStartTime, setCustomStartTime] = useState('');
@@ -165,7 +172,7 @@ export default function UpdateWorkHoursModal({
       }));
       setHourSets(mappedHourSets);
     } catch (error) {
-      toast.error('Failed to load hour sets');
+      toast.error(t('team.wh.loadSetsFailed'));
     } finally {
       setIsLoadingHourSets(false);
     }
@@ -184,7 +191,7 @@ export default function UpdateWorkHoursModal({
       }));
       setWorkTypes(mappedWorkTypes);
     } catch (error) {
-      toast.error('Failed to load work types');
+      toast.error(t('team.wh.loadTypesFailed'));
     } finally {
       setIsLoadingWorkTypes(false);
     }
@@ -217,7 +224,7 @@ export default function UpdateWorkHoursModal({
 
       // Check if work type is selected
       if (!selectedWorkType) {
-        toast.error('Please select a work type');
+        toast.error(t('team.wh.needType'));
         return;
       }
 
@@ -231,7 +238,7 @@ export default function UpdateWorkHoursModal({
         // Use the actual ID from the API response
         const actualId = response?.payload?.id;
         if (!actualId) {
-          toast.error('Failed to get ID from created work hours');
+          toast.error(t('team.wh.noId'));
           setIsAddingCustomHour(false);
           return;
         }
@@ -248,7 +255,7 @@ export default function UpdateWorkHoursModal({
         setSelectedHourSet(newHourSet.id.toString());
 
         // Show success message
-        toast.success('Work hours created successfully!');
+        toast.success(t('team.wh.created'));
 
         // Reset custom input and close overlay
         setCustomStartHour('');
@@ -329,11 +336,11 @@ export default function UpdateWorkHoursModal({
         workHoursData.scanTimeOut = formatTimeToHHMMSS(scanTimeOut);
       }
       await updateAttendanceWorkHours(attendanceData.id, workHoursData);
-      toast.success('Work hours updated successfully');
+      toast.success(t('team.wh.updated'));
       onSuccess();
       onClose();
     } catch (error) {
-      toast.error('Failed to update work hours');
+      toast.error(t('team.wh.updateFailed'));
     } finally {
       setIsLoading(false);
     }
@@ -397,313 +404,248 @@ export default function UpdateWorkHoursModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      size="sm"
+      size="md"
+      placement="auto"
+      scrollBehavior="inside"
       classNames={{
-        base: 'bg-white dark:bg-background',
-        header: 'border-b border-gray-200 dark:border-gray-700',
-        body: 'py-5',
-        footer: 'border-t border-gray-200 dark:border-gray-700'
+        base: 'bg-background',
+        header: 'border-b border-border',
+        body: 'px-4 py-4 sm:px-6 sm:py-5',
+        footer: 'border-t border-border'
       }}
     >
       <ModalContent>
         <ModalHeader className="flex flex-col gap-1">
-          <h3 className="text-lg font-semibold">{tx('Update Work Hours')}</h3>
+          <span className="text-lg font-semibold text-foreground">
+            {t('team.wh.title')}
+          </span>
           {attendanceData && (
-            <p className="text-sm text-gray-600 dark:text-gray-400">
-              {attendanceData.fullName} - {attendanceData.date}
-            </p>
+            <span className="text-sm font-normal text-muted-foreground">
+              {attendanceData.fullName} · {attendanceData.date}
+            </span>
           )}
         </ModalHeader>
         <ModalBody>
           {isLoadingHourSets ? (
             <FormSkeleton fields={2} buttons={false} className="mb-2" />
           ) : (
-            <div className="mb-2 space-y-2">
+            <div className="space-y-5">
               {/* Hour Set Selection */}
-              <div>
-                <label className="mb-2 block text-sm font-medium">
-                  {tx('Select Work Hour Set')}
-                </label>
-                <div className="relative">
-                  <Select
-                    items={hourSets}
-                    placeholder={
-                      attendanceData &&
-                      attendanceData.startTime &&
-                      attendanceData.endTime
-                        ? `${formatTimeForDisplay(
-                            attendanceData.startTime
-                          )} - ${formatTimeForDisplay(attendanceData.endTime)}`
-                        : 'Choose a work hour set'
-                    }
-                    selectedKeys={selectedHourSet ? [selectedHourSet] : []}
-                    onSelectionChange={(keys) => {
-                      const value = Array.from(keys)[0] as string;
-                      handleHourSetChange(value);
+              <div className="relative space-y-2">
+                <Select
+                  label={t('team.wh.hourSet')}
+                  labelPlacement="outside"
+                  variant="bordered"
+                  items={hourSets}
+                  placeholder={
+                    attendanceData &&
+                    attendanceData.startTime &&
+                    attendanceData.endTime
+                      ? `${formatTimeForDisplay(
+                          attendanceData.startTime
+                        )} - ${formatTimeForDisplay(attendanceData.endTime)}`
+                      : t('team.wh.chooseSet')
+                  }
+                  selectedKeys={selectedHourSet ? [selectedHourSet] : []}
+                  onSelectionChange={(keys) => {
+                    const value = Array.from(keys)[0] as string;
+                    handleHourSetChange(value);
+                    setShowCustomHourInput(false);
+                    setShowStartTimePicker(false);
+                    setShowEndTimePicker(false);
+                    setShowCheckInTimePicker(false);
+                    setShowCheckOutTimePicker(false);
+                  }}
+                  onOpenChange={(open) => {
+                    if (open) {
                       setShowCustomHourInput(false);
                       setShowStartTimePicker(false);
                       setShowEndTimePicker(false);
                       setShowCheckInTimePicker(false);
                       setShowCheckOutTimePicker(false);
-                    }}
-                    onOpenChange={(open) => {
-                      if (open) {
-                        setShowCustomHourInput(false);
-                        setShowStartTimePicker(false);
-                        setShowEndTimePicker(false);
-                        setShowCheckInTimePicker(false);
-                        setShowCheckOutTimePicker(false);
-                      }
-                    }}
-                    classNames={{
-                      trigger: 'border-gray-300 dark:border-gray-600',
-                      listbox:
-                        'max-h-[200px] overflow-y-auto [&_svg]:hidden scrollbar-hide'
-                    }}
-                  >
-                    {(hourSet: HourSet) => (
-                      <SelectItem
-                        key={hourSet.id.toString()}
-                        textValue={`${formatTimeForDisplay(
-                          hourSet.startTime
-                        )} - ${formatTimeForDisplay(hourSet.endTime)}`}
-                      >
-                        {formatTimeForDisplay(hourSet.startTime)} -{' '}
-                        {formatTimeForDisplay(hourSet.endTime)}
-                      </SelectItem>
-                    )}
-                  </Select>
-
-                  {/* Additional options outside the items prop */}
-                  <div className="mt-2 space-y-1">
-                    <Button
-                      size="sm"
-                      variant="light"
-                      className="w-full justify-start rounded-lg border border-dashed border-blue-300 bg-blue-50 px-3 py-2 text-sm font-medium text-blue-600 transition-all hover:border-blue-400 hover:bg-blue-100 hover:text-blue-700 dark:bg-background"
-                      onPress={() => handleHourSetChange('add_custom')}
+                    }
+                  }}
+                  classNames={{
+                    listbox: 'max-h-[200px] overflow-y-auto scrollbar-hide'
+                  }}
+                >
+                  {(hourSet: HourSet) => (
+                    <SelectItem
+                      key={hourSet.id.toString()}
+                      textValue={`${formatTimeForDisplay(
+                        hourSet.startTime
+                      )} - ${formatTimeForDisplay(hourSet.endTime)}`}
                     >
-                      <svg
-                        className="mr-2 h-4 w-4"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M12 4v16m8-8H4"
-                        />
-                      </svg>
-                      {tx('Add Custom Work Hour')}
-                    </Button>
-                  </div>
+                      {formatTimeForDisplay(hourSet.startTime)} -{' '}
+                      {formatTimeForDisplay(hourSet.endTime)}
+                    </SelectItem>
+                  )}
+                </Select>
 
-                  {/* Custom hour input overlay */}
-                  {showCustomHourInput && (
-                    <div className="custom-hour-overlay left-0 right-0 top-full z-50 mt-1 rounded-lg border border-gray-300 bg-white shadow-lg dark:border-gray-700 dark:bg-background">
-                      <div className="p-3">
-                        <div className="mb-3 flex items-center justify-between">
-                          {/* Start time */}
-                          <div className="time-picker-start relative">
-                            <div
-                              className="flex w-[100px] cursor-pointer items-center justify-between rounded-[8px] border border-[#E4E4E7] px-[9px]"
-                              onClick={() => {
-                                setShowStartTimePicker(!showStartTimePicker);
-                              }}
-                            >
-                              <div className="cursor-pointer">
-                                <img
-                                  src={getAssetPath('/svg/timeicon.svg')}
-                                  alt="clock icon"
-                                  className="h-4 w-4 dark:invert"
-                                />
-                              </div>
-                              <span className="py-1.5 text-end text-sm font-normal">
-                                {customStartHour ? customStartHour : 'Select'}
-                              </span>
-                            </div>
-                            <TimePicker
-                              value={customStartHour}
-                              onChange={setCustomStartHour}
-                              isOpen={showStartTimePicker}
-                              onClose={() => setShowStartTimePicker(false)}
-                            />
-                          </div>
+                {/* Additional option outside the items prop */}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="w-full justify-start border border-dashed border-primary/40 bg-primary-soft text-primary-text hover:bg-primary-soft"
+                  onClick={() => handleHourSetChange('add_custom')}
+                  aria-expanded={showCustomHourInput}
+                >
+                  <Add size={18} color="currentColor" aria-hidden />
+                  {t('team.wh.addCustom')}
+                </Button>
 
-                          <p className="text-sm text-gray-600">to</p>
-
-                          {/* End time */}
-                          <div className="time-picker-end relative">
-                            <div
-                              className="flex w-[100px] cursor-pointer items-center justify-between rounded-[8px] border border-[#E4E4E7] px-[9px]"
-                              onClick={() => {
-                                setShowEndTimePicker(!showEndTimePicker);
-                              }}
-                            >
-                              <div className="cursor-pointer">
-                                <img
-                                  src={getAssetPath('/svg/timeicon.svg')}
-                                  alt="clock icon"
-                                  className="h-4 w-4 dark:invert"
-                                />
-                              </div>
-                              <span className="py-1.5 text-end text-sm font-normal">
-                                {customEndHour ? customEndHour : 'Select'}
-                              </span>
-                            </div>
-                            <TimePicker
-                              value={customEndHour}
-                              onChange={setCustomEndHour}
-                              isOpen={showEndTimePicker}
-                              onClose={() => setShowEndTimePicker(false)}
-                            />
-                          </div>
-                        </div>
-
-                        {/* Work Type Dropdown */}
-                        <div className="mb-3">
-                          <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                            {tx('Work Type')}
-                          </label>
-                          {isLoadingWorkTypes ? (
-                            <Skeleton className="h-10 w-full rounded-xl" />
-                          ) : (
-                            <Select
-                              items={workTypes}
-                              placeholder={tx('Select work type')}
-                              selectedKeys={
-                                selectedWorkType ? [selectedWorkType] : []
-                              }
-                              onSelectionChange={(keys) => {
-                                const value = Array.from(keys)[0] as string;
-                                setSelectedWorkType(value);
-                              }}
-                              classNames={{
-                                trigger: 'border-gray-300 dark:border-gray-600',
-                                listbox:
-                                  'max-h-[200px] overflow-y-auto [&_svg]:hidden scrollbar-hide'
-                              }}
-                            >
-                              {(workType: WorkType) => {
-                                const formattedWorkType = formatWorkType(
-                                  workType.workType
-                                );
-                                return (
-                                  <SelectItem
-                                    key={workType.id.toString()}
-                                    textValue={formattedWorkType}
-                                  >
-                                    {formattedWorkType}
-                                  </SelectItem>
-                                );
-                              }}
-                            </Select>
-                          )}
-                        </div>
-
-                        <div className="flex justify-end gap-2">
-                          <Button
-                            size="sm"
-                            variant="bordered"
-                            onPress={handleCancelCustomHour}
-                            className="h-8 min-w-[60px] rounded-lg border"
-                          >
-                            {tx('Cancel')}
-                          </Button>
-                          <Button
-                            size="sm"
-                            color="primary"
-                            variant="flat"
-                            onPress={handleAddCustomHour}
-                            isDisabled={
-                              isAddingCustomHour ||
-                              !customStartHour ||
-                              !customEndHour ||
-                              !selectedWorkType
+                {/* Custom hour input panel */}
+                {showCustomHourInput && (
+                  <div className="custom-hour-overlay space-y-4 rounded-2xl border border-border bg-background p-4 shadow-lg">
+                    <div className="grid grid-cols-2 gap-3">
+                      {/* Start time */}
+                      <div className="time-picker-start relative">
+                        <FormField label={t('team.wh.start')}>
+                          <TimePickerTrigger
+                            value={customStartHour}
+                            open={showStartTimePicker}
+                            placeholder={t('ui.selectTime')}
+                            onClick={() =>
+                              setShowStartTimePicker(!showStartTimePicker)
                             }
-                            isLoading={isAddingCustomHour}
-                            className="min-w-[60px] bg-blue-500 text-white"
-                          >
-                            {isAddingCustomHour ? 'Adding...' : 'Add'}
-                          </Button>
-                        </div>
+                          />
+                        </FormField>
+                        <TimePicker
+                          value={customStartHour}
+                          onChange={setCustomStartHour}
+                          isOpen={showStartTimePicker}
+                          onClose={() => setShowStartTimePicker(false)}
+                        />
+                      </div>
+
+                      {/* End time */}
+                      <div className="time-picker-end relative">
+                        <FormField label={t('team.wh.end')}>
+                          <TimePickerTrigger
+                            value={customEndHour}
+                            open={showEndTimePicker}
+                            placeholder={t('ui.selectTime')}
+                            onClick={() =>
+                              setShowEndTimePicker(!showEndTimePicker)
+                            }
+                          />
+                        </FormField>
+                        <TimePicker
+                          value={customEndHour}
+                          onChange={setCustomEndHour}
+                          isOpen={showEndTimePicker}
+                          onClose={() => setShowEndTimePicker(false)}
+                        />
                       </div>
                     </div>
-                  )}
-                </div>
+
+                    {/* Work Type Dropdown */}
+                    {isLoadingWorkTypes ? (
+                      <Skeleton className="h-10 w-full rounded-lg" />
+                    ) : (
+                      <Select
+                        label={t('team.wh.workType')}
+                        labelPlacement="outside"
+                        variant="bordered"
+                        items={workTypes}
+                        placeholder={t('team.wh.chooseType')}
+                        selectedKeys={
+                          selectedWorkType ? [selectedWorkType] : []
+                        }
+                        onSelectionChange={(keys) => {
+                          const value = Array.from(keys)[0] as string;
+                          setSelectedWorkType(value);
+                        }}
+                        classNames={{
+                          listbox:
+                            'max-h-[200px] overflow-y-auto scrollbar-hide'
+                        }}
+                      >
+                        {(workType: WorkType) => {
+                          const formattedWorkType = formatWorkType(
+                            workType.workType
+                          );
+                          return (
+                            <SelectItem
+                              key={workType.id.toString()}
+                              textValue={formattedWorkType}
+                            >
+                              {formattedWorkType}
+                            </SelectItem>
+                          );
+                        }}
+                      </Select>
+                    )}
+
+                    <div className="flex justify-end gap-2">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={handleCancelCustomHour}
+                      >
+                        {t('team.wh.cancel')}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={handleAddCustomHour}
+                        disabled={
+                          !customStartHour ||
+                          !customEndHour ||
+                          !selectedWorkType
+                        }
+                        loading={isAddingCustomHour}
+                      >
+                        {t('team.wh.add')}
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Check-in and Check-out Time Section */}
-              <div className="mt-6 space-y-4">
-                <div className="border-t border-gray-200 pt-4">
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    {/* Check-in Time */}
-                    <div>
-                      <label className="mb-2 block text-sm font-medium text-gray-600 dark:text-gray-400">
-                        {tx('Check-in Time')}
-                      </label>
-                      <div className="checkin-time-picker relative">
-                        <div
-                          className="flex w-full cursor-pointer items-center justify-between rounded-lg border border-gray-300 px-3 py-2 text-sm hover:border-gray-400 dark:border-gray-600 dark:hover:border-gray-500"
-                          onClick={() => {
-                            setShowCheckInTimePicker(!showCheckInTimePicker);
-                            setShowCheckOutTimePicker(false);
-                          }}
-                        >
-                          <div className="flex items-center">
-                            <img
-                              src={getAssetPath('/svg/timeicon.svg')}
-                              alt="clock icon"
-                              className="mr-2 h-4 w-4 dark:invert"
-                            />
-                            <span className="text-gray-700 dark:text-gray-300">
-                              {scanTimeIn ? scanTimeIn : 'Select time'}
-                            </span>
-                          </div>
-                        </div>
-                        <TimePickerWithSeconds
-                          value={scanTimeIn}
-                          onChange={setScanTimeIn}
-                          isOpen={showCheckInTimePicker}
-                          onClose={() => setShowCheckInTimePicker(false)}
-                        />
-                      </div>
-                    </div>
+              <div className="grid grid-cols-1 gap-4 border-t border-border pt-5 sm:grid-cols-2">
+                {/* Check-in Time */}
+                <div className="checkin-time-picker relative">
+                  <FormField label={t('team.wh.checkIn')}>
+                    <TimePickerTrigger
+                      value={scanTimeIn}
+                      open={showCheckInTimePicker}
+                      placeholder={t('ui.selectTime')}
+                      onClick={() => {
+                        setShowCheckInTimePicker(!showCheckInTimePicker);
+                        setShowCheckOutTimePicker(false);
+                      }}
+                    />
+                  </FormField>
+                  <TimePickerWithSeconds
+                    value={scanTimeIn}
+                    onChange={setScanTimeIn}
+                    isOpen={showCheckInTimePicker}
+                    onClose={() => setShowCheckInTimePicker(false)}
+                  />
+                </div>
 
-                    {/* Check-out Time */}
-                    <div>
-                      <label className="mb-2 block text-sm font-medium text-gray-600 dark:text-gray-400">
-                        {tx('Check-out Time')}
-                      </label>
-                      <div className="checkout-time-picker relative">
-                        <div
-                          className="flex w-full cursor-pointer items-center justify-between rounded-lg border border-gray-300 px-3 py-2 text-sm hover:border-gray-400 dark:border-gray-600 dark:hover:border-gray-500"
-                          onClick={() => {
-                            setShowCheckOutTimePicker(!showCheckOutTimePicker);
-                            setShowCheckInTimePicker(false);
-                          }}
-                        >
-                          <div className="flex items-center">
-                            <img
-                              src={getAssetPath('/svg/timeicon.svg')}
-                              alt="clock icon"
-                              className="mr-2 h-4 w-4 dark:invert"
-                            />
-                            <span className="text-gray-700 dark:text-gray-300">
-                              {scanTimeOut ? scanTimeOut : 'Select time'}
-                            </span>
-                          </div>
-                        </div>
-                        <TimePickerWithSeconds
-                          value={scanTimeOut}
-                          onChange={setScanTimeOut}
-                          isOpen={showCheckOutTimePicker}
-                          onClose={() => setShowCheckOutTimePicker(false)}
-                        />
-                      </div>
-                    </div>
-                  </div>
+                {/* Check-out Time */}
+                <div className="checkout-time-picker relative">
+                  <FormField label={t('team.wh.checkOut')}>
+                    <TimePickerTrigger
+                      value={scanTimeOut}
+                      open={showCheckOutTimePicker}
+                      placeholder={t('ui.selectTime')}
+                      onClick={() => {
+                        setShowCheckOutTimePicker(!showCheckOutTimePicker);
+                        setShowCheckInTimePicker(false);
+                      }}
+                    />
+                  </FormField>
+                  <TimePickerWithSeconds
+                    value={scanTimeOut}
+                    onChange={setScanTimeOut}
+                    isOpen={showCheckOutTimePicker}
+                    onClose={() => setShowCheckOutTimePicker(false)}
+                  />
                 </div>
               </div>
             </div>
@@ -711,20 +653,20 @@ export default function UpdateWorkHoursModal({
         </ModalBody>
         <ModalFooter>
           <Button
-            variant="bordered"
-            onPress={onClose}
-            isDisabled={isLoading}
-            className="h-8 rounded-lg border"
+            type="button"
+            variant="secondary"
+            onClick={onClose}
+            disabled={isLoading}
           >
-            {tx('Cancel')}
+            {t('team.wh.cancel')}
           </Button>
           <Button
-            onPress={handleSubmit}
-            isLoading={isLoading}
-            className="h-8 rounded-lg bg-[#596AF4] text-white"
-            isDisabled={isLoadingHourSets}
+            type="button"
+            onClick={handleSubmit}
+            loading={isLoading}
+            disabled={isLoadingHourSets}
           >
-            {isLoading ? 'Updating...' : 'Update'}
+            {t('team.wh.update')}
           </Button>
         </ModalFooter>
       </ModalContent>

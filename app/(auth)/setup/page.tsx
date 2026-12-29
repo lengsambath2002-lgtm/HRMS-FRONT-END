@@ -4,12 +4,17 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button, Input } from '@nextui-org/react';
 import toast from 'react-hot-toast';
-import { Eye, EyeSlash, TickCircle } from 'iconsax-react';
+import { Code1 } from 'iconsax-react';
 import AuthShell, {
   AuthSection,
+  AuthSuccess,
+  PasswordRules,
   authInputClassNames,
-  authPrimaryButton
+  authPrimaryButton,
+  passwordMeetsRules
 } from '@/features/auth/components/AuthShell';
+import PasswordField from '@/features/auth/components/PasswordField';
+import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { PageSkeleton } from '@/components/ui/skeletons';
 import {
   completeSetup,
@@ -24,6 +29,7 @@ import {
  */
 export default function SetupPage() {
   const router = useRouter();
+  const { t } = useI18n();
   const [checking, setChecking] = useState(true);
   const [done, setDone] = useState<{
     userId: string;
@@ -32,6 +38,8 @@ export default function SetupPage() {
   } | null>(null);
   const [showPw, setShowPw] = useState(false);
   const [busy, setBusy] = useState(false);
+  // set by a submit attempt: from then on, unmet password rules are shown in red
+  const [tried, setTried] = useState(false);
   const [form, setForm] = useState({
     setupCode: '',
     companyName: '',
@@ -55,15 +63,18 @@ export default function SetupPage() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setTried(true);
+    if (!passwordMeetsRules(form.password))
+      return toast.error(t('setup.passwordWeak'));
     if (form.password !== form.confirm)
-      return toast.error('The passwords do not match.');
+      return toast.error(t('common.passwordsMismatch'));
     setBusy(true);
     try {
       const { confirm, ...body } = form;
       const res = await completeSetup(body);
       setDone(res.data.payload);
     } catch (err) {
-      toast.error(errorMessage(err, 'Setup failed.'));
+      toast.error(errorMessage(err, t('setup.failed')));
     } finally {
       setBusy(false);
     }
@@ -82,57 +93,71 @@ export default function SetupPage() {
   return (
     <AuthShell
       wide
-      title={done ? `${done.companyName} is ready` : 'Set up E-HRMS'}
+      title={
+        done
+          ? t('setup.doneTitle', { company: done.companyName })
+          : t('setup.title')
+      }
       subtitle={
         done
-          ? `Sign in with ${done.userId} and the password you chose.`
-          : 'Create your company and the first platform admin, who approves and manages every company.'
+          ? t('setup.doneSubtitle', { id: done.userId })
+          : t('setup.subtitle')
       }
     >
       {done ? (
-        <div className="flex flex-col gap-5">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50">
-            <TickCircle size="32" variant="Bold" color="#059669" />
-          </div>
-          <div className="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-5">
-            <p className="text-xs font-medium text-indigo-700/80">
-              Company code (share it with your employees so they can sign up)
-            </p>
-            <p className="mt-1 font-mono text-2xl font-bold tracking-wider text-indigo-700">
-              {done.companyCode}
-            </p>
-          </div>
+        <AuthSuccess codeLabel={t('setup.companyCode')} code={done.companyCode}>
           <Button as={Link} href="/signin" className={authPrimaryButton}>
-            Go to sign in
+            {t('companySignup.goSignIn')}
           </Button>
-        </div>
+        </AuthSuccess>
       ) : (
         <form onSubmit={submit} className="flex flex-col gap-4">
+          <div className="flex flex-col gap-3 rounded-2xl border border-indigo-100 bg-primary-soft p-4 dark:border-indigo-500/30">
+            <div className="flex items-start gap-3">
+              <span
+                aria-hidden
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-background text-primary-text"
+              >
+                <Code1 size={20} color="currentColor" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold leading-6 text-foreground">
+                  {t('setup.whereTitle')}
+                </p>
+                <p className="text-sm leading-6 text-secondary-fg">
+                  {t('setup.whereBody')}
+                </p>
+              </div>
+            </div>
+            <Input
+              {...field}
+              isRequired
+              label={t('setup.setupCode')}
+              placeholder={t('setup.codePlaceholder')}
+              value={form.setupCode}
+              onValueChange={set('setupCode')}
+              autoComplete="off"
+              spellCheck={false}
+              classNames={{
+                ...authInputClassNames,
+                input: `${authInputClassNames.input} font-mono uppercase tracking-widest`
+              }}
+            />
+          </div>
+          <AuthSection>{t('setup.company')}</AuthSection>
           <Input
             {...field}
             isRequired
-            label="Setup code"
-            description="Printed in the backend's log when it starts (E-HRMS first-run setup)."
-            value={form.setupCode}
-            onValueChange={set('setupCode')}
-            classNames={{
-              ...authInputClassNames,
-              input: `${authInputClassNames.input} font-mono uppercase tracking-widest`
-            }}
-          />
-          <AuthSection>Company</AuthSection>
-          <Input
-            {...field}
-            isRequired
-            label="Company name"
+            label={t('setup.companyName')}
             value={form.companyName}
             onValueChange={set('companyName')}
           />
-          <AuthSection>Platform admin</AuthSection>
+          <AuthSection>{t('setup.platformAdmin')}</AuthSection>
           <Input
             {...field}
             isRequired
-            label="Your full name"
+            label={t('setup.fullName')}
+            autoComplete="name"
             value={form.flnm}
             onValueChange={set('flnm')}
           />
@@ -140,8 +165,8 @@ export default function SetupPage() {
             <Input
               {...field}
               isRequired
-              label="Login ID"
-              description="Letters, numbers, . _ - @"
+              label={t('setup.loginId')}
+              description={t('setup.loginIdHint')}
               autoComplete="username"
               value={form.userId}
               onValueChange={set('userId')}
@@ -150,52 +175,41 @@ export default function SetupPage() {
               {...field}
               isRequired
               type="email"
-              label="Email"
-              description="For password reset codes."
+              label={t('setup.email')}
+              description={t('setup.emailHint')}
               autoComplete="email"
               value={form.eml}
               onValueChange={set('eml')}
             />
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Input
-              {...field}
-              isRequired
-              label="Password"
-              type={showPw ? 'text' : 'password'}
-              autoComplete="new-password"
-              value={form.password}
-              onValueChange={set('password')}
-              endContent={
-                <button
-                  type="button"
-                  onClick={() => setShowPw(!showPw)}
-                  aria-label="Show password"
-                >
-                  {showPw ? (
-                    <EyeSlash size="18" color="#9CA3AF" />
-                  ) : (
-                    <Eye size="18" color="#9CA3AF" />
-                  )}
-                </button>
-              }
-            />
-            <Input
-              {...field}
-              isRequired
-              label="Confirm password"
-              type={showPw ? 'text' : 'password'}
-              autoComplete="new-password"
-              value={form.confirm}
-              onValueChange={set('confirm')}
-            />
-          </div>
+          <PasswordField
+            isRequired
+            label={t('signin.password')}
+            autoComplete="new-password"
+            value={form.password}
+            onValueChange={set('password')}
+            visible={showPw}
+            onVisibleChange={setShowPw}
+            isInvalid={tried && !passwordMeetsRules(form.password)}
+          />
+          <PasswordRules password={form.password} showMissing={tried} />
+          <PasswordField
+            isRequired
+            noToggle
+            label={t('signin.confirmPassword')}
+            autoComplete="new-password"
+            value={form.confirm}
+            onValueChange={set('confirm')}
+            visible={showPw}
+            isInvalid={!!form.confirm && form.confirm !== form.password}
+            errorMessage={t('common.passwordsMismatch')}
+          />
           <Button
             type="submit"
             isLoading={busy}
-            className={`mt-1 ${authPrimaryButton}`}
+            className={`mt-2 ${authPrimaryButton}`}
           >
-            Create company and admin
+            {t('setup.submit')}
           </Button>
         </form>
       )}

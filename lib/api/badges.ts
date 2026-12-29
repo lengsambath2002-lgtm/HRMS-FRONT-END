@@ -1,5 +1,6 @@
 /**
- * Sidebar / tab-bar badge numbers from one GET /v1/me/badge-counts.
+ * Sidebar / tab-bar badge numbers: requests waiting for my decision from GET /v1/approvals/counts, the
+ * rest (sign-ups, locked accounts, profile changes, board) from one GET /v1/me/badge-counts.
  * Shared by components/dashboard-nav.tsx and features/requests/hooks/useApprovalCounts.ts
  * (same cache key, so the numbers match and nothing is fetched twice). The first read of a page
  * load comes from GET /v1/me/bootstrap (lib/api/bootstrap.ts).
@@ -52,6 +53,27 @@ export function defaultBadgeRanges(): BadgeRanges {
 
 const PREFIX = 'badge:me:';
 
+/** Open requests waiting for my decision (leave, overtime, attendance corrections, HR forms). */
+export type RequestCounts = {
+  open: number;
+  byKind: Partial<
+    Record<'LEAVE' | 'OVERTIME' | 'ATTENDANCE_CORRECTION' | 'CUSTOM', number>
+  >;
+};
+
+/** GET /v1/approvals/counts, shared by every badge on the page (null when signed out or it failed). */
+export function getMyRequestCounts(): Promise<RequestCounts | null> {
+  const tid =
+    typeof window === 'undefined' ? null : localStorage.getItem('tid');
+  if (!tid) return Promise.resolve(null);
+  return sharedRequest(`${PREFIX}${tid}:approvals`, async () => {
+    const res = await api.get('/api/v1/approvals/counts', {
+      headers: { Authorization: `Bearer ${tid}` }
+    });
+    return (res.data?.payload || null) as RequestCounts | null;
+  });
+}
+
 /** All badge numbers (null when signed out or the request failed). */
 export function getMyBadgeCounts(
   ranges: Partial<BadgeRanges> = {}
@@ -87,10 +109,15 @@ export function getMyBadgeCounts(
 const INVALIDATE_DEDUPE_MS = 300;
 let lastInvalidated = 0;
 
-/** Forget cached numbers (after an approval or an account change) so the next read is fresh. */
-export function invalidateBadgeCounts() {
+/**
+ * Forget cached numbers (after an approval or an account change) so the next read is fresh.
+ * `force`: always drop them, even right after another listener did (the code that changed
+ * something calls it with force before telling the badges, so no listener can be skipped
+ * onto a count that was read before the change).
+ */
+export function invalidateBadgeCounts(force = false) {
   const now = Date.now();
-  if (now - lastInvalidated < INVALIDATE_DEDUPE_MS) return;
+  if (!force && now - lastInvalidated < INVALIDATE_DEDUPE_MS) return;
   lastInvalidated = now;
   invalidateShared(PREFIX);
   invalidateBootstrap('badges');

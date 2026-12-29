@@ -7,8 +7,12 @@ import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { usePunch } from '@/features/attendance/hooks/usePunch';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Card } from '@/components/ui/card';
+import { Badge, type Tone } from '@/components/ui/badge';
+import { ErrorState } from '@/components/ui/error-state';
 import { formatDate } from '@/lib/i18n/tableKm';
 import { usePhone } from '@/lib/device';
+import { appNow } from '@/features/attendance/dayStatus';
 
 const hhmm = (t?: string) => (t ? t.slice(0, 5) : '');
 const minutesOf = (t?: string) => {
@@ -33,11 +37,13 @@ export default function TodayCheckIn({
   const phone = usePhone();
   const [me, setMe] = useState<MyCheckIn | null>(null);
   const [failed, setFailed] = useState(false);
-  // set on the phone only (the server's clock and time zone differ), then every 30 s
+  // Retry after a failed load asks the same endpoint again
+  const [retry, setRetry] = useState(0);
+  // set in the browser only, then every 30 s; the company's clock (UTC+7), like the punch times
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => {
-    setNow(new Date());
-    const id = setInterval(() => setNow(new Date()), 30_000);
+    setNow(appNow());
+    const id = setInterval(() => setNow(appNow()), 30_000);
     return () => clearInterval(id);
   }, []);
   const preloadUsed = useRef(false);
@@ -50,12 +56,21 @@ export default function TodayCheckIn({
         return;
       }
     }
+    setFailed(false);
     myCheckIn()
       .then((r) => setMe(r.data.payload))
       .catch(() => setFailed(true));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [version, preload?.ready]);
-  if (failed) return null;
+  }, [version, preload?.ready, retry]);
+  if (failed)
+    return (
+      <ErrorState
+        compact
+        title={t('today.title')}
+        message={t('home.todayFailed')}
+        onRetry={() => setRetry((n) => n + 1)}
+      />
+    );
 
   const scans = me?.today || [];
   const firstIn = scans.find((s) => s.status === 'CHECK_IN');
@@ -90,20 +105,11 @@ export default function TodayCheckIn({
     ? formatDate(now, lang, { weekday: 'long', day: 'numeric', month: 'long' })
     : undefined;
 
-  const chip = {
+  const chip: { text: string; tone: Tone } | null = {
     loading: null,
-    none: {
-      text: t('today.stateNone'),
-      cls: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300'
-    },
-    working: {
-      text: t('today.stateWorking'),
-      cls: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
-    },
-    done: {
-      text: t('today.stateDone'),
-      cls: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300'
-    }
+    none: { text: t('today.stateNone'), tone: 'neutral' as Tone },
+    working: { text: t('today.stateWorking'), tone: 'success' as Tone },
+    done: { text: t('today.stateDone'), tone: 'brand' as Tone }
   }[state];
 
   const tiles = [
@@ -123,73 +129,83 @@ export default function TodayCheckIn({
   ];
 
   return (
-    <section
+    <Card
       data-testid="today-checkin"
-      className="mb-2 rounded-2xl bg-white p-4 shadow-md dark:border dark:border-gray-800 dark:bg-transparent sm:p-5"
+      className="h-full p-4 sm:p-5"
+      role="region"
+      aria-labelledby="today-checkin-title"
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
+          <h2
+            id="today-checkin-title"
+            className="text-sm font-medium text-muted-foreground"
+          >
             {t('today.title')}
-          </p>
-          <p className="truncate text-base font-semibold text-gray-900 dark:text-white">
+          </h2>
+          <p className="text-base font-semibold text-foreground sm:text-lg">
             {dateText}
           </p>
         </div>
         {chip ? (
-          <span
-            className={cn(
-              'inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium',
-              chip.cls
-            )}
+          <Badge
+            tone={chip.tone}
+            className="shrink-0"
+            icon={
+              state === 'working' ? (
+                <span className="relative flex h-2 w-2" aria-hidden="true">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75 motion-reduce:animate-none" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+                </span>
+              ) : undefined
+            }
           >
-            {state === 'working' && (
-              <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-              </span>
-            )}
             {chip.text}
-          </span>
+          </Badge>
         ) : (
           <Skeleton className="h-6 w-20 shrink-0 rounded-full" />
         )}
       </div>
 
-      <div className="mt-4 grid grid-cols-3 gap-2">
+      <dl className="mt-4 grid grid-cols-3 gap-2">
         {tiles.map(({ key, icon: Icon, label, value }) => (
           <div
             key={key}
-            className="rounded-xl bg-gray-50 px-3 py-2.5 dark:bg-gray-800/60"
+            className="min-w-0 rounded-lg bg-canvas px-3 py-2.5 dark:bg-white/5"
           >
-            <p className="flex items-center gap-1 truncate text-[11px] font-medium text-gray-500 dark:text-gray-400">
-              <Icon size={13} color="currentColor" />
-              {label}
-            </p>
-            {state === 'loading' ? (
-              <Skeleton className="mb-1 mt-1.5 h-5 w-12" />
-            ) : (
-              <p
-                className={cn(
-                  'mt-0.5 text-lg font-semibold tabular-nums',
-                  value === '—'
-                    ? 'text-gray-300 dark:text-gray-600'
-                    : 'text-gray-900 dark:text-white'
-                )}
-              >
-                {value}
-              </p>
-            )}
+            <dt className="flex items-start gap-1 text-xs font-medium text-muted-foreground">
+              <Icon
+                size={14}
+                color="currentColor"
+                className="mt-0.5 shrink-0"
+                aria-hidden="true"
+              />
+              <span className="line-clamp-2">{label}</span>
+            </dt>
+            <dd>
+              {state === 'loading' ? (
+                <Skeleton className="mb-1 mt-1.5 h-6 w-12" />
+              ) : (
+                <span
+                  className={cn(
+                    'mt-0.5 block text-lg font-semibold tabular-nums sm:text-xl',
+                    value === '—' ? 'text-muted-foreground' : 'text-foreground'
+                  )}
+                >
+                  {value}
+                </span>
+              )}
+            </dd>
           </div>
         ))}
-      </div>
+      </dl>
 
       {phone === false && (
-        <p className="mt-3 flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
-          <Mobile size={14} color="currentColor" />
+        <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Mobile size={14} color="currentColor" aria-hidden="true" />
           {t('device.checkInOnPhone')}
         </p>
       )}
-    </section>
+    </Card>
   );
 }

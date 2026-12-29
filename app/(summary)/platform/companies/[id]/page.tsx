@@ -2,25 +2,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import {
-  Button,
-  Card,
-  CardBody,
-  Chip,
-  Input,
-  Modal,
-  ModalBody,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
-  Progress,
-  Select,
-  SelectItem,
-  Textarea
-} from '@nextui-org/react';
 import toast from 'react-hot-toast';
 import {
-  ArrowLeft2,
+  ArrowLeft,
   Buildings2,
   DocumentDownload,
   Hierarchy,
@@ -28,8 +12,34 @@ import {
 } from 'iconsax-react';
 import { confirmAction } from '@/components/ui/confirm';
 import PageHeader, { StatusPill } from '@/components/management/PageHeader';
+import PageShell from '@/components/layout/PageShell';
 import PlatformActivityList from '@/features/platform/components/PlatformActivityList';
+import ReasonDialog from '@/features/platform/components/ReasonDialog';
 import { ListSkeleton } from '@/components/ui/skeletons';
+import { Badge } from '@/components/ui/badge';
+import { Banner } from '@/components/ui/banner';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle
+} from '@/components/ui/card';
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog';
+import { EmptyState } from '@/components/ui/empty-state';
+import { ErrorState } from '@/components/ui/error-state';
+import { FormField } from '@/components/ui/form-field';
+import { Input } from '@/components/ui/input';
+import { NativeSelect } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { formatDate, formatDateTime } from '@/lib/i18n/tableKm';
 import {
@@ -44,6 +54,37 @@ import {
   reopenCompany,
   updateCompanyPlan
 } from '@/features/employees/api/management';
+
+/** Largest employee limit the server stores (a 32-bit int). */
+const MAX_LIMIT = 2147483647;
+
+/**
+ * The plan form's rules, the same as the server's (lib/server/platform/company-service.ts
+ * updatePlan): the employee limit is empty (no limit) or a whole number of at least 1; a trial
+ * needs its last day as a real yyyy-mm-dd date. Returns the error keys, empty when valid.
+ */
+function planErrors(plan: Plan, limit: string, trialEnd: string) {
+  const e: { limit?: string; trialEnd?: string } = {};
+  const l = limit.trim();
+  if (l && (!/^\+?\d+$/.test(l) || Number(l) < 1 || Number(l) > MAX_LIMIT))
+    e.limit = 'plat.plan.limitInvalid';
+  if (plan === 'TRIAL') {
+    const d = trialEnd.trim();
+    if (!d) e.trialEnd = 'plat.plan.trialRequired';
+    else {
+      const [y, m, day] = d.split('-').map(Number);
+      const real = new Date(y, (m || 0) - 1, day || 0);
+      if (
+        !/^\d{4}-\d{2}-\d{2}$/.test(d) ||
+        real.getFullYear() !== y ||
+        real.getMonth() !== m - 1 ||
+        real.getDate() !== day
+      )
+        e.trialEnd = 'plat.plan.trialInvalid';
+    }
+  }
+  return e;
+}
 
 /**
  * One company, for platform admins: contact details, HR admins, figures and the organization
@@ -62,10 +103,10 @@ export default function CompanyDetailPage() {
   const [limit, setLimit] = useState('');
   const [trialEnd, setTrialEnd] = useState('');
   const [note, setNote] = useState('');
+  // plan form errors, shown after Save is pressed (then live while fixing)
+  const [planTried, setPlanTried] = useState(false);
   // close dialog
   const [closeOpen, setCloseOpen] = useState(false);
-  const [reason, setReason] = useState('');
-  const [reasonTried, setReasonTried] = useState(false);
 
   const reload = useCallback(() => setVersion((v) => v + 1), []);
 
@@ -90,6 +131,7 @@ export default function CompanyDetailPage() {
 
   /** Runs one action, shows the result and reloads the company. */
   const act = async (fn: () => Promise<any>, ok: string) => {
+    if (busy) return false;
     setBusy(true);
     try {
       await fn();
@@ -112,6 +154,7 @@ export default function CompanyDetailPage() {
     );
     setTrialEnd(company.trialEndsAt ? company.trialEndsAt.slice(0, 10) : '');
     setNote('');
+    setPlanTried(false);
     setPlanOpen(true);
   };
 
@@ -136,30 +179,30 @@ export default function CompanyDetailPage() {
     return kids;
   }, [company]);
 
-  const back = (
+  const backLink = (
     <Link
       href="/platform/companies"
-      className="mb-3 inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-800 dark:hover:text-gray-200"
+      className="inline-flex min-h-10 items-center gap-1.5 rounded-lg py-1 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <ArrowLeft2 size="16" color="currentColor" />
+      <ArrowLeft size={16} color="currentColor" aria-hidden />
       {t('plat.detail.back')}
     </Link>
   );
 
   if (error) {
     return (
-      <div className="h-full overflow-y-auto px-4 py-5 sm:px-5">
-        {back}
-        <p className="py-16 text-center text-gray-500">{error}</p>
-      </div>
+      <PageShell width="wide">
+        {backLink}
+        <ErrorState message={error} onRetry={reload} />
+      </PageShell>
     );
   }
   if (!company) {
     return (
-      <div className="h-full overflow-y-auto px-4 py-5 sm:px-5">
-        {back}
+      <PageShell width="wide">
+        {backLink}
         <ListSkeleton rows={8} columns={1} />
-      </div>
+      </PageShell>
     );
   }
 
@@ -193,143 +236,176 @@ export default function CompanyDetailPage() {
     (tree.get(parent) || []).map((u) => (
       <React.Fragment key={u.id}>
         <li
-          className={`flex items-center justify-between gap-3 border-b py-2 text-sm last:border-b-0 dark:border-white/10 ${
-            u.active ? '' : 'opacity-50'
+          className={`flex items-center justify-between gap-3 border-b border-border py-2.5 text-sm last:border-b-0 ${
+            u.active ? '' : 'opacity-70'
           }`}
           style={{ paddingLeft: depth * 20 }}
         >
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
-              {depth > 0 && <span className="text-gray-300">└</span>}
-              <span className="font-medium">{u.name}</span>
+              {depth > 0 && (
+                <span aria-hidden className="text-muted-foreground">
+                  └
+                </span>
+              )}
+              <span className="break-words font-medium text-foreground">
+                {u.name}
+              </span>
               {u.type && (
-                <Chip size="sm" variant="flat">
-                  {t(`org.type.${u.type}`)}
-                </Chip>
+                <Badge tone="neutral">{t(`org.type.${u.type}`)}</Badge>
               )}
               {!u.active && (
-                <Chip size="sm" variant="flat" color="default">
-                  {t('plat.detail.inactive')}
-                </Chip>
+                <Badge tone="neutral">{t('plat.detail.inactive')}</Badge>
               )}
             </div>
-            <div className="text-xs text-gray-500">
+            <div
+              className={`text-xs ${
+                u.headName ? 'text-muted-foreground' : 'text-warning-text'
+              }`}
+            >
               {u.headName
                 ? t('plat.detail.head', { name: u.headName })
                 : t('plat.detail.noHead')}
             </div>
           </div>
-          <span
-            className="flex shrink-0 items-center gap-1 text-xs text-gray-500"
-            title={t('plat.detail.headcount')}
-          >
-            <People size="14" color="currentColor" />
-            {u.headcount}
+          <span className="flex shrink-0 items-center gap-1 text-xs tabular-nums text-muted-foreground">
+            <People size={14} color="currentColor" aria-hidden />
+            <span aria-hidden>{u.headcount}</span>
+            <span className="sr-only">
+              {t('plat.detail.headcount')}: {u.headcount}
+            </span>
           </span>
         </li>
         {renderUnits(u.id, depth + 1)}
       </React.Fragment>
     ));
 
+  const limitUse = company.employeeLimit
+    ? company.activeEmployeeCount / company.employeeLimit
+    : 0;
+  const errs = planTried ? planErrors(plan, limit, trialEnd) : {};
+
+  const savePlan = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const found = planErrors(plan, limit, trialEnd);
+    setPlanTried(true);
+    if (found.limit || found.trialEnd) {
+      document
+        .getElementById(found.limit ? 'plan-limit' : 'plan-trial')
+        ?.focus();
+      return;
+    }
+    const ok = await act(
+      () =>
+        updateCompanyPlan(company.id, {
+          plan,
+          employeeLimit: limit.trim() ? Number(limit.trim()) : null,
+          trialEndsAt: plan === 'TRIAL' ? trialEnd.trim() : null,
+          reason: note.trim() || undefined
+        }),
+      t('plat.plan.saved')
+    );
+    if (ok) setPlanOpen(false);
+  };
+
   return (
-    <div className="h-full overflow-y-auto px-4 py-5 sm:px-5">
-      {back}
+    <PageShell width="wide">
       <PageHeader
-        icon={<Buildings2 size="24" variant="Bold" color="#596AF4" />}
+        icon={<Buildings2 size={22} variant="Bold" color="currentColor" />}
         title={company.name}
         subtitle={t('plat.detail.subtitle')}
+        back={{ href: '/platform/companies', label: t('plat.detail.back') }}
+        meta={
+          <>
+            <StatusPill kind="company" status={company.status} />
+            {company.mine && <Badge tone="brand">{t('plat.yours')}</Badge>}
+            {company.reason && (
+              <span className="basis-full break-words text-sm text-muted-foreground">
+                {t('plat.reasonLabel', { reason: company.reason })}
+              </span>
+            )}
+          </>
+        }
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {!company.dataDeletedAt && (
-              <Button
-                size="sm"
-                variant="flat"
-                isDisabled={busy}
-                startContent={
-                  <DocumentDownload size="16" color="currentColor" />
-                }
-                onPress={() =>
-                  act(
-                    () => exportCompany(company.id),
-                    t('plat.closing.exported')
-                  )
-                }
-              >
-                {t('plat.closing.export')}
-              </Button>
-            )}
-            {company.status === 'CLOSED' && !company.dataDeletedAt && (
-              <Button
-                size="sm"
-                color="primary"
-                variant="flat"
-                isDisabled={busy}
-                onPress={async () =>
-                  (await confirmAction(
-                    t('plat.closing.reopenConfirm', { name: company.name }),
-                    { danger: false, confirmLabel: t('plat.closing.reopen') }
-                  )) &&
-                  act(
-                    () => reopenCompany(company.id),
-                    t('plat.closing.reopened', { name: company.name })
-                  )
-                }
-              >
-                {t('plat.closing.reopen')}
-              </Button>
-            )}
-            {!company.mine &&
-              (company.status === 'ACTIVE' ||
-                company.status === 'SUSPENDED') && (
+          !company.dataDeletedAt ||
+          (!company.mine &&
+            (company.status === 'ACTIVE' || company.status === 'SUSPENDED')) ? (
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {!company.dataDeletedAt && (
                 <Button
-                  size="sm"
-                  color="danger"
-                  variant="flat"
-                  isDisabled={busy}
-                  onPress={() => {
-                    setReason('');
-                    setReasonTried(false);
-                    setCloseOpen(true);
-                  }}
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() =>
+                    act(
+                      () => exportCompany(company.id),
+                      t('plat.closing.exported')
+                    )
+                  }
                 >
-                  {t('plat.closing.action')}
+                  <DocumentDownload
+                    size={18}
+                    color="currentColor"
+                    aria-hidden
+                  />
+                  {t('plat.closing.export')}
                 </Button>
               )}
-            {company.mine && (
-              <Chip size="sm" variant="flat" color="primary">
-                {t('plat.yours')}
-              </Chip>
-            )}
-            <StatusPill kind="company" status={company.status} />
-          </div>
+              {company.status === 'CLOSED' && !company.dataDeletedAt && (
+                <Button
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={async () =>
+                    (await confirmAction(
+                      t('plat.closing.reopenConfirm', { name: company.name }),
+                      { danger: false, confirmLabel: t('plat.closing.reopen') }
+                    )) &&
+                    act(
+                      () => reopenCompany(company.id),
+                      t('plat.closing.reopened', { name: company.name })
+                    )
+                  }
+                >
+                  {t('plat.closing.reopen')}
+                </Button>
+              )}
+              {!company.mine &&
+                (company.status === 'ACTIVE' ||
+                  company.status === 'SUSPENDED') && (
+                  <Button
+                    variant="danger-outline"
+                    disabled={busy}
+                    onClick={() => setCloseOpen(true)}
+                  >
+                    {t('plat.closing.action')}
+                  </Button>
+                )}
+            </div>
+          ) : undefined
         }
       />
-      {company.reason && (
-        <p className="-mt-2 mb-4 text-sm text-gray-500">
-          {t('plat.reasonLabel', { reason: company.reason })}
-        </p>
-      )}
       {company.status === 'CLOSED' && (
-        <p className="mb-4 rounded-xl bg-gray-100 px-4 py-3 text-sm text-gray-700 dark:bg-white/10 dark:text-gray-200">
+        <Banner tone={company.dataDeletedAt ? 'danger' : 'warning'}>
           {company.dataDeletedAt
             ? t('plat.closing.deleted', { date: day(company.dataDeletedAt) })
             : t('plat.closing.notice', {
                 date: day(company.closedAt),
                 after: day(company.deleteAfter)
               })}
-        </p>
+        </Banner>
       )}
 
-      <Card className="mb-5 rounded-2xl shadow-sm">
-        <CardBody className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+      <Card>
+        <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0 flex-1">
-            <p className="text-xs text-gray-500">{t('plat.plan.title')}</p>
-            <p className="mt-0.5 text-lg font-semibold">
+            <p className="text-sm text-muted-foreground">
+              {t('plat.plan.title')}
+            </p>
+            <p className="mt-0.5 text-lg font-semibold text-foreground">
               {company.plan
                 ? t(`plat.plan.name.${company.plan}`)
                 : t('plat.plan.none')}
             </p>
-            <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
+            <p className="mt-1 text-sm text-secondary-fg">
               {company.employeeLimit
                 ? t('plat.plan.used', {
                     n: company.activeEmployeeCount,
@@ -350,67 +426,80 @@ export default function CompanyDetailPage() {
                 }`}
             </p>
             {!!company.employeeLimit && (
-              <Progress
+              <div
+                role="progressbar"
                 aria-label={t('plat.plan.limit')}
-                size="sm"
-                className="mt-2 max-w-md"
-                color={
-                  company.activeEmployeeCount >= company.employeeLimit
-                    ? 'danger'
-                    : company.activeEmployeeCount >= company.employeeLimit * 0.9
-                    ? 'warning'
-                    : 'primary'
-                }
-                value={Math.min(
-                  100,
-                  (company.activeEmployeeCount / company.employeeLimit) * 100
-                )}
-              />
+                aria-valuemin={0}
+                aria-valuemax={company.employeeLimit}
+                aria-valuenow={company.activeEmployeeCount}
+                aria-valuetext={t('plat.plan.used', {
+                  n: company.activeEmployeeCount,
+                  max: company.employeeLimit
+                })}
+                className="mt-2 h-2 max-w-md overflow-hidden rounded-full bg-gray-200 dark:bg-white/10"
+              >
+                <div
+                  className={`h-full rounded-full ${
+                    limitUse >= 1
+                      ? 'bg-destructive'
+                      : limitUse >= 0.9
+                      ? 'bg-amber-500'
+                      : 'bg-primary'
+                  }`}
+                  style={{ width: `${Math.min(100, limitUse * 100)}%` }}
+                />
+              </div>
             )}
           </div>
           {!company.dataDeletedAt && (
             <Button
-              size="sm"
-              variant="flat"
-              color="primary"
+              variant="secondary"
               className="self-start sm:self-center"
-              onPress={openPlan}
+              onClick={openPlan}
             >
               {t('plat.plan.edit')}
             </Button>
           )}
-        </CardBody>
+        </CardContent>
       </Card>
 
-      <div className="mb-5 grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-3 gap-2 sm:gap-4">
         {figures.map(([label, n]) => (
-          <Card key={label} className="rounded-2xl shadow-sm">
-            <CardBody className="p-4">
-              <p className="text-xs text-gray-500">{label}</p>
-              <p className="mt-1 text-2xl font-bold">{n}</p>
-            </CardBody>
+          <Card key={label}>
+            <CardContent className="p-3 sm:p-5">
+              <p className="text-xs font-medium text-muted-foreground sm:text-sm">
+                {label}
+              </p>
+              <p className="mt-1 text-2xl font-bold tabular-nums text-foreground">
+                {n}
+              </p>
+            </CardContent>
           </Card>
         ))}
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Card className="rounded-2xl shadow-sm">
-          <CardBody className="p-5">
-            <h2 className="mb-3 font-semibold">{t('plat.detail.details')}</h2>
-            <dl className="grid grid-cols-[auto,1fr] gap-x-4 gap-y-2 text-sm">
+      <div className="grid gap-4 sm:gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>{t('plat.detail.details')}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[minmax(7rem,auto)_1fr] sm:gap-y-2">
               {facts.map(([k, v]) => (
                 <React.Fragment key={k}>
-                  <dt className="text-gray-500">{k}</dt>
-                  <dd className="min-w-0 break-words">{v}</dd>
+                  <dt className="text-muted-foreground">{k}</dt>
+                  <dd className="mb-2 min-w-0 break-words text-foreground sm:mb-0">
+                    {v}
+                  </dd>
                 </React.Fragment>
               ))}
             </dl>
 
-            <h2 className="mb-2 mt-6 font-semibold">
+            <h3 className="mb-2 mt-6 text-sm font-semibold text-foreground">
               {t('plat.detail.hrAdmins')}
-            </h2>
+            </h3>
             {(company.admins || []).length === 0 ? (
-              <p className="text-sm text-gray-500">
+              <p className="text-sm text-muted-foreground">
                 {t('plat.detail.noAdmins')}
               </p>
             ) : (
@@ -418,169 +507,153 @@ export default function CompanyDetailPage() {
                 {(company.admins || []).map((a) => (
                   <li key={a.userId} className="flex justify-between gap-3">
                     <div className="min-w-0">
-                      <div className="font-medium">
+                      <div className="font-medium text-foreground">
                         {a.fullName || a.userId}
                       </div>
-                      <div className="truncate text-xs text-gray-500">
+                      <div className="break-all text-xs text-muted-foreground">
                         {[a.userId, a.email].filter(Boolean).join(' · ')}
                       </div>
                     </div>
                     {!a.active && (
-                      <Chip size="sm" variant="flat">
+                      <Badge tone="neutral" className="self-start">
                         {t('plat.detail.inactive')}
-                      </Chip>
+                      </Badge>
                     )}
                   </li>
                 ))}
               </ul>
             )}
-          </CardBody>
+          </CardContent>
         </Card>
 
-        <Card className="rounded-2xl shadow-sm">
-          <CardBody className="p-5">
-            <h2 className="mb-1 flex items-center gap-2 font-semibold">
-              <Hierarchy size="18" color="#596AF4" />
+        <Card>
+          <CardHeader className="flex-col items-start gap-1">
+            <CardTitle className="flex items-center gap-2">
+              <Hierarchy
+                size={18}
+                color="currentColor"
+                className="text-primary"
+                aria-hidden
+              />
               {t('plat.detail.org')}
-            </h2>
-            <p className="mb-3 text-xs text-gray-500">
-              {t('plat.detail.orgHelp')}
-            </p>
+            </CardTitle>
+            <CardDescription>{t('plat.detail.orgHelp')}</CardDescription>
+          </CardHeader>
+          <CardContent>
             {company.units.length === 0 ? (
-              <p className="py-6 text-center text-sm text-gray-500">
-                {t('plat.detail.noUnits')}
-              </p>
+              <EmptyState
+                compact
+                icon={<Hierarchy size={32} color="currentColor" />}
+                title={t('plat.detail.noUnits')}
+              />
             ) : (
               <ul aria-label={t('plat.detail.org')}>{renderUnits(null, 0)}</ul>
             )}
-          </CardBody>
+          </CardContent>
         </Card>
       </div>
 
-      <div className="mt-8">
-        <h2 className="mb-3 text-lg font-semibold">
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold text-foreground">
           {t('plat.detail.history')}
         </h2>
         <PlatformActivityList key={version} orgId={company.id} limit={50} />
-      </div>
+      </section>
 
       {/* Change plan */}
-      <Modal isOpen={planOpen} onOpenChange={setPlanOpen} placement="center">
-        <ModalContent>
-          {(onClose) => (
-            <>
-              <ModalHeader>{t('plat.plan.edit')}</ModalHeader>
-              <ModalBody>
-                <Select
-                  label={t('plat.plan.title')}
-                  selectedKeys={[plan]}
-                  disallowEmptySelection
-                  onSelectionChange={(k) => setPlan(Array.from(k)[0] as Plan)}
+      <Dialog open={planOpen} onOpenChange={setPlanOpen}>
+        <DialogContent size="md">
+          <form
+            noValidate
+            onSubmit={savePlan}
+            className="flex min-h-0 flex-1 flex-col"
+          >
+            <DialogHeader>
+              <DialogTitle>{t('plat.plan.edit')}</DialogTitle>
+            </DialogHeader>
+            <DialogBody className="space-y-4 pb-4">
+              <FormField label={t('plat.plan.title')} required>
+                <NativeSelect
+                  value={plan}
+                  onChange={(e) => setPlan(e.target.value as Plan)}
                 >
                   {PLANS.map((p) => (
-                    <SelectItem key={p}>{t(`plat.plan.name.${p}`)}</SelectItem>
+                    <option key={p} value={p}>
+                      {t(`plat.plan.name.${p}`)}
+                    </option>
                   ))}
-                </Select>
+                </NativeSelect>
+              </FormField>
+              <FormField
+                id="plan-limit"
+                label={t('plat.plan.limit')}
+                help={t('plat.plan.limitHelp')}
+                error={errs.limit ? t(errs.limit) : undefined}
+              >
                 <Input
-                  type="number"
-                  min={1}
-                  label={t('plat.plan.limit')}
-                  description={t('plat.plan.limitHelp')}
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="off"
                   value={limit}
-                  onValueChange={setLimit}
+                  onChange={(e) => setLimit(e.target.value)}
+                  className="tabular-nums"
                 />
-                {plan === 'TRIAL' && (
+              </FormField>
+              {plan === 'TRIAL' && (
+                <FormField
+                  id="plan-trial"
+                  label={t('plat.plan.trialEnds')}
+                  required
+                  error={errs.trialEnd ? t(errs.trialEnd) : undefined}
+                >
                   <Input
                     type="date"
-                    isRequired
-                    label={t('plat.plan.trialEnds')}
                     value={trialEnd}
-                    onValueChange={setTrialEnd}
+                    onChange={(e) => setTrialEnd(e.target.value)}
                   />
-                )}
+                </FormField>
+              )}
+              <FormField label={t('plat.plan.note')}>
                 <Textarea
-                  label={t('plat.plan.note')}
                   value={note}
                   maxLength={1000}
-                  onValueChange={setNote}
+                  rows={2}
+                  onChange={(e) => setNote(e.target.value)}
                 />
-              </ModalBody>
-              <ModalFooter>
-                <Button variant="light" onPress={onClose}>
-                  {t('plat.cancel')}
-                </Button>
-                <Button
-                  color="primary"
-                  isLoading={busy}
-                  onPress={async () => {
-                    const ok = await act(
-                      () =>
-                        updateCompanyPlan(company.id, {
-                          plan,
-                          employeeLimit: limit.trim() ? Number(limit) : null,
-                          trialEndsAt: plan === 'TRIAL' ? trialEnd : null,
-                          reason: note.trim() || undefined
-                        }),
-                      t('plat.plan.saved')
-                    );
-                    if (ok) setPlanOpen(false);
-                  }}
-                >
-                  {t('plat.plan.save')}
-                </Button>
-              </ModalFooter>
-            </>
-          )}
-        </ModalContent>
-      </Modal>
+              </FormField>
+            </DialogBody>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setPlanOpen(false)}
+              >
+                {t('plat.cancel')}
+              </Button>
+              <Button type="submit" loading={busy}>
+                {t('plat.plan.save')}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* Close company, with a reason */}
-      <Modal isOpen={closeOpen} onOpenChange={setCloseOpen} placement="center">
-        <ModalContent>
-          {(onClose) => (
-            <>
-              <ModalHeader>
-                {t('plat.closing.title', { name: company.name })}
-              </ModalHeader>
-              <ModalBody>
-                <p className="text-sm text-gray-600 dark:text-gray-300">
-                  {t('plat.closing.help')}
-                </p>
-                <Textarea
-                  isRequired
-                  label={t('plat.reason')}
-                  description={t('plat.reasonHelp')}
-                  value={reason}
-                  maxLength={1000}
-                  validationBehavior="aria"
-                  isInvalid={reasonTried && !reason.trim()}
-                  errorMessage={t('plat.reasonNeeded')}
-                  onValueChange={setReason}
-                />
-              </ModalBody>
-              <ModalFooter>
-                <Button variant="light" onPress={onClose}>
-                  {t('plat.cancel')}
-                </Button>
-                <Button
-                  color="danger"
-                  isLoading={busy}
-                  onPress={async () => {
-                    if (!reason.trim()) return setReasonTried(true);
-                    const ok = await act(
-                      () => closeCompany(company.id, reason.trim()),
-                      t('plat.closing.done', { name: company.name })
-                    );
-                    if (ok) setCloseOpen(false);
-                  }}
-                >
-                  {t('plat.closing.action')}
-                </Button>
-              </ModalFooter>
-            </>
-          )}
-        </ModalContent>
-      </Modal>
-    </div>
+      <ReasonDialog
+        open={closeOpen}
+        title={t('plat.closing.title', { name: company.name })}
+        help={t('plat.closing.help')}
+        confirmLabel={t('plat.closing.action')}
+        danger
+        busy={busy}
+        onClose={() => setCloseOpen(false)}
+        onConfirm={(reason) =>
+          act(
+            () => closeCompany(company.id, reason),
+            t('plat.closing.done', { name: company.name })
+          )
+        }
+      />
+    </PageShell>
   );
 }

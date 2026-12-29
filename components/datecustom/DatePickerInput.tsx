@@ -20,6 +20,11 @@ function formatDate(date: Date | undefined) {
   return format(date, 'MMM d, yyyy');
 }
 
+/**
+ * @deprecated react-datepicker / Radix-calendar date picker. New code uses the NextUI DatePicker or
+ * DateRangePicker (they follow the language through NextUIProvider locale), always with a label.
+ * Kept until stage 3 removes the last callers.
+ */
 export function DatePickerInput({
   value,
   onValueChange,

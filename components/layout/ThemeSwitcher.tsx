@@ -33,7 +33,7 @@ export default function ThemeSwitcher() {
             className={cn(
               'flex h-9 w-10 items-center justify-center rounded-full transition-colors',
               active
-                ? 'bg-[#4F46E5] text-white'
+                ? 'bg-primary text-primary-foreground'
                 : 'text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white'
             )}
           >

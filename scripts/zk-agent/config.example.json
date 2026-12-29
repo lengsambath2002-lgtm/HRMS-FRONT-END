@@ -1,0 +1,15 @@
+{
+  "apiUrl": "https://YOUR-HRMS-DOMAIN/api",
+  "pollSeconds": 60,
+  "timeoutMs": 15000,
+  "batchSize": 2000,
+  "stateFile": "zk-agent-state.json",
+  "machines": [
+    {
+      "key": "cohr_m_PASTE_THE_MACHINE_KEY_FROM_HRMS",
+      "address": "",
+      "port": 4370,
+      "commKey": 0
+    }
+  ]
+}

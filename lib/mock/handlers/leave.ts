@@ -1,6 +1,7 @@
 /**
- * Demo handlers: leave requests and approvals, leave types and balances, public holidays,
- * the company calendar, month working days and the year summary.
+ * Demo handlers: leave types and balances, public holidays, the company calendar, month working days and
+ * the year summary. Leave requests themselves go through the one Request / Approve API (requests.ts),
+ * which calls the leave-kind helpers exported here (submitLeave, cancelLeave, decideLeave, ...).
  */
 import { Reply, fail, ok, route } from '../core';
 import { dayOffset, inRange, nextId, nowIso, save, table, ymd } from '../db';
@@ -16,6 +17,7 @@ import {
   seedLeaves
 } from '../leave-data';
 import { notify } from '../notify';
+import { LEAVE_BASE } from '../requestIds';
 import {
   Person,
   WORK_HOUR,
@@ -32,11 +34,13 @@ import {
 
 // ---------- tables ----------
 
-const leaveTypes = () => table<LeaveTypeRow[]>('leaveTypes', seedLeaveTypes);
+export const leaveTypes = () =>
+  table<LeaveTypeRow[]>('leaveTypes', seedLeaveTypes);
 const holidays = () => table<HolidayRow[]>('holidays', seedHolidays);
 const calendarEvents = () =>
   table<CalendarEventRow[]>('calendarEvents', seedCalendarEvents);
-const leaves = () => table<LeaveRow[]>('leaves', seedLeavesWithNotifications);
+export const leaves = () =>
+  table<LeaveRow[]>('leaves', seedLeavesWithNotifications);
 
 type BalanceYear = {
   validFrom: string;
@@ -70,7 +74,8 @@ const monthWorkingDays = () =>
 // ---------- helpers ----------
 
 const isHr = (p: Person) => p.baseRole === 'HR_ADMIN';
-const isTop = (p: Person) => p.baseRole === 'HR_ADMIN' || p.baseRole === 'CEO';
+export const isTop = (p: Person) =>
+  p.baseRole === 'HR_ADMIN' || p.baseRole === 'CEO';
 const thisYear = () => new Date().getFullYear();
 const SHIFT_NAME: Record<string, string> = {
   MORNING: 'Morning',
@@ -135,7 +140,7 @@ function monthWorkdays(year: number, month: number): number {
   return n;
 }
 
-const typeName = (id: string) =>
+export const typeName = (id: string) =>
   leaveTypes().find((t) => t.id === id)?.name ??
   id
     .replace(/_/g, ' ')
@@ -152,7 +157,7 @@ function seedLeavesWithNotifications(): LeaveRow[] {
     if (!p) return;
     const base = {
       type: r.leaveTypeId,
-      requestId: r.id,
+      requestId: LEAVE_BASE + r.id,
       startDate: r.startDate,
       endDate: r.endDate,
       duration: days(r.workDayFraction)
@@ -205,6 +210,7 @@ function seedLeavesWithNotifications(): LeaveRow[] {
 function userDto(p: Person | undefined) {
   if (!p) return null;
   const mgr = personById(p.managerId ?? -1);
+  const mgr2 = personById(p.manager2Id ?? -1);
   return {
     id: p.id,
     name: p.fullName,
@@ -224,17 +230,19 @@ function userDto(p: Person | undefined) {
       userId: p.id,
       userName: p.fullName,
       loginId: p.loginId,
-      managers: mgr
-        ? [
-            {
-              managerId: mgr.id,
-              managerName: mgr.fullName,
-              loginId: mgr.loginId,
-              level: 1,
-              relationshipType: 'line-manager'
-            }
-          ]
-        : []
+      managers: [mgr, mgr2]
+        .map((m, i) =>
+          m
+            ? {
+                managerId: m.id,
+                managerName: m.fullName,
+                loginId: m.loginId,
+                level: i + 1,
+                relationshipType: i === 0 ? 'line-manager' : 'manager-level-2'
+              }
+            : null
+        )
+        .filter(Boolean)
     },
     updatedBy: null,
     updatedAd: null,
@@ -282,56 +290,8 @@ const overlaps = (
   (!end || r.startDate <= end.slice(0, 10)) &&
   (!start || r.endDate >= start.slice(0, 10));
 
-/** Paged list with status counts, as ApiResponseV2 (pagination next to the payload). */
-function listWithCounts(
-  rows: LeaveRow[],
-  query: Record<string, string>,
-  message: string
-): Reply {
-  const dir =
-    String(query.sortDirection || query.sort || 'DESC').toUpperCase() === 'ASC'
-      ? 1
-      : -1;
-  const sorted = rows
-    .slice()
-    .sort(
-      (a, b) => dir * (a.startDate.localeCompare(b.startDate) || a.id - b.id)
-    );
-  const page = Math.max(0, Number(query.page) || 0);
-  const size = Math.max(1, Number(query.size) || 20);
-  const items = sorted.slice(page * size, page * size + size);
-  const count = (s: string) => rows.filter((r) => r.status === s).length;
-  const totalPages = Math.ceil(rows.length / size);
-  return {
-    status: 200,
-    data: {
-      status: true,
-      message,
-      payload: {
-        data: items.map(leaveDto),
-        request_count: count('REQUEST'),
-        pending_count: count('PENDING'),
-        rejected_count: count('REJECTED'),
-        accepted_count: count('ACCEPTED'),
-        total_count: count('REQUEST') + count('PENDING')
-      },
-      pagination: {
-        last: page >= totalPages - 1,
-        first: page === 0,
-        size,
-        empty: items.length === 0,
-        total_pages: totalPages,
-        current_page: page,
-        current_total_elements: items.length,
-        total_elements: rows.length
-      },
-      date: nowIso()
-    }
-  };
-}
-
 /** Leave requests the signed-in user reviews (not their own). */
-function reviewable(user: Person): LeaveRow[] {
+export function reviewable(user: Person): LeaveRow[] {
   const team = new Set(reportsOf(user).map((p) => p.id));
   return leaves().filter(
     (r) =>
@@ -340,7 +300,7 @@ function reviewable(user: Person): LeaveRow[] {
   );
 }
 
-const canSee = (user: Person, r: LeaveRow) =>
+export const canSee = (user: Person, r: LeaveRow) =>
   r.userId === user.id ||
   isTop(user) ||
   r.approverIds.includes(user.id) ||
@@ -558,7 +518,7 @@ function notifyApprovers(
             ).toLowerCase()} request.`,
       type: r.leaveTypeId,
       status,
-      requestId: r.id,
+      requestId: LEAVE_BASE + r.id,
       category: 'department',
       startDate: r.startDate,
       endDate: r.endDate,
@@ -567,61 +527,10 @@ function notifyApprovers(
   });
 }
 
-// ---------- my leave ----------
+// ---------- leave kind of the Request / Approve API ----------
 
-route('GET', '/leave/leave_types', () =>
-  ok(
-    leaveTypes()
-      .filter((t) => t.enabled)
-      .map((t) => ({
-        id: t.id,
-        name: t.name,
-        defaultBalanceDay: t.defaultBalanceDay,
-        description: t.description,
-        orgId: t.custom ? 'ORG_DEMO0001' : null
-      })),
-    'Get listLeaveTypes successfully'
-  )
-);
-route('GET', '/leave/work_shifts', () =>
-  ok(['MORNING', 'EVENING'], 'Work shifts retrieved successfully')
-);
-
-route('GET', '/leave/my_leaves', ({ userId, query }) => {
-  const u = me(userId);
-  const rows = leaves().filter(
-    (r) => r.userId === u.id && overlaps(r, query.startDate, query.endDate)
-  );
-  return listWithCounts(rows, query, 'Get Leave successfully');
-});
-
-route('GET', '/leave/overall', ({ userId }) =>
-  ok(
-    summaryBalances(me(userId).id, thisYear()),
-    'Get Leave status successfully'
-  )
-);
-
-route('GET', '/leave/get/leave/login_user/:year', ({ userId, params }) => {
-  const u = me(userId);
-  const y = String(params.year);
-  return ok(
-    leaves()
-      .filter((r) => r.userId === u.id && r.startDate.startsWith(y))
-      .map(leaveDto)
-  );
-});
-route('GET', '/leave/get/leave/:leaveTypeId', ({ userId, params }) => {
-  const u = me(userId);
-  return ok(
-    leaves()
-      .filter((r) => r.userId === u.id && r.leaveTypeId === params.leaveTypeId)
-      .map(leaveDto)
-  );
-});
-
-route('POST', '/leave/request', ({ userId, body }) => {
-  const u = me(userId);
+/** POST /v1/requests docId=leave: validate, save, tell the first approver. */
+export function submitLeave(u: Person, body: any): Reply {
   const { row, error } = readRequest(u, body);
   if (error) return error;
   const rows = leaves();
@@ -646,18 +555,11 @@ route('POST', '/leave/request', ({ userId, body }) => {
   save('leaves');
   if (r.status === 'REQUEST') notifyApprovers(r, 'REQUEST', [r.approverIds[0]]);
   return ok(leaveDto(r), 'Request leave successfully');
-});
+}
 
-route('GET', '/leave/getLeaveBy/:id', ({ userId, params }) => {
-  const r = leaves().find((x) => x.id === Number(params.id));
-  if (!r || !canSee(me(userId), r))
-    return fail(404, 'Leave request not found.');
-  return ok(leaveDto(r), ' Get Request leave by Id successfully');
-});
-
-route('POST', '/leave/:id/cancel', ({ userId, params }) => {
-  const u = me(userId);
-  const r = leaves().find((x) => x.id === Number(params.id));
+/** The sender cancels a leave request still waiting for approval. */
+export function cancelLeave(u: Person, id: number): Reply {
+  const r = leaves().find((x) => x.id === id);
   if (!r || r.userId !== u.id) return fail(404, 'Leave request not found.');
   if (!['REQUEST', 'PENDING'].includes(r.status))
     return fail(
@@ -669,50 +571,56 @@ route('POST', '/leave/:id/cancel', ({ userId, params }) => {
   save('leaves');
   notifyApprovers(r, 'CANCELLED');
   return ok(null, 'Leave request cancelled.');
-});
+}
 
-route('DELETE', '/leave/delete/leave/:id', ({ userId, params }) => {
-  const u = me(userId);
-  const rows = leaves();
-  const i = rows.findIndex((x) => x.id === Number(params.id));
-  if (i < 0 || rows[i].userId !== u.id)
-    return fail(404, 'Leave request not found.');
-  if (rows[i].status !== 'REQUEST')
-    return fail(400, 'Only a request nobody has acted on can be deleted.');
-  rows.splice(i, 1);
+/** HR edits a leave request (dates, shifts, type, reason) whatever its status. */
+export function editLeave(u: Person, id: number, body: any): Reply {
+  const r = leaves().find((x) => x.id === id);
+  if (!r) return fail(404, 'Leave request not found.');
+  const owner = personById(r.userId);
+  if (!owner) return fail(404, 'Leave request not found.');
+  const { row, error } = readRequest(
+    owner,
+    {
+      leaveTypeId: r.leaveTypeId,
+      startDate: r.startDate,
+      endDate: r.endDate,
+      startShift: r.startShift,
+      endShift: r.endShift,
+      reason: r.reason,
+      file: r.file,
+      approverLoginId: r.approverIds
+        .map((a) => personById(a)?.loginId)
+        .filter(Boolean),
+      referrerLoginIds: personById(r.referrerId ?? -1)?.loginId,
+      ...body
+    },
+    r.id
+  );
+  if (error) return error;
+  Object.assign(r, row, { updatedAt: nowIso() });
   save('leaves');
-  return ok(null, 'Delete leave successfully');
-});
+  void u;
+  return ok(leaveDto(r), 'Leave request changed.');
+}
 
-route(
-  'PUT',
-  '/leave/updateleaveRequest/:id',
-  ({ userId, params, query, body }) => {
-    const u = me(userId);
-    const r = leaves().find((x) => x.id === Number(params.id));
-    if (!r || r.userId !== u.id) return fail(404, 'Leave request not found.');
-    if (r.status !== 'REQUEST')
-      return fail(400, 'Only a request nobody has acted on can be changed.');
-    const input = {
-      ...(body && typeof body === 'object' ? body : {}),
-      ...query
-    };
-    const { row, error } = readRequest(
-      u,
-      { ...input, file: input.file ?? r.file },
-      r.id
-    );
-    if (error) return error;
-    Object.assign(r, row, { updatedAt: nowIso() });
-    save('leaves');
-    return ok(leaveDto(r), 'Update leave request successfully');
-  }
-);
+/** HR sends a decided leave request back to its approvers. */
+export function reopenLeave(id: number): Reply {
+  const r = leaves().find((x) => x.id === id);
+  if (!r) return fail(404, 'Leave request not found.');
+  r.status = 'REQUEST';
+  r.managerApproved = [];
+  r.managerRejected = [];
+  r.updatedAt = nowIso();
+  save('leaves');
+  notifyApprovers(r, 'REQUEST', [r.approverIds[0]]);
+  return ok(leaveDto(r), 'Leave request reopened.');
+}
 
 // ---------- team calendar and holidays ----------
 
-route('GET', '/leave/get/all/leave/team/calendar', ({ userId, query }) => {
-  const u = me(userId);
+/** Team leave in a period, in the old team-calendar shape (/v1/me/home, /v1/calendar). */
+export function teamLeave(u: Person, query: Record<string, string>) {
   const code = isTop(u)
     ? query.dvsn_CD
     : departmentById(u.departmentId)?.departmentCode;
@@ -735,24 +643,21 @@ route('GET', '/leave/get/all/leave/team/calendar', ({ userId, query }) => {
     const p = personById(r.userId);
     return !deptIds || (!!p && deptIds.includes(p.departmentId));
   });
-  return ok(
-    rows.map((r) => ({
-      id: r.id,
-      leaveId: r.id,
-      startDate: r.startDate,
-      endDate: r.endDate,
-      reason: r.reason,
-      workDayFraction: r.workDayFraction,
-      status: r.status,
-      user: userDto(personById(r.userId)),
-      startShift: r.startShift,
-      endShift: r.endShift,
-      leaveTypeId: r.leaveTypeId,
-      leaveTypeName: typeName(r.leaveTypeId)
-    })),
-    '✅ Successfully fetched leave records'
-  );
-});
+  return rows.map((r) => ({
+    id: r.id,
+    leaveId: r.id,
+    startDate: r.startDate,
+    endDate: r.endDate,
+    reason: r.reason,
+    workDayFraction: r.workDayFraction,
+    status: r.status,
+    user: userDto(personById(r.userId)),
+    startShift: r.startShift,
+    endShift: r.endShift,
+    leaveTypeId: r.leaveTypeId,
+    leaveTypeName: typeName(r.leaveTypeId)
+  }));
+}
 
 route('GET', '/holidays/get/all/holidays', ({ query }) =>
   ok(
@@ -981,55 +886,22 @@ route('GET', '/v1/calendar/directory', ({ userId }) => ({
 
 // ---------- review and approve (managers, HR) ----------
 
-const reviewList = ({ userId, query }: any) => {
-  const u = me(userId);
-  const code = query.dvsn_CD;
-  const deptIds = code
-    ? departments()
-        .filter(
-          (d) =>
-            d.departmentCode === code ||
-            departmentById(d.parentId)?.departmentCode === code
-        )
-        .map((d) => d.id)
-    : null;
-  const rows = reviewable(u).filter((r) => {
-    if (!overlaps(r, query.startDate, query.endDate)) return false;
-    const p = personById(r.userId);
-    return !deptIds || (!!p && deptIds.includes(p.departmentId));
-  });
-  return listWithCounts(rows, query, 'Get all Leave Request successfully');
-};
-route('GET', '/team/leave-requests', reviewList);
-
-route(
-  'GET',
-  '/admin/leave/leaveRequestById/:leaveId/:userId',
-  ({ userId, params }) => {
-    const r = leaves().find((x) => x.id === Number(params.leaveId));
-    if (!r || !canSee(me(userId), r))
-      return fail(404, 'Leave request not found.');
-    return ok(leaveDto(r), 'Get leave request successfully');
-  }
-);
-
-route('DELETE', '/admin/leave-requests/:leaveId', ({ userId, params }) => {
-  if (!isHr(me(userId))) return fail(403, 'Only HR can delete leave requests.');
+/** HR deletes a leave request. */
+export function deleteLeave(id: number): Reply {
   const rows = leaves();
-  const i = rows.findIndex((x) => x.id === Number(params.leaveId));
+  const i = rows.findIndex((x) => x.id === id);
   if (i < 0) return fail(404, 'Leave request not found.');
   rows.splice(i, 1);
   save('leaves');
   return ok(null, 'Leave request deleted.');
-});
+}
 
-const decide = ({ userId, params, query }: any): Reply => {
-  const u = me(userId);
-  const status = String(params.status || query.leaveStatus || '').toUpperCase();
+/** An approver (or HR / the CEO) approves or rejects leave requests. */
+export function decideLeave(u: Person, ids: number[], decision: string): Reply {
+  const status = decision.toUpperCase();
   if (!['ACCEPTED', 'REJECTED', 'APPROVED'].includes(status))
     return fail(400, 'Unknown status.');
   const accept = status !== 'REJECTED';
-  const ids = String(params.ids).split(',').map(Number).filter(Boolean);
   const rows = leaves().filter((r) => ids.includes(r.id));
   if (!rows.length) return fail(404, 'Leave request not found.');
   for (const r of rows) {
@@ -1079,7 +951,7 @@ const decide = ({ userId, params, query }: any): Reply => {
         )}).`,
         type: r.leaveTypeId,
         status: accept ? 'APPROVED' : 'REJECTED',
-        requestId: r.id,
+        requestId: LEAVE_BASE + r.id,
         category: 'my-request',
         startDate: r.startDate,
         endDate: r.endDate,
@@ -1091,8 +963,7 @@ const decide = ({ userId, params, query }: any): Reply => {
     accept ? 'Leave approved' : 'Leave rejected',
     `Update leave status successfully`
   );
-};
-route('PUT', '/team/leave-requests/:ids/status/:status', decide);
+}
 
 // ---------- approvers ----------
 

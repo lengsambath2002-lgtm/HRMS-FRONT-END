@@ -2,7 +2,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   Button,
-  Input,
   Modal,
   ModalBody,
   ModalContent,
@@ -12,6 +11,7 @@ import {
 import { QRCodeSVG } from 'qrcode.react';
 import toast from 'react-hot-toast';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import CodeInput from '@/features/auth/components/CodeInput';
 import { errorMessage } from '@/features/employees/api/management';
 import {
   disableAuthenticator,
@@ -99,61 +99,69 @@ export default function AuthenticatorDialog({
     }
   };
 
+  // Enter submits (the key event bubbles up from the code field)
   const codeInput = (
-    <Input
-      label={t('twofa.codeLabel')}
-      placeholder="123456"
-      inputMode="numeric"
-      autoComplete="one-time-code"
-      maxLength={7}
-      value={code}
-      onValueChange={setCode}
-      isInvalid={tried && !codeOk}
-      errorMessage={tried && !codeOk ? t('twofa.codeNeeded') : undefined}
-      onKeyDown={(e) => e.key === 'Enter' && submit()}
-    />
+    <div onKeyDown={(e) => e.key === 'Enter' && submit()}>
+      <CodeInput
+        label={t('twofa.codeLabel')}
+        value={code}
+        onChange={setCode}
+        errorMessage={tried && !codeOk ? t('twofa.codeNeeded') : undefined}
+      />
+    </div>
   );
 
   return (
-    <Modal isOpen={isOpen} onOpenChange={(o) => !o && onClose()} size="md">
+    <Modal
+      isOpen={isOpen}
+      onOpenChange={(o) => !o && onClose()}
+      size="md"
+      placement="auto"
+      scrollBehavior="inside"
+      classNames={{
+        closeButton:
+          'top-3 right-3 h-10 w-10 flex items-center justify-center rounded-lg text-secondary-fg hover:bg-gray-100 dark:hover:bg-white/5 data-[focus-visible=true]:ring-2 data-[focus-visible=true]:ring-ring',
+        header: 'pr-14 text-lg font-semibold text-foreground',
+        footer: 'flex-wrap'
+      }}
+    >
       <ModalContent>
         <ModalHeader>{t('twofa.title')}</ModalHeader>
-        <ModalBody>
+        <ModalBody className="gap-4">
           {step === 'loading' && (
-            <p className="py-6 text-center text-sm text-gray-500">
+            <p
+              role="status"
+              className="py-6 text-center text-sm text-muted-foreground"
+            >
               {t('common.loading')}
             </p>
           )}
           {step === 'off' && (
-            <p className="text-sm text-gray-600 dark:text-gray-300">
-              {t('twofa.offHelp')}
-            </p>
+            <p className="text-sm text-secondary-fg">{t('twofa.offHelp')}</p>
           )}
           {step === 'on' && (
             <>
-              <p className="text-sm font-medium text-green-700 dark:text-green-400">
+              <p className="rounded-lg bg-success-soft px-3 py-2 text-sm font-medium text-success-text">
                 {t('twofa.isOn')}
               </p>
-              <p className="text-sm text-gray-600 dark:text-gray-300">
-                {t('twofa.onHelp')}
-              </p>
+              <p className="text-sm text-secondary-fg">{t('twofa.onHelp')}</p>
               {codeInput}
             </>
           )}
           {step === 'scan' && setup && (
             <>
-              <p className="text-sm text-gray-600 dark:text-gray-300">
-                {t('twofa.scanHelp')}
-              </p>
-              <div className="flex justify-center rounded-xl border border-gray-200 bg-white p-4">
+              <p className="text-sm text-secondary-fg">{t('twofa.scanHelp')}</p>
+              <div className="flex justify-center rounded-2xl border border-border bg-white p-4">
                 <QRCodeSVG
                   value={setup.otpauthUri}
                   size={180}
                   aria-label={t('twofa.qr')}
                 />
               </div>
-              <p className="text-xs text-gray-500">{t('twofa.manual')}</p>
-              <code className="select-all break-all rounded-lg bg-gray-100 px-3 py-2 text-center font-mono text-sm tracking-wider dark:bg-white/10">
+              <p className="text-xs text-muted-foreground">
+                {t('twofa.manual')}
+              </p>
+              <code className="select-all break-all rounded-lg bg-neutral-soft px-3 py-2 text-center font-mono text-sm tracking-wider text-neutral-text">
                 {setup.secret.replace(/(.{4})/g, '$1 ').trim()}
               </code>
               {codeInput}

@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
+import { Gallery, Grid2, Link1 } from 'iconsax-react';
 import { uploadFiles, buildFileUrl } from '@/lib/api/files';
 import { CONTENT_CLASS } from '@/features/board/components/BoardContent';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
@@ -314,42 +315,53 @@ export default function RichEditor({
     sep,
     {
       key: 'ul',
-      label: '•',
+      label: <ListIcon kind="bullets" />,
       title: t('board.editor.bullets'),
       run: () => exec('insertUnorderedList'),
       state: 'insertUnorderedList'
     },
     {
       key: 'ol',
-      label: '1.',
+      label: <ListIcon kind="numbers" />,
       title: t('board.editor.numbers'),
       run: () => exec('insertOrderedList'),
       state: 'insertOrderedList'
     },
     sep,
-    { key: 'a', label: '🔗', title: t('board.editor.link'), run: link },
+    {
+      key: 'a',
+      label: <Link1 size={16} color="currentColor" />,
+      title: t('board.editor.link'),
+      run: link
+    },
     {
       key: 'img',
-      label: '🖼️',
+      label: <Gallery size={16} color="currentColor" />,
       title: t('board.editor.image'),
       run: () => imgRef.current?.click()
     },
     sep,
-    { key: 't', label: '⊞', title: t('board.editor.table'), run: table }
+    {
+      key: 't',
+      label: <Grid2 size={16} color="currentColor" />,
+      title: t('board.editor.table'),
+      run: table
+    }
   ];
 
   return (
-    <div className="overflow-hidden rounded-xl border border-gray-200 focus-within:border-indigo-300 dark:border-gray-700">
+    <div className="overflow-hidden rounded-lg border border-input bg-background focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/30">
       <div
         role="toolbar"
         aria-label={t('board.editor.toolbar')}
-        className="flex flex-wrap items-center gap-0.5 border-b border-gray-200 bg-gray-50 px-2 py-1.5 dark:border-gray-700 dark:bg-gray-800/60"
+        className="flex flex-wrap items-center gap-0.5 border-b border-border bg-gray-50 px-1.5 py-1 dark:bg-white/5"
       >
         {cmds.map((c, i) =>
           c === sep ? (
             <span
               key={`sep${i}`}
-              className="mx-1 h-5 w-px bg-gray-200 dark:bg-gray-700"
+              aria-hidden
+              className="mx-1 h-5 w-px bg-border"
             />
           ) : (
             <button
@@ -361,18 +373,20 @@ export default function RichEditor({
               // keep the text selection in the editor
               onMouseDown={(e) => e.preventDefault()}
               onClick={c.run}
-              className={`flex h-8 min-w-[32px] items-center justify-center rounded-md px-1.5 text-sm text-gray-600 hover:bg-white hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-900 ${
+              className={`flex h-10 min-w-10 items-center justify-center rounded-lg px-2 text-sm text-secondary-fg transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-9 md:min-w-9 ${
                 c.state && active[c.state]
-                  ? 'bg-white text-indigo-700 shadow-sm dark:bg-gray-900 dark:text-indigo-300'
+                  ? 'bg-background text-primary-text shadow-sm'
                   : ''
               }`}
             >
-              {c.label}
+              <span aria-hidden className="flex items-center">
+                {c.label}
+              </span>
             </button>
           )
         )}
         {uploading && (
-          <span className="ml-2 text-xs text-gray-400">
+          <span role="status" className="ml-2 text-xs text-muted-foreground">
             {t('board.editor.uploading')}
           </span>
         )}
@@ -391,7 +405,7 @@ export default function RichEditor({
       {linkBox && (
         <div
           data-link-box
-          className="flex flex-wrap items-center gap-2 border-b border-gray-200 bg-white px-3 py-2 dark:border-gray-700 dark:bg-gray-900"
+          className="flex flex-wrap items-center gap-2 border-b border-border bg-background px-3 py-2"
         >
           <input
             autoFocus
@@ -411,19 +425,19 @@ export default function RichEditor({
             }}
             aria-label={t('board.editor.linkPrompt')}
             placeholder="https://"
-            className="h-9 min-w-0 flex-1 rounded-lg border border-gray-200 bg-white px-3 text-sm outline-none focus:border-indigo-400 dark:border-gray-700 dark:bg-gray-900"
+            className="h-10 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 text-base placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30 sm:text-sm"
           />
           <button
             type="button"
             onClick={addLink}
-            className="h-9 rounded-lg bg-indigo-600 px-3 text-sm font-semibold text-white hover:bg-indigo-700"
+            className="h-10 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             {t('board.editor.linkAdd')}
           </button>
           <button
             type="button"
             onClick={() => setLinkBox(false)}
-            className="h-9 rounded-lg px-3 text-sm text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800"
+            className="h-10 rounded-lg px-4 text-sm font-medium text-secondary-fg transition-colors hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/5"
           >
             {t('board.form.cancel')}
           </button>
@@ -442,7 +456,7 @@ export default function RichEditor({
         onPaste={paste}
         onKeyUp={refresh}
         onMouseUp={refresh}
-        className={`${CONTENT_CLASS} max-h-[55vh] min-h-[260px] overflow-y-auto px-4 py-3 outline-none empty:before:pointer-events-none empty:before:text-gray-400 empty:before:content-[attr(data-placeholder)]`}
+        className={`${CONTENT_CLASS} max-h-[55vh] min-h-[260px] overflow-y-auto px-4 py-3 outline-none empty:before:pointer-events-none empty:before:text-muted-foreground empty:before:content-[attr(data-placeholder)]`}
       />
     </div>
   );
@@ -472,6 +486,39 @@ function AlignIcon({ kind }: { kind: 'left' | 'center' | 'right' }) {
           />
         );
       })}
+    </svg>
+  );
+}
+
+/** Bulleted / numbered list glyph (decorative; the button carries the label). */
+function ListIcon({ kind }: { kind: 'bullets' | 'numbers' }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
+      {[3, 8, 13].map((y, i) => (
+        <g key={y}>
+          {kind === 'bullets' ? (
+            <circle cx="2" cy={y} r="1.4" fill="currentColor" />
+          ) : (
+            <text
+              x="0"
+              y={y + 2.2}
+              fontSize="5.5"
+              fontWeight="700"
+              fill="currentColor"
+            >
+              {i + 1}
+            </text>
+          )}
+          <rect
+            x="6"
+            y={y - 0.8}
+            width="10"
+            height="1.6"
+            rx="0.8"
+            fill="currentColor"
+          />
+        </g>
+      ))}
     </svg>
   );
 }

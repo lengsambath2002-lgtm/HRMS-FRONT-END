@@ -1,15 +1,12 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   UserData,
   UserCellRenderer,
-  formatAssignRoleCurrentDisplay,
   roleLabels
 } from '@/features/employees/components/user-table/UserCell';
 import {
-  Tab,
-  Tabs,
   Table,
   TableHeader,
   TableColumn,
@@ -21,25 +18,24 @@ import {
   Dropdown,
   DropdownMenu,
   DropdownItem,
-  Input,
   Modal,
   ModalContent,
   ModalHeader,
   ModalBody,
-  ModalFooter,
-  Select,
-  SelectItem
+  ModalFooter
 } from '@nextui-org/react';
 import { Switch } from '@/components/ui/switch';
-import { VerticalDotsIcon } from '@/components/tables/table/VerticalDotsIcon';
-import { SearchIcon } from '@/components/tables/table/SearchIcon';
-import {
-  ChevronDownIcon,
-  ChevronDownIconbold
-} from '@/components/tables/table/ChevronDownIcon';
-import { listConfigs } from '@/app/mock/mock_table';
+import { ArrowDown2, DocumentDownload, More } from 'iconsax-react';
 import { downloadExcel } from '@/lib/api/excel';
-import Image from 'next/image';
+import { Button as UiButton } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
+import { NativeSelect } from '@/components/ui/select';
+import { Banner } from '@/components/ui/banner';
+import { StatusTabs } from '@/features/requests/components/requestRows';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Pagination } from '@/components/pagination/Pagination';
+import { SearchBox } from '@/components/lists/RequestFilters';
+import { cn } from '@/lib/utils';
 import { showToast } from '@/features/leave/api/leaveManage';
 import toast from 'react-hot-toast';
 import { resetAuthCount, resetAuthCounts } from '@/features/auth/api/signin';
@@ -51,7 +47,6 @@ import {
   syncUser,
   removeUserByLoginId
 } from '@/features/employees/api/userManage';
-import { Loader2 } from 'lucide-react';
 import { refreshUmsPendingCount } from '@/lib/deviceRefresh';
 import { findAllDepartment } from '@/features/org/api/department';
 import { getRoles, getPositions } from '@/features/employees/api/getRoles';
@@ -74,7 +69,24 @@ import { Loading } from '@/components/ui/skeletons';
 import ApprovalModal from '@/features/org/components/ApproveLineManager';
 import { useUserSession } from '@/features/auth/api/UserSession';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
-import { tableLabel } from '@/lib/i18n/tableKm';
+
+/**
+ * Accounts table columns (was app/mock/mock_table.tsx). `name` stays English: it is the Excel
+ * export header. The screen shows t('empxSum.col.<uid>').
+ */
+const UMS_COLUMNS = [
+  { name: 'NAME', uid: 'id', sortable: true },
+  { name: 'ID CARD', uid: 'internalId', sortable: true },
+  { name: 'DEPARTMENT', uid: 'department', sortable: true },
+  { name: 'POSITION', uid: 'position', sortable: true },
+  { name: 'MANAGER', uid: 'manager', sortable: true },
+  { name: 'WORK TIME', uid: 'workTime', sortable: true },
+  { name: 'UPDATE BY', uid: 'updatedBy', sortable: true },
+  { name: 'UPDATE DATE', uid: 'updatedAt', sortable: true },
+  { name: 'ACTIONS', uid: 'actions' }
+];
+const UMS_SEARCH_COLUMNS = UMS_COLUMNS.map((c) => c.uid);
+const ROLE_KEYS = ['HR_ADMIN', 'USER', 'MANAGER_ADMIN'];
 
 /** The server takes at most this many items per batch call (BatchResults.MAX_ITEMS). */
 const BATCH_MAX = 200;
@@ -87,7 +99,8 @@ const BATCH_MAX = 200;
 async function runInChunks<T>(
   items: T[],
   idOf: (item: T) => string,
-  send: (chunk: T[]) => Promise<{ data?: { payload?: BatchResult[] } }>
+  send: (chunk: T[]) => Promise<{ data?: { payload?: BatchResult[] } }>,
+  failedText = 'Failed.'
 ): Promise<BatchResult[]> {
   const out: BatchResult[] = [];
   for (let i = 0; i < items.length; i += BATCH_MAX) {
@@ -97,7 +110,7 @@ async function runInChunks<T>(
       out.push(...(res?.data?.payload || []));
     } catch (error) {
       if (i === 0) throw error;
-      const msg = apiErrorMessage(error, 'Failed.');
+      const msg = apiErrorMessage(error, failedText);
       chunk.forEach((item) =>
         out.push({ id: idOf(item), ok: false, error: msg })
       );
@@ -126,14 +139,18 @@ export const UserClient = ({
   setIsReload: React.Dispatch<React.SetStateAction<boolean>>;
   refreshData?: () => void;
 }) => {
-  // Khmer column headers and filter labels when Khmer is selected
-  const { lang, t } = useI18n();
-  const tl = (label: any) => tableLabel(label, lang);
-  const no_data = require('@/public/no_data.svg').default;
+  const { t } = useI18n();
+  // Role names in the current language (unknown roles show their code)
+  const roleName = (key: string) =>
+    ROLE_KEYS.includes(key) ? t(`empxSum.role.${key}`) : roleLabels[key] || key;
+  const formatRoles = (roles: string | string[]) =>
+    (Array.isArray(roles) ? roles : roles ? [roles] : [])
+      .map(roleName)
+      .filter(Boolean)
+      .join(', ');
 
   // uid stand for user approval info, newUsersInfo stand for new users info, lockedUsersInfo for locked accounts
   const { uid, newUsersInfo, lockedUsersInfo } = listType;
-  const config = listConfigs.ums;
 
   const [userIdList, setUserIdList] = useState<Set<any>>(new Set());
 
@@ -210,7 +227,7 @@ export const UserClient = ({
   const [isLoadingBtn, setLoadingBtn] = useState(false);
 
   // Table header columns
-  const columns = config.columns;
+  const columns = UMS_COLUMNS;
   const router = useRouter();
 
   const [filterValue, setFilterValue] = React.useState('');
@@ -245,8 +262,6 @@ export const UserClient = ({
     direction: 'ascending'
   });
 
-  const [selectedLabel, setSelectedLabel] = useState<any>('');
-  const [dropdownOpen, setDropdownOpen] = useState(false);
   const [selectedDepartment, setSelectedDepartment] = useState('Departments');
   const [departments, setDepartments] = useState<any[]>([]);
   const [isLoadingDepartments, setIsLoadingDepartments] = useState(false);
@@ -264,8 +279,6 @@ export const UserClient = ({
     { key: 'All Positions', label: 'Positions' }
   ]);
   const [isLoadingPositions, setIsLoadingPositions] = useState(false);
-
-  const dropdownRef = useRef<HTMLDivElement>(null);
 
   // Fetch roles for UMS
   useEffect(() => {
@@ -343,40 +356,6 @@ export const UserClient = ({
     };
     fetchPositions();
   }, [availablePositions.length, data]);
-
-  // Click anywhere to closed select Leave Type dropdown
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(event.target as Node)
-      ) {
-        setDropdownOpen(false);
-      }
-    }
-
-    if (dropdownOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    } else {
-      document.removeEventListener('mousedown', handleClickOutside);
-    }
-
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [dropdownOpen]);
-
-  // Handle selected Items per page
-  const handleSelect = (value: number, label = value.toString()) => {
-    onRowsPerPageChange({ target: { value: value.toString() } }); // Call with synthetic event
-    setSelectedLabel(label);
-    setDropdownOpen(false);
-  };
-
-  // Set default rows per page when component mounts
-  React.useEffect(() => {
-    handleSelect(10, '10'); // Default to 10 rows
-  }, []);
 
   // Fetch departments when component mounts or when refreshData is called
   useEffect(() => {
@@ -459,7 +438,7 @@ export const UserClient = ({
   // Open annual leave modal for multiple users (UMS)
   const handleSetAnnualLeaveBulk = () => {
     if (selectedKeys.size === 0) {
-      showToast('Please select at least one user');
+      showToast(t('empxSum.selectUser'));
       return;
     }
     // Clear single user state when switching to bulk mode
@@ -480,14 +459,14 @@ export const UserClient = ({
       await removeUserByLoginId(selectedRemoveLoginId);
       await removeUserRequest(selectedRemoveLoginId);
       await removeAuth(selectedRemoveLoginId);
-      toast.success('User removed successfully');
+      toast.success(t('empxSum.removed'));
       setIsRemoveUserModalOpen(false);
       setSelectedUserToRemove(null);
       setIsLoading(false);
       setIsReload(true);
     } catch (e) {
       setIsLoading(false);
-      toast.error('Failed to remove user');
+      toast.error(t('empxSum.removeFailed'));
     }
   };
 
@@ -507,13 +486,11 @@ export const UserClient = ({
         availableChecking: availableChecking
       });
       toast.success(
-        `Attendance button visibility changed to ${
-          availableChecking === 'Y' ? 'Enabled' : 'Disabled'
-        }`
+        availableChecking === 'Y' ? t('empxSum.webOn') : t('empxSum.webOff')
       );
       setIsReload(true);
     } catch (error) {
-      toast.error('Failed to update attendance visibility');
+      toast.error(t('empxSum.webFailed'));
     }
   };
 
@@ -528,13 +505,11 @@ export const UserClient = ({
         allowMultipleDevice: multiDevice
       });
       toast.success(
-        `Multiple device access ${
-          multiDevice === 'ON' ? 'enabled' : 'disabled'
-        }`
+        multiDevice === 'ON' ? t('empxSum.multiOn') : t('empxSum.multiOff')
       );
       setIsReload(true);
     } catch (error) {
-      toast.error('Failed to update multiple device access');
+      toast.error(t('empxSum.multiFailed'));
     }
   };
   // Build roles to assign:
@@ -559,12 +534,12 @@ export const UserClient = ({
     try {
       const rolesToAssign = getRolesToAssign();
       if (rolesToAssign.length === 0) {
-        toast.error('Please select a role');
+        toast.error(t('empxSum.selectRole'));
         setIsLoading(false);
         return;
       }
       const response = await AssignRoles([isSelectUserId], rolesToAssign);
-      toast.success('Update User Role Successfully');
+      toast.success(t('empxSum.roleUpdated'));
       setIsLoading(false);
       setisModifyAssignRoleOpen(false);
       refreshData?.();
@@ -572,7 +547,7 @@ export const UserClient = ({
       return response;
     } catch (e: any) {
       setIsLoading(false);
-      showToast(apiErrorMessage(e, 'Failed to assign role'));
+      showToast(apiErrorMessage(e, t('empxSum.roleFailed')));
       return e;
     }
   };
@@ -580,7 +555,7 @@ export const UserClient = ({
   // Bulk role assignment for multiple users
   const handleBulkRoleAssignment = async () => {
     if (selectedKeys.size === 0) {
-      toast.error('Please select at least one user');
+      toast.error(t('empxSum.selectUser'));
       return;
     }
     setIsLoading(true);
@@ -591,18 +566,18 @@ export const UserClient = ({
       const loginIds = selectedUsers.map((user: any) => user.id.loginId);
       const rolesToAssign = getRolesToAssign();
       if (rolesToAssign.length === 0) {
-        toast.error('Please select a role');
+        toast.error(t('empxSum.selectRole'));
         setIsLoading(false);
         return;
       }
       await AssignRoles(loginIds, rolesToAssign);
-      toast.success('Update User Role Successfully');
+      toast.success(t('empxSum.roleUpdated'));
       setisModifyAssignRoleOpen(false);
       setSelectedKeys(new Set());
       refreshData?.();
       setIsReload?.(true);
     } catch (error: any) {
-      toast.error(apiErrorMessage(error, 'Failed to assign role'));
+      toast.error(apiErrorMessage(error, t('empxSum.roleFailed')));
     } finally {
       setIsLoading(false);
     }
@@ -620,7 +595,8 @@ export const UserClient = ({
       eml: originalData?.eml,
       dvsn_NM: originalData?.dvsn_NM || userInfo.department,
       prfl_PHTG: originalData?.prfl_PHTG || '',
-      jbcl_NM: originalData?.jbcl_NM || userInfo.position,
+      // 'Staff' when the request has no position (the list shows "—")
+      jbcl_NM: originalData?.jbcl_NM || userInfo.position || 'Staff',
       clph_NO: originalData?.clph_NO,
       flnm: originalData?.flnm,
       dvsn_CD: originalData?.dvsn_CD || 'DEFAULT_DEPT',
@@ -642,7 +618,7 @@ export const UserClient = ({
       notifyTemporaryPassword(approveRes?.data?.payload, userData.flnm);
 
       if (showToast) {
-        toast.success('User approved successfully');
+        toast.success(t('empxSum.approved'));
       }
       if (refreshData) refreshData();
       setIsReload(true);
@@ -650,7 +626,7 @@ export const UserClient = ({
       refreshUmsPendingCount();
     } catch (error: any) {
       if (showToast) {
-        toast.error(apiErrorMessage(error, 'Failed to approve user'));
+        toast.error(apiErrorMessage(error, t('empxSum.approveFailed')));
       }
       throw error;
     } finally {
@@ -696,7 +672,8 @@ export const UserClient = ({
       const results = await runInChunks(
         bodies,
         (b) => b.userId,
-        approveSignupRequests
+        approveSignupRequests,
+        t('empxSum.failed')
       );
       const failed: string[] = [];
       results.forEach((r, i) => {
@@ -742,7 +719,7 @@ export const UserClient = ({
       await resetAuthCount(loginId);
 
       if (showToast) {
-        toast.success('User lock reset successfully');
+        toast.success(t('empxSum.unlocked'));
       }
       // Remove this user from the current list
       setDataUser((prev: any[]) =>
@@ -758,7 +735,7 @@ export const UserClient = ({
       refreshUmsPendingCount();
     } catch (error: any) {
       if (showToast) {
-        toast.error('Failed to reset lock');
+        toast.error(t('empxSum.unlockFailed'));
       }
       throw error;
     } finally {
@@ -776,7 +753,12 @@ export const UserClient = ({
       });
       if (!selectedUsers.length) return;
       const ids: string[] = selectedUsers.map((u: any) => u.id?.loginId);
-      const results = await runInChunks(ids, (id) => id, resetAuthCounts);
+      const results = await runInChunks(
+        ids,
+        (id) => id,
+        resetAuthCounts,
+        t('empxSum.failed')
+      );
       const nameOf = (id: string) =>
         selectedUsers.find((u: any) => u.id?.loginId === id)?.id?.flnm || id;
       const unlocked = new Set(results.filter((r) => r.ok).map((r) => r.id));
@@ -832,7 +814,7 @@ export const UserClient = ({
 
   const filteredItems = React.useMemo(() => {
     let filteredUsers: any = [...(data || [])];
-    const { initialVisibleColumns } = config;
+    const initialVisibleColumns = UMS_SEARCH_COLUMNS;
 
     if (hasSearchFilter) {
       filteredUsers = filteredUsers.filter((user: any) => {
@@ -969,11 +951,13 @@ export const UserClient = ({
               ? user.department?.name || '-'
               : user.department || '-';
           return (
-            <p className="text-[14px] font-normal text-black dark:text-white">
+            <p className="break-words text-sm text-foreground">
               {departmentName}
             </p>
           );
         }
+        case 'position':
+          return cellValue || '—';
         case 'manager': {
           const manager = user.id.managerUserDto?.managers || [];
           const firstManager = manager[0]?.managerName ?? '-';
@@ -990,7 +974,7 @@ export const UserClient = ({
                     size="sm"
                     color="default"
                     variant="light"
-                    className="h-8 min-w-5 text-black dark:text-white"
+                    className="h-8 min-w-8 text-foreground"
                     onClick={(e) => {
                       e.stopPropagation();
                       // Open ApprovalModal to update this user's managers
@@ -1009,37 +993,40 @@ export const UserClient = ({
           );
         }
         case 'actions': {
+          const rowName =
+            user?.id?.flnm || user?.id?.name || user?.id?.loginId || '';
+          const menuTrigger = (
+            <DropdownTrigger>
+              <Button
+                isIconOnly
+                radius="full"
+                variant="light"
+                className="h-10 w-10 min-w-10 text-secondary-fg"
+                aria-label={t('empxSum.rowActions', { name: rowName })}
+              >
+                <More size={20} color="currentColor" aria-hidden />
+              </Button>
+            </DropdownTrigger>
+          );
           if (activeTab === 'unlock_user') {
             return (
-              <div className="relative flex items-center justify-center gap-2">
-                <Dropdown className="border-1 border-default-200 bg-background">
-                  <DropdownTrigger>
-                    <Button
-                      isIconOnly
-                      radius="full"
-                      size="sm"
-                      variant="light"
-                      aria-label={t('common.actions')}
-                    >
-                      <VerticalDotsIcon
-                        className="text-default-400"
-                        width={undefined}
-                        height={undefined}
-                      />
-                    </Button>
-                  </DropdownTrigger>
-                  <DropdownMenu>
+              <div className="relative flex items-center gap-2">
+                <Dropdown>
+                  {menuTrigger}
+                  <DropdownMenu aria-label={t('common.actions')}>
                     <DropdownItem
                       key={'unlock-user'}
                       onPress={() => handleResetUser(user)}
                     >
-                      Unlock
+                      {t('empxSum.unlock')}
                     </DropdownItem>
                     <DropdownItem
                       key={'remove-user'}
+                      className="text-danger"
+                      color="danger"
                       onPress={() => handleOpenRemoveUser(user)}
                     >
-                      Remove
+                      {t('empxSum.remove')}
                     </DropdownItem>
                   </DropdownMenu>
                 </Dropdown>
@@ -1049,24 +1036,21 @@ export const UserClient = ({
             const userId = user?.id?.userId;
             const isUserLoading = getUserLoading(userId);
             return (
-              <div className="relative flex items-center justify-center gap-2">
-                <button
-                  className="flex h-7 items-center space-x-2 rounded-lg bg-green-500 px-4 py-2 text-white"
+              <div className="relative flex flex-wrap items-center gap-2">
+                <UiButton
+                  size="sm"
                   onClick={(e) => {
                     e.stopPropagation();
                     e.preventDefault();
                     handleApproveUser(user);
                   }}
-                  disabled={isUserLoading}
+                  loading={isUserLoading}
                 >
-                  {isUserLoading ? (
-                    <Loader2 className="h-5 w-5 animate-spin" />
-                  ) : (
-                    t('signupReq.approve')
-                  )}
-                </button>
-                <button
-                  className="flex h-7 items-center rounded-lg border border-red-200 px-4 py-2 text-red-600 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:hover:bg-red-950"
+                  {t('signupReq.approve')}
+                </UiButton>
+                <UiButton
+                  size="sm"
+                  variant="danger-outline"
                   onClick={(e) => {
                     e.stopPropagation();
                     e.preventDefault();
@@ -1075,7 +1059,7 @@ export const UserClient = ({
                   disabled={isUserLoading}
                 >
                   {t('signupReq.reject')}
-                </button>
+                </UiButton>
               </div>
             );
           }
@@ -1083,24 +1067,9 @@ export const UserClient = ({
           return (
             <div className="relative flex items-center justify-start gap-2">
               <Dropdown>
-                <DropdownTrigger>
-                  <Button
-                    isIconOnly
-                    radius="full"
-                    size="sm"
-                    variant="light"
-                    className="h-8 w-8 min-w-0 hover:bg-default-100"
-                    aria-label={t('common.actions')}
-                  >
-                    <VerticalDotsIcon
-                      className="text-default-500"
-                      width={20}
-                      height={20}
-                    />
-                  </Button>
-                </DropdownTrigger>
+                {menuTrigger}
                 <DropdownMenu
-                  aria-label="User actions menu"
+                  aria-label={t('common.actions')}
                   variant="flat"
                   className="min-w-[260px]"
                 >
@@ -1120,21 +1089,19 @@ export const UserClient = ({
                   <DropdownItem
                     key="set-role"
                     onPress={() => handleAssigneRole(user)}
-                    className="text-default-700 hover:text-default-900"
                   >
-                    Set Role
+                    {t('empxSum.setRole')}
                   </DropdownItem>
                   <DropdownItem
                     key="set-annual-leave"
                     onPress={() => handleSetAnnualLeave(user)}
-                    className="text-default-700 hover:text-default-900"
                   >
-                    Set Annual Leave
+                    {t('empxSum.setAnnualLeave')}
                   </DropdownItem>
                   <DropdownItem
                     key="divider-1"
                     isReadOnly
-                    className="my-1 h-px cursor-default bg-default-200 p-0"
+                    className="my-1 h-px cursor-default bg-border p-0"
                     textValue=""
                   >
                     <span className="block h-px w-full" />
@@ -1142,12 +1109,16 @@ export const UserClient = ({
 
                   <DropdownItem
                     key="toggle-attendance"
-                    className="flex cursor-default items-center justify-between text-default-700 hover:text-default-900"
+                    className="flex cursor-default items-center justify-between"
+                    textValue={t('empxSum.allowWebCheckin')}
                     onPress={() => {}}
                   >
-                    <div className="flex w-full items-center justify-between">
-                      <span className="text-sm">Allow Check in/out on web</span>
+                    <div className="flex w-full items-center justify-between gap-3">
+                      <span className="text-sm">
+                        {t('empxSum.allowWebCheckin')}
+                      </span>
                       <Switch
+                        aria-label={t('empxSum.allowWebCheckin')}
                         color="success"
                         checked={user.id?.availableChecking === 'Y'}
                         onCheckedChange={() =>
@@ -1158,12 +1129,16 @@ export const UserClient = ({
                   </DropdownItem>
                   <DropdownItem
                     key="toggle-multiple-device"
-                    className="flex cursor-default items-center justify-between text-default-700 hover:text-default-900"
+                    className="flex cursor-default items-center justify-between"
+                    textValue={t('empxSum.allowMultiDevice')}
                     onPress={() => {}}
                   >
-                    <div className="flex w-full items-center justify-between">
-                      <span className="text-sm">Allow Multiple device</span>
+                    <div className="flex w-full items-center justify-between gap-3">
+                      <span className="text-sm">
+                        {t('empxSum.allowMultiDevice')}
+                      </span>
                       <Switch
+                        aria-label={t('empxSum.allowMultiDevice')}
                         color="success"
                         checked={user.id?.multiDevices === 'ON'}
                         onCheckedChange={() => handleToggleMultipleDevice(user)}
@@ -1173,7 +1148,7 @@ export const UserClient = ({
                   <DropdownItem
                     key="divider-2"
                     isReadOnly
-                    className="my-1 h-px cursor-default bg-default-200 p-0"
+                    className="my-1 h-px cursor-default bg-border p-0"
                     textValue=""
                   >
                     <span className="block h-px w-full" />
@@ -1183,10 +1158,10 @@ export const UserClient = ({
                   <DropdownItem
                     key="remove-user"
                     onPress={() => handleOpenRemoveUser(user)}
-                    className="text-danger hover:text-danger-600"
+                    className="text-danger"
                     color="danger"
                   >
-                    Remove
+                    {t('empxSum.remove')}
                   </DropdownItem>
                 </DropdownMenu>
               </Dropdown>
@@ -1280,516 +1255,242 @@ export const UserClient = ({
       const response = await syncUser();
       if (response.status === 200) {
         setLoadingBtn(false);
-        toast.success('Sync Users Successfully ', response.data.message);
+        toast.success(t('empxSum.synced'));
       }
       refreshData?.();
       setIsReload?.(true);
       setIsUpdateUserModalOpen(false);
     } catch (error) {
-      toast.error(`Sync Users Failed`);
+      toast.error(t('empxSum.syncFailed'));
     } finally {
       setLoadingBtn(false);
     }
   };
 
-  const topContent = React.useMemo(() => {
-    return (
-      <div className="">
-        <div className="">
-          <div className="flex flex-shrink-0 items-center justify-between gap-2 pb-2">
-            <div className="flex items-center gap-2">
-              {/* Tab buttons */}
-              {userRoles.includes('HR_ADMIN') && (
-                <div className="relative w-fit flex-shrink-0">
-                  <div className="flex items-center justify-between">
-                    <div className="flex w-full flex-col">
-                      <Tabs
-                        aria-label={t('ums.tabs')}
-                        selectedKey={activeTab}
-                        onSelectionChange={(key) => {
-                          handleTabChange(key as string);
-                        }}
-                        classNames={{
-                          tabList: 'px-1 gap-0 dark:border'
-                        }}
-                      >
-                        <Tab
-                          key="user_request"
-                          tabIndex={1}
-                          className="h-6"
-                          title={
-                            <div className="flex items-center gap-2">
-                              {t('ums.tabRequest')}
-                              {newUsersInfo && newUsersInfo.length > 0 && (
-                                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-xs text-white">
-                                  {newUsersInfo.length > 99
-                                    ? '99+'
-                                    : newUsersInfo.length}
-                                </span>
-                              )}
-                            </div>
-                          }
-                        />
-                        <Tab
-                          key="user_approval"
-                          tabIndex={0}
-                          className="h-6"
-                          title={t('ums.tabApproved')}
-                        />
-                        <Tab
-                          key="unlock_user"
-                          tabIndex={2}
-                          className="h-6"
-                          title={
-                            <div className="flex items-center gap-2">
-                              {t('ums.tabLocked')}
-                              {lockedUsersInfo &&
-                                lockedUsersInfo.length > 0 && (
-                                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-xs text-white">
-                                    {lockedUsersInfo.length > 99
-                                      ? '99+'
-                                      : lockedUsersInfo.length}
-                                  </span>
-                                )}
-                            </div>
-                          }
-                        />
-                      </Tabs>
-                    </div>
-                  </div>
-                </div>
-              )}
-              <div className="flex items-center gap-2">
-                {/* Filter by department, role and position - Only HR can filter */}
-                {userRoles && userRoles.includes('HR_ADMIN') && (
-                  <div className="flex items-center gap-2">
-                    <Select
-                      selectedKeys={
-                        selectedDepartment !== 'Departments'
-                          ? new Set([selectedDepartment])
-                          : new Set()
-                      }
-                      className="w-[140px]"
-                      onSelectionChange={(keys) => {
-                        const selectedKey = Array.from(keys)[0] as string;
-                        if (!selectedKey || selectedKey === 'Departments') {
-                          setSelectedDepartment('Departments');
-                          return;
-                        }
+  const isHR = userRoles.includes('HR_ADMIN');
+  const requestCount = newUsersInfo?.length || 0;
+  const lockedCount = lockedUsersInfo?.length || 0;
 
-                        const department = departments.find(
-                          (dept) => dept.id.toString() === selectedKey
-                        );
-                        if (department) {
-                          setSelectedDepartment(department.name);
-                        }
-                      }}
-                      popoverProps={{
-                        classNames: {
-                          content:
-                            'w-[200px] p-2 rounded-lg shadow-lg border max-h-[300px]'
-                        }
-                      }}
-                      classNames={{
-                        trigger:
-                          'border rounded-lg h-7 min-h-7 px-2 bg-white dark:bg-transparent dark:text-white ',
-                        value: 'text-gray',
-                        selectorIcon:
-                          'relative right-0 transition-none transform-none text-gray-600 w-5 h-5 ml-1',
-                        listbox: 'p-2 shadow-lg rounded-sm [&_svg]:hidden',
-                        innerWrapper: 'text-gray-600'
-                      }}
-                      variant="bordered"
-                      size="sm"
-                      showScrollIndicators={true}
-                      placeholder={tl(selectedDepartment)}
-                    >
-                      <>
-                        <SelectItem key="Departments">
-                          {tl('All Departments')}
-                        </SelectItem>
-                        {departments.map((department: any) => (
-                          <SelectItem
-                            key={department.id}
-                            className={`px-2 py-2 hover:bg-[#F2F0F9] ${
-                              department.name === selectedDepartment
-                                ? 'bg-[#F2F0F9] dark:bg-gray-800'
-                                : ''
-                            }`}
-                          >
-                            {department.name}
-                          </SelectItem>
-                        ))}
-                      </>
-                    </Select>
-                    {/* Role filter */}
-                    {
-                      <Select
-                        selectedKeys={
-                          selectedRole !== 'All Roles'
-                            ? new Set([selectedRole])
-                            : new Set()
-                        }
-                        className="w-[110px]"
-                        onSelectionChange={(keys) => {
-                          const selectedKey = Array.from(keys)[0] as string;
+  // Opens Assign Role for the ticked users (one user: shows their current role)
+  const openBulkAssignRole = () => {
+    if (selectedKeys.size === 1) {
+      const selectedUser = data?.find((user: any) =>
+        selectedKeys.has(user.id?.loginId)
+      );
+      if (selectedUser) {
+        const rawRole = selectedUser.id?.role ?? selectedUser.role;
+        const currentRole = Array.isArray(rawRole) ? rawRole[0] : rawRole || '';
+        const rolesArray = Array.isArray(rawRole)
+          ? rawRole
+          : rawRole
+          ? [rawRole]
+          : [];
+        setIsBastPosition(currentRole);
+        setAssignRoleCurrentRole(rolesArray.length ? rolesArray : '');
+        setIsSelectUserId(selectedUser.id?.loginId || '');
+      }
+    } else {
+      setAssignRoleCurrentRole('');
+    }
+    setAssignRoleHideCurrent(false);
+    setisModifyAssignRoleOpen(true);
+  };
 
-                          if (!selectedKey || selectedKey === 'All Roles') {
-                            setSelectedRole('All Roles');
-                            return;
-                          }
-                          setSelectedRole(selectedKey);
-                        }}
-                        popoverProps={{
-                          classNames: {
-                            content:
-                              'w-[130px] p-2 rounded-lg shadow-lg border max-h-[300px]'
-                          }
-                        }}
-                        classNames={{
-                          trigger:
-                            'border rounded-lg h-7 min-h-7 px-2 bg-white dark:bg-transparent dark:text-white',
-                          value: 'text-gray',
-                          selectorIcon:
-                            'relative right-0 transition-none transform-none text-gray-600 w-5 h-5 ml-1',
-                          listbox: 'p-2 shadow-lg rounded-sm [&_svg]:hidden',
-                          innerWrapper: 'text-gray-600'
-                        }}
-                        variant="bordered"
-                        size="sm"
-                        showScrollIndicators={true}
-                        placeholder={
-                          isLoadingRoles ? 'Loading...' : selectedRole
-                        }
-                        isDisabled={isLoadingRoles}
-                      >
-                        {availableRoles.map((role) => (
-                          <SelectItem
-                            key={role.key}
-                            className={`px-2 py-2 hover:bg-[#F2F0F9] ${
-                              role.key === selectedRole
-                                ? 'bg-[#F2F0F9] dark:bg-gray-800'
-                                : ''
-                            }`}
-                          >
-                            {role.label}
-                          </SelectItem>
-                        ))}
-                      </Select>
-                    }
+  // Opens Assign Manager for the ticked users
+  const openBulkAssignManager = () => {
+    const selectedUsers = data?.filter((user: any) => {
+      const loginId = user.id?.loginId;
+      return selectedKeys.has(loginId);
+    });
+    setUserIdList(new Set(selectedUsers.map((user: any) => user.id.loginId)));
+    setMode('assign');
+    setIsApprovalOpen(true);
+  };
 
-                    {/* Position filter */}
-                    {
-                      <Select
-                        selectedKeys={
-                          selectedPosition !== 'All Positions'
-                            ? new Set([selectedPosition])
-                            : new Set()
-                        }
-                        className="w-[150px]"
-                        onSelectionChange={(keys) => {
-                          const selectedKey = Array.from(keys)[0] as string;
-
-                          if (!selectedKey || selectedKey === 'All Positions') {
-                            setSelectedPosition('All Positions');
-                            return;
-                          }
-                          setSelectedPosition(selectedKey);
-                        }}
-                        popoverProps={{
-                          classNames: {
-                            content:
-                              'w-[280px] p-2 rounded-lg shadow-lg border max-h-[300px]'
-                          }
-                        }}
-                        classNames={{
-                          trigger:
-                            'border rounded-lg h-7 min-h-7 px-2 bg-white dark:bg-transparent dark:text-white',
-                          value: 'truncate text-gray',
-                          selectorIcon:
-                            'relative right-0 transition-none transform-none text-gray-600 w-5 h-5 ml-1',
-                          listbox: 'p-2 shadow-lg rounded-sm [&_svg]:hidden',
-                          innerWrapper: 'text-gray-600'
-                        }}
-                        variant="bordered"
-                        size="sm"
-                        showScrollIndicators={true}
-                        placeholder={
-                          isLoadingPositions ? 'Loading...' : selectedPosition
-                        }
-                        isDisabled={isLoadingPositions}
-                      >
-                        {availablePositions.map((position) => (
-                          <SelectItem
-                            key={position.key}
-                            textValue={position.label}
-                            className={`px-2 py-2 hover:bg-[#F2F0F9] ${
-                              position.key === selectedPosition
-                                ? 'bg-[#F2F0F9] dark:bg-gray-800'
-                                : ''
-                            }`}
-                          >
-                            <span className="whitespace-normal">
-                              {position.label}
-                            </span>
-                          </SelectItem>
-                        ))}
-                      </Select>
-                    }
-                  </div>
-                )}
-              </div>
-              {/* Bulk action buttons for the Request and Locked tabs when users are selected */}
-              {(activeTab === 'user_request' || activeTab === 'unlock_user') &&
-                selectedKeys.size > 0 &&
-                userRoles.includes('HR_ADMIN') && (
-                  <Button
-                    className={`h-7 rounded-lg px-4 py-2 py-3 font-normal text-white text-white
-                ${
-                  activeTab === 'user_request'
-                    ? 'bg-green-500'
-                    : 'bg-indigo-500'
-                }`}
-                    onPress={
-                      activeTab === 'user_request'
-                        ? handleBulkApproveUsers
-                        : handleBulkResetUsers
-                    }
-                    disabled={approveLoading}
-                    variant="solid"
-                  >
-                    {approveLoading ? (
-                      <Loader2 className="h-5 w-5 animate-spin" />
-                    ) : (
-                      `${
-                        activeTab === 'user_request' ? 'Approve' : 'Unlock'
-                      } All`
-                    )}
-                  </Button>
-                )}
-            </div>
-            <div className="flex flex-1 items-center justify-end gap-1">
-              <div className="flex items-center gap-2">
-                {/* Download Excel */}
-                <Button
-                  aria-label={t('download.excel')}
-                  onClick={() => handleDownload()}
-                  className="z-20 h-7 min-w-0 bg-white px-0 text-black dark:bg-transparent dark:text-white"
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 48 48"
-                    width="36px"
-                    height="36px"
-                  >
-                    <path
-                      fill="#169154"
-                      d="M29,6H15.744C14.781,6,14,6.781,14,7.744v7.259h15V6z"
-                    />
-                    <path
-                      fill="#18482a"
-                      d="M14,33.054v7.202C14,41.219,14.781,42,15.743,42H29v-8.946H14z"
-                    />
-                    <path
-                      fill="#0c8045"
-                      d="M14 15.003H29V24.005000000000003H14z"
-                    />
-                    <path fill="#17472a" d="M14 24.005H29V33.055H14z" />
-                    <g>
-                      <path
-                        fill="#29c27f"
-                        d="M42.256,6H29v9.003h15V7.744C44,6.781,43.219,6,42.256,6z"
-                      />
-                      <path
-                        fill="#27663f"
-                        d="M29,33.054V42h13.257C43.219,42,44,41.219,44,40.257v-7.202H29z"
-                      />
-                      <path
-                        fill="#19ac65"
-                        d="M29 15.003H44V24.005000000000003H29z"
-                      />
-                      <path fill="#129652" d="M29 24.005H44V33.055H29z" />
-                    </g>
-                    <path
-                      fill="#0c7238"
-                      d="M22.319,34H5.681C4.753,34,4,33.247,4,32.319V15.681C4,14.753,4.753,14,5.681,14h16.638 C23.247,14,24,14.753,24,15.681v16.638C24,33.247,23.247,34,22.319,34z"
-                    />
-                    <path
-                      fill="#fff"
-                      d="M9.807 19L12.193 19 14.129 22.754 16.175 19 18.404 19 15.333 24 18.474 29 16.123 29 14.013 25.07 11.912 29 9.526 29 12.719 23.982z"
-                    />
-                  </svg>{' '}
-                </Button>
-              </div>
-            </div>
-          </div>
-          <div className="flex items-center justify-between gap-2 pb-2">
-            {/* Search */}
-            {
-              <Input
-                aria-label="Search"
-                variant="bordered"
-                isClearable
-                size="md"
-                classNames={{
-                  base: 'w-full',
-                  inputWrapper: 'border-1 rounded-lg h-7 min-h-7',
-                  clearButton: '[&>svg]:w-[0.8em] [&>svg]:h-[0.8em]'
-                }}
-                className={`w-full`}
-                placeholder="Name, Department"
-                startContent={<SearchIcon />}
-                value={filterValue}
-                onValueChange={onSearchChange}
-              />
+  const topContent = (
+    <div className="space-y-3 pb-3">
+      {isHR && (
+        <>
+          {/* the account list's status: one strong control with counts (as on Employees) */}
+          <StatusTabs
+            label={t('ums.tabs')}
+            value={
+              activeTab as 'user_request' | 'user_approval' | 'unlock_user'
             }
-            {/* Bulk Role Assignment button */}
-            {userRoles.includes('HR_ADMIN') &&
-              activeTab === 'user_approval' && (
-                <div className="flex items-start space-x-2">
-                  <div className="flex items-start space-x-2">
-                    <Button
-                      className="flex h-7 min-w-[130px] justify-center gap-1.5 rounded-lg bg-[#596AF4] px-2 text-sm font-medium text-white shadow-sm transition-all duration-200 hover:bg-[#4F5EE5] hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-[#596AF4]"
-                      onPress={handleSetAnnualLeaveBulk}
-                      isDisabled={selectedKeys.size === 0}
-                    >
-                      <p>Set Annual Leave</p>
-                    </Button>
-                  </div>
-                  <Button
-                    className="flex h-7 min-w-[90px] justify-center gap-1.5 rounded-lg bg-[#596AF4] px-2 text-sm font-medium text-white shadow-sm transition-all duration-200 hover:bg-[#4F5EE5] hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-[#596AF4]"
-                    onPress={() => {
-                      if (selectedKeys.size === 1) {
-                        const selectedUser = data?.find((user: any) =>
-                          selectedKeys.has(user.id?.loginId)
-                        );
-                        if (selectedUser) {
-                          const rawRole =
-                            selectedUser.id?.role ?? selectedUser.role;
-                          const currentRole = Array.isArray(rawRole)
-                            ? rawRole[0]
-                            : rawRole || '';
-                          const rolesArray = Array.isArray(rawRole)
-                            ? rawRole
-                            : rawRole
-                            ? [rawRole]
-                            : [];
-                          setIsBastPosition(currentRole);
-                          setAssignRoleCurrentRole(
-                            rolesArray.length ? rolesArray : ''
-                          );
-                          setIsSelectUserId(selectedUser.id?.loginId || '');
-                        }
-                      } else {
-                        setAssignRoleCurrentRole('');
-                      }
-                      setAssignRoleHideCurrent(false);
-                      setisModifyAssignRoleOpen(true);
-                    }}
-                    isDisabled={selectedKeys.size === 0}
-                  >
-                    <p>Assign Role</p>
-                  </Button>
-                  <Button
-                    className="flex h-7 min-w-[130px] justify-center gap-1.5 rounded-lg bg-gray-200 px-2 text-sm font-medium text-gray-700 shadow-sm dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
-                    onPress={() => {
-                      // Set selected users for manager assignment
-                      const selectedUsers = data?.filter((user: any) => {
-                        const loginId = user.id?.loginId;
-                        return selectedKeys.has(loginId);
-                      });
-                      setUserIdList(
-                        new Set(
-                          selectedUsers.map((user: any) => user.id.loginId)
-                        )
-                      );
-                      setMode('assign');
-                      setIsApprovalOpen(true);
-                    }}
-                    isDisabled={selectedKeys.size === 0}
-                  >
-                    <p>Assign Manager</p>
-                  </Button>
-                  {/* <Button
-                    className="flex min-w-[140px] justify-center gap-1.5 rounded-lg bg-gray-200 px-4 py-2.5 text-sm font-medium text-gray-700 shadow-sm dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
-                    onPress={() => {
-                      const selectedUsers = data?.filter((user: any) => {
-                        const loginId = user.id?.loginId;
-                        return selectedKeys.has(loginId);
-                      });
-                      setUserIdList(
-                        new Set(
-                          selectedUsers.map((user: any) => user.id.loginId)
-                        )
-                      );
-                      // Use first selected user's managers as reference for pre-checking
-                      const firstUser = selectedUsers?.[0]?.id;
-                      setSelectedUserForManager(firstUser || null);
-                      setMode('update');
-                      setIsApprovalOpen(true);
-                    }}
-                    isDisabled={selectedKeys.size === 0}
-                  >
-                    <p>Update Manager</p>
-                  </Button> */}
-                  <div>
-                    {/* button sync users */}
-                    {userRoles.includes('HR_ADMIN') && (
-                      <div className="flex items-center gap-2">
-                        <Button
-                          style={{
-                            // backgroundColor: '#5865F2',
-                            // color: 'white',
-                            border: '0 solid',
-                            opacity: isLoadingBtn ? 0.7 : 1
-                          }}
-                          onPress={() => setIsUpdateUserModalOpen(true)}
-                          disabled={isLoadingBtn}
-                          variant="solid"
-                          className="h-7 h-7 rounded-lg bg-gray-200 font-medium text-gray-600"
-                        >
-                          {isLoadingBtn ? (
-                            <Loader2 className="h-5 w-5 animate-spin" /> // Spinner
-                          ) : (
-                            'Update'
-                          )}
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
+            onChange={handleTabChange}
+            options={[
+              {
+                key: 'user_request',
+                label: t('empm.acc.requests'),
+                count: requestCount
+              },
+              {
+                key: 'user_approval',
+                label: t('empm.acc.accounts'),
+                count: uid?.length || 0
+              },
+              {
+                key: 'unlock_user',
+                label: t('empm.acc.locked'),
+                count: lockedCount
+              }
+            ]}
+          />
+          {/* sign-ups waiting stand out while another list is shown */}
+          {requestCount > 0 && activeTab !== 'user_request' && (
+            <Banner
+              tone="warning"
+              action={
+                <UiButton
+                  size="sm"
+                  onClick={() => handleTabChange('user_request')}
+                >
+                  {t('empm.review')}
+                </UiButton>
+              }
+            >
+              {requestCount === 1
+                ? t('empm.acc.waitingOne')
+                : t('empm.acc.waiting', { n: requestCount })}
+            </Banner>
+          )}
+        </>
+      )}
+
+      <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center">
+        <SearchBox
+          value={filterValue}
+          onChange={onSearchChange}
+          label={t('empxSum.search')}
+          placeholder={t('empxSum.searchPlaceholder')}
+          className="lg:w-72"
+        />
+
+        {/* Filter by department, role and position - only HR can filter (quiet native selects) */}
+        {isHR && (
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:flex lg:items-center">
+            <NativeSelect
+              aria-label={t('empxSum.filterDepartment')}
+              value={selectedDepartment}
+              onChange={(e) => setSelectedDepartment(e.target.value)}
+              wrapperClassName="min-w-0 lg:w-48"
+            >
+              <option value="Departments">{t('empxSum.allDepartments')}</option>
+              {departments.map((department: any) => (
+                <option key={department.id} value={department.name}>
+                  {department.name}
+                </option>
+              ))}
+            </NativeSelect>
+            <NativeSelect
+              aria-label={t('empxSum.filterRole')}
+              value={selectedRole}
+              onChange={(e) => setSelectedRole(e.target.value)}
+              disabled={isLoadingRoles}
+              wrapperClassName="min-w-0 lg:w-40"
+            >
+              {availableRoles.map((role) => (
+                <option key={role.key} value={role.key}>
+                  {role.key === 'All Roles'
+                    ? isLoadingRoles
+                      ? t('common.loading')
+                      : t('empxSum.allRoles')
+                    : roleName(role.key)}
+                </option>
+              ))}
+            </NativeSelect>
+            <NativeSelect
+              aria-label={t('empxSum.filterPosition')}
+              value={selectedPosition}
+              onChange={(e) => setSelectedPosition(e.target.value)}
+              disabled={isLoadingPositions}
+              wrapperClassName="min-w-0 lg:w-48"
+            >
+              {availablePositions.map((position) => (
+                <option key={position.key} value={position.key}>
+                  {position.key === 'All Positions'
+                    ? isLoadingPositions
+                      ? t('common.loading')
+                      : t('empxSum.allPositions')
+                    : position.label}
+                </option>
+              ))}
+            </NativeSelect>
           </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
+          {/* Bulk action for the Request and Locked tabs when users are selected */}
+          {(activeTab === 'user_request' || activeTab === 'unlock_user') &&
+            selectedKeys.size > 0 &&
+            isHR && (
+              <UiButton
+                size="sm"
+                onClick={
+                  activeTab === 'user_request'
+                    ? handleBulkApproveUsers
+                    : handleBulkResetUsers
+                }
+                loading={approveLoading}
+              >
+                {activeTab === 'user_request'
+                  ? t('empxSum.approveAll')
+                  : t('empxSum.unlockAll')}
+                <span className="tabular-nums">({selectedKeys.size})</span>
+              </UiButton>
+            )}
+
+          {/* Bulk actions on approved accounts */}
+          {isHR && activeTab === 'user_approval' && (
+            <>
+              <UiButton
+                size="sm"
+                onClick={handleSetAnnualLeaveBulk}
+                disabled={selectedKeys.size === 0}
+              >
+                {t('empxSum.setAnnualLeave')}
+              </UiButton>
+              <UiButton
+                size="sm"
+                onClick={openBulkAssignRole}
+                disabled={selectedKeys.size === 0}
+              >
+                {t('empxSum.assignRole')}
+              </UiButton>
+              <UiButton
+                size="sm"
+                variant="secondary"
+                onClick={openBulkAssignManager}
+                disabled={selectedKeys.size === 0}
+              >
+                {t('empxSum.assignManager')}
+              </UiButton>
+              <UiButton
+                size="sm"
+                variant="secondary"
+                onClick={() => setIsUpdateUserModalOpen(true)}
+                loading={isLoadingBtn}
+              >
+                {t('empxSum.sync')}
+              </UiButton>
+            </>
+          )}
+
+          <IconButton
+            variant="secondary"
+            label={t('download.excel')}
+            icon={<DocumentDownload size={20} color="currentColor" />}
+            onClick={() => handleDownload()}
+          />
         </div>
       </div>
-    );
-  }, [
-    filterValue,
-    filteredItems,
-    onSearchChange,
-    hasSearchFilter,
-    selectedKeys,
-    approveLoading,
-    dropdownOpen,
-    userRoles,
-    isLoadingBtn,
-    handleDownload,
-    data,
-    activeTab,
-    departments,
-    selectedDepartment,
-    selectedRole,
-    selectedPosition,
-    availableRoles,
-    availablePositions,
-    isLoadingRoles,
-    isLoadingPositions
-  ]);
+    </div>
+  );
 
   // Shared loading UI for the tables: placeholder rows under the header
   const tableLoadingContent = React.useMemo(
     () => (
-      <Loading className="divide-y divide-gray-100 dark:divide-gray-800">
+      <Loading className="divide-y divide-border">
         {Array.from({ length: 8 }).map((_, r) => (
           <div key={r} className="flex items-center gap-6 px-3 py-3">
             {Array.from({ length: 6 }).map((_, c) => (
@@ -1804,280 +1505,6 @@ export const UserClient = ({
     ),
     []
   );
-
-  const handlePrevious = () => {
-    setPage((prevPage) => Math.max(prevPage - 1, 1));
-  };
-
-  const handleNext = () => {
-    setPage((prevPage) => Math.min(prevPage + 1, pages));
-  };
-
-  const handlePageClick = (pageNumber: any) => {
-    setPage(pageNumber);
-  };
-
-  const getPagination = () => {
-    if (pages <= 5) {
-      return Array.from({ length: pages }, (_, index) => index + 1);
-    }
-
-    if (page <= 4) {
-      return [1, 2, 3, 4, 5, '...', pages];
-    }
-
-    if (page >= pages - 3) {
-      return [1, '...', pages - 4, pages - 3, pages - 2, pages - 1, pages];
-    }
-
-    return [1, '...', page - 1, page, page + 1, '...', pages];
-  };
-
-  const bottomContentV2 = React.useMemo(() => {
-    const showPagination = items.length > 0;
-
-    return (
-      <div className="w-full justify-center bg-transparent">
-        <div className="flex w-full justify-center">
-          <div>
-            <span className="w-[30%] text-small text-default-400"></span>
-
-            {showPagination && (
-              <nav
-                role="navigation"
-                aria-label="pagination navigation"
-                data-slot="base"
-                data-controls="true"
-                data-dots-jump="5"
-                data-total="18"
-                data-active-page="1"
-                className="pr-4"
-              >
-                <ul
-                  className={`list-style-none flex h-9 items-center rounded-[12px] border-white bg-[#F4F4F5] shadow-sm dark:bg-[#222222]`}
-                >
-                  <li>
-                    <a
-                      aria-label={t('download.previousPage')}
-                      className={`relative block w-9 rounded bg-transparent px-3 py-2.5 text-sm text-black transition-all duration-300 dark:text-white ${
-                        page === 1
-                          ? 'pointer-events-none opacity-25'
-                          : 'hover:rounded-l-[12px] hover:rounded-r-none hover:bg-[#D4D4D880] dark:hover:bg-accent'
-                      }`}
-                      href="#"
-                      onClick={handlePrevious}
-                      aria-disabled={page === 1}
-                    >
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        className="h-4 w-4"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <path d="M15 18l-6-6 6-6" />
-                      </svg>
-                    </a>
-                  </li>
-
-                  {getPagination().map((item, index) => (
-                    <li key={index} className="cursor-pointer">
-                      {item === '...' ? (
-                        <span
-                          className="group flex h-9 w-9 min-w-9 touch-none select-none flex-wrap items-end justify-center truncate px-1 py-2 text-sm text-black outline-none tap-highlight-transparent first-of-type:rounded-e-none last-of-type:rounded-s-none hover:bg-[#D4D4D880] active:bg-default-300 data-[disabled=true]:pointer-events-none data-[focus-visible=true]:z-10 data-[pressed=true]:scale-[0.97] data-[disabled=true]:text-default-300 data-[focus-visible=true]:outline-2 data-[focus-visible=true]:outline-offset-2 data-[focus-visible=true]:outline-focus dark:text-white dark:hover:bg-accent [&:not(:first-of-type):not(:last-of-type)]:rounded-none [&[data-hover=true]:not([data-active=true])]:bg-default-200"
-                          onClick={() => {
-                            if (index < getPagination().length / 2) {
-                              if (page > 5) {
-                                handlePageClick(page - 5);
-                              } else if (page === 5) {
-                                handlePageClick(page - 4);
-                              }
-                            } else {
-                              handlePageClick(page + 5);
-                            }
-                          }}
-                        >
-                          {/* ... */}
-
-                          <svg
-                            aria-hidden="true"
-                            fill="none"
-                            height="1em"
-                            shapeRendering="geometricPrecision"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth="1.5"
-                            viewBox="0 0 24 24"
-                            width="1em"
-                            className="group-hover:hidden group-data-[focus-visible=true]:hidden"
-                          >
-                            <circle
-                              cx="12"
-                              cy="12"
-                              fill="currentColor"
-                              r="1"
-                            ></circle>
-
-                            <circle
-                              cx="19"
-                              cy="12"
-                              fill="currentColor"
-                              r="1"
-                            ></circle>
-
-                            <circle
-                              cx="5"
-                              cy="12"
-                              fill="currentColor"
-                              r="1"
-                            ></circle>
-                          </svg>
-
-                          {index < getPagination().length / 2 ? (
-                            <svg
-                              aria-hidden="true"
-                              fill="none"
-                              focusable="false"
-                              height="1em"
-                              role="presentation"
-                              shapeRendering="geometricPrecision"
-                              stroke="currentColor"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth="1.5"
-                              viewBox="0 0 24 24"
-                              width="1em"
-                              className="hidden group-hover:block data-[before=true]:rotate-180 group-data-[focus-visible=true]:block"
-                              data-before="true"
-                            >
-                              <path d="M13 17l5-5-5-5"></path>
-
-                              <path d="M6 17l5-5-5-5"></path>
-                            </svg>
-                          ) : (
-                            <svg
-                              aria-hidden="true"
-                              fill="none"
-                              focusable="false"
-                              height="1em"
-                              role="presentation"
-                              shapeRendering="geometricPrecision"
-                              stroke="currentColor"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth="1.5"
-                              viewBox="0 0 24 24"
-                              width="1em"
-                              className="hidden group-hover:block data-[before=true]:rotate-180 group-data-[focus-visible=true]:block"
-                            >
-                              <path d="M13 17l5-5-5-5"></path>
-
-                              <path d="M6 17l5-5-5-5"></path>
-                            </svg>
-                          )}
-                        </span>
-                      ) : (
-                        <div className="flex">
-                          {index === 0 && <div className="" />}
-
-                          <div className="">
-                            <div
-                              className={`relative flex w-9 items-center justify-center gap-1.5 rounded-[12px] px-1 py-2 text-sm text-black transition-all duration-100 
-
-                                ${
-                                  page === item
-                                    ? ' rounded-[12px] bg-[#D4D4D8] text-black dark:bg-[#3b3a3a] dark:text-white'
-                                    : 'hover:rounded-[12px] hover:bg-[#D4D4D880] dark:text-white dark:hover:bg-accent dark:hover:text-white'
-                                }`}
-                              onClick={() => handlePageClick(item)}
-                            >
-                              {item}
-                            </div>
-                          </div>
-                        </div>
-                      )}
-                    </li>
-                  ))}
-
-                  <li>
-                    <a
-                      aria-label={t('download.nextPage')}
-                      className={`relative block w-9 rounded bg-transparent px-3 py-2.5 text-sm text-black transition-all duration-300 dark:text-white ${
-                        page === pages
-                          ? 'pointer-events-none opacity-25'
-                          : 'hover:rounded-l-none hover:rounded-r-[12px] hover:bg-[#D4D4D880] dark:hover:bg-accent'
-                      }`}
-                      href="#"
-                      onClick={handleNext}
-                      aria-disabled={page === pages}
-                    >
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        className="h-4 w-4"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <path d="M9 18l6-6-6-6" />
-                      </svg>
-                    </a>
-                  </li>
-                </ul>
-              </nav>
-            )}
-          </div>
-
-          {
-            <div className="flex items-center gap-4">
-              <p className="text-sm">
-                {lang === 'km'
-                  ? `សរុប ${filteredItems.length} កំណត់ត្រា`
-                  : `Total ${filteredItems.length} records`}
-              </p>
-
-              <div ref={dropdownRef} className="relative z-10">
-                <div
-                  className="flex w-[78px] items-center justify-between rounded-[6px] bg-white px-4 py-2 text-sm text-black dark:bg-[#222222] dark:text-white"
-                  onClick={() => setDropdownOpen(!dropdownOpen)}
-                >
-                  {selectedLabel || '10'}
-
-                  <ChevronDownIconbold className="text-md font-bold text-[#546AF4] dark:text-white" />
-                </div>
-
-                {dropdownOpen && (
-                  <ul className="absolute bottom-full mb-1 w-full rounded-lg border border-gray-100 bg-white p-2 text-black shadow-xl dark:border-none dark:bg-[#222222] dark:p-0">
-                    {[10, 25, 50].map((num) => (
-                      <li
-                        key={num}
-                        onClick={() => handleSelect(num)}
-                        className="cursor-pointer rounded-[4px] p-1 text-sm text-[#25213B] hover:bg-[#E5F2FF] dark:px-2 dark:text-white dark:hover:bg-[#3b3a3a]"
-                      >
-                        {num}
-                      </li>
-                    ))}
-
-                    <li
-                      onClick={() => handleSelect(100, '100')}
-                      className="cursor-pointer rounded-[4px] p-1 text-sm text-[#25213B] hover:bg-[#E5F2FF] dark:px-2 dark:text-white dark:hover:bg-[#3b3a3a]"
-                    >
-                      100
-                    </li>
-                  </ul>
-                )}
-              </div>
-            </div>
-          }
-        </div>
-      </div>
-    );
-  }, [selectedKeys, items.length, page, pages, hasSearchFilter, dropdownOpen]);
 
   const handleOnSelectChange = (keys: any) => {
     // Handle "select all" from the header checkbox
@@ -2116,137 +1543,217 @@ export const UserClient = ({
     }
   };
 
+  const bottomContentV2 =
+    filteredItems.length > 0 ? (
+      <Pagination
+        page={page}
+        pages={pages}
+        rowsPerPage={rowsPerPage}
+        totalRecords={filteredItems.length}
+        setPage={setPage}
+        onRowsPerPageChange={(rows) =>
+          onRowsPerPageChange({ target: { value: String(rows) } })
+        }
+      />
+    ) : null;
+
+  const emptyContent = <EmptyState title={t('empxSum.noResults')} />;
+
+  // Ticks or unticks one row (phone cards); same path as the table's checkboxes
+  const toggleRow = (key: string) => {
+    const next = new Set(selectedKeys);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    handleOnSelectChange(next);
+  };
+
+  // Phone (< md): one card per account instead of the 9-column table
+  const phoneList = isLoadingFetchData ? (
+    tableLoadingContent
+  ) : sortedItems.length === 0 ? (
+    emptyContent
+  ) : (
+    <ul className="space-y-3">
+      {sortedItems.map((item: any) => {
+        const key = item.id?.loginId || item.id?.userId || item.uid;
+        const name = item.id?.flnm || item.id?.name || key;
+        const canOpen = activeTab === 'user_approval';
+        const selected = selectedKeys.has(key);
+        return (
+          <li
+            key={key}
+            className={cn(
+              'relative rounded-2xl border border-border bg-background p-4',
+              selected && 'border-primary bg-primary-soft'
+            )}
+          >
+            {canOpen && (
+              <button
+                type="button"
+                onClick={() => handleClick(item)}
+                aria-label={t('empxSum.openDetail', { name })}
+                className="absolute inset-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              />
+            )}
+            <div className="flex items-start gap-3">
+              <label className="relative z-10 -m-2 flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center">
+                <input
+                  type="checkbox"
+                  className="h-5 w-5 accent-primary"
+                  checked={selected}
+                  onChange={() => toggleRow(key)}
+                  aria-label={t('empxSum.selectRow', { name })}
+                />
+              </label>
+              <div className="min-w-0 flex-1">
+                <UserCellRenderer
+                  userData={item.id}
+                  type="ums"
+                  activeTab={activeTab}
+                />
+              </div>
+            </div>
+            <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+              {(
+                [
+                  'internalId',
+                  'department',
+                  'position',
+                  'manager',
+                  'workTime'
+                ] as const
+              ).map((col) => (
+                <div key={col} className="min-w-0">
+                  <dt className="text-xs text-muted-foreground">
+                    {t(`empxSum.col.${col}`)}
+                  </dt>
+                  <dd
+                    className={cn(
+                      'break-words text-secondary-fg',
+                      col === 'manager' && 'relative z-10'
+                    )}
+                  >
+                    {renderCell(item, col) || '—'}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <div className="relative z-10 mt-3 flex justify-end">
+              {renderCell(item, 'actions')}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+
   return (
     <>
-      {userRoles.includes('HR_ADMIN') && (
-        <div className={``}>
-          <div className={``}>
-            {topContent}
-            <div className="custom-scroll sticky-header-table overflow-x-auto rounded-lg border shadow-sm">
-              <Table
-                selectionMode="multiple"
-                aria-label="Users Table"
-                isHeaderSticky
-                removeWrapper
-                className="w-full"
-                classNames={{
-                  th: 'first:px-3 first:rounded-none last:rounded-none px-0 text-start py-0.5 h-8 text-[12px] text-start bg-table-header dark:text-white',
-                  thead: '[&>tr]:first:rounded-none [&>tr]:first:shadow-none',
-                  td: 'first:px-3 px-0 text-start'
-                }}
-                bottomContentPlacement="outside"
-                selectedKeys={selectedKeys}
-                sortDescriptor={sortDescriptor}
-                topContentPlacement="outside"
-                bottomContent={isLoadingFetchData ? tableLoadingContent : <></>}
-                onSelectionChange={handleOnSelectChange}
-                onSortChange={setSortDescriptor}
-                onRowAction={(key) => {
-                  // Navigate to detail page when row is clicked
-                  if (!isLoadingFetchData) {
-                    const item = sortedItems.find(
-                      (item) => item.id?.userId === key
-                    );
-                    if (item) {
-                      handleClick(item);
-                    }
+      {isHR && (
+        <div>
+          {topContent}
+          <div className="md:hidden">{phoneList}</div>
+          <div className="custom-scroll sticky-header-table hidden overflow-x-auto rounded-2xl border border-border md:block">
+            <Table
+              selectionMode="multiple"
+              aria-label={t('ums.tabs')}
+              isHeaderSticky
+              removeWrapper
+              className="w-full"
+              classNames={{
+                th: 'first:px-3 first:rounded-none last:rounded-none px-2 text-start h-10 text-xs font-semibold text-secondary-fg bg-table-header',
+                thead: '[&>tr]:first:rounded-none [&>tr]:first:shadow-none',
+                td: 'first:px-3 px-2 text-start text-sm'
+              }}
+              bottomContentPlacement="outside"
+              selectedKeys={selectedKeys}
+              sortDescriptor={sortDescriptor}
+              topContentPlacement="outside"
+              bottomContent={isLoadingFetchData ? tableLoadingContent : <></>}
+              onSelectionChange={handleOnSelectChange}
+              onSortChange={setSortDescriptor}
+              onRowAction={(key) => {
+                // Navigate to detail page when row is clicked
+                if (!isLoadingFetchData) {
+                  const item = sortedItems.find(
+                    (item) => item.id?.userId === key
+                  );
+                  if (item) {
+                    handleClick(item);
                   }
+                }
+              }}
+            >
+              <TableHeader columns={headerColumns}>
+                {(column: any) => (
+                  <TableColumn key={column.uid} allowsSorting={column.sortable}>
+                    {t(`empxSum.col.${column.uid}`)}
+                  </TableColumn>
+                )}
+              </TableHeader>
+              <TableBody
+                style={{
+                  opacity: isLoadingFetchData ? 0 : 1,
+                  pointerEvents: isLoadingFetchData ? 'none' : 'auto'
                 }}
+                emptyContent={
+                  !isLoadingFetchData &&
+                  (!hasData || hasSearchFilter || sortedItems.length === 0)
+                    ? emptyContent
+                    : null
+                }
+                items={sortedItems.map((item, index) => ({
+                  ...item,
+                  rowIndex: index
+                }))} // inject rowIndex manually
               >
-                <TableHeader columns={headerColumns}>
-                  {(column: any) => (
-                    <TableColumn
-                      key={column.uid}
-                      // align={
-                      //   column.uid === 'actions' ? 'center' : 'start'
-                      // }
-                      allowsSorting={column.sortable}
-                      // style={
-                      //   column.uid === 'reason'
-                      //     ? { width: '500px' }
-                      //     : column.uid === 'id' ||
-                      //       column.uid === 'position'
-                      //     ? { width: '190px', minWidth: '190px' }
-                      //     : undefined
-                      // }
-                    >
-                      {tl(column.name)}
-                    </TableColumn>
-                  )}
-                </TableHeader>
-                <TableBody
-                  style={{
-                    opacity: isLoadingFetchData ? 0 : 1,
-                    pointerEvents: isLoadingFetchData ? 'none' : 'auto'
-                  }}
-                  emptyContent={
-                    !isLoadingFetchData &&
-                    (!hasData ||
-                      hasSearchFilter ||
-                      sortedItems.length === 0) ? (
-                      <div className="my-24 flex flex-col items-center justify-center">
-                        <Image
-                          width={150}
-                          height={150}
-                          alt="No Record"
-                          src={no_data}
-                        />
-                        <p>{tl('No results available')}</p>
-                      </div>
-                    ) : null
-                  }
-                  // items={sortedItems}
-                  items={sortedItems.map((item, index) => ({
-                    ...item,
-                    rowIndex: index
-                  }))} // inject rowIndex manually
-                >
-                  {(itemList) => (
-                    <TableRow
-                      className={
-                        itemList.rowIndex % 2 === 0
-                          ? 'bg-white dark:bg-background'
-                          : 'bg-gray-50 dark:bg-muted/20'
+                {(itemList) => (
+                  <TableRow
+                    className={
+                      itemList.rowIndex % 2 === 0
+                        ? 'bg-background'
+                        : 'bg-canvas'
+                    }
+                    key={
+                      itemList.id?.loginId ||
+                      itemList.id?.userId ||
+                      itemList.uid
+                    }
+                    onKeyDown={(e) => {
+                      if (e.key === 'Tab') {
+                        e.stopPropagation();
                       }
-                      key={
-                        itemList.id?.loginId ||
-                        itemList.id?.userId ||
-                        itemList.uid
-                      }
-                      onKeyDown={(e) => {
-                        if (e.key === 'Tab') {
-                          e.stopPropagation();
+                    }}
+                  >
+                    {(columnKey) => (
+                      <TableCell
+                        className={`${
+                          activeTab === 'unlock_user' ||
+                          activeTab === 'user_request'
+                            ? 'cursor-default'
+                            : 'cursor-pointer'
+                        }`}
+                        key={columnKey}
+                        onClick={() =>
+                          !isLoadingFetchData && handleClick(itemList)
                         }
-                      }}
-                    >
-                      {(columnKey) => (
-                        <TableCell
-                          className={`${
-                            activeTab === 'unlock_user' ||
-                            activeTab === 'user_request'
-                              ? 'cursor-default'
-                              : 'cursor-pointer'
-                          }`}
-                          key={columnKey}
-                          onClick={() =>
-                            !isLoadingFetchData && handleClick(itemList)
-                          }
-                          tabIndex={columnKey === 'actions' ? 0 : -1}
-                        >
-                          {!isLoadingFetchData
-                            ? renderCell(itemList, columnKey)
-                            : null}
-                        </TableCell>
-                      )}
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
+                        tabIndex={columnKey === 'actions' ? 0 : -1}
+                      >
+                        {!isLoadingFetchData
+                          ? renderCell(itemList, columnKey)
+                          : null}
+                      </TableCell>
+                    )}
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
+          {bottomContentV2 && (
+            <div className="bottom-0 z-sticky bg-background pt-4 max-md:static md:sticky">
+              {bottomContentV2}
             </div>
-          </div>
-          <div className="bottom-0 z-50 bg-white pt-4 dark:bg-background max-md:static md:sticky">
-            {bottomContentV2}
-          </div>
+          )}
         </div>
       )}
 
@@ -2260,24 +1767,31 @@ export const UserClient = ({
             }
             setisModifyAssignRoleOpen(open);
           }}
-          style={{ width: '500px' }}
+          size="md"
+          placement="auto"
+          scrollBehavior="inside"
         >
           <ModalContent>
             <>
-              <ModalHeader className="flex flex-col gap-1">
-                Assign Role
+              <ModalHeader className="text-lg font-semibold text-foreground">
+                {t('empxSum.assignRole')}
               </ModalHeader>
-              <ModalBody className="py-0">
-                <Dropdown className="w-[389px]">
+              <ModalBody>
+                <Dropdown>
                   <DropdownTrigger>
                     <Button
                       variant="bordered"
-                      className="min-h-10 w-full justify-between border-default-200 px-3 text-left font-normal"
+                      className="min-h-10 w-full justify-between px-3 text-left font-normal"
                       endContent={
-                        <ChevronDownIcon className="text-small text-default-400" />
+                        <ArrowDown2
+                          size={16}
+                          color="currentColor"
+                          className="shrink-0 text-muted-foreground"
+                          aria-hidden
+                        />
                       }
                     >
-                      <span className="truncate text-default-700 dark:text-default-300">
+                      <span className="truncate text-foreground">
                         {assignRoleCurrentRole || isBasePosition
                           ? (() => {
                               const primaryCurrent = Array.isArray(
@@ -2290,92 +1804,67 @@ export const UserClient = ({
                                 primaryCurrent !== isBasePosition;
                               const showCurrent =
                                 assignRoleCurrentRole && !assignRoleHideCurrent;
+                              // A small "✕" inside the trigger (a nested <button> is not allowed there)
+                              const removeChip = (
+                                label: string,
+                                onRemove: () => void
+                              ) => (
+                                <span
+                                  role="button"
+                                  tabIndex={0}
+                                  className="ml-0.5 inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-gray-100 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-white/5"
+                                  onMouseDown={(e) => {
+                                    e.stopPropagation();
+                                    e.preventDefault();
+                                  }}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    e.preventDefault();
+                                    onRemove();
+                                  }}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                      e.stopPropagation();
+                                      e.preventDefault();
+                                      onRemove();
+                                    }
+                                  }}
+                                  aria-label={label}
+                                >
+                                  ✕
+                                </span>
+                              );
                               return (
                                 <>
                                   {showCurrent && (
                                     <span className="inline-flex items-center gap-0.5">
-                                      {formatAssignRoleCurrentDisplay(
-                                        assignRoleCurrentRole
+                                      {formatRoles(assignRoleCurrentRole)}
+                                      {removeChip(
+                                        t('empxSum.hideCurrentRole'),
+                                        () => setAssignRoleHideCurrent(true)
                                       )}
-                                      <span
-                                        role="button"
-                                        tabIndex={0}
-                                        className="ml-0.5 cursor-pointer rounded p-0.5 text-default-400 hover:bg-default-200 hover:text-default-700"
-                                        onMouseDown={(e) => {
-                                          e.stopPropagation();
-                                          e.preventDefault();
-                                        }}
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          e.preventDefault();
-                                          setAssignRoleHideCurrent(true);
-                                        }}
-                                        aria-label="Hide current role"
-                                      >
-                                        ✕
-                                      </span>
                                     </span>
                                   )}
                                   {showCurrent && hasNewRoleSelected && ' , '}
-                                  {hasNewRoleSelected && (
-                                    <>
-                                      <span className="inline-flex items-center gap-0.5">
-                                        {roleLabels[isBasePosition] ||
-                                          isBasePosition}
-                                        <span
-                                          role="button"
-                                          tabIndex={0}
-                                          className="ml-0.5 cursor-pointer rounded p-0.5 text-default-400 hover:bg-default-200 hover:text-default-700"
-                                          onMouseDown={(e) => {
-                                            e.stopPropagation();
-                                            e.preventDefault();
-                                          }}
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            e.preventDefault();
-                                            setIsBastPosition('');
-                                          }}
-                                          aria-label="Remove selected role"
-                                        >
-                                          ✕
-                                        </span>
-                                      </span>
-                                    </>
+                                  {(hasNewRoleSelected ||
+                                    (!showCurrent && isBasePosition)) && (
+                                    <span className="inline-flex items-center gap-0.5">
+                                      {roleName(isBasePosition)}
+                                      {removeChip(
+                                        t('empxSum.removeSelectedRole'),
+                                        () => setIsBastPosition('')
+                                      )}
+                                    </span>
                                   )}
-                                  {!showCurrent &&
-                                    isBasePosition &&
-                                    !hasNewRoleSelected && (
-                                      <span className="inline-flex items-center gap-0.5">
-                                        {roleLabels[isBasePosition] ||
-                                          isBasePosition}
-                                        <span
-                                          role="button"
-                                          tabIndex={0}
-                                          className="ml-0.5 cursor-pointer rounded p-0.5 text-default-400 hover:bg-default-200 hover:text-default-700"
-                                          onMouseDown={(e) => {
-                                            e.stopPropagation();
-                                            e.preventDefault();
-                                          }}
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            e.preventDefault();
-                                            setIsBastPosition('');
-                                          }}
-                                          aria-label="Remove selected role"
-                                        >
-                                          ✕
-                                        </span>
-                                      </span>
-                                    )}
                                 </>
                               );
                             })()
-                          : 'Select Assign Role'}
+                          : t('empxSum.rolePlaceholder')}
                       </span>
                     </Button>
                   </DropdownTrigger>
                   <DropdownMenu
-                    aria-label="Assign role"
+                    aria-label={t('empxSum.roleMenu')}
                     selectedKeys={
                       isBasePosition ? new Set([isBasePosition]) : new Set()
                     }
@@ -2388,43 +1877,28 @@ export const UserClient = ({
                     {roleAssign.map((positionType: string) => (
                       <DropdownItem
                         key={positionType}
-                        textValue={roleLabels[positionType] || positionType}
+                        textValue={roleName(positionType)}
                       >
-                        {roleLabels[positionType] || positionType}
+                        {roleName(positionType)}
                       </DropdownItem>
                     ))}
                   </DropdownMenu>
                 </Dropdown>
               </ModalBody>
-              <ModalFooter className="px-1 py-3">
-                <div
-                  className="flex items-center gap-2"
-                  style={{ width: '155px' }}
+              <ModalFooter>
+                <UiButton variant="secondary" onClick={handleClose}>
+                  {t('common.cancel')}
+                </UiButton>
+                <UiButton
+                  onClick={
+                    selectedKeys.size > 0
+                      ? handleBulkRoleAssignment
+                      : handleOnAssignPosition
+                  }
+                  loading={isLoading}
                 >
-                  <Button
-                    size="sm"
-                    onClick={handleClose}
-                    variant="bordered"
-                    className="h-8 rounded-lg border"
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    size="sm"
-                    className="h-8 rounded-lg bg-[#596AF4] text-white"
-                    onPress={
-                      selectedKeys.size > 0
-                        ? handleBulkRoleAssignment
-                        : handleOnAssignPosition
-                    }
-                  >
-                    {isLoading ? (
-                      <Loader2 className="h-5 w-5 animate-spin" />
-                    ) : (
-                      'Assign'
-                    )}
-                  </Button>
-                </div>
+                  {t('empxSum.assign')}
+                </UiButton>
               </ModalFooter>
             </>
           </ModalContent>
@@ -2441,54 +1915,45 @@ export const UserClient = ({
               setSelectedUserToRemove(null);
             }
           }}
-          style={{ width: '500px' }}
+          size="md"
+          placement="auto"
+          scrollBehavior="inside"
         >
           <ModalContent>
             <>
-              <ModalHeader className="flex flex-col gap-1">
-                Remove this user?
+              <ModalHeader className="text-lg font-semibold text-foreground">
+                {t('empxSum.removeTitle')}
               </ModalHeader>
-              <ModalBody className="py-0">
-                <p className="text-sm text-default-600">
-                  Are you sure you want to remove
-                  {(selectedUserToRemove?.id?.name ||
-                    selectedUserToRemove?.id?.flnm ||
-                    selectedUserToRemove?.fullName) && (
-                    <>
-                      {' '}
-                      <strong>
-                        {selectedUserToRemove?.id?.name ||
-                          selectedUserToRemove?.id?.flnm ||
-                          selectedUserToRemove?.fullName}
-                      </strong>
-                    </>
-                  )}
-                  ? This will remove the selected user from the system.
+              <ModalBody>
+                <p className="break-words text-sm text-secondary-fg">
+                  {(() => {
+                    const name =
+                      selectedUserToRemove?.id?.name ||
+                      selectedUserToRemove?.id?.flnm ||
+                      selectedUserToRemove?.fullName;
+                    return name
+                      ? t('empxSum.removeBody', { name })
+                      : t('empxSum.removeBodyNoName');
+                  })()}
                 </p>
               </ModalBody>
               <ModalFooter>
-                <div className="flex items-center gap-2">
-                  <Button
-                    size="sm"
-                    variant="bordered"
-                    className="h-8 rounded-lg border"
-                    onPress={() => {
-                      setIsRemoveUserModalOpen(false);
-                      setSelectedUserToRemove(null);
-                    }}
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    size="sm"
-                    color="danger"
-                    className="bg-red-600 text-white"
-                    onClick={handleConfirmRemoveUser}
-                    isLoading={isLoading}
-                  >
-                    Remove
-                  </Button>
-                </div>
+                <UiButton
+                  variant="secondary"
+                  onClick={() => {
+                    setIsRemoveUserModalOpen(false);
+                    setSelectedUserToRemove(null);
+                  }}
+                >
+                  {t('common.cancel')}
+                </UiButton>
+                <UiButton
+                  variant="danger"
+                  onClick={handleConfirmRemoveUser}
+                  loading={isLoading}
+                >
+                  {t('empxSum.remove')}
+                </UiButton>
               </ModalFooter>
             </>
           </ModalContent>
@@ -2522,45 +1987,30 @@ export const UserClient = ({
       <Modal
         isOpen={isUpdateUserModalOpen}
         onOpenChange={setIsUpdateUserModalOpen}
-        placement="center"
+        placement="auto"
+        scrollBehavior="inside"
       >
-        <ModalContent className="rounded-large p-1">
+        <ModalContent>
           {(onClose) => (
             <>
-              <ModalHeader className="px-3 py-3 text-lg font-semibold text-gray-800 dark:text-white">
-                Update User Information
+              <ModalHeader className="text-lg font-semibold text-foreground">
+                {t('empxSum.syncTitle')}
               </ModalHeader>
 
-              <ModalBody className="gap-0 space-y-1 px-3 py-0 text-sm text-gray-600">
-                <p className="font-medium text-gray-700 dark:text-white">
-                  Are you sure you want to update this user?
+              <ModalBody className="space-y-1 text-sm">
+                <p className="font-medium text-foreground">
+                  {t('empxSum.syncConfirm')}
                 </p>
-                <p className="text-gray-500 dark:text-white">
-                  This creates a login account for every employee who does not
-                  have one yet.
-                </p>
+                <p className="text-muted-foreground">{t('empxSum.syncHint')}</p>
               </ModalBody>
 
-              <ModalFooter className="flex justify-end gap-3">
-                <Button
-                  variant="bordered"
-                  onPress={onClose}
-                  className="h-8 rounded-lg border"
-                >
-                  Cancel
-                </Button>
-
-                <Button
-                  color="primary"
-                  onPress={handleSyncUser}
-                  className="h-8 rounded-lg bg-[#596AF4] text-white"
-                >
-                  {isLoadingBtn ? (
-                    <Loader2 className="h-5 w-5 animate-spin" /> // Spinner
-                  ) : (
-                    'Update'
-                  )}
-                </Button>
+              <ModalFooter>
+                <UiButton variant="secondary" onClick={onClose}>
+                  {t('common.cancel')}
+                </UiButton>
+                <UiButton onClick={handleSyncUser} loading={isLoadingBtn}>
+                  {t('empxSum.sync')}
+                </UiButton>
               </ModalFooter>
             </>
           )}

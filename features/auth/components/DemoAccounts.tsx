@@ -22,11 +22,11 @@ export default function DemoAccounts({
   const { t } = useI18n();
   if (!MOCK_MODE) return null;
   return (
-    <div className="mb-4 rounded-2xl border border-indigo-200 bg-indigo-50/60 p-3 dark:border-indigo-500/30 dark:bg-indigo-500/10">
-      <p className="text-sm font-semibold text-indigo-900 dark:text-indigo-100">
+    <div className="rounded-2xl border border-indigo-200 bg-primary-soft p-3 dark:border-indigo-500/30">
+      <p className="text-sm font-semibold text-primary-text">
         {t('demo.title')}
       </p>
-      <p className="mt-0.5 text-xs text-indigo-800/80 dark:text-indigo-200/80">
+      <p className="mt-0.5 text-xs text-secondary-fg">
         {t('demo.hint', { password: DEMO_PASSWORD })}
       </p>
       <div className="mt-2 grid grid-cols-2 gap-2">
@@ -35,12 +35,12 @@ export default function DemoAccounts({
             key={a.id}
             type="button"
             onClick={() => onPick(a.id, DEMO_PASSWORD)}
-            className="rounded-xl bg-white px-3 py-2 text-left shadow-sm ring-1 ring-indigo-100 transition hover:ring-indigo-300 dark:bg-gray-900 dark:ring-indigo-500/20"
+            className="min-h-12 rounded-lg border border-border bg-background px-3 py-2 text-left transition-colors duration-150 hover:border-indigo-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <span className="block text-sm font-medium text-gray-900 dark:text-white">
+            <span className="block text-sm font-medium text-foreground">
               {t(a.role)}
             </span>
-            <span className="block font-mono text-xs text-gray-500">
+            <span className="block font-mono text-xs text-muted-foreground">
               {a.id}
             </span>
           </button>

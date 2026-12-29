@@ -4,7 +4,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Autocomplete,
   AutocompleteItem,
-  Button,
   Input,
   Modal,
   ModalBody,
@@ -26,6 +25,9 @@ import {
   Video
 } from 'iconsax-react';
 import { errorMessage } from '@/features/employees/api/management';
+import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
+import { cn } from '@/lib/utils';
 import {
   CalendarEvent,
   deleteCalendarEvent,
@@ -176,7 +178,7 @@ export default function EventDialog({
       onSaved();
       onClose();
     } catch (e) {
-      toast.error(errorMessage(e, 'Could not save.'));
+      toast.error(errorMessage(e, t('cal.saveFailed')));
     } finally {
       setSaving(false);
     }
@@ -203,6 +205,7 @@ export default function EventDialog({
       isOpen={open}
       onClose={onClose}
       size="xl"
+      placement="auto"
       scrollBehavior="inside"
       // while a form is being filled in, Escape (e.g. to close a dropdown) or a stray click must not throw it away
       isKeyboardDismissDisabled={editing}
@@ -223,13 +226,19 @@ export default function EventDialog({
             </ModalHeader>
             <ModalBody className="gap-4">
               {/* what kind */}
-              <div className="flex gap-1 rounded-xl bg-gray-100 p-1 dark:bg-gray-800">
+              <div
+                role="radiogroup"
+                aria-label={t('cal.kind')}
+                className="flex gap-1 rounded-lg bg-gray-100 p-1 dark:bg-white/5"
+              >
                 {(['MEETING', 'EVENT', 'HOLIDAY'] as EventType[])
                   .filter((k) => k === 'MEETING' || canManage)
                   .map((k) => (
                     <button
                       key={k}
                       type="button"
+                      role="radio"
+                      aria-checked={form.type === k}
                       onClick={() =>
                         set({
                           type: k,
@@ -237,14 +246,16 @@ export default function EventDialog({
                           ...(k === 'HOLIDAY' ? { allDay: true } : {})
                         })
                       }
-                      className={`flex flex-1 items-center justify-center gap-2 rounded-lg py-2 text-sm font-medium transition ${
+                      className={cn(
+                        'flex min-h-10 flex-1 items-center justify-center gap-2 rounded-md px-2 py-1.5 text-center text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                         form.type === k
-                          ? 'bg-white shadow-sm dark:bg-gray-900'
-                          : 'text-gray-500 hover:text-gray-800'
-                      }`}
+                          ? 'bg-background text-foreground shadow-sm'
+                          : 'text-secondary-fg hover:text-foreground'
+                      )}
                     >
                       <span
-                        className="h-2 w-2 rounded-full"
+                        aria-hidden
+                        className="h-2 w-2 shrink-0 rounded-full"
                         style={{ background: EVENT_COLORS[k].dot }}
                       />
                       {t(`cal.type.${k}`)}
@@ -268,14 +279,18 @@ export default function EventDialog({
               />
 
               {/* when */}
-              <div className="rounded-xl border border-gray-100 p-3 dark:border-gray-800">
-                <div className="mb-3 flex items-center justify-between">
-                  <span className="flex items-center gap-2 text-sm font-medium">
-                    <Calendar1 size={16} color="#6B7280" /> {t('cal.when')}
+              <div className="rounded-2xl border border-border p-3">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                    <Calendar1
+                      size={16}
+                      color="currentColor"
+                      className="text-muted-foreground"
+                    />{' '}
+                    {t('cal.when')}
                   </span>
                   {form.type !== 'HOLIDAY' && (
                     <Switch
-                      color="success"
                       size="sm"
                       isSelected={form.allDay}
                       onValueChange={(v) => set({ allDay: v })}
@@ -308,10 +323,11 @@ export default function EventDialog({
                     />
                   </div>
                 ) : (
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                     <Input
                       type="date"
                       size="sm"
+                      className="col-span-2 sm:col-span-1"
                       label={t('cal.date')}
                       value={form.date}
                       onValueChange={(v) => set({ date: v })}
@@ -347,7 +363,13 @@ export default function EventDialog({
                     size="sm"
                     label={t('cal.location')}
                     placeholder={t('org.optional')}
-                    startContent={<Location size={14} color="#9CA3AF" />}
+                    startContent={
+                      <Location
+                        size={14}
+                        color="currentColor"
+                        className="text-muted-foreground"
+                      />
+                    }
                     value={form.location}
                     onValueChange={(v) => set({ location: v })}
                   />
@@ -355,7 +377,13 @@ export default function EventDialog({
                     size="sm"
                     label={t('cal.link')}
                     placeholder="https://meet.google.com/…"
-                    startContent={<Link1 size={14} color="#9CA3AF" />}
+                    startContent={
+                      <Link1
+                        size={14}
+                        color="currentColor"
+                        className="text-muted-foreground"
+                      />
+                    }
                     value={form.meetingLink}
                     onValueChange={(v) => set({ meetingLink: v })}
                   />
@@ -364,14 +392,18 @@ export default function EventDialog({
 
               {/* who */}
               {form.type !== 'HOLIDAY' && (
-                <div className="rounded-xl border border-gray-100 p-3 dark:border-gray-800">
-                  <div className="mb-3 flex items-center justify-between">
-                    <span className="flex items-center gap-2 text-sm font-medium">
-                      <People size={16} color="#6B7280" /> {t('cal.who')}
+                <div className="rounded-2xl border border-border p-3">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                      <People
+                        size={16}
+                        color="currentColor"
+                        className="text-muted-foreground"
+                      />{' '}
+                      {t('cal.who')}
                     </span>
                     {canManage && (
                       <Switch
-                        color="success"
                         size="sm"
                         isSelected={form.everyone}
                         onValueChange={(v) => set({ everyone: v })}
@@ -381,7 +413,7 @@ export default function EventDialog({
                     )}
                   </div>
                   {form.everyone ? (
-                    <p className="text-xs text-gray-500">
+                    <p className="text-xs text-muted-foreground">
                       {t('cal.everyoneHint')}
                     </p>
                   ) : (
@@ -421,7 +453,7 @@ export default function EventDialog({
                           />
                         )}
                       />
-                      <p className="text-[11px] text-gray-400">
+                      <p className="text-xs text-muted-foreground">
                         {t('cal.unitHint')}
                       </p>
                     </div>
@@ -439,17 +471,12 @@ export default function EventDialog({
             </ModalBody>
             <ModalFooter>
               <Button
-                variant="light"
-                onPress={event ? () => setEditing(false) : onClose}
+                variant="secondary"
+                onClick={event ? () => setEditing(false) : onClose}
               >
                 {t('common.cancel')}
               </Button>
-              <Button
-                color="primary"
-                className="bg-indigo-600"
-                isLoading={saving}
-                onPress={save}
-              >
+              <Button loading={saving} onClick={save}>
                 {t('common.save')}
               </Button>
             </ModalFooter>
@@ -500,33 +527,35 @@ function Details({
     <>
       <ModalHeader className="flex flex-col gap-2">
         <span
-          className="w-fit rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+          className="w-fit rounded-full px-2.5 py-0.5 text-xs font-semibold"
           style={{ background: c.bg, color: c.fg }}
         >
           {t(`cal.type.${event.type}`)}
         </span>
-        <span className="text-xl">{event.title}</span>
+        <span className="text-lg font-semibold text-foreground">
+          {event.title}
+        </span>
       </ModalHeader>
       <ModalBody className="gap-3 text-sm">
-        <Row icon={<Calendar1 size={16} color="#6B7280" />}>{when}</Row>
+        <Row icon={<Calendar1 size={16} color="currentColor" />}>{when}</Row>
         {event.location && (
-          <Row icon={<Location size={16} color="#6B7280" />}>
+          <Row icon={<Location size={16} color="currentColor" />}>
             {event.location}
           </Row>
         )}
         {event.meetingLink && (
-          <Row icon={<Video size={16} color="#6B7280" />}>
+          <Row icon={<Video size={16} color="currentColor" />}>
             <a
               href={event.meetingLink}
               target="_blank"
               rel="noopener noreferrer"
-              className="font-medium text-indigo-600 hover:underline"
+              className="inline-block py-1 font-medium text-primary-text hover:underline"
             >
               {t('cal.join')}
             </a>
           </Row>
         )}
-        <Row icon={<People size={16} color="#6B7280" />}>
+        <Row icon={<People size={16} color="currentColor" />}>
           {event.everyone ? (
             t('cal.everyone')
           ) : (
@@ -534,7 +563,7 @@ function Details({
               {event.units.map((u) => (
                 <span
                   key={`u${u.id}`}
-                  className="inline-flex items-center gap-1 rounded-full bg-gray-100 py-0.5 pl-1 pr-2 text-xs dark:bg-gray-800"
+                  className="inline-flex items-center gap-1 rounded-full bg-neutral-soft py-0.5 pl-1 pr-2 text-xs text-neutral-text"
                 >
                   <UnitTypeIcon type={u.type as UnitType} size={11} boxed />{' '}
                   {u.name}
@@ -543,7 +572,7 @@ function Details({
               {event.attendees.map((p) => (
                 <span
                   key={`p${p.id}`}
-                  className="inline-flex items-center gap-1 rounded-full bg-gray-100 py-0.5 pl-0.5 pr-2 text-xs dark:bg-gray-800"
+                  className="inline-flex items-center gap-1 rounded-full bg-neutral-soft py-0.5 pl-0.5 pr-2 text-xs text-neutral-text"
                 >
                   <PersonAvatar name={p.name} photo={p.photo} size={18} />{' '}
                   {p.name}
@@ -553,11 +582,11 @@ function Details({
           )}
         </Row>
         {event.description && (
-          <p className="whitespace-pre-wrap rounded-xl bg-gray-50 p-3 text-gray-700 dark:bg-gray-800 dark:text-gray-200">
+          <p className="whitespace-pre-wrap rounded-2xl bg-gray-50 p-3 text-secondary-fg dark:bg-white/5">
             {event.description}
           </p>
         )}
-        <p className="text-xs text-gray-400">
+        <p className="text-xs text-muted-foreground">
           {t('cal.organisedBy', { name: event.organizer.name })}
         </p>
       </ModalBody>
@@ -565,26 +594,20 @@ function Details({
         {event.canEdit && (
           <>
             <Button
-              variant="light"
-              color="danger"
-              startContent={<Trash size={16} color="currentColor" />}
-              onPress={onDelete}
+              variant="danger-outline"
+              onClick={onDelete}
               className="mr-auto"
             >
+              <Trash size={16} color="currentColor" />
               {t('org.remove')}
             </Button>
-            <Button
-              variant="flat"
-              startContent={<Edit2 size={16} color="currentColor" />}
-              onPress={onEdit}
-            >
+            <Button variant="secondary" onClick={onEdit}>
+              <Edit2 size={16} color="currentColor" />
               {t('cal.edit')}
             </Button>
           </>
         )}
-        <Button color="primary" className="bg-indigo-600" onPress={onClose}>
-          {t('common.close')}
-        </Button>
+        <Button onClick={onClose}>{t('common.close')}</Button>
       </ModalFooter>
     </>
   );
@@ -599,7 +622,7 @@ function Row({
 }) {
   return (
     <div className="flex items-start gap-3">
-      <span className="mt-0.5 shrink-0">{icon}</span>
+      <span className="mt-0.5 shrink-0 text-muted-foreground">{icon}</span>
       <div className="min-w-0 flex-1">{children}</div>
     </div>
   );
@@ -627,6 +650,7 @@ function ChipPicker({
   onChange: (ids: number[]) => void;
   render: (o: Option) => React.ReactNode;
 }) {
+  const { t } = useI18n();
   const [key, setKey] = useState(0);
   const chosen = value
     .map((id) => options.find((o) => o.id === id))
@@ -657,7 +681,9 @@ function ChipPicker({
             <div className="min-w-0">
               <p className="truncate text-sm">{o.name}</p>
               {o.hint && (
-                <p className="truncate text-[11px] text-gray-500">{o.hint}</p>
+                <p className="truncate text-xs text-muted-foreground">
+                  {o.hint}
+                </p>
               )}
             </div>
           </AutocompleteItem>
@@ -668,17 +694,18 @@ function ChipPicker({
           {chosen.map((o) => (
             <span
               key={o.id}
-              className="inline-flex items-center gap-1 rounded-full bg-indigo-50 py-0.5 pl-0.5 pr-1 text-xs text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-200"
+              className="inline-flex items-center gap-1 rounded-full bg-primary-soft py-0.5 pl-0.5 pr-0.5 text-xs text-primary-text"
             >
               {render(o)}
               <span className="px-1">{o.name}</span>
-              <button
-                type="button"
-                aria-label={`Remove ${o.name}`}
+              <IconButton
+                size="sm"
+                tooltip={false}
+                label={t('cal.removePerson', { name: o.name })}
+                icon={<CloseCircle size={18} color="currentColor" />}
+                className="rounded-full text-primary-text hover:bg-primary-soft hover:text-foreground"
                 onClick={() => onChange(value.filter((id) => id !== o.id))}
-              >
-                <CloseCircle size={14} color="currentColor" />
-              </button>
+              />
             </span>
           ))}
         </div>

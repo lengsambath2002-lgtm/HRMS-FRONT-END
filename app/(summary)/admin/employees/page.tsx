@@ -1,42 +1,66 @@
 'use client';
+/**
+ * Employee Management (docs/UI_REVIEW.md "Employee Management — redesign (as built)").
+ * Employees: the sign-in roll-out progress, one strong status control (All / Can sign in / No login
+ * yet / Pending sign-up / Inactive), quiet unit / role / position selects (a Filters sheet on phones)
+ * and a dense list whose row action is the next sign-in step (Add email / Create login). A row opens
+ * the person's details. Departments: the org tree (edited on the Organization page). Accounts: the
+ * sign-up requests, accounts and locked accounts.
+ */
 import { confirmAction } from '@/components/ui/confirm';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Button,
   Input,
   Modal,
   ModalBody,
   ModalContent,
   ModalFooter,
-  ModalHeader,
-  Select,
-  SelectItem,
-  Tab,
-  Table,
-  TableBody,
-  TableCell,
-  TableColumn,
-  TableHeader,
-  TableRow,
-  Tabs,
-  Dropdown,
-  DropdownItem,
-  DropdownMenu,
-  DropdownTrigger
+  ModalHeader
 } from '@nextui-org/react';
-import { ListSkeleton } from '@/components/ui/skeletons';
 import toast from 'react-hot-toast';
-import {
-  Add,
-  Copy,
-  Edit2,
-  More,
-  People,
-  SearchNormal1,
-  Trash
-} from 'iconsax-react';
-import PageHeader, { StatusPill } from '@/components/management/PageHeader';
+import { Add, Copy, Link21, People } from 'iconsax-react';
+import PageHeader from '@/components/management/PageHeader';
+import PageShell from '@/components/layout/PageShell';
+import ResponsiveList, {
+  type Column,
+  type RowAction
+} from '@/components/lists/ResponsiveList';
+import { SearchBox } from '@/components/lists/RequestFilters';
+import { NativeSelect } from '@/components/ui/select';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Banner } from '@/components/ui/banner';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { ErrorState } from '@/components/ui/error-state';
+import { cn } from '@/lib/utils';
 import UserAccountsPanel from '@/features/employees/components/UserAccountsPanel';
+import EmployeeFormDialog from '@/features/employees/components/EmployeeFormDialog';
+import AddEmailDialog from '@/features/employees/components/AddEmailDialog';
+import EmployeeDetail, {
+  type DetailAction
+} from '@/features/employees/components/EmployeeDetail';
+import {
+  Approver,
+  ApproverLines,
+  EmpTab,
+  EMP_TABS,
+  SignInState,
+  UnitNode,
+  approversFrom,
+  signInOf,
+  tabOf,
+  unitAndBelow,
+  unitLine,
+  unitOptions,
+  unitTree
+} from '@/features/employees/components/employeeParts';
+import FilterSheet, {
+  FilterGroup
+} from '@/features/requests/components/FilterSheet';
+import {
+  PersonAvatar,
+  StatusTabs
+} from '@/features/requests/components/requestRows';
 import { useSearchParams } from 'next/navigation';
 import AssignmentDialog from '@/features/org/components/AssignmentDialog';
 import {
@@ -47,16 +71,18 @@ import {
   OrgUnit,
   Person
 } from '@/features/org/api/org';
-import { notifyTemporaryPassword } from '@/lib/api/ihttp';
+import { getListUsers, notifyTemporaryPassword } from '@/lib/api/ihttp';
+import { sharedRequest } from '@/lib/sharedRequest';
+import { whenNoNextUiModal } from '@/lib/ui/overlay';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { formatDate } from '@/lib/i18n/tableKm';
+import { getUseManage } from '@/features/employees/api/userManage';
 import {
   CompanyRole,
   Department,
   Employee,
   activateEmployee,
   createDepartment,
-  createEmployee,
   createEmployeeLogin,
   deactivateEmployee,
   deleteDepartment,
@@ -66,42 +92,37 @@ import {
   listDepartments,
   listEmployees,
   listRoles,
-  updateDepartment,
-  updateEmployee
+  updateDepartment
 } from '@/features/employees/api/management';
 
-type EmployeeForm = {
+/** A sign-up request (someone joined with the company code and waits for HR). */
+type SignupRequest = {
   userId: string;
-  fullName: string;
-  email: string;
-  phone: string;
-  employeeNo: string;
-  position: string;
-  departmentId: string;
-  roleId: string;
-  gender: string;
-  dateOfBirth: string;
-  hiredDate: string;
+  flnm?: string;
+  eml?: string;
+  dvsn_NM?: string;
+  jbcl_NM?: string;
+  createdAt?: string;
 };
 
-const EMPTY_FORM: EmployeeForm = {
-  userId: '',
-  fullName: '',
-  email: '',
-  phone: '',
-  employeeNo: '',
-  position: '',
-  departmentId: '',
-  roleId: '',
-  gender: '',
-  dateOfBirth: '',
-  hiredDate: ''
-};
+/** Cards (below md) instead of the table: phones and narrow windows. */
+function useNarrow() {
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)');
+    const update = () => setNarrow(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+  return narrow;
+}
 
 /** Employee management: employee records, departments and the company code for sign-up. */
 export default function EmployeesPage() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const params = useSearchParams();
+  const narrow = useNarrow();
   const [tab, setTab] = useState<string>(params.get('tab') || 'employees');
   // the Accounts tab (sign-up requests, approvals, locked accounts) was the User Management page
   const [access, setAccess] = useState<{
@@ -120,23 +141,34 @@ export default function EmployeesPage() {
   const [departments, setDepartments] = useState<Department[]>([]);
   const [roles, setRoles] = useState<CompanyRole[]>([]);
   const [loading, setLoading] = useState(true);
-  const [q, setQ] = useState('');
-  const [statusFilter, setStatusFilter] = useState('Y');
-  const [deptFilter, setDeptFilter] = useState('');
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [approvers, setApprovers] = useState<Map<string, Approver[]> | null>(
+    null
+  );
+  const [signups, setSignups] = useState<SignupRequest[]>([]);
 
-  // employee modal
+  // list filters: the status tab is the main one
+  const [status, setStatus] = useState<EmpTab>('all');
+  const [q, setQ] = useState('');
+  const [unitFilter, setUnitFilter] = useState('');
+  const [roleFilter, setRoleFilter] = useState('');
+  const [positionFilter, setPositionFilter] = useState('');
+
+  // windows (one at a time: see lib/ui/overlay.ts)
+  const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Employee | null>(null);
-  const [isFormOpen, setFormOpen] = useState(false);
-  const [form, setForm] = useState<EmployeeForm>(EMPTY_FORM);
-  const [saving, setSaving] = useState(false);
+  const [detail, setDetail] = useState<Employee | null>(null);
+  const [emailFor, setEmailFor] = useState<Employee | null>(null);
 
   // department modal
   const [deptEditing, setDeptEditing] = useState<Department | null>(null);
   const [isDeptOpen, setDeptOpen] = useState(false);
   const [deptForm, setDeptForm] = useState({ name: '', departmentCode: '' });
+  const [saving, setSaving] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (quiet = false) => {
+    if (!quiet) setLoading(true);
+    setLoadError(null);
     try {
       const [emp, dept, role] = await Promise.all([
         listEmployees({}),
@@ -147,10 +179,26 @@ export default function EmployeesPage() {
       setDepartments(dept.data.payload || []);
       setRoles(role.data.payload || []);
     } catch (e) {
-      toast.error(errorMessage(e, t('emp.loadFailed')));
+      const msg = errorMessage(e, t('emp.loadFailed'));
+      setLoadError(msg);
+      if (quiet) toast.error(msg);
     } finally {
       setLoading(false);
     }
+    // approvers of everyone, for the list (one call; the detail asks per person)
+    getUseManage()
+      .then((r: any) => {
+        const m = new Map<string, Approver[]>();
+        (r?.data?.payload ?? []).forEach((u: any) => {
+          if (u?.loginId)
+            m.set(
+              String(u.loginId).toLowerCase(),
+              approversFrom(u.managerUserDto?.managers)
+            );
+        });
+        setApprovers(m);
+      })
+      .catch(() => setApprovers(new Map()));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -182,23 +230,128 @@ export default function EmployeesPage() {
       .catch(() => setCompany(null));
   }, [load, access]);
 
-  const visible = useMemo(() => {
+  // sign-up requests (shared with the sidebar badge's request)
+  useEffect(() => {
+    if (!access?.accounts) return;
+    sharedRequest('badge:users', () => getListUsers())
+      .then((r: any) =>
+        setSignups(
+          (r?.data?.payload ?? []).filter((u: any) => u?.isUsed === 'N')
+        )
+      )
+      .catch(() => setSignups([]));
+  }, [access]);
+
+  // ------------------------------------------------------------- derived
+
+  const units = useMemo(() => unitTree(departments), [departments]);
+  const unitById = useMemo(
+    () => new Map(units.map((u) => [u.id, u] as [number, UnitNode])),
+    [units]
+  );
+  const positions = useMemo(
+    () =>
+      Array.from(
+        new Set(employees.map((e) => e.position?.trim()).filter(Boolean))
+      ).sort((a, b) => String(a).localeCompare(String(b))) as string[],
+    [employees]
+  );
+  const approversOf = useCallback(
+    (e: Employee) =>
+      approvers
+        ? approvers.get(String(e.userId || '').toLowerCase()) ?? []
+        : undefined,
+    [approvers]
+  );
+
+  // the quiet filters and the search (the status tab is applied after, so its counts follow them)
+  const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
+    const inUnit = unitFilter ? unitAndBelow(units, Number(unitFilter)) : null;
     return employees.filter(
       (e) =>
-        (!statusFilter || e.activeStatus === statusFilter) &&
-        (!deptFilter || String(e.departmentId) === deptFilter) &&
+        (!inUnit || (e.departmentId != null && inUnit.has(e.departmentId))) &&
+        (!roleFilter || String(e.roleId) === roleFilter) &&
+        (!positionFilter || (e.position || '').trim() === positionFilter) &&
         (!s ||
-          [e.fullName, e.userId, e.email, e.employeeNo, e.position]
+          [
+            e.fullName,
+            e.userId,
+            e.email,
+            e.employeeNo,
+            e.position,
+            e.departmentName
+          ]
             .filter(Boolean)
             .some((v) => String(v).toLowerCase().includes(s)))
     );
-  }, [employees, q, statusFilter, deptFilter]);
+  }, [employees, q, unitFilter, roleFilter, positionFilter, units]);
+
+  const pendingRequests = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    return signups.filter(
+      (r) =>
+        !s ||
+        [r.flnm, r.userId, r.eml, r.dvsn_NM, r.jbcl_NM]
+          .filter(Boolean)
+          .some((v) => String(v).toLowerCase().includes(s))
+    );
+  }, [signups, q]);
+
+  const counts = useMemo(() => {
+    const c: Record<EmpTab, number> = {
+      all: filtered.length,
+      canSignIn: 0,
+      noLogin: 0,
+      pending: 0,
+      inactive: 0
+    };
+    filtered.forEach((e) => (c[tabOf(e)] += 1));
+    c.pending += pendingRequests.length;
+    return c;
+  }, [filtered, pendingRequests]);
+
+  // No login yet: the quick wins first (they have an email: one click), then those without email.
+  // All: inactive people last.
+  const visible = useMemo(() => {
+    const rank: Record<string, number> = {
+      noEmail: 0,
+      noLogin: 1,
+      locked: 2,
+      tempPassword: 3,
+      pending: 3,
+      canSignIn: 4,
+      inactive: 9
+    };
+    const rows =
+      status === 'all' ? filtered : filtered.filter((e) => tabOf(e) === status);
+    return status === 'noLogin'
+      ? [...rows].sort(
+          (a, b) =>
+            rank[signInOf(b)] - rank[signInOf(a)] ||
+            a.fullName.localeCompare(b.fullName)
+        )
+      : status === 'all'
+      ? [...rows].sort(
+          (a, b) =>
+            Number(a.activeStatus === 'N') - Number(b.activeStatus === 'N')
+        )
+      : rows;
+  }, [filtered, status]);
+
+  // the roll-out: of the active people, how many can sign in
+  const progress = useMemo(() => {
+    const active = employees.filter((e) => e.activeStatus !== 'N');
+    const can = active.filter((e) => tabOf(e) === 'canSignIn').length;
+    const missing = active.filter((e) => tabOf(e) === 'noLogin').length;
+    return { total: active.length, can, missing };
+  }, [employees]);
 
   const memberCount = useMemo(() => {
     const m: Record<number, number> = {};
     employees.forEach((e) => {
-      if (e.departmentId) m[e.departmentId] = (m[e.departmentId] || 0) + 1;
+      if (e.departmentId && e.activeStatus !== 'N')
+        m[e.departmentId] = (m[e.departmentId] || 0) + 1;
     });
     return m;
   }, [employees]);
@@ -219,62 +372,11 @@ export default function EmployeesPage() {
 
   const openAdd = () => {
     setEditing(null);
-    const employeeRole = roles.find((r) => r.system && r.baseRole === 'USER');
-    setForm({
-      ...EMPTY_FORM,
-      departmentId: departments[0] ? String(departments[0].id) : '',
-      roleId: employeeRole ? String(employeeRole.id) : ''
-    });
     setFormOpen(true);
   };
-
   const openEdit = (e: Employee) => {
     setEditing(e);
-    setForm({
-      userId: e.userId || '',
-      fullName: e.fullName || '',
-      email: e.email || '',
-      phone: e.phone || '',
-      employeeNo: e.employeeNo || '',
-      position: e.position || '',
-      departmentId: e.departmentId ? String(e.departmentId) : '',
-      roleId: e.roleId ? String(e.roleId) : '',
-      gender: e.gender || '',
-      dateOfBirth: e.dateOfBirth || '',
-      hiredDate: e.hiredDate || ''
-    });
     setFormOpen(true);
-  };
-
-  const saveEmployee = async () => {
-    setSaving(true);
-    const body: Record<string, any> = {
-      fullName: form.fullName,
-      email: form.email,
-      phone: form.phone,
-      employeeNo: form.employeeNo,
-      position: form.position,
-      departmentId: form.departmentId,
-      roleId: form.roleId,
-      gender: form.gender,
-      dateOfBirth: form.dateOfBirth,
-      hiredDate: form.hiredDate
-    };
-    try {
-      if (editing) {
-        await updateEmployee(editing.id, body);
-        toast.success(t('emp.updated'));
-      } else {
-        const res = await createEmployee({ ...body, userId: form.userId });
-        notifyTemporaryPassword(res.data.payload.login, form.fullName);
-      }
-      setFormOpen(false);
-      load();
-    } catch (e) {
-      toast.error(errorMessage(e, t('emp.saveFailed')));
-    } finally {
-      setSaving(false);
-    }
   };
 
   // organization assignment (transfer, promotion, history)
@@ -298,9 +400,10 @@ export default function EmployeesPage() {
     }
   };
 
-  const runAction = async (e: Employee, action: string) => {
+  const runAction = async (e: Employee, action: DetailAction) => {
     try {
       if (action === 'edit') return openEdit(e);
+      if (action === 'addEmail') return setEmailFor(e);
       if (action === 'org') return openAssignment(e.id);
       if (action === 'deactivate') {
         if (
@@ -316,20 +419,42 @@ export default function EmployeesPage() {
         await activateEmployee(e.id);
         toast.success(t('emp.reactivated', { name: e.fullName }));
       }
-      if (action === 'login') {
-        if (
-          !(await confirmAction(
-            t('emp.sendPasswordConfirm', { name: e.fullName })
-          ))
-        )
-          return;
+      if (action === 'createLogin' || action === 'newPassword') {
+        const ok = await confirmAction(
+          action === 'createLogin'
+            ? t('empm.createLoginConfirm', {
+                name: e.fullName,
+                email: e.email || ''
+              })
+            : t('emp.sendPasswordConfirm', { name: e.fullName }),
+          {
+            danger: false,
+            confirmLabel:
+              action === 'createLogin'
+                ? t('empm.act.createLogin')
+                : t('empm.act.newPassword')
+          }
+        );
+        if (!ok) return;
         const res = await createEmployeeLogin(e.id);
         notifyTemporaryPassword(res.data.payload, e.fullName);
       }
-      load();
+      // keep the open detail in step with the new state
+      setDetail((d) => (d && d.id === e.id ? null : d));
+      load(true);
     } catch (err) {
       toast.error(errorMessage(err));
     }
+  };
+
+  /** From the detail window: windows that replace it open once it has closed. */
+  const fromDetail = (e: Employee, a: DetailAction) => {
+    if (a === 'edit' || a === 'addEmail' || a === 'org') {
+      setDetail(null);
+      whenNoNextUiModal(() => runAction(e, a));
+      return;
+    }
+    runAction(e, a);
   };
 
   // ---------------------------------------------------------- departments
@@ -354,7 +479,7 @@ export default function EmployeesPage() {
         toast.success(t('emp.deptCreated'));
       }
       setDeptOpen(false);
-      load();
+      load(true);
     } catch (e) {
       toast.error(errorMessage(e, t('emp.deptSaveFailed')));
     } finally {
@@ -368,516 +493,732 @@ export default function EmployeesPage() {
     try {
       await deleteDepartment(d.id);
       toast.success(t('emp.deptDeleted'));
-      load();
+      load(true);
     } catch (e) {
       toast.error(errorMessage(e));
     }
   };
 
-  const set =
-    (k: keyof EmployeeForm) => (e: React.ChangeEvent<HTMLInputElement>) =>
-      setForm((f) => ({ ...f, [k]: e.target.value }));
+  // ------------------------------------------------------------ list setup
 
-  const formValid =
-    !!form.fullName.trim() &&
-    !!form.email.trim() &&
-    !!form.departmentId &&
-    !!form.roleId &&
-    (editing || !!form.userId.trim());
+  const tabs = [
+    ...(!access || access.employees
+      ? [
+          {
+            key: 'employees',
+            label: t('emp.tabEmployees', { n: employees.length })
+          },
+          {
+            key: 'departments',
+            label: t('emp.tabDepartments', { n: departments.length })
+          }
+        ]
+      : []),
+    ...(!access || access.accounts
+      ? [{ key: 'accounts', label: t('emp.tabAccounts') }]
+      : [])
+  ];
+  // a tab the user cannot open is hidden; fall back to the first one they can
+  const activeTab = tabs.some((x) => x.key === tab) ? tab : tabs[0]?.key || tab;
 
-  const actionsMenu = (e: (typeof visible)[number]) => (
-    <Dropdown>
-      <DropdownTrigger>
-        <Button
-          isIconOnly
-          size="sm"
-          variant="light"
-          aria-label={t('common.actions')}
+  const employeeColumns: Column<Employee>[] = [
+    {
+      key: 'name',
+      header: t('empm.col.employee'),
+      phone: 'title',
+      cell: (e) => (
+        <div
+          className={cn(
+            'flex min-w-0 items-center gap-3',
+            e.activeStatus === 'N' && 'opacity-60'
+          )}
         >
-          <More size="18" color="#6B7280" />
-        </Button>
-      </DropdownTrigger>
-      <DropdownMenu
-        aria-label={t('emp.employeeActions')}
-        items={
-          e.activeStatus === 'Y'
-            ? [
-                { key: 'edit', label: t('common.edit') },
-                {
-                  key: 'org',
-                  label: t('emp.actOrg')
-                },
-                {
-                  key: 'login',
-                  label: t('emp.actLogin')
-                },
-                // you cannot deactivate your own account
-                ...((e as any).self
-                  ? []
-                  : [
-                      {
-                        key: 'deactivate',
-                        label: t('emp.actDeactivate')
-                      }
-                    ])
-              ]
-            : [
-                { key: 'edit', label: t('common.edit') },
-                {
-                  key: 'activate',
-                  label: t('emp.actActivate')
-                }
-              ]
+          <PersonAvatar
+            name={e.fullName}
+            photo={(e as any).profilePhoto}
+            size={36}
+          />
+          <div className="min-w-0">
+            <div className="break-words font-medium text-foreground">
+              {e.fullName}
+            </div>
+            <div className="break-all text-xs font-normal text-muted-foreground">
+              {e.employeeNo
+                ? t('emp.numberShort', { n: e.employeeNo })
+                : e.userId}
+              {/* phones: the position under the name (no column for it on the card) */}
+              {e.position && <span className="md:hidden"> · {e.position}</span>}
+            </div>
+          </div>
+        </div>
+      )
+    },
+    {
+      key: 'unit',
+      header: t('empm.col.unit'),
+      className: 'min-w-[7.5rem]',
+      cell: (e) => {
+        const l = unitLine(unitById, e.departmentId);
+        return (
+          <div className="min-w-0 break-words">
+            <div className="text-foreground">
+              {l.unit || e.departmentName || '—'}
+            </div>
+            {l.parent && (
+              <div className="text-xs text-muted-foreground">{l.parent}</div>
+            )}
+          </div>
+        );
+      }
+    },
+    {
+      key: 'position',
+      header: t('empm.col.position'),
+      phone: 'hide',
+      cell: (e) => (
+        <div className="min-w-0 break-words">
+          <div>{e.position || '—'}</div>
+          {/* below 1400px the Role column is folded in here */}
+          {e.roleName && (
+            <div className="text-xs text-muted-foreground min-[1400px]:hidden">
+              {e.roleName}
+            </div>
+          )}
+        </div>
+      )
+    },
+    {
+      key: 'role',
+      header: t('empm.col.role'),
+      wideOnly: true,
+      cell: (e) => e.roleName || '—'
+    },
+    {
+      key: 'signIn',
+      header: t('empm.col.signIn'),
+      phone: 'aside',
+      className: 'min-w-[9.5rem]',
+      cell: (e) => <SignInState e={e} nextClassName="max-md:hidden" />
+    },
+    {
+      key: 'approvers',
+      header: t('empm.col.approvers'),
+      className: 'min-w-[10rem]',
+      cell: (e) => <ApproverLines list={approversOf(e)} />
+    }
+  ];
+
+  const nameFor = (label: string) => (e: Employee) =>
+    t('empm.actFor', { action: label, name: e.fullName });
+  const needsEmail = (e: Employee) => signInOf(e) === 'noEmail';
+  const needsLogin = (e: Employee) => signInOf(e) === 'noLogin';
+  const hasLogin = (e: Employee) => {
+    const s = signInOf(e);
+    return s === 'canSignIn' || s === 'tempPassword' || s === 'locked';
+  };
+  // the row's one button is its next sign-in step (or Edit); the rest wait under "⋯" / in the detail
+  const primaryActions: RowAction<Employee>[] = [
+    {
+      label: t('empm.act.addEmail'),
+      inline: 'outline',
+      show: needsEmail,
+      onPress: (e) => runAction(e, 'addEmail'),
+      ariaLabel: nameFor(t('empm.act.addEmail'))
+    },
+    {
+      label: t('empm.act.createLogin'),
+      inline: 'solid',
+      show: needsLogin,
+      onPress: (e) => runAction(e, 'createLogin'),
+      ariaLabel: nameFor(t('empm.act.createLogin'))
+    }
+  ];
+  const employeeActions: RowAction<Employee>[] = narrow
+    ? primaryActions
+    : [
+        ...primaryActions,
+        {
+          label: t('common.edit'),
+          inline: 'outline',
+          show: (e) => !needsEmail(e) && !needsLogin(e),
+          onPress: (e) => runAction(e, 'edit'),
+          ariaLabel: nameFor(t('common.edit'))
+        },
+        {
+          label: t('common.edit'),
+          show: (e) => needsEmail(e) || needsLogin(e),
+          onPress: (e) => runAction(e, 'edit'),
+          ariaLabel: nameFor(t('common.edit'))
+        },
+        {
+          label: t('emp.actOrg'),
+          show: (e) => e.activeStatus === 'Y',
+          onPress: (e) => runAction(e, 'org')
+        },
+        {
+          label: t('empm.act.newPassword'),
+          show: hasLogin,
+          onPress: (e) => runAction(e, 'newPassword')
+        },
+        {
+          label: t('emp.actActivate'),
+          show: (e) => e.activeStatus !== 'Y',
+          onPress: (e) => runAction(e, 'activate')
+        },
+        // you cannot deactivate your own account
+        {
+          label: t('emp.actDeactivate'),
+          danger: true,
+          show: (e) => e.activeStatus === 'Y' && !(e as any).self,
+          onPress: (e) => runAction(e, 'deactivate')
         }
-        onAction={(k) => runAction(e, String(k))}
-      >
-        {(item) => (
-          <DropdownItem
-            key={item.key}
-            color={item.key === 'deactivate' ? 'danger' : 'default'}
-            className={item.key === 'deactivate' ? 'text-danger' : ''}
-          >
-            {item.label}
-          </DropdownItem>
-        )}
-      </DropdownMenu>
-    </Dropdown>
+      ];
+
+  const sentOn = (d?: string) =>
+    d
+      ? formatDate(new Date(d), lang, {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric'
+        })
+      : '';
+  const requestColumns: Column<SignupRequest>[] = [
+    {
+      key: 'name',
+      header: t('empm.col.employee'),
+      phone: 'title',
+      cell: (r) => (
+        <div className="flex min-w-0 items-center gap-3">
+          <PersonAvatar name={r.flnm || r.userId} size={36} />
+          <div className="min-w-0">
+            <div className="break-words font-medium text-foreground">
+              {r.flnm || r.userId}
+            </div>
+            <div className="break-all text-xs text-muted-foreground">
+              {r.eml || r.userId}
+            </div>
+          </div>
+        </div>
+      )
+    },
+    {
+      key: 'unit',
+      header: t('empm.col.unit'),
+      cell: (r) => r.dvsn_NM || '—'
+    },
+    {
+      key: 'position',
+      header: t('empm.col.position'),
+      cell: (r) => r.jbcl_NM || '—'
+    },
+    {
+      key: 'state',
+      header: t('empm.col.signIn'),
+      phone: 'aside',
+      cell: (r) => (
+        <div className="min-w-0">
+          <Badge tone="info">{t('empm.state.pending')}</Badge>
+          {r.createdAt && (
+            <div className="mt-1 text-xs text-muted-foreground max-md:hidden">
+              {t('empm.sent', { date: sentOn(r.createdAt) })}
+            </div>
+          )}
+        </div>
+      )
+    }
+  ];
+  const requestActions: RowAction<SignupRequest>[] = [
+    {
+      label: t('empm.review'),
+      inline: 'solid',
+      onPress: () => setTab('accounts'),
+      ariaLabel: (r) => t('empm.reviewFor', { name: r.flnm || r.userId })
+    }
+  ];
+
+  const departmentColumns: Column<UnitNode>[] = [
+    {
+      key: 'name',
+      header: t('empm.dept.unit'),
+      phone: 'title',
+      cell: (u) => (
+        <div
+          className="flex min-w-0 items-baseline gap-1.5"
+          style={{ paddingLeft: `${Math.min(u.depth, 4) * 1.25}rem` }}
+        >
+          {u.depth > 0 && (
+            <span aria-hidden className="text-muted-foreground">
+              └
+            </span>
+          )}
+          <span className="break-words font-medium text-foreground">
+            {u.name}
+          </span>
+        </div>
+      )
+    },
+    {
+      key: 'type',
+      header: t('empm.dept.type'),
+      phone: 'aside',
+      cell: (u) => (
+        <Badge tone={u.type === 'TEAM' ? 'neutral' : 'brand'} nowrap>
+          {t(`org.type.${u.type}`) || u.type}
+        </Badge>
+      )
+    },
+    {
+      key: 'parent',
+      header: t('empm.dept.parent'),
+      cell: (u) =>
+        u.parentId != null ? unitById.get(u.parentId)?.name || '—' : '—'
+    },
+    {
+      key: 'code',
+      header: t('empm.dept.code'),
+      cell: (u) => <span className="break-all font-mono text-xs">{u.code}</span>
+    },
+    {
+      key: 'people',
+      header: t('empm.dept.people'),
+      cell: (u) => (
+        <span className="tabular-nums">
+          {t('empm.dept.peopleN', { n: memberCount[u.id] || 0 })}
+        </span>
+      )
+    }
+  ];
+  const deptOf = (u: UnitNode) => departments.find((d) => d.id === u.id)!;
+  const departmentActions: RowAction<UnitNode>[] = [
+    {
+      label: t('empm.dept.viewPeople'),
+      inline: 'outline',
+      onPress: (u) => {
+        setUnitFilter(String(u.id));
+        setStatus('all');
+        setTab('employees');
+      },
+      ariaLabel: (u) => t('empm.dept.viewPeopleFor', { name: u.name })
+    },
+    {
+      label: t('common.edit'),
+      onPress: (u) => openDept(deptOf(u)),
+      ariaLabel: (u) => `${t('common.edit')}: ${u.name}`
+    },
+    {
+      label: t('common.delete'),
+      danger: true,
+      onPress: (u) => removeDept(deptOf(u)),
+      ariaLabel: (u) => `${t('common.delete')}: ${u.name}`
+    }
+  ];
+
+  // ------------------------------------------------------------- filters
+
+  const statusOptions = EMP_TABS.map((k) => ({
+    key: k,
+    label: t(`empm.tab.${k}`),
+    count: counts[k]
+  }));
+  const unitSelect = (
+    <NativeSelect
+      aria-label={t('empm.unit')}
+      value={unitFilter}
+      onChange={(e) => setUnitFilter(e.target.value)}
+      wrapperClassName="min-w-0 md:w-52"
+    >
+      <option value="">{t('empm.allUnits')}</option>
+      {unitOptions(units)}
+    </NativeSelect>
   );
+  const roleSelect = (
+    <NativeSelect
+      aria-label={t('empm.role')}
+      value={roleFilter}
+      onChange={(e) => setRoleFilter(e.target.value)}
+      wrapperClassName="min-w-0 md:w-40"
+    >
+      <option value="">{t('empm.allRoles')}</option>
+      {roles.map((r) => (
+        <option key={r.id} value={String(r.id)}>
+          {r.name}
+        </option>
+      ))}
+    </NativeSelect>
+  );
+  const positionSelect = (
+    <NativeSelect
+      aria-label={t('empm.position')}
+      value={positionFilter}
+      onChange={(e) => setPositionFilter(e.target.value)}
+      wrapperClassName="min-w-0 md:w-48"
+    >
+      <option value="">{t('empm.allPositions')}</option>
+      {positions.map((p) => (
+        <option key={p} value={p}>
+          {p}
+        </option>
+      ))}
+    </NativeSelect>
+  );
+  const activeFilters =
+    (unitFilter ? 1 : 0) + (roleFilter ? 1 : 0) + (positionFilter ? 1 : 0);
+  const clearFilters = () => {
+    setUnitFilter('');
+    setRoleFilter('');
+    setPositionFilter('');
+    setQ('');
+  };
+  const searchPlaceholder = t('emp.searchPlaceholder');
+
+  const emptyText =
+    employees.length === 0
+      ? t('empm.empty.none')
+      : q.trim() || activeFilters
+      ? t('empm.empty.filtered')
+      : status === 'all'
+      ? t('empm.empty.none')
+      : t(`empm.empty.${status}`);
+  const emptyAction =
+    employees.length === 0 ? (
+      <Button onClick={openAdd}>
+        <Add size={18} color="currentColor" aria-hidden />
+        {t('emp.addEmployee')}
+      </Button>
+    ) : q.trim() || activeFilters ? (
+      <Button variant="secondary" onClick={clearFilters}>
+        {t('empm.clearFilters')}
+      </Button>
+    ) : undefined;
+
+  const pct = progress.total
+    ? Math.round((progress.can / progress.total) * 100)
+    : 0;
 
   return (
-    <div className="h-full overflow-y-auto px-5 py-5">
+    <PageShell width="full">
       <PageHeader
-        icon={<People size="24" variant="Bold" color="#596AF4" />}
+        icon={<People size={22} variant="Bold" color="currentColor" />}
         title={t('nav.employees')}
         subtitle={company ? company.name : undefined}
         actions={
-          tab === 'employees' ? (
-            <Button
-              color="primary"
-              className="bg-[#596AF4] text-white"
-              startContent={<Add size="18" color="currentColor" />}
-              onPress={openAdd}
-            >
+          activeTab === 'employees' ? (
+            <Button onClick={openAdd}>
+              <Add size={18} color="currentColor" aria-hidden />
               {t('emp.addEmployee')}
             </Button>
-          ) : (
-            <Button
-              as="a"
-              href="/admin/snp?tab=org&sub=structure"
-              className="bg-[#596AF4] text-white"
-            >
-              {t('emp.manageInOrg')}
+          ) : activeTab === 'departments' ? (
+            <Button asChild variant="secondary">
+              <a href="/admin/snp?tab=org&sub=structure">
+                {t('emp.manageInOrg')}
+              </a>
             </Button>
-          )
+          ) : null
         }
       />
 
       <PlanNotice company={company} />
 
-      {company?.code && (
-        <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-blue-200 bg-[#F5F9FF] px-4 py-3 text-sm dark:border-gray-700 dark:bg-gray-900">
-          <span className="text-gray-600 dark:text-gray-300">
-            {t('emp.joinWithCode')}
-          </span>
-          <span className="font-mono text-base font-bold tracking-wider text-blue-700 dark:text-indigo-300">
-            {company.code}
-          </span>
-          <Button
-            size="sm"
-            variant="flat"
-            startContent={<Copy size="14" color="#596AF4" />}
-            onPress={() => copy(company.code, t('emp.codeCopied'))}
+      <Tabs value={activeTab} onValueChange={setTab}>
+        {tabs.length > 1 && (
+          <TabsList
+            variant="underline"
+            aria-label={t('empxPeople.sections')}
+            // phones: tabs wrap to a second line instead of scrolling out of view
+            className="max-sm:flex-wrap max-sm:overflow-visible"
           >
-            {t('emp.copyCode')}
-          </Button>
-          <Button
-            size="sm"
-            variant="flat"
-            startContent={<Copy size="14" color="#596AF4" />}
-            onPress={() => copy(inviteLink, t('emp.inviteCopied'))}
-          >
-            {t('emp.copyInvite')}
-          </Button>
-        </div>
-      )}
+            {tabs.map((x) => (
+              <TabsTrigger
+                key={x.key}
+                value={x.key}
+                count={x.key === 'accounts' ? signups.length : undefined}
+                countLabel={
+                  x.key === 'accounts'
+                    ? t('nav.waiting', { n: signups.length })
+                    : undefined
+                }
+              >
+                {x.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        )}
 
-      <Tabs
-        selectedKey={tab}
-        onSelectionChange={(k) => setTab(String(k))}
-        variant="underlined"
-        color="primary"
-        // phones: the tabs wrap to a second line instead of being cut off
-        classNames={{
-          tabList: 'flex-wrap gap-x-2 gap-y-1 sm:flex-nowrap',
-          tab: 'w-auto'
-        }}
-        disabledKeys={[
-          ...(access && !access.employees ? ['employees', 'departments'] : []),
-          ...(access && !access.accounts ? ['accounts'] : [])
-        ]}
-      >
-        <Tab
-          key="employees"
-          title={t('emp.tabEmployees', { n: employees.length })}
-        >
-          <div className="mb-4 flex flex-wrap gap-3">
-            <Input
-              className="w-full sm:max-w-xs"
-              size="sm"
-              placeholder={t('emp.searchPlaceholder')}
-              startContent={<SearchNormal1 size="16" color="#9CA3AF" />}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-            <Select
-              className="min-w-0 flex-1 sm:max-w-[180px] sm:flex-none"
-              size="sm"
-              aria-label={t('emp.status')}
-              selectedKeys={[statusFilter || 'ALL']}
-              onChange={(e) =>
-                setStatusFilter(e.target.value === 'ALL' ? '' : e.target.value)
-              }
-            >
-              <SelectItem key="Y">{t('emp.active')}</SelectItem>
-              <SelectItem key="N">{t('emp.deactivatedFilter')}</SelectItem>
-              <SelectItem key="ALL">{t('emp.all')}</SelectItem>
-            </Select>
-            <Select
-              className="min-w-0 flex-1 sm:max-w-[220px] sm:flex-none"
-              size="sm"
-              aria-label={t('emp.department')}
-              placeholder={t('emp.allDepartments')}
-              selectedKeys={deptFilter ? [deptFilter] : []}
-              onChange={(e) => setDeptFilter(e.target.value)}
-            >
-              {departments.map((d) => (
-                <SelectItem key={String(d.id)}>{d.name}</SelectItem>
-              ))}
-            </Select>
-          </div>
-          {/* Phones: one card per person instead of a seven-column table */}
-          <ul
-            className="space-y-2 md:hidden"
-            aria-label={t('emp.employeesTable')}
-          >
-            {loading && visible.length === 0 ? (
-              <li>
-                <ListSkeleton rows={5} />
-              </li>
-            ) : visible.length === 0 ? (
-              <li className="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
-                {t('emp.noMatch')}
-              </li>
-            ) : (
-              visible.map((e) => (
-                <li
-                  key={e.id}
-                  className={`flex items-start gap-3 rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-800 dark:bg-gray-900 ${
-                    e.activeStatus === 'N' ? 'opacity-60' : ''
-                  }`}
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate font-medium text-gray-900 dark:text-white">
-                        {e.fullName}
+        {(!access || access.employees) && (
+          <TabsContent value="employees" className="space-y-4">
+            {/* the roll-out and the company code */}
+            <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto]">
+              <section
+                aria-label={t('empm.progressBar')}
+                className="rounded-2xl border border-border bg-background p-4"
+              >
+                {loading && employees.length === 0 ? (
+                  <div className="h-[4.5rem] animate-pulse rounded-lg bg-gray-100 dark:bg-white/5" />
+                ) : (
+                  <>
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                      <p className="text-base font-semibold text-foreground">
+                        {progress.missing === 0 && progress.total > 0
+                          ? t('empm.progressAll')
+                          : t('empm.progress', {
+                              n: progress.can,
+                              total: progress.total
+                            })}
+                      </p>
+                      <span className="text-sm tabular-nums text-muted-foreground">
+                        {pct}%
                       </span>
-                      <StatusPill
-                        status={
-                          e.activeStatus === 'N' ? 'DISABLED' : e.loginStatus
-                        }
+                    </div>
+                    <div
+                      role="progressbar"
+                      aria-label={t('empm.progressBar')}
+                      aria-valuemin={0}
+                      aria-valuemax={progress.total}
+                      aria-valuenow={progress.can}
+                      className="mt-2 h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-white/10"
+                    >
+                      <div
+                        className="h-full rounded-full bg-emerald-600 transition-[width] duration-500"
+                        style={{
+                          width: `${Math.max(pct, progress.can ? 1 : 0)}%`
+                        }}
                       />
                     </div>
-                    <div className="truncate text-xs text-gray-500 dark:text-gray-400">
-                      {e.email || e.userId}
-                    </div>
-                    <div className="mt-1.5 text-xs text-gray-600 dark:text-gray-300">
-                      {[e.position, e.departmentName]
-                        .filter(Boolean)
-                        .join(' · ') || '-'}
-                    </div>
-                    <div className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                      {[
-                        e.userId,
-                        e.employeeNo
-                          ? t('emp.numberShort', { n: e.employeeNo })
-                          : null,
-                        e.roleName
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </div>
-                  </div>
-                  {actionsMenu(e)}
-                </li>
-              ))
-            )}
-          </ul>
-          <div className="hidden md:block">
-            {loading && visible.length === 0 ? (
-              <ListSkeleton rows={6} columns={7} />
-            ) : (
-              <Table
-                aria-label={t('emp.employeesTable')}
-                removeWrapper
-                isStriped
-              >
-                <TableHeader>
-                  <TableColumn>{t('emp.col.name')}</TableColumn>
-                  <TableColumn>{t('emp.col.id')}</TableColumn>
-                  <TableColumn>{t('emp.col.department')}</TableColumn>
-                  <TableColumn>{t('emp.col.position')}</TableColumn>
-                  <TableColumn>{t('emp.col.role')}</TableColumn>
-                  <TableColumn>{t('emp.col.login')}</TableColumn>
-                  <TableColumn align="end"> </TableColumn>
-                </TableHeader>
-                <TableBody
-                  isLoading={loading}
-                  emptyContent={loading ? ' ' : t('emp.noMatch')}
-                >
-                  {visible.map((e) => (
-                    <TableRow
-                      key={e.id}
-                      className={e.activeStatus === 'N' ? 'opacity-60' : ''}
-                    >
-                      <TableCell>
-                        <div className="font-medium">{e.fullName}</div>
-                        <div className="text-xs text-gray-500">{e.email}</div>
-                      </TableCell>
-                      <TableCell>
-                        <div>{e.userId}</div>
-                        {e.employeeNo && (
-                          <div className="text-xs text-gray-500">
-                            {t('emp.numberShort', { n: e.employeeNo })}
-                          </div>
+                    {progress.missing > 0 && (
+                      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                        <p className="text-sm text-secondary-fg max-sm:hidden">
+                          {progress.missing === 1
+                            ? t('empm.progressHintOne')
+                            : t('empm.progressHint', { n: progress.missing })}
+                        </p>
+                        {status !== 'noLogin' && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            className="shrink-0 max-sm:min-h-11"
+                            onClick={() => setStatus('noLogin')}
+                          >
+                            {t('empm.showNoLogin')}
+                          </Button>
                         )}
-                      </TableCell>
-                      <TableCell>{e.departmentName || '-'}</TableCell>
-                      <TableCell>{e.position || '-'}</TableCell>
-                      <TableCell>{e.roleName || '-'}</TableCell>
-                      <TableCell>
-                        <StatusPill
-                          status={
-                            e.activeStatus === 'N' ? 'DISABLED' : e.loginStatus
-                          }
-                        />
-                      </TableCell>
-                      <TableCell>{actionsMenu(e)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-          </div>
-        </Tab>
-
-        <Tab
-          key="departments"
-          title={t('emp.tabDepartments', { n: departments.length })}
-        >
-          <div className="mb-3 rounded-xl border border-blue-100 bg-[#F5F9FF] px-4 py-3 text-sm text-gray-600 dark:border-gray-700 dark:bg-gray-900">
-            {t('emp.deptMovedBefore')}{' '}
-            <a
-              href="/admin/snp?tab=org&sub=structure"
-              className="font-medium text-[#596AF4] hover:underline"
-            >
-              {t('nav.organization')}
-            </a>
-            {t('emp.deptMovedAfter')}
-          </div>
-          {loading && departments.length === 0 ? (
-            <ListSkeleton rows={5} columns={4} />
-          ) : (
-            <Table
-              aria-label={t('emp.departmentsTable')}
-              removeWrapper
-              isStriped
-            >
-              <TableHeader>
-                <TableColumn>{t('emp.col.name')}</TableColumn>
-                <TableColumn>{t('emp.col.code')}</TableColumn>
-                <TableColumn>{t('emp.col.employees')}</TableColumn>
-                <TableColumn align="end"> </TableColumn>
-              </TableHeader>
-              <TableBody
-                isLoading={loading}
-                emptyContent={loading ? ' ' : t('emp.noDepartments')}
-              >
-                {departments.map((d) => (
-                  <TableRow key={d.id}>
-                    <TableCell className="font-medium">{d.name}</TableCell>
-                    <TableCell className="font-mono text-xs">
-                      {d.departmentCode}
-                    </TableCell>
-                    <TableCell>{memberCount[d.id] || 0}</TableCell>
-                    <TableCell>
-                      <div className="flex justify-end gap-1">
-                        <Button
-                          isIconOnly
-                          size="sm"
-                          variant="light"
-                          aria-label={t('common.edit')}
-                          onPress={() => openDept(d)}
-                        >
-                          <Edit2 size="16" color="#596AF4" />
-                        </Button>
-                        <Button
-                          isIconOnly
-                          size="sm"
-                          variant="light"
-                          aria-label={t('common.delete')}
-                          onPress={() => removeDept(d)}
-                        >
-                          <Trash size="16" color="#DC2626" />
-                        </Button>
                       </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </Tab>
-        <Tab key="accounts" title={t('emp.tabAccounts')}>
-          {access?.accounts !== false && tab === 'accounts' && (
-            <UserAccountsPanel />
-          )}
-        </Tab>
+                    )}
+                  </>
+                )}
+              </section>
+
+              {company?.code && (
+                <section
+                  aria-label={t('empm.code')}
+                  className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-2xl border border-dashed border-border px-4 py-2 sm:flex-col sm:flex-nowrap sm:items-stretch sm:justify-center sm:gap-2 sm:py-3 lg:max-w-sm"
+                >
+                  <div className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="text-xs text-muted-foreground">
+                      {t('empm.code')}
+                    </span>
+                    <span className="break-all font-mono text-sm font-semibold text-foreground">
+                      {company.code}
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground max-sm:hidden">
+                    {t('empm.codeHint')}
+                  </p>
+                  <div className="flex flex-wrap gap-1">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="-ml-2 max-sm:min-h-11"
+                      onClick={() => copy(company.code, t('emp.codeCopied'))}
+                    >
+                      <Copy size={16} color="currentColor" aria-hidden />
+                      {t('emp.copyCode')}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="max-sm:min-h-11"
+                      onClick={() => copy(inviteLink, t('emp.inviteCopied'))}
+                    >
+                      <Link21 size={16} color="currentColor" aria-hidden />
+                      {t('emp.copyInvite')}
+                    </Button>
+                  </div>
+                </section>
+              )}
+            </div>
+
+            {/* 1. the main filter */}
+            <StatusTabs
+              label={t('empm.show')}
+              options={statusOptions}
+              value={status}
+              onChange={setStatus}
+            />
+
+            {/* 2. one search box; the quiet filters inline on computers, in a Filters sheet on phones */}
+            <div className="flex flex-wrap items-center gap-2">
+              <SearchBox
+                value={q}
+                onChange={setQ}
+                placeholder={searchPlaceholder}
+                className="min-w-0 flex-1 md:min-w-[220px] md:max-w-sm"
+              />
+              <div className="hidden md:contents">
+                {unitSelect}
+                {roleSelect}
+                {positionSelect}
+                {activeFilters > 0 && (
+                  <Button variant="ghost" size="sm" onClick={clearFilters}>
+                    {t('empm.clearFilters')}
+                  </Button>
+                )}
+              </div>
+              <div className="md:hidden">
+                <FilterSheet active={activeFilters}>
+                  <FilterGroup label={t('empm.unit')}>
+                    <div className="[&>div]:w-full">{unitSelect}</div>
+                  </FilterGroup>
+                  <FilterGroup label={t('empm.role')}>
+                    <div className="[&>div]:w-full">{roleSelect}</div>
+                  </FilterGroup>
+                  <FilterGroup label={t('empm.position')}>
+                    <div className="[&>div]:w-full">{positionSelect}</div>
+                  </FilterGroup>
+                </FilterSheet>
+              </div>
+            </div>
+
+            {loadError && !loading ? (
+              <ErrorState message={loadError} onRetry={() => load()} />
+            ) : status === 'pending' ? (
+              <div className="space-y-3">
+                {pendingRequests.length > 0 && (
+                  <Banner tone="info">{t('empm.pendingNote')}</Banner>
+                )}
+                <ResponsiveList
+                  rows={pendingRequests}
+                  columns={requestColumns}
+                  rowKey={(r) => r.userId}
+                  loading={false}
+                  empty={t('empm.empty.pending')}
+                  actions={requestActions}
+                  pageSize={50}
+                />
+                {visible.length > 0 && (
+                  <ResponsiveList
+                    rows={visible}
+                    columns={employeeColumns}
+                    rowKey={(e) => e.id}
+                    empty=""
+                    onOpen={setDetail}
+                    openLabel={t('empm.act.details')}
+                    actions={employeeActions}
+                  />
+                )}
+              </div>
+            ) : (
+              <ResponsiveList
+                rows={visible}
+                columns={employeeColumns}
+                rowKey={(e) => e.id}
+                loading={loading && employees.length === 0}
+                empty={emptyText}
+                emptyHint={
+                  employees.length === 0 ? t('empm.empty.noneHint') : undefined
+                }
+                emptyIcon={
+                  employees.length === 0 ? (
+                    <People size={36} color="currentColor" />
+                  ) : undefined
+                }
+                emptyAction={emptyAction}
+                onOpen={setDetail}
+                openLabel={t('empm.act.details')}
+                actions={employeeActions}
+                onRowKey={
+                  narrow
+                    ? undefined
+                    : (key, e) => {
+                        if (key === 'e') runAction(e, 'edit');
+                      }
+                }
+                pageSize={50}
+              />
+            )}
+          </TabsContent>
+        )}
+
+        {(!access || access.employees) && (
+          <TabsContent value="departments" className="space-y-4">
+            <Banner
+              tone="info"
+              action={
+                <Button asChild size="sm" variant="secondary">
+                  <a href="/admin/snp?tab=org&sub=structure">
+                    {t('empxPeople.openOrg')}
+                  </a>
+                </Button>
+              }
+            >
+              {t('empm.dept.note')}
+            </Banner>
+            {loadError && !loading ? (
+              <ErrorState message={loadError} onRetry={() => load()} />
+            ) : (
+              <ResponsiveList
+                rows={units}
+                columns={departmentColumns}
+                rowKey={(u) => u.id}
+                loading={loading && departments.length === 0}
+                empty={t('emp.noDepartments')}
+                actions={departmentActions}
+                pageSize={100}
+              />
+            )}
+          </TabsContent>
+        )}
+
+        {(!access || access.accounts) && (
+          <TabsContent value="accounts">
+            {access?.accounts !== false && activeTab === 'accounts' && (
+              <UserAccountsPanel />
+            )}
+          </TabsContent>
+        )}
       </Tabs>
 
-      {/* Add / edit employee */}
-      <Modal
-        isOpen={isFormOpen}
+      <EmployeeFormDialog
+        open={formOpen}
         onOpenChange={setFormOpen}
-        size="2xl"
-        scrollBehavior="inside"
-      >
-        <ModalContent>
-          {(onClose) => (
-            <>
-              <ModalHeader>
-                {editing
-                  ? t('emp.editTitle', { name: editing.fullName })
-                  : t('emp.addEmployee')}
-              </ModalHeader>
-              <ModalBody>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <Input
-                    isRequired
-                    label={t('emp.loginId')}
-                    value={form.userId}
-                    onChange={set('userId')}
-                    isDisabled={!!editing}
-                    description={editing ? undefined : t('emp.loginIdHint')}
-                  />
-                  <Input
-                    isRequired
-                    label={t('emp.fullName')}
-                    value={form.fullName}
-                    onChange={set('fullName')}
-                  />
-                  <Input
-                    isRequired
-                    type="email"
-                    label={t('emp.email')}
-                    value={form.email}
-                    onChange={set('email')}
-                    description={editing ? undefined : t('emp.emailHint')}
-                  />
-                  <Input
-                    type="tel"
-                    inputMode="tel"
-                    label={t('emp.phone')}
-                    placeholder="+855 12 345 678"
-                    value={form.phone}
-                    // digits and phone punctuation only
-                    onValueChange={(v) =>
-                      setForm((f) => ({
-                        ...f,
-                        phone: v.replace(/[^\d+\-\s()]/g, '')
-                      }))
-                    }
-                  />
-                  <Select
-                    isRequired
-                    label={t('emp.department')}
-                    selectedKeys={form.departmentId ? [form.departmentId] : []}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, departmentId: e.target.value }))
-                    }
-                  >
-                    {departments.map((d) => (
-                      <SelectItem key={String(d.id)}>{d.name}</SelectItem>
-                    ))}
-                  </Select>
-                  <Select
-                    isRequired
-                    label={t('emp.role')}
-                    selectedKeys={form.roleId ? [form.roleId] : []}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, roleId: e.target.value }))
-                    }
-                  >
-                    {roles.map((r) => (
-                      <SelectItem key={String(r.id)}>{r.name}</SelectItem>
-                    ))}
-                  </Select>
-                  <Input
-                    label={t('emp.position')}
-                    value={form.position}
-                    onChange={set('position')}
-                  />
-                  <Input
-                    label={t('emp.employeeNo')}
-                    value={form.employeeNo}
-                    onChange={set('employeeNo')}
-                  />
-                  <Select
-                    label={t('emp.gender')}
-                    selectedKeys={form.gender ? [form.gender] : []}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, gender: e.target.value }))
-                    }
-                  >
-                    <SelectItem key="Male">{t('emp.male')}</SelectItem>
-                    <SelectItem key="Female">{t('emp.female')}</SelectItem>
-                    <SelectItem key="Other">{t('emp.other')}</SelectItem>
-                  </Select>
-                  <Input
-                    type="date"
-                    label={t('emp.hiredDate')}
-                    placeholder=" "
-                    value={form.hiredDate}
-                    onChange={set('hiredDate')}
-                  />
-                  <Input
-                    type="date"
-                    label={t('emp.dateOfBirth')}
-                    placeholder=" "
-                    value={form.dateOfBirth}
-                    onChange={set('dateOfBirth')}
-                  />
-                </div>
-              </ModalBody>
-              <ModalFooter>
-                <Button variant="light" onPress={onClose}>
-                  {t('common.cancel')}
-                </Button>
-                <Button
-                  color="primary"
-                  isDisabled={!formValid}
-                  isLoading={saving}
-                  onPress={saveEmployee}
-                >
-                  {editing ? t('common.save') : t('emp.addAndEmail')}
-                </Button>
-              </ModalFooter>
-            </>
-          )}
-        </ModalContent>
-      </Modal>
+        editing={editing}
+        units={units}
+        roles={roles}
+        positions={positions}
+        defaultUnitId={unitFilter}
+        onSaved={() => load(true)}
+      />
+
+      <EmployeeDetail
+        person={detail}
+        units={unitById}
+        approvers={detail ? approversOf(detail) : undefined}
+        onClose={() => setDetail(null)}
+        onAction={fromDetail}
+      />
+
+      <AddEmailDialog
+        person={emailFor}
+        onClose={() => setEmailFor(null)}
+        onSaved={() => load(true)}
+      />
 
       {/* Add / edit department */}
-      <Modal isOpen={isDeptOpen} onOpenChange={setDeptOpen}>
+      <Modal
+        isOpen={isDeptOpen}
+        onOpenChange={setDeptOpen}
+        placement="auto"
+        scrollBehavior="inside"
+      >
         <ModalContent>
           {(onClose) => (
             <>
@@ -905,15 +1246,14 @@ export default function EmployeesPage() {
                   }
                 />
               </ModalBody>
-              <ModalFooter>
-                <Button variant="light" onPress={onClose}>
+              <ModalFooter className="flex-col-reverse gap-2 sm:flex-row">
+                <Button variant="secondary" onClick={onClose}>
                   {t('common.cancel')}
                 </Button>
                 <Button
-                  color="primary"
-                  isDisabled={!deptForm.name.trim()}
-                  isLoading={saving}
-                  onPress={saveDept}
+                  disabled={!deptForm.name.trim()}
+                  loading={saving}
+                  onClick={saveDept}
                 >
                   {t('common.save')}
                 </Button>
@@ -931,10 +1271,10 @@ export default function EmployeesPage() {
           }}
           units={orgData.units}
           people={orgData.people}
-          onSaved={load}
+          onSaved={() => load(true)}
         />
       )}
-    </div>
+    </PageShell>
   );
 }
 
@@ -986,17 +1326,12 @@ function PlanNotice({
   if (lines.length === 0) return null;
   const urgent = lines.some((l) => l.urgent);
   return (
-    <div
-      role="status"
-      className={`mb-4 space-y-1 rounded-xl px-4 py-3 text-sm ${
-        urgent
-          ? 'bg-red-50 text-red-800 dark:bg-red-500/10 dark:text-red-300'
-          : 'bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300'
-      }`}
-    >
-      {lines.map((l) => (
-        <p key={l.text}>{l.text}</p>
-      ))}
-    </div>
+    <Banner tone={urgent ? 'danger' : 'warning'}>
+      <div className="space-y-1">
+        {lines.map((l) => (
+          <p key={l.text}>{l.text}</p>
+        ))}
+      </div>
+    </Banner>
   );
 }

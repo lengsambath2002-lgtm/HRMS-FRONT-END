@@ -1,19 +1,20 @@
 'use client';
-import { tx } from '@/lib/i18n/tableKm';
 import {
   Modal,
   ModalContent,
   ModalHeader,
   ModalBody,
-  ModalFooter,
-  Button
+  ModalFooter
 } from '@nextui-org/react';
 import React, { useState } from 'react';
 import { updateAnnualLeaveBalanceMultiple } from '@/features/leave/api/leaveManage';
 import { showToast } from '@/features/leave/api/leaveManage';
 import { listUserMoreDetail } from '@/features/employees/api/userManage';
-import { Loader2, Minus, Plus } from 'lucide-react';
+import { Add, Minus } from 'iconsax-react';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
+import { useI18n } from '@/lib/i18n/LanguageProvider';
 import toast from 'react-hot-toast';
 
 interface SetAnnualLeaveModalProps {
@@ -30,6 +31,7 @@ export const SetAnnualLeaveModal = ({
   users,
   setIsReload
 }: SetAnnualLeaveModalProps) => {
+  const { t } = useI18n();
   const [annualLeaveDays, setAnnualLeaveDays] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [currentBalance, setCurrentBalance] = useState<number | null>(null);
@@ -93,7 +95,7 @@ export const SetAnnualLeaveModal = ({
 
   const handleSubmit = async () => {
     if (annualLeaveDays <= 0) {
-      showToast('Please set a valid number of annual leave days');
+      showToast(t('empxSum.alInvalid'));
       return;
     }
 
@@ -104,7 +106,7 @@ export const SetAnnualLeaveModal = ({
       if (user) {
         const loginId = user?.id?.loginId;
         if (!loginId) {
-          showToast('User ID not found');
+          showToast(t('empxSum.alNoUserId'));
           return;
         }
         loginIds = [loginId];
@@ -113,11 +115,11 @@ export const SetAnnualLeaveModal = ({
       else if (users && users.length > 0) {
         loginIds = users.map((u) => u?.id?.loginId).filter(Boolean);
         if (loginIds.length === 0) {
-          showToast('No valid user IDs found');
+          showToast(t('empxSum.alNoValidIds'));
           return;
         }
       } else {
-        showToast('No users selected');
+        showToast(t('empxSum.alNoUsers'));
         return;
       }
 
@@ -131,7 +133,7 @@ export const SetAnnualLeaveModal = ({
         setIsReload(true);
         handleClose();
       } else {
-        showToast('Failed to update annual leave');
+        showToast(t('empxSum.alFailed'));
       }
     } catch (error: any) {
       showToast(error?.message);
@@ -139,89 +141,89 @@ export const SetAnnualLeaveModal = ({
       setIsLoading(false);
     }
   };
+  const names = user
+    ? user?.id?.loginId || t('empxSum.alThisUser')
+    : users?.map((u) => u?.id?.loginId).join(', ') || '0';
   return (
-    <Modal isOpen={isOpen} onClose={handleClose} size="md">
+    <Modal
+      isOpen={isOpen}
+      onClose={handleClose}
+      size="md"
+      placement="auto"
+      scrollBehavior="inside"
+    >
       <ModalContent>
         {(onClose) => (
           <>
             <ModalHeader className="flex flex-col gap-1">
-              <h3 className="text-lg font-semibold">
-                {tx('Set Annual Leave')}
+              <h3 className="text-lg font-semibold text-foreground">
+                {t('empxSum.alTitle')}
               </h3>
-              <p className="text-sm text-gray-500">
-                {user
-                  ? `Set annual leave days for ${
-                      user?.id.loginId || 'this user'
-                    }`
-                  : `Set annual leave days for ${
-                      users?.map((u) => u?.id.loginId).join(', ') || 0
-                    }`}
+              <p className="break-words text-sm font-normal text-muted-foreground">
+                {t('empxSum.alFor', { names })}
               </p>
             </ModalHeader>
             <ModalBody>
-              <div className="flex items-center justify-between rounded-lg bg-gray-50 p-6 dark:border dark:bg-transparent">
-                {/* Left side - Label */}
-                <div className="flex flex-col">
-                  <span className="text-lg font-semibold text-gray-900 dark:text-white">
-                    {tx('Annual Leave')}
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-canvas p-4 sm:p-5">
+                <div className="flex min-w-0 flex-col">
+                  <span
+                    id="annual-leave-label"
+                    className="text-base font-semibold text-foreground"
+                  >
+                    {t('empxSum.alLabel')}
                   </span>
-                  <span className="text-sm text-gray-500">{tx('Days')}</span>
+                  <span className="text-sm text-muted-foreground">
+                    {t('empxSum.alDays')}
+                  </span>
                 </div>
 
-                {/* Right side - Quantity Selector */}
-                <div className="flex items-center space-x-3">
-                  {/* Decrease Button */}
-                  <button
+                <div
+                  className="flex items-center gap-2"
+                  role="group"
+                  aria-labelledby="annual-leave-label"
+                >
+                  <IconButton
+                    variant="secondary"
+                    label={t('empxSum.alDecrease')}
+                    icon={<Minus size={18} color="currentColor" />}
                     onClick={handleDecrease}
-                    disabled={annualLeaveDays <= 0}
-                    className="flex h-8 w-8 items-center justify-center rounded-full border border-gray-300 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <Minus className="h-4 w-4 text-gray-600" />
-                  </button>
-
-                  {/* Number Display */}
-                  <div className="w-12 text-center">
-                    {/* the current balance is still loading */}
+                    disabled={annualLeaveDays <= 0 || isLoading}
+                    className="rounded-full"
+                  />
+                  <div className="w-12 text-center" aria-live="polite">
                     {isLoadingBalance ? (
                       <Skeleton className="mx-auto h-6 w-8" />
                     ) : (
-                      <span className="text-lg font-medium text-gray-900 dark:text-white">
+                      <span className="text-2xl font-bold tabular-nums text-foreground">
                         {annualLeaveDays}
                       </span>
                     )}
                   </div>
-
-                  {/* Increase Button */}
-                  <button
+                  <IconButton
+                    variant="secondary"
+                    label={t('empxSum.alIncrease')}
+                    icon={<Add size={18} color="currentColor" />}
                     onClick={handleIncrease}
-                    className="flex h-8 w-8 items-center justify-center rounded-full border border-gray-300 transition-colors hover:bg-gray-100"
-                  >
-                    <Plus className="h-4 w-4 text-gray-600" />
-                  </button>
+                    disabled={isLoading}
+                    className="rounded-full"
+                  />
                 </div>
               </div>
             </ModalBody>
             <ModalFooter>
               <Button
-                variant="bordered"
-                onPress={onClose}
-                className="h-8 rounded-lg border"
+                variant="secondary"
+                onClick={onClose}
                 disabled={isLoading}
               >
-                {tx('Cancel')}
+                {t('common.cancel')}
               </Button>
               <Button
-                color="primary"
-                className="h-8 rounded-lg bg-[#596AF4] text-white"
-                onPress={handleSubmit}
-                // isLoading={isLoading}
+                onClick={handleSubmit}
+                loading={isLoading}
                 disabled={annualLeaveDays <= 0}
               >
-                {isLoading ? (
-                  <Loader2 className="h-5 w-5 animate-spin" />
-                ) : (
-                  'Save'
-                )}
+                {t('common.save')}
               </Button>
             </ModalFooter>
           </>

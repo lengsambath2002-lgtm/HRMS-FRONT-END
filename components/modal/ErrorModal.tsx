@@ -3,6 +3,11 @@
 import React from 'react';
 import { Modal, ModalContent, ModalBody, Button } from '@nextui-org/react';
 
+/**
+ * @deprecated Full-screen blurred overlay without a message. New code shows a skeleton
+ * (components/ui/skeletons) or <Spinner />, and errors with <ErrorState />. Kept for
+ * ProtectedRoute until its owner moves off it. Same props as before.
+ */
 const ErrorPage = ({ isOpen, onClose }: { isOpen: any; onClose: any }) => {
   return (
     <>

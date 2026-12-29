@@ -1,8 +1,30 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Switch } from '@nextui-org/react';
+import { Switch } from '@nextui-org/react';
 import toast from 'react-hot-toast';
-import { Add, Edit2, Key, Location, Timer1, Trash } from 'iconsax-react';
+import {
+  Add,
+  CloseCircle,
+  Edit2,
+  FingerScan,
+  Key,
+  Location,
+  Timer1,
+  Trash
+} from 'iconsax-react';
+import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
+import { Badge } from '@/components/ui/badge';
+import { EmptyState } from '@/components/ui/empty-state';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle
+} from '@/components/ui/card';
+import { cn } from '@/lib/utils';
 import {
   CheckInSetup,
   Machine,
@@ -92,72 +114,142 @@ export default function MachineScan({
     }
   };
 
+  const terminalsLabel = (n: number) =>
+    n === 1 ? t('ckin.scan.terminalOne') : t('ckin.scan.terminals', { n });
+
+  const statusSwitch = (m: Machine) => (
+    <div className="flex items-center gap-2">
+      <Switch
+        size="sm"
+        color="success"
+        isSelected={m.active}
+        onValueChange={(v) => onToggle(m, v)}
+        aria-label={`${t('ckin.scan.status')}: ${m.name}`}
+      />
+      <Badge tone={m.active ? 'success' : 'neutral'} nowrap>
+        {m.active ? t('ckin.scan.active') : t('ckin.scan.off')}
+      </Badge>
+    </div>
+  );
+
+  const lastSeen = (m: Machine) =>
+    m.lastSeenAt ? (
+      <span className="tabular-nums">{stamp(m.lastSeenAt)}</span>
+    ) : (
+      <span className="text-muted-foreground">{t('ckin.never')}</span>
+    );
+
+  const address = (m: Machine) =>
+    m.address ? (
+      <span className="font-mono">{m.address}</span>
+    ) : (
+      <span className="text-muted-foreground">—</span>
+    );
+
+  const rowActions = (m: Machine, phone = false) => (
+    <div
+      className={cn(
+        'flex items-center gap-1',
+        phone ? 'flex-wrap' : 'justify-end'
+      )}
+    >
+      <Button
+        variant="secondary"
+        size={phone ? 'md' : 'sm'}
+        loading={testing === m.id}
+        onClick={() => test(m)}
+        className={phone ? 'mr-auto' : undefined}
+      >
+        {t('ckin.scan.test')}
+      </Button>
+      <IconButton
+        label={t('setxCk.editMachine', { name: m.name })}
+        icon={<Edit2 size={18} color="currentColor" />}
+        onClick={() => onEdit(m)}
+      />
+      <IconButton
+        label={t('setxCk.newKeyFor', { name: m.name })}
+        icon={<Key size={18} color="currentColor" />}
+        onClick={() => onNewKey(m)}
+      />
+      <IconButton
+        label={t('setxCk.deleteMachine', { name: m.name })}
+        variant="danger"
+        icon={<Trash size={18} color="currentColor" />}
+        onClick={() => onRemove(m)}
+      />
+    </div>
+  );
+
   return (
     <div className="space-y-6">
-      <div>
-        <div className="mb-3 flex items-start justify-between gap-4">
-          <div>
-            <p className="font-semibold text-slate-900 dark:text-white">
-              {t('ckin.scan.title')}
-            </p>
-            <p className="max-w-2xl text-xs leading-relaxed text-slate-500 dark:text-gray-400">
+      <Card>
+        <CardHeader>
+          <div className="min-w-0 flex-1">
+            <CardTitle>{t('ckin.scan.title')}</CardTitle>
+            <CardDescription className="mt-1 max-w-2xl">
               {t('ckin.scan.hint')}
-            </p>
+            </CardDescription>
           </div>
-          <Button
-            size="sm"
-            variant="flat"
-            color="primary"
-            startContent={<Add size={16} color="currentColor" />}
-            onPress={onAdd}
-          >
+          <Button variant="secondary" onClick={onAdd} className="shrink-0">
+            <Add size={18} color="currentColor" />
             {t('ckin.scan.add')}
           </Button>
-        </div>
+        </CardHeader>
 
-        {!groups.length ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 py-10 text-center text-sm text-slate-500 dark:border-gray-700 dark:text-gray-400">
-            {t('ckin.noMachines')}
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {groups.map((g) => (
+        <CardContent className="space-y-4">
+          {!groups.length ? (
+            <EmptyState
+              compact
+              icon={<FingerScan size={40} color="currentColor" />}
+              title={t('ckin.noMachines')}
+            />
+          ) : (
+            groups.map((g) => (
               <section
                 key={g.key}
-                className="overflow-hidden rounded-2xl border border-slate-200 dark:border-gray-800"
+                aria-label={g.name}
+                className="overflow-hidden rounded-2xl border border-border"
               >
-                <header className="flex items-center gap-2 bg-slate-50 px-4 py-2.5 dark:bg-gray-800/60">
-                  <Location size={16} color="#64748B" />
-                  <span className="font-semibold text-slate-900 dark:text-white">
+                <header className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-border bg-gray-50 px-4 py-3 dark:bg-white/5">
+                  <Location
+                    size={18}
+                    color="currentColor"
+                    className="shrink-0 text-muted-foreground"
+                  />
+                  <h4 className="text-sm font-semibold text-foreground">
                     {g.name}
-                  </span>
-                  <span className="text-xs text-slate-500 dark:text-gray-400">
-                    {g.machines.length === 1
-                      ? t('ckin.scan.terminalOne')
-                      : t('ckin.scan.terminals', { n: g.machines.length })}
+                  </h4>
+                  <span className="text-xs text-muted-foreground">
+                    {terminalsLabel(g.machines.length)}
                   </span>
                 </header>
-                <div className="overflow-x-auto">
+
+                {/* desktop: dense table (docs/UI_REVIEW.md §3.5) */}
+                <div className="hidden overflow-x-auto md:block">
                   <table className="w-full text-sm">
-                    <thead className="text-left text-xs uppercase tracking-wide text-slate-500 dark:text-gray-400">
-                      <tr className="border-t border-slate-100 dark:border-gray-800">
-                        <th className="px-4 py-2 font-medium">
-                          {t('ckin.machine')}
-                        </th>
-                        <th className="px-4 py-2 font-medium">
-                          {t('ckin.scan.address')}
-                        </th>
-                        <th className="px-4 py-2 font-medium">
-                          {t('ckin.scan.port')}
-                        </th>
-                        <th className="px-4 py-2 font-medium">
-                          {t('ckin.scan.status')}
-                        </th>
-                        <th className="px-4 py-2 font-medium">
-                          {t('ckin.scan.lastSeen')}
-                        </th>
-                        <th className="px-4 py-2 text-right font-medium">
-                          {t('ckin.edit')}
+                    <thead className="bg-gray-50 text-left dark:bg-white/5 [&:lang(en)]:uppercase">
+                      <tr>
+                        {[
+                          t('ckin.machine'),
+                          t('ckin.scan.address'),
+                          t('ckin.scan.port'),
+                          t('ckin.scan.status'),
+                          t('ckin.scan.lastSeen')
+                        ].map((h) => (
+                          <th
+                            key={h}
+                            scope="col"
+                            className="px-4 py-3 text-xs font-medium text-secondary-fg"
+                          >
+                            {h}
+                          </th>
+                        ))}
+                        <th
+                          scope="col"
+                          className="px-4 py-3 text-right text-xs font-medium text-secondary-fg"
+                        >
+                          {t('setxCk.actions')}
                         </th>
                       </tr>
                     </thead>
@@ -165,109 +257,79 @@ export default function MachineScan({
                       {g.machines.map((m) => (
                         <tr
                           key={m.id}
-                          className="border-t border-slate-100 dark:border-gray-800"
+                          className="border-t border-border hover:bg-gray-50 dark:hover:bg-white/5"
                         >
                           <td className="px-4 py-3">
-                            <p className="font-medium text-slate-900 dark:text-white">
+                            <p className="font-medium text-foreground">
                               {m.name}
                             </p>
                             {m.serialNo && (
-                              <p className="text-xs text-slate-500 dark:text-gray-400">
+                              <p className="text-xs text-muted-foreground">
                                 {m.serialNo}
                               </p>
                             )}
                           </td>
-                          <td className="px-4 py-3 font-mono text-[13px] text-slate-700 dark:text-gray-200">
-                            {m.address || (
-                              <span className="font-sans text-slate-400">
-                                —
-                              </span>
-                            )}
+                          <td className="px-4 py-3 text-secondary-fg">
+                            {address(m)}
                           </td>
-                          <td className="px-4 py-3 font-mono text-[13px] text-slate-700 dark:text-gray-200">
+                          <td className="px-4 py-3 font-mono tabular-nums text-secondary-fg">
                             {m.port || 4370}
                           </td>
-                          <td className="px-4 py-3">
-                            <label className="flex items-center gap-2">
-                              <Switch
-                                size="sm"
-                                color="success"
-                                isSelected={m.active}
-                                onValueChange={(v) => onToggle(m, v)}
-                                aria-label={t('ckin.scan.status')}
-                              />
-                              <span
-                                className={
-                                  m.active
-                                    ? 'text-xs font-medium text-emerald-600'
-                                    : 'text-xs text-slate-400'
-                                }
-                              >
-                                {m.active
-                                  ? t('ckin.scan.active')
-                                  : t('ckin.scan.off')}
-                              </span>
-                            </label>
+                          <td className="px-4 py-3">{statusSwitch(m)}</td>
+                          <td className="whitespace-nowrap px-4 py-3 text-secondary-fg">
+                            {lastSeen(m)}
                           </td>
-                          <td className="whitespace-nowrap px-4 py-3 text-slate-600 dark:text-gray-300">
-                            {m.lastSeenAt ? (
-                              stamp(m.lastSeenAt)
-                            ) : (
-                              <span className="text-slate-400">
-                                {t('ckin.never')}
-                              </span>
-                            )}
-                          </td>
-                          <td className="px-4 py-3">
-                            <div className="flex items-center justify-end gap-1">
-                              <Button
-                                size="sm"
-                                variant="flat"
-                                isLoading={testing === m.id}
-                                onPress={() => test(m)}
-                              >
-                                {t('ckin.scan.test')}
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="light"
-                                isIconOnly
-                                aria-label={t('ckin.edit')}
-                                onPress={() => onEdit(m)}
-                              >
-                                <Edit2 size={16} color="currentColor" />
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="light"
-                                isIconOnly
-                                aria-label={t('ckin.newKey')}
-                                onPress={() => onNewKey(m)}
-                              >
-                                <Key size={16} color="currentColor" />
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="light"
-                                color="danger"
-                                isIconOnly
-                                aria-label={t('ckin.delete')}
-                                onPress={() => onRemove(m)}
-                              >
-                                <Trash size={16} color="currentColor" />
-                              </Button>
-                            </div>
-                          </td>
+                          <td className="px-4 py-2">{rowActions(m)}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
+
+                {/* phone: one card per terminal */}
+                <ul className="divide-y divide-border md:hidden">
+                  {g.machines.map((m) => (
+                    <li key={m.id} className="space-y-3 p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="break-words text-sm font-semibold text-foreground">
+                            {m.name}
+                          </p>
+                          {m.serialNo && (
+                            <p className="break-all text-xs text-muted-foreground">
+                              {m.serialNo}
+                            </p>
+                          )}
+                        </div>
+                        {statusSwitch(m)}
+                      </div>
+                      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
+                        <dt className="text-xs text-muted-foreground">
+                          {t('ckin.scan.address')}
+                        </dt>
+                        <dd className="break-all text-sm text-secondary-fg">
+                          {address(m)}
+                          <span className="font-mono">
+                            {':'}
+                            {m.port || 4370}
+                          </span>
+                        </dd>
+                        <dt className="text-xs text-muted-foreground">
+                          {t('ckin.scan.lastSeen')}
+                        </dt>
+                        <dd className="text-sm text-secondary-fg">
+                          {lastSeen(m)}
+                        </dd>
+                      </dl>
+                      {rowActions(m, true)}
+                    </li>
+                  ))}
+                </ul>
               </section>
-            ))}
-          </div>
-        )}
-      </div>
+            ))
+          )}
+        </CardContent>
+      </Card>
 
       <SyncSchedule value={setup.machineSync} onSaved={onChanged} />
     </div>
@@ -325,21 +387,27 @@ function SyncSchedule({
     body: React.ReactNode
   ) => (
     <label
-      className={`flex cursor-pointer gap-3 rounded-xl border p-4 transition ${
+      className={cn(
+        'flex cursor-pointer gap-3 rounded-2xl border p-4 transition-colors duration-150 focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background',
         mode === m
-          ? 'border-indigo-300 bg-indigo-50/50 dark:border-indigo-500/40 dark:bg-indigo-500/10'
-          : 'border-slate-200 hover:bg-slate-50 dark:border-gray-800 dark:hover:bg-gray-800/40'
-      }`}
+          ? 'border-primary bg-primary-soft'
+          : 'border-border hover:bg-gray-50 dark:hover:bg-white/5'
+      )}
     >
       <input
         type="radio"
         name="machine-sync"
         checked={mode === m}
         onChange={() => setMode(m)}
-        className="mt-1 h-4 w-4 accent-indigo-600"
+        className="mt-0.5 h-5 w-5 shrink-0 accent-primary focus-visible:outline-none"
       />
       <span className="min-w-0 flex-1">
-        <span className="block font-medium text-slate-900 dark:text-white">
+        <span
+          className={cn(
+            'block text-sm text-foreground',
+            mode === m ? 'font-semibold' : 'font-medium'
+          )}
+        >
           {title}
         </span>
         {body}
@@ -348,116 +416,134 @@ function SyncSchedule({
   );
 
   return (
-    <section className="rounded-2xl border border-slate-200 p-4 dark:border-gray-800">
-      <div className="mb-3 flex items-start justify-between gap-4">
-        <div className="flex gap-2">
-          <Timer1 size={18} color="#64748B" className="mt-0.5" />
-          <div>
-            <p className="font-semibold text-slate-900 dark:text-white">
-              {t('ckin.scan.syncTitle')}
-            </p>
-            <p className="text-xs text-slate-500 dark:text-gray-400">
+    <Card>
+      <CardHeader>
+        <div className="flex min-w-0 flex-1 gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">
+            <Timer1 size={20} color="currentColor" />
+          </span>
+          <div className="min-w-0">
+            <CardTitle>{t('ckin.scan.syncTitle')}</CardTitle>
+            <CardDescription className="mt-1">
               {t('ckin.scan.syncHint')}
-            </p>
+            </CardDescription>
           </div>
         </div>
-        <Button
-          size="sm"
-          color="primary"
-          className="bg-indigo-600"
-          isDisabled={!changed}
-          isLoading={saving}
-          onPress={save}
+      </CardHeader>
+
+      <CardContent className="space-y-4">
+        <div
+          role="radiogroup"
+          aria-label={t('ckin.scan.syncTitle')}
+          className="grid gap-2 lg:grid-cols-2"
         >
+          {option(
+            'AUTO',
+            t('ckin.scan.auto'),
+            <span className="mt-1 block text-sm text-muted-foreground">
+              {t('ckin.scan.autoHint')}
+            </span>
+          )}
+          {option(
+            'CUSTOM',
+            t('ckin.scan.custom'),
+            <span className="mt-1 block text-sm text-muted-foreground">
+              {t('ckin.scan.customHint')}
+            </span>
+          )}
+        </div>
+
+        {mode === 'CUSTOM' && (
+          <div className="space-y-4 rounded-2xl bg-gray-50 p-4 dark:bg-white/5">
+            <div>
+              <p
+                id="machine-sync-times"
+                className="mb-2 text-xs font-medium text-secondary-fg"
+              >
+                {t('ckin.scan.times')}
+              </p>
+              <div
+                className="flex flex-wrap items-center gap-2"
+                aria-labelledby="machine-sync-times"
+                role="group"
+              >
+                {times.map((x) => (
+                  <span
+                    key={x}
+                    className="inline-flex h-10 items-center gap-1 rounded-full border border-border bg-background pl-3 pr-0.5 font-mono text-sm tabular-nums text-foreground"
+                  >
+                    {x}
+                    <IconButton
+                      size="sm"
+                      tooltip={false}
+                      label={t('ckin.scan.removeTime', { time: x })}
+                      icon={<CloseCircle size={18} color="currentColor" />}
+                      onClick={() => setTimes(times.filter((y) => y !== x))}
+                      className="rounded-full text-muted-foreground hover:text-danger-text"
+                    />
+                  </span>
+                ))}
+                <input
+                  type="time"
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  aria-label={t('ckin.scan.addTime')}
+                  className="h-10 rounded-lg border border-input bg-background px-3 text-sm tabular-nums text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                />
+                <Button variant="secondary" onClick={addTime}>
+                  <Add size={18} color="currentColor" />
+                  {t('ckin.scan.addTime')}
+                </Button>
+              </div>
+            </div>
+            <div>
+              <p
+                id="machine-sync-days"
+                className="mb-2 text-xs font-medium text-secondary-fg"
+              >
+                {t('ckin.scan.days')}
+              </p>
+              <div
+                className="flex flex-wrap gap-2"
+                role="group"
+                aria-labelledby="machine-sync-days"
+              >
+                {DAYS.map((d) => {
+                  const on = days.includes(d);
+                  return (
+                    <button
+                      key={d}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() =>
+                        setDays(
+                          on
+                            ? days.filter((x) => x !== d)
+                            : DAYS.filter((x) => x === d || days.includes(x))
+                        )
+                      }
+                      className={cn(
+                        'h-10 min-w-12 rounded-lg px-3 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+                        on
+                          ? 'bg-primary font-semibold text-primary-foreground hover:bg-primary-hover'
+                          : 'border border-input bg-background font-medium text-secondary-fg hover:bg-gray-50 dark:hover:bg-white/5'
+                      )}
+                    >
+                      {t(`ckin.scan.day.${d}`)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+      </CardContent>
+
+      <CardFooter className="justify-end">
+        <Button disabled={!changed} loading={saving} onClick={save}>
           {t('ckin.save')}
         </Button>
-      </div>
-
-      <div className="space-y-2">
-        {option(
-          'AUTO',
-          t('ckin.scan.auto'),
-          <span className="mt-1 block text-xs leading-relaxed text-slate-500 dark:text-gray-400">
-            {t('ckin.scan.autoHint')}
-          </span>
-        )}
-        {option(
-          'CUSTOM',
-          t('ckin.scan.custom'),
-          <span className="mt-1 block text-xs leading-relaxed text-slate-500 dark:text-gray-400">
-            {t('ckin.scan.customHint')}
-          </span>
-        )}
-      </div>
-
-      {mode === 'CUSTOM' && (
-        <div className="mt-4 space-y-3 rounded-xl bg-slate-50 p-4 dark:bg-gray-800/40">
-          <div>
-            <p className="mb-2 text-xs font-medium text-slate-600 dark:text-gray-300">
-              {t('ckin.scan.times')}
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              {times.map((x) => (
-                <span
-                  key={x}
-                  className="flex items-center gap-1 rounded-full bg-white px-2.5 py-1 font-mono text-xs shadow-sm dark:bg-gray-900"
-                >
-                  {x}
-                  <button
-                    type="button"
-                    onClick={() => setTimes(times.filter((y) => y !== x))}
-                    aria-label={t('ckin.scan.removeTime', { time: x })}
-                    className="text-slate-400 hover:text-red-600"
-                  >
-                    ×
-                  </button>
-                </span>
-              ))}
-              <input
-                type="time"
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                aria-label={t('ckin.scan.addTime')}
-                className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs dark:border-gray-700 dark:bg-gray-900"
-              />
-              <Button size="sm" variant="flat" onPress={addTime}>
-                {t('ckin.scan.addTime')}
-              </Button>
-            </div>
-          </div>
-          <div>
-            <p className="mb-2 text-xs font-medium text-slate-600 dark:text-gray-300">
-              {t('ckin.scan.days')}
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {DAYS.map((d) => {
-                const on = days.includes(d);
-                return (
-                  <button
-                    key={d}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() =>
-                      setDays(
-                        on
-                          ? days.filter((x) => x !== d)
-                          : DAYS.filter((x) => x === d || days.includes(x))
-                      )
-                    }
-                    className={`h-8 min-w-[44px] rounded-lg px-2 text-xs font-medium ${
-                      on
-                        ? 'bg-indigo-600 text-white'
-                        : 'bg-white text-slate-600 ring-1 ring-slate-200 dark:bg-gray-900 dark:text-gray-300 dark:ring-gray-700'
-                    }`}
-                  >
-                    {t(`ckin.scan.day.${d}`)}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
-    </section>
+      </CardFooter>
+    </Card>
   );
 }

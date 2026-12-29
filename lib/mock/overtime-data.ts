@@ -3,6 +3,7 @@
  * monthly overtime balances. Everything is invented and relative to today.
  */
 import { dayOffset, nowIso, save, table, ymd } from './db';
+import { OT_BASE } from './requestIds';
 import { notify } from './notify';
 import {
   Person,
@@ -296,7 +297,7 @@ function seedOvertime(): Ot[] {
   for (const o of rows) {
     const base = {
       type: o.overTimeType,
-      requestId: o.id,
+      requestId: OT_BASE + o.id,
       startDate: o.overtimeDate,
       endDate: o.overtimeDate,
       duration: durationText(o.startTime, o.endTime)

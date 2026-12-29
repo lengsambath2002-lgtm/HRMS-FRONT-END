@@ -63,8 +63,10 @@ export default function OrgOverview({ goTo }: { goTo: (tab: string) => void }) {
         setMoves(data<Assignment[]>(r) || []);
       })
       .catch((e) =>
-        toast.error(errorMessage(e, 'Could not load the overview.'))
+        toast.error(errorMessage(e, t('empxOrg.loadOverviewFailed')))
       );
+    // load once; the language only changes the error text
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   if (!summary) {
@@ -127,8 +129,8 @@ export default function OrgOverview({ goTo }: { goTo: (tab: string) => void }) {
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900">
-          <h3 className="mb-3 font-semibold text-gray-800 dark:text-white">
+        <section className="rounded-2xl border border-border bg-background p-4 sm:p-5">
+          <h3 className="mb-3 text-base font-semibold text-foreground">
             {t('org.unitsByType')}
           </h3>
           {Object.keys(summary.unitsByType).length === 0 ? (
@@ -145,19 +147,22 @@ export default function OrgOverview({ goTo }: { goTo: (tab: string) => void }) {
                   <div key={type} className="flex items-center gap-3">
                     <UnitTypeIcon type={type as UnitType} size={14} boxed />
                     <div className="min-w-0 flex-1">
-                      <div className="flex justify-between text-xs">
-                        <span className="text-gray-600 dark:text-gray-300">
+                      <div className="flex justify-between gap-2 text-sm">
+                        <span className="text-secondary-fg">
                           {label(t, [`org.type.${type}`], type)}
                         </span>
-                        <span className="font-medium">{n}</span>
+                        <span className="font-medium tabular-nums text-foreground">
+                          {n}
+                        </span>
                       </div>
-                      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-gray-100 dark:bg-white/10">
                         <div
                           className="h-full rounded-full"
                           style={{
                             width: `${(n / maxType) * 100}%`,
                             background:
-                              UNIT_ACCENT[type as UnitType] || '#596AF4'
+                              UNIT_ACCENT[type as UnitType] ||
+                              'hsl(var(--primary))'
                           }}
                         />
                       </div>
@@ -168,8 +173,8 @@ export default function OrgOverview({ goTo }: { goTo: (tab: string) => void }) {
           )}
         </section>
 
-        <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900">
-          <h3 className="mb-3 font-semibold text-gray-800 dark:text-white">
+        <section className="rounded-2xl border border-border bg-background p-4 sm:p-5">
+          <h3 className="mb-3 text-base font-semibold text-foreground">
             {t('org.latestMoves')}
           </h3>
           {moves.length === 0 ? (
@@ -180,9 +185,9 @@ export default function OrgOverview({ goTo }: { goTo: (tab: string) => void }) {
                 <div key={m.id} className="flex items-center gap-2.5">
                   <PersonAvatar name={m.userName} size={30} />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm">
+                    <p className="break-words text-sm text-foreground">
                       <b className="font-medium">{m.userName}</b>{' '}
-                      <span className="text-gray-500">
+                      <span className="text-muted-foreground">
                         {label(
                           t,
                           [`org.change.${m.changeType || 'UPDATE'}`],
@@ -190,7 +195,7 @@ export default function OrgOverview({ goTo }: { goTo: (tab: string) => void }) {
                         ).toLowerCase()}
                       </span>
                     </p>
-                    <p className="truncate text-[11px] text-gray-500">
+                    <p className="break-words text-xs text-muted-foreground">
                       {[m.positionTitle, m.unitName]
                         .filter(Boolean)
                         .join(' · ') || t('org.noUnit')}{' '}
@@ -203,8 +208,8 @@ export default function OrgOverview({ goTo }: { goTo: (tab: string) => void }) {
           )}
         </section>
 
-        <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900">
-          <h3 className="mb-3 font-semibold text-gray-800 dark:text-white">
+        <section className="rounded-2xl border border-border bg-background p-4 sm:p-5">
+          <h3 className="mb-3 text-base font-semibold text-foreground">
             {t('org.changeLog')}
           </h3>
           {summary.recentChanges.length === 0 ? (
@@ -213,12 +218,15 @@ export default function OrgOverview({ goTo }: { goTo: (tab: string) => void }) {
             <ol className="space-y-2">
               {summary.recentChanges.map((c) => (
                 <li key={c.id} className="flex gap-2 text-sm">
-                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#596AF4]" />
+                  <span
+                    aria-hidden
+                    className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary"
+                  />
                   <div className="min-w-0">
-                    <p className="truncate text-gray-700 dark:text-gray-200">
+                    <p className="break-words text-secondary-fg">
                       {describe(c, t)}
                     </p>
-                    <p className="text-[11px] text-gray-400">
+                    <p className="text-xs tabular-nums text-muted-foreground">
                       {new Date(c.createdAt).toLocaleString()}
                     </p>
                   </div>

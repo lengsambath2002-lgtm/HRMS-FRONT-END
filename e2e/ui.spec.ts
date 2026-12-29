@@ -137,12 +137,12 @@ test.describe('UI', () => {
     await expect(panel).toBeHidden();
   });
 
-  test('Employees: purple Add button, phone accepts only phone characters, no Deactivate on own row', async ({
+  test('Employees: primary (indigo) Add button, phone accepts only phone characters, no Deactivate on own row', async ({
     page
   }) => {
     await open(page, '/admin/employees');
     const add = page.getByRole('button', { name: 'Add employee' });
-    await expect(add).toHaveCSS('background-color', 'rgb(89, 106, 244)');
+    await expect(add).toHaveCSS('background-color', 'rgb(79, 70, 229)');
     await add.click();
     const phone = page.getByLabel('Phone');
     await phone.fill('012abc345xyz');
@@ -205,11 +205,17 @@ test.describe('UI', () => {
     page
   }) => {
     await open(page, '/admin/attms');
+    // Today shows who is in / late / absent; a longer period shows the per-person totals
+    await expect(page.getByRole('group', { name: 'Show' })).toBeVisible();
+    await page
+      .getByRole('combobox', { name: 'Period' })
+      .first()
+      .selectOption('thisMonth');
     for (const name of ['Late', 'Left early', 'No check-in', 'No check-out'])
       await expect(
         page.getByRole('columnheader', { name, exact: true })
       ).toBeVisible();
-    await expect(page.getByRole('radiogroup', { name: 'Show' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Show' })).toBeVisible();
   });
 
   test('a page load sends far fewer duplicate requests', async ({ page }) => {

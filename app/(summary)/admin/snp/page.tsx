@@ -1,5 +1,5 @@
 'use client';
-import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -19,8 +19,16 @@ import {
 import OrgSetup from '@/features/org/components/OrgSetup';
 import { LeaveOperations } from '@/features/operations/components/LeaveOperations';
 import { OvertimeOperations } from '@/features/operations/components/OvertimeOperations';
-import { AttendanceOperations } from '@/features/operations/components/AttendanceOperations';
+import {
+  AttendanceOperations,
+  ATTENDANCE_TAB_PERMISSIONS
+} from '@/features/operations/components/AttendanceOperations';
+import SectionNav from '@/features/operations/components/SectionNav';
 import PageHeader from '@/components/management/PageHeader';
+import PageShell from '@/components/layout/PageShell';
+import { Card } from '@/components/ui/card';
+import { EmptyState } from '@/components/ui/empty-state';
+import { buttonVariants } from '@/components/ui/button';
 import CompanyBranding from '@/features/settings/components/CompanyBranding';
 import CompanyInfo from '@/features/settings/components/CompanyInfo';
 import CompanyPolicies from '@/features/policies/components/CompanyPolicies';
@@ -28,26 +36,26 @@ import RolesSettings from '@/features/settings/components/RolesSettings';
 import RequestFormsManager from '@/features/requests/components/forms/RequestFormsManager';
 import { useMyAccess } from '@/hooks/useNavAccess';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
+import { cn } from '@/lib/utils';
 
 /**
- * The one place for the company's setup and HR operations. Company: profile, sign-in, roles. Operations:
- * leave, overtime and attendance, each with its own tabs (kept in ?sub=). A tab shows when the role has any
- * of its permissions; HR admins see them all.
+ * The one place for the company's setup and HR operations (docs/UI_REVIEW.md §4.5). Company: profile,
+ * sign-in, roles. Operations: leave, overtime and attendance, each with its own tabs (kept in ?sub=).
+ * A section shows when the role has any of its permissions; HR admins see them all. A section whose
+ * sub-tabs the role can't open is hidden too, so no section opens onto "no access".
  */
 const TABS = [
   {
     key: 'company',
     group: 'company',
     icon: Building4,
-    permissions: ['settings.manage'],
-    color: '#4F46E5'
+    permissions: ['settings.manage']
   },
   {
     key: 'work',
     group: 'company',
     icon: Key,
-    permissions: ['settings.manage'],
-    color: '#0891B2'
+    permissions: ['settings.manage']
   },
   {
     key: 'org',
@@ -58,48 +66,47 @@ const TABS = [
       'employees.manage',
       'jobs.manage',
       'workflows.manage'
-    ],
-    color: '#7C3AED'
+    ]
   },
   {
     key: 'forms',
     group: 'company',
     icon: DocumentText,
-    permissions: ['settings.manage'],
-    color: '#0D9488'
+    permissions: ['settings.manage']
   },
   {
     key: 'roles',
     group: 'company',
     icon: ShieldTick,
-    permissions: ['roles.manage'],
-    color: '#D97706'
+    permissions: ['roles.manage']
   },
   {
     key: 'leave',
     group: 'ops',
     icon: Briefcase,
-    permissions: ['leave.policy'],
-    color: '#059669'
+    permissions: ['leave.policy']
   },
   {
     key: 'overtime',
     group: 'ops',
     icon: TimerPause,
-    permissions: ['overtime.policy'],
-    color: '#EA580C'
+    permissions: ['overtime.policy']
   },
   {
     key: 'attendance',
     group: 'ops',
     icon: WatchStatus,
-    permissions: ['attendance.policy', 'settings.manage'],
-    color: '#0EA5E9'
+    permissions: ['attendance.policy', 'settings.manage']
   }
 ] as const;
 const GROUPS = ['company', 'ops'] as const;
 
 type TabKey = (typeof TABS)[number]['key'];
+
+/** Sections whose sub-tabs need their own permissions (beyond the section's): open only if one applies. */
+const SUB_TAB_PERMISSIONS: Partial<Record<TabKey, readonly string[]>> = {
+  attendance: ATTENDANCE_TAB_PERMISSIONS
+};
 
 /** Pages that look like settings but are part of daily work; linked from the tab they belong to. */
 const RELATED: Partial<Record<TabKey, { href: string; label: string }[]>> = {
@@ -133,8 +140,14 @@ function Settings() {
   const allowed = useMemo(() => {
     if (!access) return [];
     const hr = access.baseRole === 'HR_ADMIN';
+    const has = (perms: readonly string[]) =>
+      perms.some((p) => access.permissions.includes(p));
     return TABS.filter(
-      (tab) => hr || tab.permissions.some((p) => access.permissions.includes(p))
+      (tab) =>
+        hr ||
+        (has(tab.permissions) &&
+          // presentation only (E1): hide a section whose sub-tabs are all closed to this role
+          (!SUB_TAB_PERMISSIONS[tab.key] || has(SUB_TAB_PERMISSIONS[tab.key]!)))
     );
   }, [access]);
 
@@ -151,20 +164,25 @@ function Settings() {
   };
 
   const current = allowed.find((a) => a.key === tab);
-
-  // In the scrolling row, keep the open section in view (it may be off-screen after a link or reload)
-  const navRef = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const el = navRef.current?.querySelector<HTMLElement>(
-      '[aria-current="page"]'
-    );
-    el?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [tab, allowed.length]);
+  const groups = GROUPS.filter((g) => allowed.some((x) => x.group === g)).map(
+    (g) => ({
+      key: g,
+      label: t(`settings.group.${g}`),
+      items: allowed
+        .filter((x) => x.group === g)
+        .map(({ key, icon }) => ({
+          key,
+          icon,
+          label: t(`settings.tab.${key}`),
+          hint: t(`settings.tabHint.${key}`)
+        }))
+    })
+  );
 
   return (
-    <div className="h-full overflow-y-auto px-5 py-5">
+    <PageShell width="full">
       <PageHeader
-        icon={<Setting4 size="24" variant="Bold" color="#4F46E5" />}
+        icon={<Setting4 size="24" variant="Bold" color="currentColor" />}
         title={t('settings.title')}
         subtitle={t('settings.subtitle')}
       />
@@ -176,112 +194,56 @@ function Settings() {
             {[0, 1, 2, 3, 4].map((i) => (
               <Skeleton
                 key={i}
-                className="h-10 w-32 flex-shrink-0 rounded-xl"
+                className="h-10 w-32 flex-shrink-0 rounded-lg"
               />
             ))}
           </div>
           <PanelSkeleton rows={5} />
         </div>
       ) : allowed.length === 0 ? (
-        <p className="rounded-2xl border border-gray-100 bg-white p-10 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-gray-900">
-          {t('settings.noAccess')}
-        </p>
+        <EmptyState
+          icon={<Setting4 size={40} color="currentColor" />}
+          title={t('settings.noAccess')}
+        />
       ) : (
-        <div className="grid grid-cols-1 gap-4 2xl:grid-cols-[248px_minmax(0,1fr)] 2xl:gap-5">
-          {/* Sections: a column only on very wide screens; otherwise a row above the content (wrapping from md
-              up so no section is hidden off the edge; scrolling on phones), so the content gets the full width. */}
-          <nav
-            ref={navRef}
-            className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 md:flex-wrap md:gap-y-2 md:overflow-visible 2xl:mx-0 2xl:flex-col 2xl:flex-nowrap 2xl:gap-1 2xl:px-0 2xl:pb-0"
-            aria-label={t('settings.title')}
-          >
-            {GROUPS.filter((g) => allowed.some((x) => x.group === g)).map(
-              (g, i) => (
-                <div
-                  key={g}
-                  className={`flex gap-2 md:flex-wrap 2xl:flex-col 2xl:flex-nowrap 2xl:gap-1 ${
-                    i > 0
-                      ? 'border-l border-gray-200 pl-2 dark:border-gray-800 2xl:mt-4 2xl:border-l-0 2xl:border-t 2xl:pl-0 2xl:pt-4 2xl:dark:border-gray-800'
-                      : ''
-                  }`}
-                >
-                  <p className="hidden px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400 2xl:block">
-                    {t(`settings.group.${g}`)}
-                  </p>
-                  {allowed
-                    .filter((x) => x.group === g)
-                    .map(({ key, icon: Icon, color }) => {
-                      const on = key === tab;
-                      return (
-                        <button
-                          key={key}
-                          type="button"
-                          onClick={() => go(key)}
-                          aria-current={on ? 'page' : undefined}
-                          className={`flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl px-3 py-2 text-left transition 2xl:w-full 2xl:gap-3 2xl:whitespace-normal 2xl:py-2.5 ${
-                            on
-                              ? 'bg-white shadow-sm ring-1 ring-indigo-200 dark:bg-gray-900 dark:ring-indigo-500/40'
-                              : 'hover:bg-gray-100/80 dark:hover:bg-gray-900/60'
-                          }`}
-                        >
-                          <span
-                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg 2xl:h-9 2xl:w-9"
-                            style={{ background: `${color}1A` }}
-                          >
-                            <Icon size={18} color={color} variant="Bold" />
-                          </span>
-                          <span className="min-w-0">
-                            <span
-                              className={`block text-sm ${
-                                on
-                                  ? 'font-semibold text-gray-900 dark:text-white'
-                                  : 'font-medium text-gray-700 dark:text-gray-300'
-                              }`}
-                            >
-                              {t(`settings.tab.${key}`)}
-                            </span>
-                            <span className="hidden truncate text-[11px] text-gray-500 2xl:block">
-                              {t(`settings.tabHint.${key}`)}
-                            </span>
-                          </span>
-                        </button>
-                      );
-                    })}
-                </div>
-              )
-            )}
-          </nav>
+        <div className="flex flex-col gap-4 2xl:flex-row 2xl:items-start 2xl:gap-6">
+          <SectionNav
+            label={t('settings.title')}
+            groups={groups}
+            current={tab}
+            onSelect={(k) => go(k as TabKey)}
+          />
 
           {current && (
-            <section className="min-w-0 rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
-              <header className="flex flex-wrap items-start justify-between gap-3 border-b border-gray-100 px-4 py-4 dark:border-gray-800 sm:px-6">
-                <div className="flex items-center gap-3">
-                  <span
-                    className="flex h-10 w-10 items-center justify-center rounded-xl"
-                    style={{ background: `${current.color}1A` }}
-                  >
-                    <current.icon
-                      size={20}
-                      color={current.color}
-                      variant="Bold"
-                    />
-                  </span>
-                  <div>
-                    <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-                      {t(`settings.tab.${current.key}`)}
-                    </h2>
-                    <p className="text-sm text-gray-500">
-                      {t(`settings.desc.${current.key}`)}
-                    </p>
-                  </div>
+            <Card className="min-w-0 flex-1">
+              <header className="flex items-start gap-3 border-b border-border px-4 py-4 sm:px-5">
+                <span
+                  aria-hidden
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary"
+                >
+                  <current.icon size={20} color="currentColor" variant="Bold" />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="text-lg font-semibold text-foreground">
+                    {t(`settings.tab.${current.key}`)}
+                  </h2>
+                  <p className="text-sm text-muted-foreground">
+                    {t(`settings.desc.${current.key}`)}
+                  </p>
                 </div>
               </header>
-              <div className="px-4 py-4 sm:px-6 sm:py-5">
+              <div className="p-4 sm:p-5">
                 {current.key === 'company' && (
-                  <div className="space-y-8">
+                  <div className="space-y-6">
                     <CompanyInfo />
-                    <section className="border-t pt-6 dark:border-white/10">
-                      <h3 className="mb-4 font-semibold">
+                    <section
+                      aria-labelledby="settings-branding"
+                      className="space-y-4 border-t border-border pt-6"
+                    >
+                      <h3
+                        id="settings-branding"
+                        className="text-base font-semibold text-foreground"
+                      >
                         {t('companyInfo.brandingTitle')}
                       </h3>
                       <CompanyBranding />
@@ -299,26 +261,28 @@ function Settings() {
                 )}
               </div>
               {RELATED[current.key] && (
-                <footer className="flex flex-wrap items-center gap-2 border-t border-gray-100 px-4 py-3 dark:border-gray-800 sm:px-6">
-                  <span className="text-xs text-gray-400">
+                <footer className="flex flex-wrap items-center gap-2 border-t border-border px-4 py-3 sm:px-5">
+                  <span className="text-xs text-muted-foreground">
                     {t('settings.related.title')}
                   </span>
                   {RELATED[current.key]!.map((r) => (
                     <Link
                       key={r.href}
                       href={r.href}
-                      className="inline-flex items-center gap-1 rounded-full bg-gray-50 px-3 py-1 text-xs font-medium text-gray-700 hover:bg-indigo-50 hover:text-indigo-700 dark:bg-gray-800 dark:text-gray-200"
+                      className={cn(
+                        buttonVariants({ variant: 'secondary', size: 'sm' })
+                      )}
                     >
                       {t(r.label)}
-                      <ArrowRight2 size={12} color="currentColor" />
+                      <ArrowRight2 size={14} color="currentColor" aria-hidden />
                     </Link>
                   ))}
                 </footer>
               )}
-            </section>
+            </Card>
           )}
         </div>
       )}
-    </div>
+    </PageShell>
   );
 }

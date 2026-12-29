@@ -1,6 +1,6 @@
 /**
- * Starting points for a new request form. HR can change everything after picking one (the attendance
- * correction keeps its day / check-in / check-out fields, which approving uses to fix the attendance).
+ * Starting points for a new request form (always one of HR's own: leave, overtime and attendance correction
+ * are built in, one per company, and are edited from the list). HR can change everything after picking one.
  * Texts follow the app's language at the moment the form is made; after that they are the company's own.
  */
 import type { FormField, FormKind } from '@/features/requests/api/forms';
@@ -26,21 +26,6 @@ const f = (
 export function formTemplates(t: (k: string) => string): FormTemplate[] {
   const tt = (k: string) => t(`forms.tpl.${k}`);
   return [
-    {
-      key: 'correction',
-      kind: 'ATTENDANCE_CORRECTION',
-      icon: 'clock',
-      color: '#0891B2',
-      name: tt('correction'),
-      description: tt('correctionDesc'),
-      fields: [
-        f('date', tt('day'), 'DATE', true, { fixed: true }),
-        f('checkIn', tt('checkIn'), 'TIME', false, { fixed: true }),
-        f('checkOut', tt('checkOut'), 'TIME', false, { fixed: true }),
-        f('reason', tt('reason'), 'TEXTAREA', true),
-        f('proof', tt('proof'), 'FILE')
-      ]
-    },
     {
       key: 'allowance',
       kind: 'CUSTOM',

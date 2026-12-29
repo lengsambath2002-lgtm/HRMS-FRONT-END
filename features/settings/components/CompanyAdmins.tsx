@@ -17,6 +17,11 @@ import {
 import { confirmAction } from '@/components/ui/confirm';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { PanelSkeleton } from '@/components/ui/skeletons';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
+import { ErrorState } from '@/components/ui/error-state';
+import { SearchBox } from '@/components/lists/RequestFilters';
 
 export default function CompanyAdmins() {
   const { t } = useI18n();
@@ -26,13 +31,17 @@ export default function CompanyAdmins() {
   const [q, setQ] = useState('');
   const [found, setFound] = useState<Employee[]>([]);
   const [busy, setBusy] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    setLoadError(null);
     try {
       const r: any = await listAdmins();
       setAdmins(r.data.payload || []);
     } catch (e) {
-      toast.error(errorMessage(e));
+      const msg = errorMessage(e);
+      setLoadError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -104,76 +113,86 @@ export default function CompanyAdmins() {
   const onlyOne = admins.length <= 1;
 
   return (
-    <section className="mb-5 rounded-2xl border border-gray-100 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
-      <div className="mb-3 flex items-start justify-between gap-3">
-        <div>
-          <h2 className="flex items-center gap-1.5 text-sm font-semibold text-gray-900 dark:text-white">
-            <ShieldTick size={18} color="#596AF4" variant="Bold" />
+    <Card className="p-4 sm:p-5">
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="flex items-center gap-2 text-base font-semibold text-foreground">
+            <ShieldTick
+              size={20}
+              color="currentColor"
+              variant="Bold"
+              className="text-primary"
+              aria-hidden
+            />
             {t('admins.title')}
-          </h2>
-          <p className="text-xs text-gray-500">{t('admins.hint')}</p>
+          </h3>
+          <p className="text-sm text-muted-foreground">{t('admins.hint')}</p>
         </div>
         {!adding && (
-          <button
+          <Button
             type="button"
+            variant="secondary"
             onClick={() => setAdding(true)}
-            className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+            className="shrink-0"
           >
-            <UserAdd size={16} color="currentColor" />
+            <UserAdd size={18} color="currentColor" aria-hidden />
             {t('admins.add')}
-          </button>
+          </Button>
         )}
       </div>
 
       {adding && (
-        <div className="mb-3 rounded-xl border border-indigo-100 bg-indigo-50/40 p-3 dark:border-indigo-900 dark:bg-indigo-950/20">
-          <div className="flex gap-2">
-            <input
-              autoFocus
+        <div className="mb-3 rounded-2xl bg-primary-soft p-3">
+          <div className="flex flex-wrap gap-2">
+            <SearchBox
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={setQ}
               placeholder={t('admins.searchPh')}
-              aria-label={t('admins.searchPh')}
-              className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm focus:border-indigo-400 focus:outline-none dark:border-gray-700 dark:bg-gray-900"
+              label={t('admins.searchPh')}
+              autoFocus
+              className="min-w-0 flex-1"
             />
-            <button
+            <Button
               type="button"
+              variant="secondary"
               onClick={() => {
                 setAdding(false);
                 setQ('');
               }}
-              className="rounded-xl border border-gray-200 px-3 text-sm dark:border-gray-700"
             >
               {t('common.cancel')}
-            </button>
+            </Button>
           </div>
-          <ul className="mt-2 divide-y divide-gray-100 dark:divide-gray-800">
+          <ul className="mt-2 divide-y divide-border" aria-live="polite">
             {found.map((e) => (
               <li
                 key={e.id}
                 className="flex items-center justify-between gap-3 py-2 text-sm"
               >
                 <div className="min-w-0">
-                  <div className="truncate font-medium">{e.fullName}</div>
-                  <div className="truncate text-xs text-gray-500">
+                  <div className="break-words font-medium text-foreground">
+                    {e.fullName}
+                  </div>
+                  <div className="break-words text-xs text-muted-foreground">
                     {[e.departmentName, e.position, e.roleName]
                       .filter(Boolean)
                       .join(' · ')}
                   </div>
                 </div>
-                <button
+                <Button
                   type="button"
+                  size="sm"
                   disabled={busy}
                   onClick={() => add(e)}
-                  className="shrink-0 text-sm font-medium text-indigo-600 disabled:opacity-40"
+                  className="shrink-0"
                   aria-label={`${t('admins.make')}: ${e.fullName}`}
                 >
                   {t('admins.make')}
-                </button>
+                </Button>
               </li>
             ))}
             {!found.length && (
-              <li className="py-2 text-xs text-gray-500">
+              <li className="py-2 text-sm text-muted-foreground">
                 {t('admins.noMatch')}
               </li>
             )}
@@ -183,46 +202,48 @@ export default function CompanyAdmins() {
 
       {loading ? (
         <PanelSkeleton rows={2} bare className="py-2.5" />
+      ) : loadError && !admins.length ? (
+        <ErrorState compact message={loadError} onRetry={load} />
       ) : (
-        <ul className="divide-y divide-gray-50 dark:divide-gray-800">
+        <ul className="divide-y divide-border">
           {admins.map((a) => (
             <li
               key={a.loginId}
-              className="flex items-center justify-between gap-3 py-2.5 text-sm"
+              className="flex min-h-12 items-center justify-between gap-3 py-2 text-sm"
             >
               <div className="min-w-0">
-                <div className="truncate font-medium text-gray-900 dark:text-gray-100">
-                  {a.name}
-                  {a.you && (
-                    <span className="ml-2 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500 dark:bg-gray-800">
-                      {t('admins.you')}
-                    </span>
-                  )}
+                <div className="flex flex-wrap items-center gap-2 font-medium text-foreground">
+                  <span className="break-words">{a.name}</span>
+                  {a.you && <Badge tone="neutral">{t('admins.you')}</Badge>}
                 </div>
-                <div className="truncate text-xs text-gray-500">
+                <div className="break-words text-xs text-muted-foreground">
                   {[a.department, a.position, a.email]
                     .filter(Boolean)
                     .join(' · ')}
                 </div>
               </div>
-              <button
+              <Button
                 type="button"
+                variant="danger-outline"
+                size="sm"
                 disabled={busy || onlyOne}
-                title={onlyOne ? t('admins.lastOne') : undefined}
                 onClick={() => remove(a)}
                 aria-label={`${t('admins.remove')}: ${a.name}`}
-                className="inline-flex shrink-0 items-center gap-1 text-sm text-red-600 disabled:cursor-not-allowed disabled:text-gray-300"
+                aria-describedby={onlyOne ? 'admins-last-one' : undefined}
+                className="shrink-0"
               >
-                <Trash size={15} color="currentColor" />
+                <Trash size={16} color="currentColor" aria-hidden />
                 {t('admins.remove')}
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
       )}
       {onlyOne && !loading && (
-        <p className="mt-2 text-xs text-gray-400">{t('admins.lastOne')}</p>
+        <p id="admins-last-one" className="mt-2 text-xs text-muted-foreground">
+          {t('admins.lastOne')}
+        </p>
       )}
-    </section>
+    </Card>
   );
 }
